@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
+import '../../core/models/social_post.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../course_builder/course_studio_page.dart';
+import '../social/post_composer_page.dart';
 
 class EnseignantDashboardPage extends StatefulWidget {
   const EnseignantDashboardPage({super.key});
@@ -697,14 +699,40 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ),
                 ],
               ),
-              // Bouton Tester
-              TextButton.icon(
-                onPressed: () => context.push('/cours/${course.matiereId}'),
-                icon: const Icon(Icons.visibility_outlined, size: 16),
-                label: const Text('Tester'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (course.isPublished)
+                    TextButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PostComposerPage(
+                            initialType: PostType.discovery,
+                            initialTitle: 'Nouveau cours : ${course.titre}',
+                            initialBody: course.description.isNotEmpty
+                                ? course.description
+                                : 'Je viens de publier le cours « ${course.titre} » dans le catalogue NGENOU !',
+                            linkedCourseId: course.id,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.campaign_outlined, size: 16),
+                      label: const Text('Annoncer'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                  // Bouton Tester
+                  TextButton.icon(
+                    onPressed: () => context.push('/cours/${course.matiereId}'),
+                    icon: const Icon(Icons.visibility_outlined, size: 16),
+                    label: const Text('Tester'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

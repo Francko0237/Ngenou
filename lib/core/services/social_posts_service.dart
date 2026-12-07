@@ -1,0 +1,482 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/social_post.dart';
+import 'auth_service.dart';
+import 'social_profile_service.dart';
+
+class SocialPostsService {
+  static final SupabaseClient _client = Supabase.instance.client;
+  static const String _savedCacheKey = 'ngenou_saved_posts_cache_v1';
+  static const String _myPostsCacheKey = 'ngenou_my_posts_cache_v1';
+  static const String _feedCacheKey = 'ngenou_discover_feed_cache_v1';
+  static const String _dataSaverKey = 'ngenou_data_saver_v1';
+
+  static Future<bool> isDataSaverEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_dataSaverKey) ?? false;
+  }
+
+  static Future<void> setDataSaverEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_dataSaverKey, enabled);
+  }
+
+  /// Crée une nouvelle publication (avec image optionnelle max 5 Mo).
+  static Future<SocialPost> createPost({
+    required PostType postType,
+    String? title,
+    required String body,
+    PostAudience audience = PostAudience.public,
+    Uint8List? imageBytes,
+    String? imageFileName,
+    String? linkedCourseId,
+    String? algoSnippet,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) {
+      throw Exception('Vous devez être connecté pour publier.');
+    }
+
+    final mediaUrls = <String>[];
+    if (imageBytes != null &&
+        imageBytes.isNotEmpty &&
+        imageFileName != null &&
+        imageFileName.trim().isNotEmpty) {
+      if (imageBytes.lengthInBytes > 5 * 1024 * 1024) {
+        throw Exception('L\'image ne doit pas dépasser 5 Mo.');
+      }
+      final ext = imageFileName.split('.').last.toLowerCase();
+      final safeExt = switch (ext) {
+        'png' => 'png',
+        'webp' => 'webp',
+        _ => 'jpg',
+      };
+      final contentType = switch (safeExt) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+      final path =
+          '${user.id}/post_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+
+      await _client.storage.from('post-media').uploadBinary(
+            path,
+            imageBytes,
+            fileOptions: FileOptions(contentType: contentType, upsert: false),
+          );
+      mediaUrls.add(_client.storage.from('post-media').getPublicUrl(path));
+    }
+
+    final row = await _client
+        .from('posts')
+        .insert({
+          'author_id': user.id,
+          'post_type': postType.value,
+          if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+          'body': body.trim(),
+          'media_urls': mediaUrls,
+          'audience': audience.value,
+          'allow_reshare': audience == PostAudience.public,
+          if (linkedCourseId != null && linkedCourseId.isNotEmpty)
+            'linked_course_id': linkedCourseId,
+          if (algoSnippet != null && algoSnippet.trim().isNotEmpty)
+            'algo_snippet': algoSnippet.trim(),
+        })
+        .select()
+        .single();
+
+    final profile = await SocialProfileService.fetchPublicProfile(user.id);
+    return SocialPost.fromJson(
+      row,
+      authorName: profile?.username ?? await AuthService.getUsername(),
+      authorAvatarUrl: profile?.avatarUrl,
+      authorVerified: profile?.isVerified ?? false,
+    );
+  }
+
+  /// Hydrate une liste de lignes brutes `posts` avec profils, compteurs & état utilisateur.
+  static Future<List<SocialPost>> _hydratePosts(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) return [];
+
+    final postIds = rows.map((r) => r['id'].toString()).toList();
+    final authorIds =
+        rows.map((r) => r['author_id'].toString()).toSet().toList();
+    final currentUid = AuthService.currentUser?.id;
+
+    // Charger profils publics, réactions, commentaires et favoris en parallèle
+    final profilesFuture = _client
+        .from('public_profiles')
+        .select('id, username, avatar_url, is_verified')
+        .inFilter('id', authorIds);
+    final reactionsFuture = _client
+        .from('post_reactions')
+        .select('post_id, user_id, reaction_type')
+        .inFilter('post_id', postIds);
+    final commentsFuture = _client
+        .from('post_comments')
+        .select('post_id')
+        .inFilter('post_id', postIds)
+        .eq('is_deleted', false);
+    final savedFuture = currentUid == null
+        ? Future.value(<dynamic>[])
+        : _client
+            .from('saved_posts')
+            .select('post_id')
+            .eq('user_id', currentUid)
+            .inFilter('post_id', postIds);
+
+    final results = await Future.wait([
+      profilesFuture,
+      reactionsFuture,
+      commentsFuture,
+      savedFuture,
+    ]);
+
+    final profileById = <String, Map<String, dynamic>>{};
+    for (final p in results[0]) {
+      profileById[p['id'].toString()] = p;
+    }
+
+    final reactionCounts = <String, int>{};
+    final myReactions = <String, ReactionType>{};
+    for (final r in results[1]) {
+      final pid = r['post_id'].toString();
+      reactionCounts[pid] = (reactionCounts[pid] ?? 0) + 1;
+      if (currentUid != null && r['user_id'].toString() == currentUid) {
+        final rt = ReactionType.fromValue(r['reaction_type'] as String?);
+        if (rt != null) myReactions[pid] = rt;
+      }
+    }
+
+    final commentCounts = <String, int>{};
+    for (final c in results[2]) {
+      final pid = c['post_id'].toString();
+      commentCounts[pid] = (commentCounts[pid] ?? 0) + 1;
+    }
+
+    final savedIds = <String>{};
+    for (final s in results[3]) {
+      savedIds.add(s['post_id'].toString());
+    }
+
+    return rows.map((row) {
+      final pid = row['id'].toString();
+      final aid = row['author_id'].toString();
+      final prof = profileById[aid];
+      return SocialPost.fromJson(
+        row,
+        authorName: prof?['username'] as String? ?? 'Apprenant',
+        authorAvatarUrl: prof?['avatar_url'] as String?,
+        authorVerified: (prof?['is_verified'] as bool?) ?? false,
+        reactionsCount: reactionCounts[pid] ?? 0,
+        commentsCount: commentCounts[pid] ?? 0,
+        myReaction: myReactions[pid],
+        isSaved: savedIds.contains(pid),
+      );
+    }).toList();
+  }
+
+  /// Récupère les publications publiques avec cache local hors-ligne.
+  static Future<List<SocialPost>> fetchPublicFeed({int limit = 40}) async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final rows = await _client
+          .from('posts')
+          .select('*')
+          .eq('is_deleted', false)
+          .eq('audience', 'public')
+          .order('created_at', ascending: false)
+          .limit(limit);
+
+      final posts = await _hydratePosts(List<Map<String, dynamic>>.from(rows));
+      await prefs.setString(
+        _feedCacheKey,
+        jsonEncode(posts.map((p) => p.toCacheJson()).toList()),
+      );
+      return posts;
+    } catch (_) {
+      return _readCachedPosts(prefs, _feedCacheKey);
+    }
+  }
+
+  /// Re-partage sécurisé : uniquement autorisé pour les posts publics.
+  static Future<SocialPost> resharePost(SocialPost original) async {
+    if (original.audience != PostAudience.public || !original.allowReshare) {
+      throw Exception(
+        'Ce contenu est restreint et ne peut pas être repartagé.',
+      );
+    }
+    final prefix = original.title != null && original.title!.isNotEmpty
+        ? 'Partagé depuis ${original.authorName} — ${original.title}\n\n'
+        : 'Partagé depuis ${original.authorName} :\n\n';
+    return createPost(
+      postType: original.postType,
+      title: original.title,
+      body: '$prefix${original.body}',
+      audience: PostAudience.public,
+      linkedCourseId: original.linkedCourseId,
+      algoSnippet: original.algoSnippet,
+    );
+  }
+
+  /// Récupère les publications d'un auteur donné (avec cache si c'est l'utilisateur courant).
+  static Future<List<SocialPost>> fetchPostsByAuthor(String authorId) async {
+    final isMine = AuthService.currentUser?.id == authorId;
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final rows = await _client
+          .from('posts')
+          .select('*')
+          .eq('author_id', authorId)
+          .eq('is_deleted', false)
+          .order('created_at', ascending: false)
+          .limit(50);
+
+      final posts = await _hydratePosts(List<Map<String, dynamic>>.from(rows));
+      if (isMine) {
+        await prefs.setString(
+          _myPostsCacheKey,
+          jsonEncode(posts.map((p) => p.toCacheJson()).toList()),
+        );
+      }
+      return posts;
+    } catch (_) {
+      if (isMine) {
+        return _readCachedPosts(prefs, _myPostsCacheKey);
+      }
+      return [];
+    }
+  }
+
+  /// Récupère les publications enregistrées de l'utilisateur (avec cache hors-ligne).
+  static Future<List<SocialPost>> fetchSavedPosts() async {
+    final user = AuthService.currentUser;
+    if (user == null) return [];
+    final prefs = await SharedPreferences.getInstance();
+
+    try {
+      final savedRows = await _client
+          .from('saved_posts')
+          .select('post_id, created_at')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+
+      final ids = (savedRows as List)
+          .map((e) => (e as Map<String, dynamic>)['post_id'].toString())
+          .toList();
+      if (ids.isEmpty) {
+        await prefs.setString(_savedCacheKey, '[]');
+        return [];
+      }
+
+      final postRows = await _client
+          .from('posts')
+          .select('*')
+          .inFilter('id', ids)
+          .eq('is_deleted', false);
+
+      final hydrated = await _hydratePosts(
+        List<Map<String, dynamic>>.from(postRows),
+      );
+      final byId = {for (final p in hydrated) p.id: p};
+      final ordered = ids.map((id) => byId[id]).whereType<SocialPost>().toList();
+
+      await prefs.setString(
+        _savedCacheKey,
+        jsonEncode(ordered.map((p) => p.toCacheJson()).toList()),
+      );
+      return ordered;
+    } catch (_) {
+      return _readCachedPosts(prefs, _savedCacheKey);
+    }
+  }
+
+  static List<SocialPost> _readCachedPosts(
+    SharedPreferences prefs,
+    String key,
+  ) {
+    final raw = prefs.getString(key);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .map((e) => SocialPost.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Ajoute/modifie/retire une réaction sur un post.
+  static Future<void> setReaction({
+    required String postId,
+    required ReactionType? current,
+    required ReactionType target,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) {
+      throw Exception('Connecte-toi pour réagir.');
+    }
+    if (current == target) {
+      await _client
+          .from('post_reactions')
+          .delete()
+          .eq('post_id', postId)
+          .eq('user_id', user.id);
+    } else {
+      await _client.from('post_reactions').upsert({
+        'post_id': postId,
+        'user_id': user.id,
+        'reaction_type': target.value,
+      });
+    }
+  }
+
+  /// Enregistre ou retire un post des favoris hors-ligne.
+  static Future<void> toggleSavePost({
+    required String postId,
+    required bool currentlySaved,
+    SocialPost? postForCache,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) {
+      throw Exception('Connecte-toi pour enregistrer.');
+    }
+    if (currentlySaved) {
+      await _client
+          .from('saved_posts')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('post_id', postId);
+    } else {
+      await _client.from('saved_posts').upsert({
+        'user_id': user.id,
+        'post_id': postId,
+      });
+    }
+
+    // Mettre à jour le cache local immédiatement si fourni
+    if (postForCache != null) {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = _readCachedPosts(prefs, _savedCacheKey);
+      if (currentlySaved) {
+        cached.removeWhere((p) => p.id == postId);
+      } else {
+        cached.removeWhere((p) => p.id == postId);
+        cached.insert(0, postForCache.copyWith(isSaved: true));
+      }
+      await prefs.setString(
+        _savedCacheKey,
+        jsonEncode(cached.map((p) => p.toCacheJson()).toList()),
+      );
+    }
+  }
+
+  /// Supprime (soft delete) sa propre publication.
+  static Future<void> deletePost(String postId) async {
+    await _client
+        .from('posts')
+        .update({'is_deleted': true})
+        .eq('id', postId);
+  }
+
+  /// Récupère les commentaires d'une publication.
+  static Future<List<PostComment>> fetchComments(String postId) async {
+    final rows = await _client
+        .from('post_comments')
+        .select('*')
+        .eq('post_id', postId)
+        .eq('is_deleted', false)
+        .order('created_at', ascending: true);
+
+    final list = List<Map<String, dynamic>>.from(rows);
+    if (list.isEmpty) return [];
+
+    final authorIds =
+        list.map((c) => c['author_id'].toString()).toSet().toList();
+    final profs = await _client
+        .from('public_profiles')
+        .select('id, username, avatar_url, is_verified')
+        .inFilter('id', authorIds);
+    final profMap = {
+      for (final p in profs as List)
+        (p as Map<String, dynamic>)['id'].toString(): p,
+    };
+
+    return list.map((row) {
+      final prof = profMap[row['author_id'].toString()];
+      return PostComment.fromJson(
+        row,
+        authorName: prof?['username'] as String? ?? 'Apprenant',
+        authorAvatarUrl: prof?['avatar_url'] as String?,
+        authorVerified: (prof?['is_verified'] as bool?) ?? false,
+      );
+    }).toList();
+  }
+
+  /// Ajoute un commentaire (ou une réponse de niveau 1 via parentId).
+  static Future<PostComment> addComment({
+    required String postId,
+    required String body,
+    String? parentId,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) {
+      throw Exception('Connecte-toi pour commenter.');
+    }
+
+    final row = await _client
+        .from('post_comments')
+        .insert({
+          'post_id': postId,
+          'author_id': user.id,
+          if (parentId != null) 'parent_id': parentId,
+          'body': body.trim(),
+        })
+        .select()
+        .single();
+
+    final profile = await SocialProfileService.fetchPublicProfile(user.id);
+    return PostComment.fromJson(
+      row,
+      authorName: profile?.username ?? await AuthService.getUsername(),
+      authorAvatarUrl: profile?.avatarUrl,
+      authorVerified: profile?.isVerified ?? false,
+    );
+  }
+
+  /// Signale une publication, un commentaire ou un utilisateur.
+  static Future<void> reportContent({
+    required String targetType,
+    required String targetId,
+    required String reason,
+    String? details,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) {
+      throw Exception('Connecte-toi pour signaler un contenu.');
+    }
+    await _client.from('content_reports').insert({
+      'reporter_id': user.id,
+      'target_type': targetType,
+      'target_id': targetId,
+      'reason': reason,
+      if (details != null && details.trim().isNotEmpty)
+        'details': details.trim(),
+    });
+  }
+
+  /// Bloque un utilisateur (ses contenus disparaissent immédiatement).
+  static Future<void> blockUser(String blockedUserId) async {
+    final user = AuthService.currentUser;
+    if (user == null || user.id == blockedUserId) return;
+    await _client.from('user_blocks').upsert({
+      'blocker_id': user.id,
+      'blocked_id': blockedUserId,
+    });
+  }
+}

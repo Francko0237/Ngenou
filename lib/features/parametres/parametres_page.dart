@@ -17,6 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
+import '../social/personal_space_page.dart';
 import '../splash/onboarding_page.dart';
 import 'edit_profile_page.dart';
 import 'privacy_policy_page.dart';
@@ -971,6 +972,35 @@ class _ParametresPageState extends State<ParametresPage>
                   ],
                 ),
               ),
+              if (user != null) ...[
+                const SizedBox(height: 20),
+                _sectionLabel('Espace Social', isDark),
+                _card(
+                  isDark: isDark,
+                  cardColor: cardColor,
+                  dividerColor: dividerColor,
+                  child: _settingsTile(
+                    icon: Icons.bookmarks_outlined,
+                    iconColor: const Color(0xFF2ECC71),
+                    title: 'Mon Jardin & Publications',
+                    subtitle: 'Mes publications, enregistrés hors-ligne et créations',
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: textSecondary,
+                      size: 20,
+                    ),
+                    isDark: isDark,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (ctx) => const PersonalSpacePage(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
               if (_userRole == 'admin') ...[
                 const SizedBox(height: 20),
                 _sectionLabel('Administration', isDark),

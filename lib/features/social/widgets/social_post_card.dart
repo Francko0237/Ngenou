@@ -1,0 +1,609 @@
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../core/models/social_post.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/services/social_posts_service.dart';
+import '../post_comments_sheet.dart';
+import '../public_profile_page.dart';
+
+class SocialPostCard extends StatefulWidget {
+  final SocialPost post;
+  final bool dataSaverMode;
+  final ValueChanged<SocialPost>? onPostUpdated;
+  final VoidCallback? onPostRemoved;
+  final ValueChanged<String>? onAuthorBlocked;
+
+  const SocialPostCard({
+    super.key,
+    required this.post,
+    this.dataSaverMode = false,
+    this.onPostUpdated,
+    this.onPostRemoved,
+    this.onAuthorBlocked,
+  });
+
+  @override
+  State<SocialPostCard> createState() => _SocialPostCardState();
+}
+
+class _SocialPostCardState extends State<SocialPostCard> {
+  late SocialPost _post;
+  bool _loadImageAnyway = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _post = widget.post;
+  }
+
+  @override
+  void didUpdateWidget(covariant SocialPostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.post != widget.post) {
+      _post = widget.post;
+    }
+  }
+
+  bool get _isMine => AuthService.currentUser?.id == _post.authorId;
+
+  Future<void> _react(ReactionType target) async {
+    final prev = _post.myReaction;
+    final removing = prev == target;
+    final delta = removing ? -1 : (prev == null ? 1 : 0);
+
+    setState(() {
+      _post = _post.copyWith(
+        myReaction: removing ? null : target,
+        clearMyReaction: removing,
+        reactionsCount: (_post.reactionsCount + delta).clamp(0, 999999),
+      );
+    });
+    widget.onPostUpdated?.call(_post);
+
+    try {
+      await SocialPostsService.setReaction(
+        postId: _post.id,
+        current: prev,
+        target: target,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _post = widget.post);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleSave() async {
+    final prev = _post.isSaved;
+    setState(() => _post = _post.copyWith(isSaved: !prev));
+    widget.onPostUpdated?.call(_post);
+
+    try {
+      await SocialPostsService.toggleSavePost(
+        postId: _post.id,
+        currentlySaved: prev,
+        postForCache: _post,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _post = _post.copyWith(isSaved: prev));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openComments() async {
+    final newCount = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => PostCommentsSheet(post: _post),
+    );
+    if (newCount != null && mounted) {
+      setState(() => _post = _post.copyWith(commentsCount: newCount));
+      widget.onPostUpdated?.call(_post);
+    }
+  }
+
+  Future<void> _reportPost() async {
+    String selectedReason = 'Contenu inapproprié';
+    final detailsCtrl = TextEditingController();
+    const reasons = [
+      'Contenu inapproprié',
+      'Information fausse / trompeuse',
+      'Harcèlement ou propos toxiques',
+      'Spam / Publicité',
+    ];
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Signaler cette publication'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: selectedReason,
+                items: reasons
+                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => selectedReason = v);
+                },
+                decoration: const InputDecoration(labelText: 'Motif'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: detailsCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Précisions (optionnel)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Signaler'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final details = detailsCtrl.text;
+    detailsCtrl.dispose();
+
+    if (confirmed != true) return;
+    try {
+      await SocialPostsService.reportContent(
+        targetType: 'post',
+        targetId: _post.id,
+        reason: selectedReason,
+        details: details,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Signalement envoyé. Merci pour ta vigilance.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _blockAuthor() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Bloquer ${_post.authorName} ?'),
+        content: const Text(
+          'Vous ne verrez plus ses publications ni ses commentaires.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Bloquer'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    await SocialPostsService.blockUser(_post.authorId);
+    widget.onAuthorBlocked?.call(_post.authorId);
+  }
+
+  Future<void> _deletePost() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer cette publication ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    await SocialPostsService.deletePost(_post.id);
+    widget.onPostRemoved?.call();
+  }
+
+  Color _typeColor(PostType t) {
+    return switch (t) {
+      PostType.discovery => const Color(0xFF3498DB),
+      PostType.question => const Color(0xFFE67E22),
+      PostType.projectShowcase => const Color(0xFF2ECC71),
+      PostType.discussion => const Color(0xFF9B59B6),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).primaryColor;
+    final badgeColor = _typeColor(_post.postType);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PublicProfilePage(
+                      userId: _post.authorId,
+                      initialName: _post.authorName,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: primary.withValues(alpha: 0.16),
+                      backgroundImage: (_post.authorAvatarUrl != null &&
+                              _post.authorAvatarUrl!.isNotEmpty)
+                          ? NetworkImage(_post.authorAvatarUrl!)
+                          : null,
+                      child: (_post.authorAvatarUrl == null ||
+                              _post.authorAvatarUrl!.isEmpty)
+                          ? Text(
+                              _post.authorName.characters.first.toUpperCase(),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: primary,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              _post.authorName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            if (_post.authorVerified) ...[
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.verified_rounded,
+                                size: 14,
+                                color: Color(0xFF3498DB),
+                              ),
+                            ],
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Text(
+                              _formatDate(_post.createdAt),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark ? Colors.white54 : Colors.black54,
+                              ),
+                            ),
+                            if (_post.audience == PostAudience.private) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 12,
+                                color: isDark ? Colors.white54 : Colors.black54,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                'Privé',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color:
+                                      isDark ? Colors.white54 : Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _post.postType.label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert_rounded, size: 18),
+                onSelected: (v) {
+                  if (v == 'delete') _deletePost();
+                  if (v == 'report') _reportPost();
+                  if (v == 'block') _blockAuthor();
+                },
+                itemBuilder: (_) => [
+                  if (_isMine)
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Supprimer'),
+                    ),
+                  if (!_isMine) ...[
+                    const PopupMenuItem(
+                      value: 'report',
+                      child: Text('Signaler'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'block',
+                      child: Text('Bloquer cet utilisateur'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+          if (_post.title != null && _post.title!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              _post.title!,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            _post.body,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.92)
+                  : Colors.black87,
+            ),
+          ),
+          if (_post.algoSnippet != null &&
+              _post.algoSnippet!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF14141A) : const Color(0xFFF3F4F8),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _post.algoSnippet!,
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: _post.algoSnippet!),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Code copié ! Ouverture du Terminal...',
+                              ),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                          context.push('/terminal');
+                        }
+                      },
+                      icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                      label: const Text('Tester dans le Terminal'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_post.mediaUrls.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            if (widget.dataSaverMode && !_loadImageAnyway)
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _loadImageAnyway = true),
+                icon: const Icon(Icons.data_saver_on_rounded, size: 18),
+                label: const Text('Charger l\'image (mode éco)'),
+              )
+            else
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  _post.mediaUrls.first,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: 210,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+          ],
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _actionBtn(
+                icon: _post.myReaction == ReactionType.useful
+                    ? Icons.lightbulb_rounded
+                    : Icons.lightbulb_outline_rounded,
+                label: 'Utile (${_post.reactionsCount})',
+                active: _post.myReaction != null,
+                activeColor: primary,
+                onTap: () => _react(ReactionType.useful),
+              ),
+              const SizedBox(width: 4),
+              _actionBtn(
+                icon: Icons.chat_bubble_outline_rounded,
+                label: '${_post.commentsCount}',
+                active: false,
+                activeColor: primary,
+                onTap: _openComments,
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Expliquer avec Ngenou IA',
+                onPressed: () async {
+                  final prompt = _post.title != null && _post.title!.isNotEmpty
+                      ? '${_post.title}\n${_post.body}'
+                      : _post.body;
+                  await Clipboard.setData(ClipboardData(text: prompt));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Sujet copié pour Ngenou IA — colle-le dans la discussion !',
+                        ),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                    context.push('/ngenou-chat');
+                  }
+                },
+                icon: const Icon(Icons.psychology_outlined, size: 19),
+              ),
+              if (_post.audience == PostAudience.public && _post.allowReshare)
+                IconButton(
+                  tooltip: 'Repartager',
+                  onPressed: () async {
+                    try {
+                      await SocialPostsService.resharePost(_post);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Publication repartagée !'),
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Erreur : $e')),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.repeat_rounded, size: 19),
+                ),
+              const Spacer(),
+              IconButton(
+                tooltip: _post.isSaved
+                    ? 'Retirer des enregistrés'
+                    : 'Enregistrer hors-ligne',
+                onPressed: _toggleSave,
+                icon: Icon(
+                  _post.isSaved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_outline_rounded,
+                  color: _post.isSaved ? primary : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionBtn({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: active ? activeColor : null),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? activeColor : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime d) {
+    final diff = DateTime.now().difference(d);
+    if (diff.inMinutes < 1) return 'À l\'instant';
+    if (diff.inHours < 1) return 'Il y a ${diff.inMinutes} min';
+    if (diff.inDays < 1) return 'Il y a ${diff.inHours} h';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  }
+}

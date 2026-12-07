@@ -163,7 +163,8 @@ class _CoursTabState extends State<CoursTab> {
                             ],
                           ),
                         ),
-                        if (widget.userRole == 'teacher')
+                        if (widget.userRole == 'teacher' ||
+                            widget.userRole == 'admin')
                           GestureDetector(
                             onTap: () => context
                                 .push('/enseignant')
@@ -242,7 +243,52 @@ class _CoursTabState extends State<CoursTab> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 12),
+
+                    // Accès rapide Outils & Explorer (Catalogue, Studio IA, Extensions, Bilan)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.public_rounded,
+                            label: 'Catalogue public',
+                            color: const Color(0xFF0D9488),
+                            isDark: isDark,
+                            onTap: () => context.push('/catalogue'),
+                          ),
+                          const SizedBox(width: 8),
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.auto_awesome_rounded,
+                            label: 'Créateur IA',
+                            color: const Color(0xFFF59E0B),
+                            isDark: isDark,
+                            onTap: () => context.push('/course-builder'),
+                          ),
+                          const SizedBox(width: 8),
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.extension_rounded,
+                            label: 'Extensions',
+                            color: const Color(0xFF8B5CF6),
+                            isDark: isDark,
+                            onTap: () => context.push('/extensions'),
+                          ),
+                          const SizedBox(width: 8),
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.bar_chart_rounded,
+                            label: 'Bilan & Progrès',
+                            color: const Color(0xFF3498DB),
+                            isDark: isDark,
+                            onTap: () => context.push('/progression'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
 
                     // Toggle Mes cours / Projets
                     Center(
@@ -358,6 +404,43 @@ class _CoursTabState extends State<CoursTab> {
           ],
         );
       },
+    );
+  }
+
+  Widget _quickToolChip({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: isDark ? 0.16 : 0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF15151C),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
