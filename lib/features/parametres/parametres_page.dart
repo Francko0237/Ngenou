@@ -16,6 +16,7 @@ import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
+import '../admin/teacher_requests_admin_page.dart';
 import '../splash/onboarding_page.dart';
 import 'edit_profile_page.dart';
 import 'privacy_policy_page.dart';
@@ -802,14 +803,18 @@ class _ParametresPageState extends State<ParametresPage>
                                   ),
                                   decoration: BoxDecoration(
                                     color:
-                                        (_userRole == 'teacher'
+                                        (_userRole == 'admin'
+                                                ? const Color(0xFFE67E22)
+                                                : _userRole == 'teacher'
                                                 ? const Color(0xFF9B59B6)
                                                 : primary)
                                             .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
                                       color:
-                                          (_userRole == 'teacher'
+                                          (_userRole == 'admin'
+                                                  ? const Color(0xFFE67E22)
+                                                  : _userRole == 'teacher'
                                                   ? const Color(0xFF9B59B6)
                                                   : primary)
                                               .withValues(alpha: 0.25),
@@ -820,23 +825,31 @@ class _ParametresPageState extends State<ParametresPage>
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        _userRole == 'teacher'
+                                        _userRole == 'admin'
+                                            ? Icons.admin_panel_settings_rounded
+                                            : _userRole == 'teacher'
                                             ? Icons.cast_for_education_rounded
                                             : Icons.school_rounded,
                                         size: 12,
-                                        color: _userRole == 'teacher'
+                                        color: _userRole == 'admin'
+                                            ? const Color(0xFFE67E22)
+                                            : _userRole == 'teacher'
                                             ? const Color(0xFF9B59B6)
                                             : primary,
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        _userRole == 'teacher'
+                                        _userRole == 'admin'
+                                            ? 'Admin'
+                                            : _userRole == 'teacher'
                                             ? 'Enseignant'
                                             : 'Élève • $_schoolLevelLabel',
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
-                                          color: _userRole == 'teacher'
+                                          color: _userRole == 'admin'
+                                              ? const Color(0xFFE67E22)
+                                              : _userRole == 'teacher'
                                               ? const Color(0xFF9B59B6)
                                               : primary,
                                         ),
@@ -958,6 +971,35 @@ class _ParametresPageState extends State<ParametresPage>
                   ],
                 ),
               ),
+              if (_userRole == 'admin') ...[
+                const SizedBox(height: 20),
+                _sectionLabel('Administration', isDark),
+                _card(
+                  isDark: isDark,
+                  cardColor: cardColor,
+                  dividerColor: dividerColor,
+                  child: _settingsTile(
+                    icon: Icons.admin_panel_settings_rounded,
+                    iconColor: const Color(0xFFE67E22),
+                    title: 'Validation des enseignants',
+                    subtitle: 'Examiner les demandes et justificatifs',
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: textSecondary,
+                      size: 20,
+                    ),
+                    isDark: isDark,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (ctx) => const TeacherRequestsAdminPage(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               _sectionLabel('Apparence', isDark),
               _card(

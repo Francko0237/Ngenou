@@ -82,15 +82,24 @@ class AuthService {
     return prefs.getString(_localPhoneKey);
   }
 
-  /// Met à jour le nom d'utilisateur localement et sur Supabase si connecté
-  /// Récupère le rôle de l'utilisateur (student, teacher, admin).
+  /// Récupère le rôle de l'utilisateur (student, teacher, admin) depuis
+  /// `public.profiles` (source de vérité serveur), avec fallback cache local.
   static Future<String> getUserRole() async {
     final prefs = await SharedPreferences.getInstance();
-    if (isAuthenticated && currentUser?.userMetadata != null) {
-      final role = currentUser!.userMetadata!['role'] as String?;
-      if (role != null && role.isNotEmpty) {
-        await prefs.setString(_localRoleKey, role);
-        return role;
+    if (isAuthenticated && currentUser != null) {
+      try {
+        final row = await _client
+            .from('profiles')
+            .select('role')
+            .eq('id', currentUser!.id)
+            .maybeSingle();
+        final serverRole = row?['role'] as String?;
+        if (serverRole != null && serverRole.isNotEmpty) {
+          await prefs.setString(_localRoleKey, serverRole);
+          return serverRole;
+        }
+      } catch (_) {
+        // Hors-ligne : on utilise le cache local ci-dessous
       }
     }
     return prefs.getString(_localRoleKey) ?? 'student';
@@ -117,15 +126,119 @@ class AuthService {
     return local;
   }
 
-  /// Met à jour le rôle localement et sur Supabase
+  /// Met à jour le rôle localement uniquement pour 'student' (sécurité :
+  /// 'teacher' et 'admin' ne peuvent plus être auto-attribués côté client).
   static Future<void> updateUserRole(String role) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_localRoleKey, role);
-    if (isAuthenticated) {
-      await _client.auth.updateUser(
-        UserAttributes(data: {'role': role}),
+    if (role != 'student') {
+      throw Exception(
+        'Le statut enseignant nécessite une validation administrateur.',
       );
     }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_localRoleKey, 'student');
+  }
+
+  /// Récupère le statut de la dernière demande enseignant de l'utilisateur.
+  static Future<Map<String, dynamic>?> getLatestTeacherRequest() async {
+    if (!isAuthenticated || currentUser == null) return null;
+    try {
+      return await _client
+          .from('teacher_requests')
+          .select(
+            'id, status, subject_areas, motivation, document_name, review_note, created_at',
+          )
+          .eq('user_id', currentUser!.id)
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Soumet une demande de statut enseignant (avec justificatif optionnel)
+  /// pour validation administrateur.
+  static Future<void> submitTeacherRequest({
+    required String motivation,
+    String? subjectAreas,
+    Uint8List? documentBytes,
+    String? documentName,
+  }) async {
+    if (!isAuthenticated || currentUser == null) {
+      throw Exception('Vous devez être connecté pour envoyer une demande.');
+    }
+
+    String? uploadedPath;
+    String? cleanDocName;
+    if (documentBytes != null &&
+        documentBytes.isNotEmpty &&
+        documentName != null &&
+        documentName.trim().isNotEmpty) {
+      if (documentBytes.lengthInBytes > 5 * 1024 * 1024) {
+        throw Exception('Le justificatif ne doit pas dépasser 5 Mo.');
+      }
+      cleanDocName = documentName.trim().replaceAll(RegExp(r'[^\w.\-]'), '_');
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      uploadedPath = '${currentUser!.id}/${ts}_$cleanDocName';
+
+      final ext = cleanDocName.split('.').last.toLowerCase();
+      final contentType = switch (ext) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'pdf' => 'application/pdf',
+        _ => 'image/jpeg',
+      };
+
+      await _client.storage.from('teacher-verifications').uploadBinary(
+            uploadedPath,
+            documentBytes,
+            fileOptions: FileOptions(contentType: contentType, upsert: false),
+          );
+    }
+
+    final fullName = await getUsername();
+    await _client.from('teacher_requests').insert({
+      'user_id': currentUser!.id,
+      'full_name': fullName,
+      if (subjectAreas != null && subjectAreas.trim().isNotEmpty)
+        'subject_areas': subjectAreas.trim(),
+      'motivation': motivation.trim(),
+      if (uploadedPath != null) 'document_path': uploadedPath,
+      if (cleanDocName != null) 'document_name': cleanDocName,
+      'status': 'pending',
+    });
+  }
+
+  /// [Admin] Liste les demandes de statut enseignant.
+  static Future<List<Map<String, dynamic>>> getTeacherRequestsForAdmin() async {
+    final rows = await _client
+        .from('teacher_requests')
+        .select('*')
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// [Admin] Génère une URL signée temporaire (5 min) pour consulter un justificatif.
+  static Future<String> getTeacherDocumentSignedUrl(String path) async {
+    return _client.storage
+        .from('teacher-verifications')
+        .createSignedUrl(path, 300);
+  }
+
+  /// [Admin] Approuve ou refuse une demande enseignant via RPC sécurisée.
+  static Future<void> reviewTeacherRequest({
+    required String requestId,
+    required bool approve,
+    String? note,
+  }) async {
+    await _client.rpc(
+      'review_teacher_request',
+      params: {
+        'p_request_id': requestId,
+        'p_approve': approve,
+        'p_note': note,
+      },
+    );
   }
 
   /// Met à jour le niveau scolaire localement et sur Supabase
@@ -1235,7 +1348,8 @@ class AuthService {
       ];
       for (final table in tables) {
         try {
-          await _client.from(table).delete().eq('user_id', userId);
+          final idColumn = table == 'profiles' ? 'id' : 'user_id';
+          await _client.from(table).delete().eq(idColumn, userId);
         } catch (e) {
           debugPrint('Suppression distante table $table (continuing): $e');
         }

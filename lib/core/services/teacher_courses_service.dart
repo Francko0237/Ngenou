@@ -167,10 +167,16 @@ class TeacherCoursesService {
     final titre = package.matiere.nom.trim();
 
     // S'assurer que le niveau scolaire correspond aux contraintes de la base
-    final validLevels = {'primaire', 'college', 'lycee', 'superieur'};
+    final validLevels = {
+      'primaire',
+      'secondaire',
+      'college',
+      'lycee',
+      'superieur',
+    };
     final sanitizedLevel = validLevels.contains(schoolLevel.toLowerCase())
         ? schoolLevel.toLowerCase()
-        : 'college';
+        : 'secondaire';
 
     final payload = {
       'teacher_id': user.id,

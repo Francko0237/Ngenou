@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/services/auth_service.dart';
 
@@ -14,9 +16,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _contactController = TextEditingController();
+  final _subjectsController = TextEditingController();
+  final _motivationController = TextEditingController();
 
   ProfileCategory _category = ProfileCategory.eleve;
   String _eleveLevel = 'secondaire'; // 'primaire' ou 'secondaire'
+  bool _isVerifiedTeacher = false;
+  Map<String, dynamic>? _latestTeacherRequest;
+  Uint8List? _docBytes;
+  String? _docName;
   bool _isLoading = true;
   bool _isSaving = false;
 
@@ -30,6 +38,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   void dispose() {
     _nameController.dispose();
     _contactController.dispose();
+    _subjectsController.dispose();
+    _motivationController.dispose();
     super.dispose();
   }
 
@@ -38,13 +48,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final role = await AuthService.getUserRole();
     final level = await AuthService.getSchoolLevel() ?? 'secondaire';
     final contact = await AuthService.getContactIdentifier();
+    final latestReq = (role == 'teacher' || role == 'admin')
+        ? null
+        : await AuthService.getLatestTeacherRequest();
 
     if (mounted) {
       setState(() {
         _nameController.text = name == 'Ami' ? '' : name;
         _contactController.text = contact ?? '';
+        _isVerifiedTeacher = role == 'teacher' || role == 'admin';
+        _latestTeacherRequest = latestReq;
 
-        if (role == 'teacher') {
+        if (_isVerifiedTeacher) {
           _category = ProfileCategory.enseignant;
         } else if (level == 'superieur') {
           _category = ProfileCategory.etudiant;
@@ -76,22 +91,39 @@ class _EditProfilePageState extends State<EditProfilePage> {
         await AuthService.updateContact(newContact);
       }
 
-      // Sauvegarde du rôle et niveau scolaire
+      // Sauvegarde du rôle / demande enseignant et niveau scolaire
+      String successMessage = 'Profil mis à jour avec succès !';
       if (_category == ProfileCategory.enseignant) {
-        await AuthService.updateUserRole('teacher');
+        if (!_isVerifiedTeacher) {
+          final status = _latestTeacherRequest?['status'] as String?;
+          if (status != 'pending') {
+            await AuthService.submitTeacherRequest(
+              motivation: _motivationController.text,
+              subjectAreas: _subjectsController.text,
+              documentBytes: _docBytes,
+              documentName: _docName,
+            );
+            successMessage =
+                'Profil enregistré et demande enseignant envoyée pour validation !';
+          }
+        }
       } else if (_category == ProfileCategory.etudiant) {
-        await AuthService.updateUserRole('student');
+        if (!_isVerifiedTeacher) {
+          await AuthService.updateUserRole('student');
+        }
         await AuthService.updateSchoolLevel('superieur');
       } else {
-        await AuthService.updateUserRole('student');
+        if (!_isVerifiedTeacher) {
+          await AuthService.updateUserRole('student');
+        }
         await AuthService.updateSchoolLevel(_eleveLevel);
       }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profil mis à jour avec succès !'),
-            backgroundColor: Color(0xFF2ECC71),
+          SnackBar(
+            content: Text(successMessage),
+            backgroundColor: const Color(0xFF2ECC71),
           ),
         );
         Navigator.pop(context, true);
@@ -335,14 +367,24 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         const SizedBox(height: 10),
                         _profileOptionTile(
                           category: ProfileCategory.enseignant,
-                          title: 'Enseignant',
-                          subtitle:
-                              'Créateur de cours, professeur ou formateur',
+                          title: _isVerifiedTeacher
+                              ? 'Enseignant (Vérifié)'
+                              : 'Enseignant',
+                          subtitle: _isVerifiedTeacher
+                              ? 'Statut enseignant actif'
+                              : 'Créateur de cours (validation administrateur requise)',
                           icon: Icons.co_present_rounded,
                           color: const Color(0xFF9B59B6),
                           isDark: isDark,
                           primary: primary,
                         ),
+
+                        // ─── Demande de statut enseignant ──────────────────────
+                        if (_category == ProfileCategory.enseignant &&
+                            !_isVerifiedTeacher) ...[
+                          const SizedBox(height: 16),
+                          _buildTeacherRequestBox(isDark, primary),
+                        ],
 
                         // ─── Sous-niveau pour l'élève ──────────────────────────
                         if (_category == ProfileCategory.eleve) ...[
@@ -533,6 +575,181 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _pickTeacherDocument() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.first;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Impossible de lire le fichier sélectionné.'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+
+      if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Le fichier dépasse la limite de 5 Mo.'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _docBytes = bytes;
+          _docName = file.name;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur de sélection : $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _buildTeacherRequestBox(bool isDark, Color primary) {
+    final status = _latestTeacherRequest?['status'] as String?;
+    if (status == 'pending') {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF9B59B6).withValues(alpha: isDark ? 0.16 : 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: const Color(0xFF9B59B6).withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.hourglass_top_rounded, color: Color(0xFF9B59B6)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Votre demande de statut enseignant est en cours de validation par un administrateur.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFF9B59B6).withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            status == 'rejected'
+                ? 'Demande précédente refusée — vous pouvez soumettre une nouvelle demande :'
+                : 'Demande de validation enseignant',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF15151C),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _subjectsController,
+            decoration: const InputDecoration(
+              labelText: 'Matières enseignées (optionnel)',
+              hintText: 'Ex: Mathématiques, Physique, Algorithmique',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _motivationController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Présentation / justificatif',
+              hintText: 'Établissement, expérience ou cours souhaités...',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            validator: (val) {
+              if (_category == ProfileCategory.enseignant &&
+                  !_isVerifiedTeacher &&
+                  (val == null || val.trim().length < 10)) {
+                return 'Veuillez décrire brièvement votre parcours (min. 10 caractères)';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickTeacherDocument,
+                  icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  label: Text(
+                    _docName == null
+                        ? 'Joindre un diplôme / justificatif (Image ou PDF)'
+                        : _docName!,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              if (_docName != null) ...[
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: 'Retirer le fichier',
+                  onPressed: () => setState(() {
+                    _docBytes = null;
+                    _docName = null;
+                  }),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Optionnel mais recommandé pour accélérer la vérification (max 5 Mo, JPG/PNG/PDF).',
+            style: TextStyle(
+              fontSize: 11,
+              color: isDark ? Colors.white54 : Colors.black54,
+            ),
+          ),
+        ],
       ),
     );
   }
