@@ -7,6 +7,7 @@ import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/services/teacher_courses_service.dart';
+import '../social/public_profile_page.dart';
 
 // ── Constantes visuelles ──────────────────────────────────────────────────────
 const _kBgDark = Color(0xFF121216);
@@ -436,32 +437,50 @@ class _CourseCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        // Enseignant
-        Row(
-          children: [
-            CircleAvatar(
-              radius: 8,
-              backgroundColor: primary.withValues(alpha: 0.2),
-              child: Icon(Icons.person, size: 10, color: primary),
-            ),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(
-                'Par ${course.teacherName}',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? Colors.white60 : Colors.black54,
+        // Enseignant (cliquable → profil public)
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => PublicProfilePage(
+                  userId: course.teacherId,
+                  initialName: course.teacherName,
                 ),
               ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 8,
+                  backgroundColor: primary.withValues(alpha: 0.2),
+                  child: Icon(Icons.person, size: 10, color: primary),
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Par ${course.teacherName}',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.verified_rounded,
+                  size: 12,
+                  color: Color(0xFF3498DB),
+                ),
+              ],
             ),
-            const Icon(
-              Icons.verified_rounded,
-              size: 12,
-              color: Color(0xFF3498DB),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 5),
         // Description

@@ -1,0 +1,379 @@
+import 'package:material_ui/material_ui.dart';
+import '../../core/models/teacher_course_item.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/services/social_profile_service.dart';
+import '../parametres/edit_profile_page.dart';
+
+class PublicProfilePage extends StatefulWidget {
+  final String userId;
+  final String? initialName;
+
+  const PublicProfilePage({
+    super.key,
+    required this.userId,
+    this.initialName,
+  });
+
+  @override
+  State<PublicProfilePage> createState() => _PublicProfilePageState();
+}
+
+class _PublicProfilePageState extends State<PublicProfilePage> {
+  bool _loading = true;
+  bool _followLoading = false;
+  PublicProfile? _profile;
+  bool _isFollowing = false;
+  List<TeacherCourseItem> _courses = [];
+
+  bool get _isOwnProfile => AuthService.currentUser?.id == widget.userId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _loading = true);
+    final results = await Future.wait([
+      SocialProfileService.fetchPublicProfile(widget.userId),
+      SocialProfileService.isFollowing(widget.userId),
+      SocialProfileService.fetchPublishedCoursesByTeacher(widget.userId),
+    ]);
+
+    if (mounted) {
+      setState(() {
+        _profile = results[0] as PublicProfile?;
+        _isFollowing = results[1] as bool;
+        _courses = results[2] as List<TeacherCourseItem>;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    if (_followLoading || _isOwnProfile) return;
+    setState(() => _followLoading = true);
+    try {
+      if (_isFollowing) {
+        await SocialProfileService.unfollowUser(widget.userId);
+        if (mounted && _profile != null) {
+          setState(() {
+            _isFollowing = false;
+            _profile = _profile!.copyWith(
+              followersCount: (_profile!.followersCount - 1).clamp(0, 999999),
+            );
+          });
+        }
+      } else {
+        await SocialProfileService.followUser(widget.userId);
+        if (mounted && _profile != null) {
+          setState(() {
+            _isFollowing = true;
+            _profile = _profile!.copyWith(
+              followersCount: _profile!.followersCount + 1,
+            );
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur : $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _followLoading = false);
+    }
+  }
+
+  String _roleLabel(PublicProfile p) {
+    if (p.role == 'admin') return 'Administrateur';
+    if (p.role == 'teacher') return 'Enseignant vérifié';
+    return 'Apprenant';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).primaryColor;
+    final displayName = _profile?.username ?? widget.initialName ?? 'Profil';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(displayName),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _profile == null
+              ? const Center(
+                  child: Text('Profil introuvable ou hors-ligne sans cache.'),
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadData,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          _buildHeaderCard(context, _profile!, isDark, primary),
+                          if (_profile!.bio != null &&
+                              _profile!.bio!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            _buildSectionCard(
+                              isDark: isDark,
+                              title: 'À propos',
+                              child: Text(
+                                _profile!.bio!,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  height: 1.45,
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.9)
+                                      : Colors.black87,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (_profile!.interests.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            _buildSectionCard(
+                              isDark: isDark,
+                              title: 'Centres d\'intérêt',
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _profile!.interests
+                                    .map(
+                                      (i) => Chip(
+                                        label: Text(i),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ),
+                          ],
+                          if (_courses.isNotEmpty ||
+                              _profile!.role == 'teacher' ||
+                              _profile!.role == 'admin') ...[
+                            const SizedBox(height: 16),
+                            _buildSectionCard(
+                              isDark: isDark,
+                              title: 'Cours publiés (${_courses.length})',
+                              child: _courses.isEmpty
+                                  ? Text(
+                                      'Aucun cours publié pour le moment.',
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? Colors.white60
+                                            : Colors.black54,
+                                      ),
+                                    )
+                                  : Column(
+                                      children: _courses
+                                          .map(
+                                            (c) => ListTile(
+                                              contentPadding: EdgeInsets.zero,
+                                              leading: CircleAvatar(
+                                                backgroundColor: primary
+                                                    .withValues(alpha: 0.14),
+                                                child: Icon(
+                                                  Icons.menu_book_rounded,
+                                                  color: primary,
+                                                ),
+                                              ),
+                                              title: Text(
+                                                c.titre,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              subtitle: Text(
+                                                '${c.matiereNom} • ${c.schoolLevel}',
+                                              ),
+                                              trailing: Text(
+                                                '${c.downloadsCount} téléch.',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: isDark
+                                                      ? Colors.white60
+                                                      : Colors.black54,
+                                                ),
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+    );
+  }
+
+  Widget _buildHeaderCard(
+    BuildContext context,
+    PublicProfile p,
+    bool isDark,
+    Color primary,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+      ),
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 42,
+            backgroundColor: primary.withValues(alpha: 0.18),
+            backgroundImage:
+                (p.avatarUrl != null && p.avatarUrl!.isNotEmpty)
+                    ? NetworkImage(p.avatarUrl!)
+                    : null,
+            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty)
+                ? Text(
+                    p.username.characters.first.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: primary,
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  p.username,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (p.isVerified) ...[
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.verified_rounded,
+                  size: 20,
+                  color: Color(0xFF3498DB),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _roleLabel(p),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: p.role == 'teacher'
+                  ? const Color(0xFF9B59B6)
+                  : p.role == 'admin'
+                  ? const Color(0xFFE67E22)
+                  : primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _statItem('Abonnés', p.followersCount),
+              const SizedBox(width: 28),
+              _statItem('Abonnements', p.followingCount),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (_isOwnProfile)
+            OutlinedButton.icon(
+              onPressed: () async {
+                final updated = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const EditProfilePage()),
+                );
+                if (updated == true) _loadData();
+              },
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Modifier mon profil'),
+            )
+          else
+            FilledButton.icon(
+              onPressed: _followLoading ? null : _toggleFollow,
+              icon: Icon(
+                _isFollowing
+                    ? Icons.check_rounded
+                    : Icons.person_add_alt_1_rounded,
+                size: 18,
+              ),
+              label: Text(_isFollowing ? 'Suivi' : 'Suivre'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statItem(String label, int value) {
+    return Column(
+      children: [
+        Text(
+          '$value',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: Colors.grey),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionCard({
+    required bool isDark,
+    required String title,
+    required Widget child,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+}

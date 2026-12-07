@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/social_profile_service.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -18,6 +19,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   final _contactController = TextEditingController();
   final _subjectsController = TextEditingController();
   final _motivationController = TextEditingController();
+  final _bioController = TextEditingController();
 
   ProfileCategory _category = ProfileCategory.eleve;
   String _eleveLevel = 'secondaire'; // 'primaire' ou 'secondaire'
@@ -25,6 +27,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Map<String, dynamic>? _latestTeacherRequest;
   Uint8List? _docBytes;
   String? _docName;
+  Uint8List? _avatarBytes;
+  String? _avatarFileName;
+  String? _currentAvatarUrl;
+  Set<String> _selectedInterests = {};
   bool _isLoading = true;
   bool _isSaving = false;
 
@@ -40,6 +46,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _contactController.dispose();
     _subjectsController.dispose();
     _motivationController.dispose();
+    _bioController.dispose();
     super.dispose();
   }
 
@@ -48,14 +55,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final role = await AuthService.getUserRole();
     final level = await AuthService.getSchoolLevel() ?? 'secondaire';
     final contact = await AuthService.getContactIdentifier();
+    final publicFields = await SocialProfileService.getMyPublicFields();
     final latestReq = (role == 'teacher' || role == 'admin')
         ? null
         : await AuthService.getLatestTeacherRequest();
 
     if (mounted) {
+      final rawInterests = publicFields['interests'];
       setState(() {
         _nameController.text = name == 'Ami' ? '' : name;
         _contactController.text = contact ?? '';
+        _bioController.text = (publicFields['bio'] as String?) ?? '';
+        _currentAvatarUrl = publicFields['avatar_url'] as String?;
+        _selectedInterests = rawInterests is List
+            ? rawInterests.map((e) => e.toString()).toSet()
+            : <String>{};
         _isVerifiedTeacher = role == 'teacher' || role == 'admin';
         _latestTeacherRequest = latestReq;
 
@@ -89,6 +103,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
       // Sauvegarde du contact
       if (newContact.isNotEmpty) {
         await AuthService.updateContact(newContact);
+      }
+
+      // Sauvegarde bio, centres d'intérêt & avatar public
+      if (AuthService.isAuthenticated) {
+        await SocialProfileService.updateMyPublicFields(
+          bio: _bioController.text,
+          interests: _selectedInterests.toList(),
+          avatarBytes: _avatarBytes,
+          avatarFileName: _avatarFileName,
+        );
       }
 
       // Sauvegarde du rôle / demande enseignant et niveau scolaire
@@ -177,76 +201,118 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ─── Avatar décoratif ──────────────────────────────────
+                        // ─── Avatar cliquable ──────────────────────────────────
                         Center(
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 86,
-                                height: 86,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      primary,
-                                      primary.withValues(alpha: 0.75),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: primary.withValues(alpha: 0.3),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ],
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  _nameController.text.isNotEmpty
-                                      ? _nameController.text.characters.first
-                                            .toUpperCase()
-                                      : 'N',
-                                  style: const TextStyle(
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                bottom: 0,
-                                right: 0,
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
+                          child: GestureDetector(
+                            onTap: _pickAvatar,
+                            child: Stack(
+                              children: [
+                                Container(
+                                  width: 88,
+                                  height: 88,
                                   decoration: BoxDecoration(
-                                    color: isDark
-                                        ? const Color(0xFF1E1E26)
-                                        : Colors.white,
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        primary,
+                                        primary.withValues(alpha: 0.75),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
                                     shape: BoxShape.circle,
-                                    border: Border.all(
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: primary.withValues(alpha: 0.3),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  alignment: Alignment.center,
+                                  child: _avatarBytes != null
+                                      ? Image.memory(
+                                          _avatarBytes!,
+                                          width: 88,
+                                          height: 88,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : (_currentAvatarUrl != null &&
+                                            _currentAvatarUrl!.isNotEmpty)
+                                      ? Image.network(
+                                          _currentAvatarUrl!,
+                                          width: 88,
+                                          height: 88,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Text(
+                                            _nameController.text.isNotEmpty
+                                                ? _nameController
+                                                      .text
+                                                      .characters
+                                                      .first
+                                                      .toUpperCase()
+                                                : 'N',
+                                            style: const TextStyle(
+                                              fontSize: 36,
+                                              fontWeight: FontWeight.w900,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        )
+                                      : Text(
+                                          _nameController.text.isNotEmpty
+                                              ? _nameController
+                                                    .text
+                                                    .characters
+                                                    .first
+                                                    .toUpperCase()
+                                              : 'N',
+                                          style: const TextStyle(
+                                            fontSize: 36,
+                                            fontWeight: FontWeight.w900,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
                                       color: isDark
-                                          ? Colors.white24
-                                          : Colors.black12,
-                                      width: 1.5,
+                                          ? const Color(0xFF1E1E26)
+                                          : Colors.white,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isDark
+                                            ? Colors.white24
+                                            : Colors.black12,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 16,
+                                      color: primary,
                                     ),
                                   ),
-                                  child: Icon(
-                                    _category == ProfileCategory.enseignant
-                                        ? Icons.co_present_rounded
-                                        : _category == ProfileCategory.etudiant
-                                        ? Icons.school_rounded
-                                        : Icons.backpack_rounded,
-                                    size: 16,
-                                    color: primary,
-                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 8),
+                        Center(
+                          child: Text(
+                            'Appuie sur l\'avatar pour changer de photo (max 2 Mo)',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: isDark ? Colors.white54 : Colors.black54,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
 
                         // ─── 1. Nom d'utilisateur ──────────────────────────────
                         _fieldLabel('Nom d\'utilisateur', isDark),
@@ -337,6 +403,73 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               ),
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // ─── Bio publique ──────────────────────────────────────
+                        _fieldLabel('Bio publique', isDark),
+                        TextFormField(
+                          controller: _bioController,
+                          maxLines: 3,
+                          maxLength: 240,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                          decoration: InputDecoration(
+                            hintText:
+                                'Présente-toi en quelques mots (objectifs, domaines...) ',
+                            filled: true,
+                            fillColor: isDark
+                                ? const Color(0xFF1E1E26)
+                                : Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.06)
+                                    : Colors.black.withValues(alpha: 0.05),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // ─── Centres d'intérêt ─────────────────────────────────
+                        _fieldLabel('Centres d\'intérêt', isDark),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: SocialProfileService.suggestedInterests.map((
+                            topic,
+                          ) {
+                            final selected = _selectedInterests.contains(topic);
+                            return FilterChip(
+                              label: Text(topic),
+                              selected: selected,
+                              onSelected: (val) {
+                                setState(() {
+                                  if (val) {
+                                    _selectedInterests.add(topic);
+                                  } else {
+                                    _selectedInterests.remove(topic);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
                         ),
                         const SizedBox(height: 24),
 
@@ -577,6 +710,48 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickAvatar() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.first;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) return;
+
+      if (bytes.lengthInBytes > 2 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('L\'avatar ne doit pas dépasser 2 Mo.'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _avatarBytes = bytes;
+          _avatarFileName = file.name;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur de sélection d\'image : $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _pickTeacherDocument() async {
