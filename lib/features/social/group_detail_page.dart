@@ -1,4 +1,7 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/social_group.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/auth_service.dart';
@@ -21,24 +24,60 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   late SocialGroup _group;
+  final _chatCtrl = TextEditingController();
+  RealtimeChannel? _chatChannel;
   bool _loading = true;
+  bool _sendingChat = false;
   List<SocialPost> _posts = [];
+  List<GroupChatMessage> _messages = [];
+  List<GroupTask> _tasks = [];
+  List<GroupResource> _resources = [];
   List<GroupMemberInfo> _members = [];
   List<GroupJoinRequestItem> _joinRequests = [];
   List<GroupAuditEntry> _auditLogs = [];
+
+  bool get _isProject => _group.category == GroupCategory.project;
 
   @override
   void initState() {
     super.initState();
     _group = widget.group;
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: _isProject ? 5 : 4, vsync: this);
     _load();
+    _subscribeChat();
   }
 
   @override
   void dispose() {
+    _chatChannel?.unsubscribe();
+    _chatCtrl.dispose();
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _subscribeChat() {
+    if (!_group.isMember) return;
+    _chatChannel = Supabase.instance.client
+        .channel('group_chat_${_group.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'group_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'group_id',
+            value: _group.id,
+          ),
+          callback: (_) => _reloadChatOnly(),
+        )
+        .subscribe();
+  }
+
+  Future<void> _reloadChatOnly() async {
+    try {
+      final msgs = await SocialGroupsService.fetchGroupMessages(_group.id);
+      if (mounted) setState(() => _messages = msgs);
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -54,7 +93,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       if (_group.isMember) {
         final results = await Future.wait([
           SocialPostsService.fetchGroupPosts(_group.id),
+          SocialGroupsService.fetchGroupMessages(_group.id),
           SocialGroupsService.fetchMembers(_group.id),
+          _isProject
+              ? SocialGroupsService.fetchGroupTasks(_group.id)
+              : Future.value(<GroupTask>[]),
+          _isProject
+              ? SocialGroupsService.fetchGroupResources(_group.id)
+              : Future.value(<GroupResource>[]),
           _group.canModerate
               ? SocialGroupsService.fetchPendingJoinRequests(_group.id)
               : Future.value(<GroupJoinRequestItem>[]),
@@ -65,9 +111,12 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         if (mounted) {
           setState(() {
             _posts = results[0] as List<SocialPost>;
-            _members = results[1] as List<GroupMemberInfo>;
-            _joinRequests = results[2] as List<GroupJoinRequestItem>;
-            _auditLogs = results[3] as List<GroupAuditEntry>;
+            _messages = results[1] as List<GroupChatMessage>;
+            _members = results[2] as List<GroupMemberInfo>;
+            _tasks = results[3] as List<GroupTask>;
+            _resources = results[4] as List<GroupResource>;
+            _joinRequests = results[5] as List<GroupJoinRequestItem>;
+            _auditLogs = results[6] as List<GroupAuditEntry>;
             _loading = false;
           });
         }
@@ -213,8 +262,25 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_group.name),
+        title: Row(
+          children: [
+            Icon(
+              groupIconFromKey(_group.iconKey, isProject: _isProject),
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(_group.name, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
+          if (_group.canManageRoles)
+            IconButton(
+              tooltip: 'Paramètres du groupe',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: _editGroupInfoDialog,
+            ),
           IconButton(
             tooltip: 'Inviter un ami',
             icon: const Icon(Icons.person_add_outlined),
@@ -223,16 +289,183 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
           tabs: [
-            const Tab(text: 'Discussions'),
+            const Tab(text: 'Tchat'),
+            const Tab(text: 'Publications'),
+            if (_isProject) const Tab(text: 'Projet'),
             Tab(text: 'Membres (${_members.length})'),
             const Tab(text: 'Gouvernance'),
           ],
         ),
       ),
-      floatingActionButton: _group.myStatus == 'muted'
-          ? null
-          : FloatingActionButton.extended(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : TabBarView(
+              controller: _tabController,
+              children: [
+                _buildChatTab(),
+                _buildPostsTab(),
+                if (_isProject) _buildProjectTab(),
+                _buildMembersTab(),
+                _buildGovernanceTab(),
+              ],
+            ),
+    );
+  }
+
+  Future<void> _sendChatMessage() async {
+    final txt = _chatCtrl.text.trim();
+    if (txt.isEmpty || _sendingChat) return;
+    setState(() => _sendingChat = true);
+    try {
+      await SocialGroupsService.sendGroupMessage(
+        groupId: _group.id,
+        body: txt,
+      );
+      _chatCtrl.clear();
+      await _reloadChatOnly();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sendingChat = false);
+    }
+  }
+
+  Widget _buildChatTab() {
+    final myUid = AuthService.currentUser?.id;
+    final primary = Theme.of(context).primaryColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Column(
+      children: [
+        Expanded(
+          child: _messages.isEmpty
+              ? const Center(
+                  child: Text('Démarre la conversation du groupe !'),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: _messages.length,
+                  itemBuilder: (_, idx) {
+                    final m = _messages[idx];
+                    final isMine = m.senderId == myUid;
+                    return Align(
+                      alignment:
+                          isMine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        decoration: BoxDecoration(
+                          color: isMine
+                              ? primary.withValues(alpha: 0.16)
+                              : (isDark
+                                  ? const Color(0xFF1E1E26)
+                                  : const Color(0xFFF1F5F9)),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!isMine)
+                              Text(
+                                m.senderName,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: primary,
+                                ),
+                              ),
+                            Text(m.body),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_group.myStatus == 'muted')
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Tu es temporairement en sourdine dans ce groupe.',
+              style: TextStyle(color: Colors.orange),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _chatCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Écrire un message au groupe...',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _sendChatMessage(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _sendingChat ? null : _sendChatMessage,
+                  icon: const Icon(Icons.send_rounded),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPostsTab() {
+    return Stack(
+      children: [
+        if (_posts.isEmpty)
+          RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              children: const [
+                Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(
+                    child: Text(
+                      'Aucune publication dans ce groupe pour l\'instant.',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          RefreshIndicator(
+            onRefresh: _load,
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              itemCount: _posts.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (_, idx) => SocialPostCard(
+                post: _posts[idx],
+                onPostRemoved: _load,
+                onAuthorBlocked: (_) => _load(),
+              ),
+            ),
+          ),
+        if (_group.myStatus != 'muted')
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton.extended(
               onPressed: () async {
                 final created = await Navigator.push<SocialPost>(
                   context,
@@ -250,48 +483,382 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               icon: const Icon(Icons.edit_rounded),
               label: const Text('Publier'),
             ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _buildPostsTab(),
-                _buildMembersTab(),
-                _buildGovernanceTab(),
-              ],
-            ),
+          ),
+      ],
     );
   }
 
-  Widget _buildPostsTab() {
-    if (_posts.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          children: const [
-            Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(
-                child: Text('Aucune discussion dans ce groupe pour l\'instant.'),
-              ),
+  Future<void> _editGroupInfoDialog() async {
+    final nameCtrl = TextEditingController(text: _group.name);
+    final descCtrl = TextEditingController(text: _group.description);
+    final rulesCtrl = TextEditingController(text: _group.rules);
+    var visibility = _group.visibility;
+    var joinPolicy = _group.joinPolicy;
+    var iconKey = _group.iconKey;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Modifier les infos du groupe'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nom du groupe'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Description'),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Logo / Icône',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: kGroupIconOptions.map((opt) {
+                    return ChoiceChip(
+                      avatar: Icon(opt.icon, size: 16),
+                      label: Text(opt.label, style: const TextStyle(fontSize: 11.5)),
+                      selected: iconKey == opt.key,
+                      onSelected: (_) => setDialogState(() => iconKey = opt.key),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<GroupVisibility>(
+                  initialValue: visibility,
+                  decoration: const InputDecoration(labelText: 'Confidentialité'),
+                  items: GroupVisibility.values
+                      .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setDialogState(() {
+                        visibility = v;
+                        if (v == GroupVisibility.private &&
+                            joinPolicy == GroupJoinPolicy.open) {
+                          joinPolicy = GroupJoinPolicy.inviteOnly;
+                        }
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<GroupJoinPolicy>(
+                  initialValue: joinPolicy,
+                  decoration: const InputDecoration(labelText: 'Adhésion'),
+                  items: GroupJoinPolicy.values
+                      .where(
+                        (j) =>
+                            visibility == GroupVisibility.public ||
+                            j != GroupJoinPolicy.open,
+                      )
+                      .map((j) => DropdownMenuItem(value: j, child: Text(j.label)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDialogState(() => joinPolicy = v);
+                  },
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: rulesCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Règles du groupe'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (nameCtrl.text.trim().length < 3) return;
+                await SocialGroupsService.updateGroupInfo(
+                  groupId: _group.id,
+                  name: nameCtrl.text,
+                  description: descCtrl.text,
+                  rules: rulesCtrl.text,
+                  visibility: visibility,
+                  joinPolicy: joinPolicy,
+                  iconKey: iconKey,
+                );
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              },
+              child: const Text('Enregistrer'),
             ),
           ],
         ),
+      ),
+    );
+    nameCtrl.dispose();
+    descCtrl.dispose();
+    rulesCtrl.dispose();
+
+    if (saved == true) _load();
+  }
+
+  Future<void> _toggleTaskWithNote(GroupTask t, bool markDone) async {
+    if (!markDone) {
+      await SocialGroupsService.updateGroupTaskStatus(
+        taskId: t.id,
+        status: 'todo',
+        completionNote: '',
       );
+      _load();
+      return;
     }
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-        itemCount: _posts.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (_, idx) => SocialPostCard(
-          post: _posts[idx],
-          onPostRemoved: _load,
-          onAuthorBlocked: (_) => _load(),
+    final noteCtrl = TextEditingController(text: t.completionNote);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Terminer la tâche'),
+        content: TextField(
+          controller: noteCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Note de réalisation (optionnel)',
+            hintText: 'Ex: Module testé et validé, PR fusionnée...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Valider'),
+          ),
+        ],
+      ),
+    );
+    final note = noteCtrl.text;
+    noteCtrl.dispose();
+
+    if (ok == true) {
+      await SocialGroupsService.updateGroupTaskStatus(
+        taskId: t.id,
+        status: 'done',
+        completionNote: note,
+      );
+      _load();
+    }
+  }
+
+  Future<void> _addTaskDialog() async {
+    final titleCtrl = TextEditingController();
+    String? assignedTo;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Nouvelle tâche'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Titre de la tâche'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String?>(
+                initialValue: assignedTo,
+                decoration: const InputDecoration(labelText: 'Assigner à'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Non assignée')),
+                  ..._members.map(
+                    (m) => DropdownMenuItem(
+                      value: m.userId,
+                      child: Text(m.username),
+                    ),
+                  ),
+                ],
+                onChanged: (v) => setDialogState(() => assignedTo = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (titleCtrl.text.trim().isEmpty) return;
+                await SocialGroupsService.createGroupTask(
+                  groupId: _group.id,
+                  title: titleCtrl.text,
+                  assignedTo: assignedTo,
+                );
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              },
+              child: const Text('Ajouter'),
+            ),
+          ],
         ),
       ),
+    );
+    titleCtrl.dispose();
+    if (ok == true) _load();
+  }
+
+  Future<void> _uploadProjectFile() async {
+    final res = await FilePicker.pickFiles(withData: true);
+    if (res == null || res.files.isEmpty) return;
+    final f = res.files.first;
+    if (f.bytes == null) return;
+    try {
+      await SocialGroupsService.uploadGroupResourceFile(
+        groupId: _group.id,
+        title: f.name,
+        bytes: f.bytes!,
+        fileName: f.name,
+      );
+      _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e')),
+        );
+      }
+    }
+  }
+
+  Widget _buildProjectTab() {
+    final doneCount = _tasks.where((t) => t.status == 'done').length;
+    final progress = _tasks.isEmpty ? 0.0 : doneCount / _tasks.length;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Avancement : $doneCount / ${_tasks.length} tâche(s) terminée(s)',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: progress),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Tâches collaboratives',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            TextButton.icon(
+              onPressed: _addTaskDialog,
+              icon: const Icon(Icons.add_task_rounded, size: 18),
+              label: const Text('Ajouter'),
+            ),
+          ],
+        ),
+        if (_tasks.isEmpty)
+          const Text('Aucune tâche définie pour ce projet.')
+        else
+          ..._tasks.map(
+            (t) => Card(
+              child: ListTile(
+                leading: Checkbox(
+                  value: t.status == 'done',
+                  onChanged: (v) => _toggleTaskWithNote(t, v == true),
+                ),
+                title: Text(
+                  t.title,
+                  style: TextStyle(
+                    decoration: t.status == 'done'
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (t.assignedToName != null)
+                      Text('Assignée à ${t.assignedToName}'),
+                    if (t.completionNote.isNotEmpty)
+                      Text(
+                        'Note : ${t.completionNote}',
+                        style: const TextStyle(
+                          fontStyle: FontStyle.italic,
+                          color: Color(0xFF2ECC71),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Ressources & Fichiers privés',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            TextButton.icon(
+              onPressed: _uploadProjectFile,
+              icon: const Icon(Icons.upload_file_rounded, size: 18),
+              label: const Text('Partager fichier'),
+            ),
+          ],
+        ),
+        if (_resources.isEmpty)
+          const Text('Aucun fichier partagé pour l\'instant.')
+        else
+          ..._resources.map(
+            (r) => Card(
+              child: ListTile(
+                leading: const Icon(Icons.insert_drive_file_outlined),
+                title: Text(r.title),
+                subtitle: Text('Partagé par ${r.uploaderName}'),
+                trailing: IconButton(
+                  icon: const Icon(Icons.download_rounded),
+                  onPressed: () async {
+                    if (r.filePath != null) {
+                      final url = await SocialGroupsService
+                          .getGroupResourceSignedUrl(r.filePath!);
+                      await launchUrl(
+                        Uri.parse(url),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    } else if (r.externalUrl != null) {
+                      await launchUrl(
+                        Uri.parse(r.externalUrl!),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -460,6 +1027,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               : 'Bienveillance, entraide et respect mutuel.',
         ),
         const SizedBox(height: 16),
+        if (_group.canManageRoles) ...[
+          FilledButton.tonalIcon(
+            onPressed: _editGroupInfoDialog,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Modifier les infos et le logo du groupe'),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (!_group.isOwner)
           OutlinedButton.icon(
             onPressed: () async {

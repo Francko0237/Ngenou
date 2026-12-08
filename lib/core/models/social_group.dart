@@ -1,3 +1,32 @@
+import 'package:material_ui/material_ui.dart';
+
+class GroupIconOption {
+  final String key;
+  final String label;
+  final IconData icon;
+  const GroupIconOption(this.key, this.label, this.icon);
+}
+
+const List<GroupIconOption> kGroupIconOptions = [
+  GroupIconOption('groups', 'Communauté', Icons.groups_rounded),
+  GroupIconOption('rocket', 'Projet', Icons.rocket_launch_rounded),
+  GroupIconOption('code', 'Code', Icons.code_rounded),
+  GroupIconOption('science', 'Sciences', Icons.science_rounded),
+  GroupIconOption('school', 'École', Icons.school_rounded),
+  GroupIconOption('book', 'Lecture', Icons.menu_book_rounded),
+  GroupIconOption('lightbulb', 'Idées', Icons.lightbulb_rounded),
+  GroupIconOption('calculate', 'Maths', Icons.calculate_rounded),
+  GroupIconOption('terminal', 'Terminal', Icons.terminal_rounded),
+  GroupIconOption('palette', 'Design', Icons.palette_rounded),
+];
+
+IconData groupIconFromKey(String? key, {bool isProject = false}) {
+  for (final opt in kGroupIconOptions) {
+    if (opt.key == key) return opt.icon;
+  }
+  return isProject ? Icons.rocket_launch_rounded : Icons.groups_rounded;
+}
+
 enum GroupCategory {
   community('community', 'Communautaire'),
   project('project', 'Projet');
@@ -53,6 +82,7 @@ class SocialGroup {
   final String ownerId;
   final DateTime ownerLastActiveAt;
   final String rules;
+  final String iconKey;
   final String? myRole;
   final String? myStatus;
   final int membersCount;
@@ -67,6 +97,7 @@ class SocialGroup {
     required this.ownerId,
     required this.ownerLastActiveAt,
     this.rules = '',
+    this.iconKey = 'groups',
     this.myRole,
     this.myStatus,
     this.membersCount = 0,
@@ -99,6 +130,7 @@ class SocialGroup {
               DateTime.now()
           : DateTime.now(),
       rules: json['rules'] as String? ?? '',
+      iconKey: json['icon_key'] as String? ?? 'groups',
       myRole: myRole,
       myStatus: myStatus,
       membersCount: membersCount,
@@ -209,6 +241,7 @@ class GroupTask {
   final String? assignedTo;
   final String? assignedToName;
   final String status; // todo | in_progress | done
+  final String completionNote;
   final DateTime createdAt;
 
   const GroupTask({
@@ -219,6 +252,7 @@ class GroupTask {
     this.assignedTo,
     this.assignedToName,
     required this.status,
+    this.completionNote = '',
     required this.createdAt,
   });
 }

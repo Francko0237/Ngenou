@@ -56,6 +56,7 @@ class _GroupsPageState extends State<GroupsPage>
     var category = GroupCategory.community;
     var visibility = GroupVisibility.public;
     var joinPolicy = GroupJoinPolicy.open;
+    var iconKey = 'groups';
 
     final created = await showDialog<bool>(
       context: context,
@@ -78,6 +79,25 @@ class _GroupsPageState extends State<GroupsPage>
                   decoration: const InputDecoration(labelText: 'Description'),
                 ),
                 const SizedBox(height: 10),
+                const Text(
+                  'Logo / Icône',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: kGroupIconOptions.map((opt) {
+                    final selected = iconKey == opt.key;
+                    return ChoiceChip(
+                      avatar: Icon(opt.icon, size: 16),
+                      label: Text(opt.label, style: const TextStyle(fontSize: 11.5)),
+                      selected: selected,
+                      onSelected: (_) => setDialogState(() => iconKey = opt.key),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<GroupCategory>(
                   initialValue: category,
                   decoration: const InputDecoration(labelText: 'Catégorie'),
@@ -85,7 +105,14 @@ class _GroupsPageState extends State<GroupsPage>
                       .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
                       .toList(),
                   onChanged: (v) {
-                    if (v != null) setDialogState(() => category = v);
+                    if (v != null) {
+                      setDialogState(() {
+                        category = v;
+                        if (v == GroupCategory.project && iconKey == 'groups') {
+                          iconKey = 'rocket';
+                        }
+                      });
+                    }
                   },
                 ),
                 const SizedBox(height: 8),
@@ -149,6 +176,7 @@ class _GroupsPageState extends State<GroupsPage>
                   visibility: visibility,
                   joinPolicy: joinPolicy,
                   rules: rulesCtrl.text,
+                  iconKey: iconKey,
                 );
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
@@ -234,9 +262,10 @@ class _GroupsPageState extends State<GroupsPage>
             child: ListTile(
               leading: CircleAvatar(
                 child: Icon(
-                  g.category == GroupCategory.project
-                      ? Icons.workspaces_rounded
-                      : Icons.groups_rounded,
+                  groupIconFromKey(
+                    g.iconKey,
+                    isProject: g.category == GroupCategory.project,
+                  ),
                 ),
               ),
               title: Row(

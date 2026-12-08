@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/models/social_post.dart';
+import '../../../core/services/media_sources_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
 import '../../social/friends_page.dart';
 import '../../social/groups_page.dart';
 import '../../social/personal_space_page.dart';
 import '../../social/post_composer_page.dart';
+import '../../social/widgets/media_article_card.dart';
 import '../../social/widgets/social_post_card.dart';
 import '../widgets/first_steps_checklist_card.dart';
 
@@ -38,6 +40,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
   bool _dataSaver = false;
   _FeedFilter _filter = _FeedFilter.forYou;
   List<SocialPost> _allPosts = [];
+  List<MediaArticleItem> _mediaArticles = [];
   Set<String> _followingIds = {};
 
   @override
@@ -52,6 +55,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
       SocialPostsService.fetchPublicFeed(),
       SocialProfileService.getMyFollowingIds(),
       SocialPostsService.isDataSaverEnabled(),
+      MediaSourcesService.fetchActiveArticles(),
     ]);
 
     if (mounted) {
@@ -59,6 +63,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
         _allPosts = results[0] as List<SocialPost>;
         _followingIds = results[1] as Set<String>;
         _dataSaver = results[2] as bool;
+        _mediaArticles = results[3] as List<MediaArticleItem>;
         _loading = false;
       });
     }
@@ -242,7 +247,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   padding: EdgeInsets.symmetric(vertical: 48),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else if (items.isEmpty)
+              else if (items.isEmpty &&
+                  (_filter != _FeedFilter.forYou || _mediaArticles.isEmpty))
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
@@ -278,7 +284,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     ],
                   ),
                 )
-              else
+              else ...[
                 ...items.map(
                   (post) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -290,6 +296,14 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     ),
                   ),
                 ),
+                if (_filter == _FeedFilter.forYou && _mediaArticles.isNotEmpty)
+                  ..._mediaArticles.map(
+                    (art) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: MediaArticleCard(article: art),
+                    ),
+                  ),
+              ],
             ],
           ),
         );

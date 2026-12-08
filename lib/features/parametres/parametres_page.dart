@@ -17,6 +17,7 @@ import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
+import '../admin/media_sources_admin_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
 import '../social/friends_page.dart';
 import '../social/groups_page.dart';
@@ -1096,25 +1097,50 @@ class _ParametresPageState extends State<ParametresPage>
                   isDark: isDark,
                   cardColor: cardColor,
                   dividerColor: dividerColor,
-                  child: _settingsTile(
-                    icon: Icons.admin_panel_settings_rounded,
-                    iconColor: const Color(0xFFE67E22),
-                    title: 'Validation des enseignants',
-                    subtitle: 'Examiner les demandes et justificatifs',
-                    trailing: Icon(
-                      Icons.chevron_right_rounded,
-                      color: textSecondary,
-                      size: 20,
-                    ),
-                    isDark: isDark,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (ctx) => const TeacherRequestsAdminPage(),
+                  child: Column(
+                    children: [
+                      _settingsTile(
+                        icon: Icons.admin_panel_settings_rounded,
+                        iconColor: const Color(0xFFE67E22),
+                        title: 'Validation des enseignants',
+                        subtitle: 'Examiner les demandes et justificatifs',
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: textSecondary,
+                          size: 20,
                         ),
-                      );
-                    },
+                        isDark: isDark,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (ctx) => const TeacherRequestsAdminPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      Divider(height: 1, color: dividerColor),
+                      _settingsTile(
+                        icon: Icons.newspaper_rounded,
+                        iconColor: const Color(0xFF0D9488),
+                        title: 'Sources Médias & Curation',
+                        subtitle: 'Gérer les médias partenaires et fiches',
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: textSecondary,
+                          size: 20,
+                        ),
+                        isDark: isDark,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (ctx) => const MediaSourcesAdminPage(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ],

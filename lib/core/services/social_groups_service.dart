@@ -14,6 +14,7 @@ class SocialGroupsService {
     required GroupVisibility visibility,
     required GroupJoinPolicy joinPolicy,
     String rules = '',
+    String iconKey = 'groups',
   }) async {
     final res = await _client.rpc(
       'create_group_with_owner',
@@ -24,9 +25,30 @@ class SocialGroupsService {
         'p_visibility': visibility.value,
         'p_join_policy': joinPolicy.value,
         'p_rules': rules.trim(),
+        'p_icon_key': iconKey,
       },
     );
     return res.toString();
+  }
+
+  /// [Chef / Admin] Met à jour les informations et paramètres du groupe.
+  static Future<void> updateGroupInfo({
+    required String groupId,
+    required String name,
+    required String description,
+    required String rules,
+    required GroupVisibility visibility,
+    required GroupJoinPolicy joinPolicy,
+    required String iconKey,
+  }) async {
+    await _client.from('groups').update({
+      'name': name.trim(),
+      'description': description.trim(),
+      'rules': rules.trim(),
+      'visibility': visibility.value,
+      'join_policy': joinPolicy.value,
+      'icon_key': iconKey,
+    }).eq('id', groupId);
   }
 
   /// Récupère tous les groupes visibles par l'utilisateur (publics + privés dont il est membre).
@@ -433,6 +455,7 @@ class SocialGroupsService {
         assignedTo: aid,
         assignedToName: aid != null ? pMap[aid] : null,
         status: t['status'] as String? ?? 'todo',
+        completionNote: t['completion_note'] as String? ?? '',
         createdAt:
             DateTime.tryParse(t['created_at'].toString()) ?? DateTime.now(),
       );
@@ -460,11 +483,12 @@ class SocialGroupsService {
   static Future<void> updateGroupTaskStatus({
     required String taskId,
     required String status,
+    String? completionNote,
   }) async {
-    await _client
-        .from('group_tasks')
-        .update({'status': status})
-        .eq('id', taskId);
+    await _client.from('group_tasks').update({
+      'status': status,
+      if (completionNote != null) 'completion_note': completionNote.trim(),
+    }).eq('id', taskId);
   }
 
   // ── RESSOURCES & FICHIERS PRIVÉS DU GROUPE ────────────────────────────────
