@@ -1,0 +1,184 @@
+enum GroupCategory {
+  community('community', 'Communautaire'),
+  project('project', 'Projet');
+
+  final String value;
+  final String label;
+  const GroupCategory(this.value, this.label);
+
+  static GroupCategory fromValue(String? raw) => GroupCategory.values.firstWhere(
+        (e) => e.value == raw,
+        orElse: () => GroupCategory.community,
+      );
+}
+
+enum GroupVisibility {
+  public('public', 'Public'),
+  private('private', 'Privé');
+
+  final String value;
+  final String label;
+  const GroupVisibility(this.value, this.label);
+
+  static GroupVisibility fromValue(String? raw) =>
+      GroupVisibility.values.firstWhere(
+        (e) => e.value == raw,
+        orElse: () => GroupVisibility.public,
+      );
+}
+
+enum GroupJoinPolicy {
+  open('open', 'Ouvert'),
+  approval('approval', 'Sur demande'),
+  inviteOnly('invite_only', 'Sur invitation');
+
+  final String value;
+  final String label;
+  const GroupJoinPolicy(this.value, this.label);
+
+  static GroupJoinPolicy fromValue(String? raw) =>
+      GroupJoinPolicy.values.firstWhere(
+        (e) => e.value == raw,
+        orElse: () => GroupJoinPolicy.open,
+      );
+}
+
+class SocialGroup {
+  final String id;
+  final String name;
+  final String description;
+  final GroupCategory category;
+  final GroupVisibility visibility;
+  final GroupJoinPolicy joinPolicy;
+  final String ownerId;
+  final DateTime ownerLastActiveAt;
+  final String rules;
+  final String? myRole;
+  final String? myStatus;
+  final int membersCount;
+
+  const SocialGroup({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.category = GroupCategory.community,
+    this.visibility = GroupVisibility.public,
+    this.joinPolicy = GroupJoinPolicy.open,
+    required this.ownerId,
+    required this.ownerLastActiveAt,
+    this.rules = '',
+    this.myRole,
+    this.myStatus,
+    this.membersCount = 0,
+  });
+
+  bool get isMember => myStatus == 'active' || myStatus == 'muted';
+  bool get isOwner => myRole == 'owner';
+  bool get canModerate =>
+      myStatus == 'active' &&
+      (myRole == 'owner' || myRole == 'admin' || myRole == 'moderator');
+  bool get canManageRoles =>
+      myStatus == 'active' && (myRole == 'owner' || myRole == 'admin');
+
+  factory SocialGroup.fromJson(
+    Map<String, dynamic> json, {
+    String? myRole,
+    String? myStatus,
+    int membersCount = 0,
+  }) {
+    return SocialGroup(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      category: GroupCategory.fromValue(json['category'] as String?),
+      visibility: GroupVisibility.fromValue(json['visibility'] as String?),
+      joinPolicy: GroupJoinPolicy.fromValue(json['join_policy'] as String?),
+      ownerId: json['owner_id']?.toString() ?? '',
+      ownerLastActiveAt: json['owner_last_active_at'] != null
+          ? DateTime.tryParse(json['owner_last_active_at'].toString()) ??
+              DateTime.now()
+          : DateTime.now(),
+      rules: json['rules'] as String? ?? '',
+      myRole: myRole,
+      myStatus: myStatus,
+      membersCount: membersCount,
+    );
+  }
+}
+
+class GroupMemberInfo {
+  final String userId;
+  final String username;
+  final String? avatarUrl;
+  final String role; // owner | admin | moderator | member
+  final String status; // active | muted | banned
+  final DateTime? mutedUntil;
+
+  const GroupMemberInfo({
+    required this.userId,
+    required this.username,
+    this.avatarUrl,
+    required this.role,
+    required this.status,
+    this.mutedUntil,
+  });
+
+  String get roleLabel => switch (role) {
+        'owner' => 'Chef',
+        'admin' => 'Admin',
+        'moderator' => 'Modérateur',
+        _ => 'Membre',
+      };
+}
+
+class GroupInvitationItem {
+  final String id;
+  final String groupId;
+  final String groupName;
+  final String inviterName;
+  final DateTime createdAt;
+
+  const GroupInvitationItem({
+    required this.id,
+    required this.groupId,
+    required this.groupName,
+    required this.inviterName,
+    required this.createdAt,
+  });
+}
+
+class GroupJoinRequestItem {
+  final String id;
+  final String groupId;
+  final String userId;
+  final String username;
+  final String message;
+  final DateTime createdAt;
+
+  const GroupJoinRequestItem({
+    required this.id,
+    required this.groupId,
+    required this.userId,
+    required this.username,
+    required this.message,
+    required this.createdAt,
+  });
+}
+
+class GroupAuditEntry {
+  final String id;
+  final String action;
+  final String actorName;
+  final String? targetName;
+  final String details;
+  final DateTime createdAt;
+
+  const GroupAuditEntry({
+    required this.id,
+    required this.action,
+    required this.actorName,
+    this.targetName,
+    required this.details,
+    required this.createdAt,
+  });
+}

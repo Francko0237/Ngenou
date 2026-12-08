@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
 import '../social/friends_page.dart';
+import '../social/groups_page.dart';
 import '../social/personal_space_page.dart';
 import '../splash/onboarding_page.dart';
 import 'edit_profile_page.dart';
@@ -1027,6 +1028,27 @@ class _ParametresPageState extends State<ParametresPage>
                             context,
                             MaterialPageRoute(
                               builder: (ctx) => const FriendsPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      Divider(height: 1, color: dividerColor),
+                      _settingsTile(
+                        icon: Icons.groups_outlined,
+                        iconColor: const Color(0xFF0D9488),
+                        title: 'Groupes & Communautés',
+                        subtitle: 'Rejoindre, créer ou gérer mes groupes',
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: textSecondary,
+                          size: 20,
+                        ),
+                        isDark: isDark,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (ctx) => const GroupsPage(),
                             ),
                           );
                         },

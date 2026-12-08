@@ -46,6 +46,7 @@ class SocialPostsService {
     String? imageFileName,
     String? linkedCourseId,
     String? algoSnippet,
+    String? groupId,
   }) async {
     final user = AuthService.currentUser;
     if (user == null) {
@@ -92,6 +93,7 @@ class SocialPostsService {
           'media_urls': mediaUrls,
           'audience': audience.value,
           'allow_reshare': audience == PostAudience.public,
+          if (groupId != null && groupId.isNotEmpty) 'group_id': groupId,
           if (linkedCourseId != null && linkedCourseId.isNotEmpty)
             'linked_course_id': linkedCourseId,
           if (algoSnippet != null && algoSnippet.trim().isNotEmpty)
@@ -191,6 +193,23 @@ class SocialPostsService {
         isSaved: savedIds.contains(pid),
       );
     }).toList();
+  }
+
+  /// Récupère les publications internes d'un groupe.
+  static Future<List<SocialPost>> fetchGroupPosts(
+    String groupId, {
+    int limit = 40,
+  }) async {
+    final rows = await _client
+        .from('posts')
+        .select('*')
+        .eq('is_deleted', false)
+        .eq('audience', 'group')
+        .eq('group_id', groupId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+
+    return _hydratePosts(List<Map<String, dynamic>>.from(rows));
   }
 
   /// Récupère les publications publiques avec cache local hors-ligne.

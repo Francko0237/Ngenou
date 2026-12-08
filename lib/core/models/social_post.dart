@@ -66,6 +66,7 @@ class SocialPost {
   final bool allowReshare;
   final String? linkedCourseId;
   final String? algoSnippet;
+  final String? groupId;
   final DateTime createdAt;
   final int reactionsCount;
   final int commentsCount;
@@ -86,6 +87,7 @@ class SocialPost {
     this.allowReshare = true,
     this.linkedCourseId,
     this.algoSnippet,
+    this.groupId,
     required this.createdAt,
     this.reactionsCount = 0,
     this.commentsCount = 0,
@@ -123,6 +125,7 @@ class SocialPost {
       allowReshare: (json['allow_reshare'] as bool?) ?? true,
       linkedCourseId: json['linked_course_id']?.toString(),
       algoSnippet: json['algo_snippet'] as String?,
+      groupId: json['group_id']?.toString(),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -150,6 +153,7 @@ class SocialPost {
         'allow_reshare': allowReshare,
         'linked_course_id': linkedCourseId,
         'algo_snippet': algoSnippet,
+        'group_id': groupId,
         'created_at': createdAt.toIso8601String(),
         'reactions_count': reactionsCount,
         'comments_count': commentsCount,
@@ -178,6 +182,7 @@ class SocialPost {
       allowReshare: allowReshare,
       linkedCourseId: linkedCourseId,
       algoSnippet: algoSnippet,
+      groupId: groupId,
       createdAt: createdAt,
       reactionsCount: reactionsCount ?? this.reactionsCount,
       commentsCount: commentsCount ?? this.commentsCount,

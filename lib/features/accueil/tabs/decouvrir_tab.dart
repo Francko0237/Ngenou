@@ -3,6 +3,7 @@ import '../../../core/models/social_post.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
 import '../../social/friends_page.dart';
+import '../../social/groups_page.dart';
 import '../../social/personal_space_page.dart';
 import '../../social/post_composer_page.dart';
 import '../../social/widgets/social_post_card.dart';
@@ -167,6 +168,14 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                           : Icons.data_saver_off_rounded,
                       color: _dataSaver ? const Color(0xFF2ECC71) : null,
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Groupes & Communautés',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const GroupsPage()),
+                    ),
+                    icon: const Icon(Icons.groups_outlined),
                   ),
                   IconButton(
                     tooltip: 'Amis & Camarades',

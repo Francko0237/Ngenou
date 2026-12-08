@@ -10,6 +10,8 @@ class PostComposerPage extends StatefulWidget {
   final String? initialBody;
   final String? linkedCourseId;
   final String? initialAlgoSnippet;
+  final String? groupId;
+  final String? groupName;
 
   const PostComposerPage({
     super.key,
@@ -18,6 +20,8 @@ class PostComposerPage extends StatefulWidget {
     this.initialBody,
     this.linkedCourseId,
     this.initialAlgoSnippet,
+    this.groupId,
+    this.groupName,
   });
 
   @override
@@ -41,6 +45,9 @@ class _PostComposerPageState extends State<PostComposerPage> {
   void initState() {
     super.initState();
     _postType = widget.initialType;
+    if (widget.groupId != null) {
+      _audience = PostAudience.group;
+    }
     _titleCtrl = TextEditingController(text: widget.initialTitle ?? '');
     _bodyCtrl = TextEditingController(text: widget.initialBody ?? '');
     if (widget.initialAlgoSnippet != null &&
@@ -95,6 +102,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
         imageFileName: _imageName,
         linkedCourseId: widget.linkedCourseId,
         algoSnippet: _showAlgoField ? _algoCtrl.text : null,
+        groupId: widget.groupId,
       );
       if (mounted) Navigator.pop(context, created);
     } catch (e) {
@@ -157,39 +165,48 @@ class _PostComposerPageState extends State<PostComposerPage> {
                   }).toList(),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Audience',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                SegmentedButton<PostAudience>(
-                  segments: const [
-                    ButtonSegment(
-                      value: PostAudience.public,
-                      icon: Icon(Icons.public_rounded, size: 16),
-                      label: Text('Public'),
+                if (widget.groupId != null) ...[
+                  Chip(
+                    avatar: const Icon(Icons.groups_rounded, size: 18),
+                    label: Text(
+                      'Publication dans le groupe : ${widget.groupName ?? 'Groupe'}',
                     ),
-                    ButtonSegment(
-                      value: PostAudience.friends,
-                      icon: Icon(Icons.group_outlined, size: 16),
-                      label: Text('Amis'),
-                    ),
-                    ButtonSegment(
-                      value: PostAudience.private,
-                      icon: Icon(Icons.lock_outline_rounded, size: 16),
-                      label: Text('Privé'),
+                  ),
+                ] else ...[
+                  const Text(
+                    'Audience',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<PostAudience>(
+                    segments: const [
+                      ButtonSegment(
+                        value: PostAudience.public,
+                        icon: Icon(Icons.public_rounded, size: 16),
+                        label: Text('Public'),
+                      ),
+                      ButtonSegment(
+                        value: PostAudience.friends,
+                        icon: Icon(Icons.group_outlined, size: 16),
+                        label: Text('Amis'),
+                      ),
+                      ButtonSegment(
+                        value: PostAudience.private,
+                        icon: Icon(Icons.lock_outline_rounded, size: 16),
+                        label: Text('Privé'),
+                      ),
+                    ],
+                    selected: {_audience},
+                    onSelectionChanged: (s) =>
+                        setState(() => _audience = s.first),
+                  ),
+                  if (_audience == PostAudience.friends) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Visible uniquement par vos amis — non repartageable.',
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                   ],
-                  selected: {_audience},
-                  onSelectionChanged: (s) =>
-                      setState(() => _audience = s.first),
-                ),
-                if (_audience == PostAudience.friends) ...[
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Visible uniquement par vos amis — non repartageable.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
                 ],
                 const SizedBox(height: 16),
                 TextFormField(
