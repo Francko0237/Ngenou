@@ -76,7 +76,16 @@ final GoRouter _router = GoRouter(
     GoRoute(path: '/', builder: (context, state) => const AccueilPage()),
     GoRoute(
       path: '/ngenou-chat',
-      builder: (context, state) => const AiGlobalChatPage(),
+      builder: (context, state) {
+        final extra = state.extra is Map<String, String?>
+            ? state.extra as Map<String, String?>
+            : null;
+        return AiGlobalChatPage(
+          quotedAuthor: extra?['author'],
+          quotedTitle: extra?['title'],
+          quotedBody: extra?['body'],
+        );
+      },
     ),
     GoRoute(
       path: '/cours/:matiereId',

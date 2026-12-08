@@ -12,7 +12,9 @@ import '../../core/services/sync_service.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
+import '../../core/services/social_notifications_service.dart';
 import '../../core/widgets/tutorial_overlay.dart';
+import '../social/notifications_page.dart';
 import 'tabs/cours_tab.dart';
 import 'tabs/decouvrir_tab.dart';
 import 'tabs/quotidien_tab.dart';
@@ -46,6 +48,7 @@ class _AccueilPageState extends State<AccueilPage> {
 
   bool _showTutorial = false;
   bool _showQuotidienTutorial = false;
+  int _unreadNotifs = 0;
 
   @override
   void initState() {
@@ -90,10 +93,16 @@ class _AccueilPageState extends State<AccueilPage> {
     _wasSyncing = isSyncing;
   }
 
+  Future<void> _loadUnreadNotifs() async {
+    final count = await SocialNotificationsService.fetchUnreadCount();
+    if (mounted) setState(() => _unreadNotifs = count);
+  }
+
   Future<void> _refreshAllDataQuietly() async {
     if (!mounted) return;
     try {
       await _loadUsername();
+      await _loadUnreadNotifs();
       if (!mounted) return;
       await TeacherCoursesService.syncPublicCourseIds();
       if (!mounted) return;
@@ -299,6 +308,22 @@ class _AccueilPageState extends State<AccueilPage> {
             elevation: 0,
             backgroundColor: Colors.transparent,
             actions: [
+              IconButton(
+                tooltip: 'Notifications sociales',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationsPage(),
+                    ),
+                  ).then((_) => _loadUnreadNotifs());
+                },
+                icon: Badge(
+                  isLabelVisible: _unreadNotifs > 0,
+                  label: Text('$_unreadNotifs'),
+                  child: const Icon(Icons.notifications_outlined, size: 20),
+                ),
+              ),
               TutorialLightbulbButton(
                 buttonKey: _keyTutorialBtn,
                 tooltip: 'Guide de bienvenue',

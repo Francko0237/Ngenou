@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../parametres/edit_profile_page.dart';
 
@@ -21,8 +22,11 @@ class PublicProfilePage extends StatefulWidget {
 class _PublicProfilePageState extends State<PublicProfilePage> {
   bool _loading = true;
   bool _followLoading = false;
+  bool _friendLoading = false;
   PublicProfile? _profile;
   bool _isFollowing = false;
+  FriendshipStatus _friendStatus = FriendshipStatus.none;
+  String? _friendshipId;
   List<TeacherCourseItem> _courses = [];
 
   bool get _isOwnProfile => AuthService.currentUser?.id == widget.userId;
@@ -39,13 +43,18 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
       SocialProfileService.fetchPublicProfile(widget.userId),
       SocialProfileService.isFollowing(widget.userId),
       SocialProfileService.fetchPublishedCoursesByTeacher(widget.userId),
+      SocialFriendsService.getFriendshipStatus(widget.userId),
     ]);
 
     if (mounted) {
+      final friendRes = results[3]
+          as ({FriendshipStatus status, String? friendshipId});
       setState(() {
         _profile = results[0] as PublicProfile?;
         _isFollowing = results[1] as bool;
         _courses = results[2] as List<TeacherCourseItem>;
+        _friendStatus = friendRes.status;
+        _friendshipId = friendRes.friendshipId;
         _loading = false;
       });
     }
@@ -87,6 +96,45 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
       }
     } finally {
       if (mounted) setState(() => _followLoading = false);
+    }
+  }
+
+  Future<void> _handleFriendAction() async {
+    if (_friendLoading || _isOwnProfile) return;
+    setState(() => _friendLoading = true);
+    try {
+      switch (_friendStatus) {
+        case FriendshipStatus.none:
+          await SocialFriendsService.sendFriendRequest(widget.userId);
+          break;
+        case FriendshipStatus.pendingReceived:
+          if (_friendshipId != null) {
+            await SocialFriendsService.acceptRequest(_friendshipId!);
+          }
+          break;
+        case FriendshipStatus.pendingSent:
+        case FriendshipStatus.accepted:
+          if (_friendshipId != null) {
+            await SocialFriendsService.removeFriendship(_friendshipId!);
+          }
+          break;
+      }
+      final updated =
+          await SocialFriendsService.getFriendshipStatus(widget.userId);
+      if (mounted) {
+        setState(() {
+          _friendStatus = updated.status;
+          _friendshipId = updated.friendshipId;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _friendLoading = false);
     }
   }
 
@@ -316,15 +364,44 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               label: const Text('Modifier mon profil'),
             )
           else
-            FilledButton.icon(
-              onPressed: _followLoading ? null : _toggleFollow,
-              icon: Icon(
-                _isFollowing
-                    ? Icons.check_rounded
-                    : Icons.person_add_alt_1_rounded,
-                size: 18,
-              ),
-              label: Text(_isFollowing ? 'Suivi' : 'Suivre'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                FilledButton.icon(
+                  onPressed: _followLoading ? null : _toggleFollow,
+                  icon: Icon(
+                    _isFollowing
+                        ? Icons.check_rounded
+                        : Icons.rss_feed_rounded,
+                    size: 18,
+                  ),
+                  label: Text(_isFollowing ? 'Suivi' : 'Suivre'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _friendLoading ? null : _handleFriendAction,
+                  icon: Icon(
+                    switch (_friendStatus) {
+                      FriendshipStatus.accepted => Icons.how_to_reg_rounded,
+                      FriendshipStatus.pendingSent =>
+                        Icons.hourglass_top_rounded,
+                      FriendshipStatus.pendingReceived =>
+                        Icons.person_add_alt_1_rounded,
+                      FriendshipStatus.none => Icons.person_add_outlined,
+                    },
+                    size: 18,
+                  ),
+                  label: Text(
+                    switch (_friendStatus) {
+                      FriendshipStatus.accepted => 'Ami(e)',
+                      FriendshipStatus.pendingSent => 'Demande envoyée',
+                      FriendshipStatus.pendingReceived => 'Accepter l\'ami',
+                      FriendshipStatus.none => 'Ajouter en ami',
+                    },
+                  ),
+                ),
+              ],
             ),
         ],
       ),

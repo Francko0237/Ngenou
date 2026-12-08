@@ -11,12 +11,14 @@ import '../../core/providers/schedule_provider.dart';
 import '../../core/services/focus_mode_service.dart';
 import '../../core/services/schedule_notification_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/social_notifications_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
+import '../social/friends_page.dart';
 import '../social/personal_space_page.dart';
 import '../splash/onboarding_page.dart';
 import 'edit_profile_page.dart';
@@ -40,6 +42,8 @@ class _ParametresPageState extends State<ParametresPage>
   bool _batteryExempted = false;
   String _username = 'Ami';
   String _userRole = 'student';
+  bool _notifFriends = true;
+  bool _notifInteractions = true;
   String _schoolLevel = 'secondaire';
 
   // ── Clés pour le tutoriel interactif des paramètres ─────────────────────────
@@ -173,11 +177,15 @@ class _ParametresPageState extends State<ParametresPage>
     final name = await AuthService.getUsername();
     final role = await AuthService.getUserRole();
     final level = await AuthService.getSchoolLevel();
+    final nf = await SocialNotificationsService.isFriendNotifEnabled();
+    final ni = await SocialNotificationsService.isInteractionNotifEnabled();
     if (mounted) {
       setState(() {
         _username = name;
         _userRole = role;
         _schoolLevel = level ?? 'secondaire';
+        _notifFriends = nf;
+        _notifInteractions = ni;
       });
     }
   }
@@ -979,25 +987,83 @@ class _ParametresPageState extends State<ParametresPage>
                   isDark: isDark,
                   cardColor: cardColor,
                   dividerColor: dividerColor,
-                  child: _settingsTile(
-                    icon: Icons.bookmarks_outlined,
-                    iconColor: const Color(0xFF2ECC71),
-                    title: 'Mon Jardin & Publications',
-                    subtitle: 'Mes publications, enregistrés hors-ligne et créations',
-                    trailing: Icon(
-                      Icons.chevron_right_rounded,
-                      color: textSecondary,
-                      size: 20,
-                    ),
-                    isDark: isDark,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (ctx) => const PersonalSpacePage(),
+                  child: Column(
+                    children: [
+                      _settingsTile(
+                        icon: Icons.bookmarks_outlined,
+                        iconColor: const Color(0xFF2ECC71),
+                        title: 'Mon Jardin & Publications',
+                        subtitle:
+                            'Mes publications, enregistrés hors-ligne et créations',
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: textSecondary,
+                          size: 20,
                         ),
-                      );
-                    },
+                        isDark: isDark,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (ctx) => const PersonalSpacePage(),
+                            ),
+                          );
+                        },
+                      ),
+                      Divider(height: 1, color: dividerColor),
+                      _settingsTile(
+                        icon: Icons.people_outline_rounded,
+                        iconColor: const Color(0xFF3498DB),
+                        title: 'Amis & Camarades',
+                        subtitle: 'Gérer mes amis, demandes et recherches',
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: textSecondary,
+                          size: 20,
+                        ),
+                        isDark: isDark,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (ctx) => const FriendsPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      Divider(height: 1, color: dividerColor),
+                      _settingsTile(
+                        icon: Icons.person_add_outlined,
+                        iconColor: const Color(0xFF9B59B6),
+                        title: 'Alertes demandes d\'amitié',
+                        subtitle: 'Être notifié des nouvelles demandes',
+                        isDark: isDark,
+                        trailing: Switch(
+                          value: _notifFriends,
+                          onChanged: (v) async {
+                            await SocialNotificationsService
+                                .setFriendNotifEnabled(v);
+                            if (mounted) setState(() => _notifFriends = v);
+                          },
+                        ),
+                      ),
+                      Divider(height: 1, color: dividerColor),
+                      _settingsTile(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        iconColor: const Color(0xFFE67E22),
+                        title: 'Alertes commentaires & réactions',
+                        subtitle: 'Être notifié des échanges sur vos posts',
+                        isDark: isDark,
+                        trailing: Switch(
+                          value: _notifInteractions,
+                          onChanged: (v) async {
+                            await SocialNotificationsService
+                                .setInteractionNotifEnabled(v);
+                            if (mounted) setState(() => _notifInteractions = v);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

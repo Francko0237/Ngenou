@@ -33,7 +33,16 @@ import '../../core/services/tts_service.dart';
 
 /// Page entière dédiée à la discussion globale et l'historique avec Ngenou.
 class AiGlobalChatPage extends StatefulWidget {
-  const AiGlobalChatPage({super.key});
+  final String? quotedAuthor;
+  final String? quotedTitle;
+  final String? quotedBody;
+
+  const AiGlobalChatPage({
+    super.key,
+    this.quotedAuthor,
+    this.quotedTitle,
+    this.quotedBody,
+  });
 
   @override
   State<AiGlobalChatPage> createState() => _AiGlobalChatPageState();
@@ -55,6 +64,11 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   /// Pièce jointe en cours de préparation / prête / en erreur
   _PendingAttachment? _pendingAttachment;
 
+  /// Publication citée depuis le fil Découvrir
+  String? _quotedAuthor;
+  String? _quotedTitle;
+  String? _quotedBody;
+
   /// Chemins locaux persistés des fichiers envoyés (timestampMs -> filePath)
   Map<String, String> _savedAttachmentPaths = {};
   static const _attachmentPathsPrefKey = 'chat_attachment_paths_v1';
@@ -73,6 +87,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   @override
   void initState() {
     super.initState();
+    _quotedAuthor = widget.quotedAuthor;
+    _quotedTitle = widget.quotedTitle;
+    _quotedBody = widget.quotedBody;
     _tabController = TabController(length: 2, vsync: this);
     _scroll.addListener(_onScrollChanged);
     _input.addListener(_onInputChanged);
@@ -317,8 +334,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     if (_isLoading) return;
 
     final att = _pendingAttachment;
+    final hasQuote = _quotedBody != null && _quotedBody!.trim().isNotEmpty;
     final rawQuestion = text.trim();
-    if (rawQuestion.isEmpty && att == null) return;
+    if (rawQuestion.isEmpty && att == null && !hasQuote) return;
 
     // Si une pièce jointe est encore en cours d'extraction en arrière-plan,
     // on attend la tâche déjà lancée sans relancer l'OCR.
@@ -374,6 +392,18 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         filePath: currentAtt.filePath,
         extractedText: currentAtt.extractedText,
       );
+    } else if (hasQuote) {
+      final effectiveQuestion = rawQuestion.isNotEmpty
+          ? rawQuestion
+          : 'Explique-moi cette publication simplement.';
+      final quoteHeader = _quotedTitle != null && _quotedTitle!.trim().isNotEmpty
+          ? '${_quotedTitle!.trim()} (par ${_quotedAuthor ?? 'Membre'})'
+          : 'Publication de ${_quotedAuthor ?? 'Membre'}';
+      displayContent = '[$quoteHeader]\n$effectiveQuestion';
+      attachmentPayload =
+          '--- PUBLICATION CITÉE ($quoteHeader) ---\n'
+          '${_quotedBody!.trim()}\n'
+          '--- FIN DE LA PUBLICATION CITÉE ---';
     }
 
     if (displayContent.trim().isEmpty) {
@@ -414,6 +444,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
     setState(() {
       _pendingAttachment = null;
+      _quotedAuthor = null;
+      _quotedTitle = null;
+      _quotedBody = null;
       _globalMessages.add(userMsg);
       _isLoading = true;
     });
@@ -1168,6 +1201,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             children: [
               if (_pendingAttachment != null)
                 _buildAttachmentBanner(isDark, primary),
+              if (_quotedBody != null && _quotedBody!.trim().isNotEmpty)
+                _buildQuotedPostBanner(isDark, primary),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -1212,7 +1247,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                       onStop: _stop,
                       hintText: _pendingAttachment != null
                           ? 'Pose ta question sur ce document…'
-                          : 'Demande quelque chose à Ngenou…',
+                          : (_quotedBody != null &&
+                                  _quotedBody!.trim().isNotEmpty)
+                              ? 'Pose ta question sur cette publication…'
+                              : 'Demande quelque chose à Ngenou…',
                       maxLines: null,
                     ),
                   ),
@@ -1222,6 +1260,67 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildQuotedPostBanner(bool isDark, Color primary) {
+    final title = _quotedTitle != null && _quotedTitle!.trim().isNotEmpty
+        ? _quotedTitle!.trim()
+        : 'Publication de ${_quotedAuthor ?? 'la communauté'}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1A2234) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border(
+          left: BorderSide(color: primary, width: 3.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.format_quote_rounded, size: 18, color: primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: primary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _quotedBody!.trim(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Retirer la citation',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close_rounded, size: 17),
+            onPressed: () => setState(() {
+              _quotedAuthor = null;
+              _quotedTitle = null;
+              _quotedBody = null;
+            }),
+          ),
+        ],
+      ),
     );
   }
 

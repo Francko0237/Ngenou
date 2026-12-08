@@ -5,6 +5,7 @@ import '../../../core/models/social_post.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../post_comments_sheet.dart';
+import '../post_composer_page.dart';
 import '../public_profile_page.dart';
 
 class SocialPostCard extends StatefulWidget {
@@ -214,25 +215,32 @@ class _SocialPostCardState extends State<SocialPostCard> {
     widget.onAuthorBlocked?.call(_post.authorId);
   }
 
-  Future<void> _deletePost() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer cette publication ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+  Future<void> _hidePost() async {
+    if (_isMine) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Masquer cette publication ?'),
+          content: const Text(
+            'Elle ne sera plus visible dans le fil communautaire.',
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Supprimer'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-    await SocialPostsService.deletePost(_post.id);
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Masquer'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+      await SocialPostsService.deletePost(_post.id);
+    } else {
+      await SocialPostsService.hidePostForMe(_post.id);
+    }
     widget.onPostRemoved?.call();
   }
 
@@ -345,6 +353,23 @@ class _SocialPostCardState extends State<SocialPostCard> {
                                       isDark ? Colors.white54 : Colors.black54,
                                 ),
                               ),
+                            ] else if (_post.audience ==
+                                PostAudience.friends) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.group_outlined,
+                                size: 12,
+                                color: isDark ? Colors.white54 : Colors.black54,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                'Amis',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color:
+                                      isDark ? Colors.white54 : Colors.black54,
+                                ),
+                              ),
                             ],
                           ],
                         ),
@@ -372,16 +397,15 @@ class _SocialPostCardState extends State<SocialPostCard> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, size: 18),
                 onSelected: (v) {
-                  if (v == 'delete') _deletePost();
+                  if (v == 'hide') _hidePost();
                   if (v == 'report') _reportPost();
                   if (v == 'block') _blockAuthor();
                 },
                 itemBuilder: (_) => [
-                  if (_isMine)
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Supprimer'),
-                    ),
+                  const PopupMenuItem(
+                    value: 'hide',
+                    child: Text('Masquer'),
+                  ),
                   if (!_isMine) ...[
                     const PopupMenuItem(
                       value: 'report',
@@ -507,44 +531,46 @@ class _SocialPostCardState extends State<SocialPostCard> {
               const SizedBox(width: 4),
               IconButton(
                 tooltip: 'Expliquer avec Ngenou IA',
-                onPressed: () async {
-                  final prompt = _post.title != null && _post.title!.isNotEmpty
-                      ? '${_post.title}\n${_post.body}'
-                      : _post.body;
-                  await Clipboard.setData(ClipboardData(text: prompt));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Sujet copié pour Ngenou IA — colle-le dans la discussion !',
-                        ),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                    context.push('/ngenou-chat');
-                  }
+                onPressed: () {
+                  context.push(
+                    '/ngenou-chat',
+                    extra: <String, String?>{
+                      'author': _post.authorName,
+                      'title': _post.title,
+                      'body': _post.algoSnippet != null &&
+                              _post.algoSnippet!.trim().isNotEmpty
+                          ? '${_post.body}\n\nCode algo :\n${_post.algoSnippet!}'
+                          : _post.body,
+                    },
+                  );
                 },
                 icon: const Icon(Icons.psychology_outlined, size: 19),
               ),
               if (_post.audience == PostAudience.public && _post.allowReshare)
                 IconButton(
-                  tooltip: 'Repartager',
+                  tooltip: 'Modifier et repartager',
                   onPressed: () async {
-                    try {
-                      await SocialPostsService.resharePost(_post);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Publication repartagée !'),
-                          ),
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Erreur : $e')),
-                        );
-                      }
+                    final prefix = _post.title != null && _post.title!.isNotEmpty
+                        ? 'Partagé depuis ${_post.authorName} — ${_post.title}\n\n'
+                        : 'Partagé depuis ${_post.authorName} :\n\n';
+                    final created = await Navigator.push<SocialPost>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PostComposerPage(
+                          initialType: _post.postType,
+                          initialTitle: _post.title,
+                          initialBody: '$prefix${_post.body}',
+                          linkedCourseId: _post.linkedCourseId,
+                          initialAlgoSnippet: _post.algoSnippet,
+                        ),
+                      ),
+                    );
+                    if (created != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Publication repartagée !'),
+                        ),
+                      );
                     }
                   },
                   icon: const Icon(Icons.repeat_rounded, size: 19),

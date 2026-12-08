@@ -9,6 +9,7 @@ class PostComposerPage extends StatefulWidget {
   final String? initialTitle;
   final String? initialBody;
   final String? linkedCourseId;
+  final String? initialAlgoSnippet;
 
   const PostComposerPage({
     super.key,
@@ -16,6 +17,7 @@ class PostComposerPage extends StatefulWidget {
     this.initialTitle,
     this.initialBody,
     this.linkedCourseId,
+    this.initialAlgoSnippet,
   });
 
   @override
@@ -41,6 +43,11 @@ class _PostComposerPageState extends State<PostComposerPage> {
     _postType = widget.initialType;
     _titleCtrl = TextEditingController(text: widget.initialTitle ?? '');
     _bodyCtrl = TextEditingController(text: widget.initialBody ?? '');
+    if (widget.initialAlgoSnippet != null &&
+        widget.initialAlgoSnippet!.trim().isNotEmpty) {
+      _algoCtrl.text = widget.initialAlgoSnippet!;
+      _showAlgoField = true;
+    }
   }
 
   @override
@@ -163,15 +170,27 @@ class _PostComposerPageState extends State<PostComposerPage> {
                       label: Text('Public'),
                     ),
                     ButtonSegment(
+                      value: PostAudience.friends,
+                      icon: Icon(Icons.group_outlined, size: 16),
+                      label: Text('Amis'),
+                    ),
+                    ButtonSegment(
                       value: PostAudience.private,
                       icon: Icon(Icons.lock_outline_rounded, size: 16),
-                      label: Text('Privé (Moi seul)'),
+                      label: Text('Privé'),
                     ),
                   ],
                   selected: {_audience},
                   onSelectionChanged: (s) =>
                       setState(() => _audience = s.first),
                 ),
+                if (_audience == PostAudience.friends) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Visible uniquement par vos amis — non repartageable.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _titleCtrl,

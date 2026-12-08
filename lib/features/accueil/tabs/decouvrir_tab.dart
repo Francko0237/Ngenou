@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/models/social_post.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
+import '../../social/friends_page.dart';
 import '../../social/personal_space_page.dart';
 import '../../social/post_composer_page.dart';
 import '../../social/widgets/social_post_card.dart';
@@ -166,6 +167,14 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                           : Icons.data_saver_off_rounded,
                       color: _dataSaver ? const Color(0xFF2ECC71) : null,
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Amis & Camarades',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const FriendsPage()),
+                    ),
+                    icon: const Icon(Icons.people_outline_rounded),
                   ),
                   IconButton(
                     tooltip: 'Mon Jardin & Enregistrés',

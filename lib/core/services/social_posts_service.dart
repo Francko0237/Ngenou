@@ -12,6 +12,19 @@ class SocialPostsService {
   static const String _myPostsCacheKey = 'ngenou_my_posts_cache_v1';
   static const String _feedCacheKey = 'ngenou_discover_feed_cache_v1';
   static const String _dataSaverKey = 'ngenou_data_saver_v1';
+  static const String _hiddenPostsKey = 'ngenou_hidden_posts_v1';
+
+  static Future<Set<String>> getHiddenPostIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_hiddenPostsKey) ?? const []).toSet();
+  }
+
+  static Future<void> hidePostForMe(String postId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final hidden = (prefs.getStringList(_hiddenPostsKey) ?? const []).toSet();
+    hidden.add(postId);
+    await prefs.setStringList(_hiddenPostsKey, hidden.toList());
+  }
 
   static Future<bool> isDataSaverEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -183,12 +196,13 @@ class SocialPostsService {
   /// Récupère les publications publiques avec cache local hors-ligne.
   static Future<List<SocialPost>> fetchPublicFeed({int limit = 40}) async {
     final prefs = await SharedPreferences.getInstance();
+    final hiddenIds = (prefs.getStringList(_hiddenPostsKey) ?? const []).toSet();
     try {
       final rows = await _client
           .from('posts')
           .select('*')
           .eq('is_deleted', false)
-          .eq('audience', 'public')
+          .inFilter('audience', ['public', 'friends'])
           .order('created_at', ascending: false)
           .limit(limit);
 
@@ -197,9 +211,12 @@ class SocialPostsService {
         _feedCacheKey,
         jsonEncode(posts.map((p) => p.toCacheJson()).toList()),
       );
-      return posts;
+      return posts.where((p) => !hiddenIds.contains(p.id)).toList();
     } catch (_) {
-      return _readCachedPosts(prefs, _feedCacheKey);
+      return _readCachedPosts(
+        prefs,
+        _feedCacheKey,
+      ).where((p) => !hiddenIds.contains(p.id)).toList();
     }
   }
 
