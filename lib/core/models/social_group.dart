@@ -182,3 +182,67 @@ class GroupAuditEntry {
     required this.createdAt,
   });
 }
+
+class GroupChatMessage {
+  final String id;
+  final String groupId;
+  final String senderId;
+  final String senderName;
+  final String body;
+  final DateTime createdAt;
+
+  const GroupChatMessage({
+    required this.id,
+    required this.groupId,
+    required this.senderId,
+    required this.senderName,
+    required this.body,
+    required this.createdAt,
+  });
+}
+
+class GroupTask {
+  final String id;
+  final String groupId;
+  final String title;
+  final String description;
+  final String? assignedTo;
+  final String? assignedToName;
+  final String status; // todo | in_progress | done
+  final DateTime createdAt;
+
+  const GroupTask({
+    required this.id,
+    required this.groupId,
+    required this.title,
+    this.description = '',
+    this.assignedTo,
+    this.assignedToName,
+    required this.status,
+    required this.createdAt,
+  });
+}
+
+class GroupResource {
+  final String id;
+  final String groupId;
+  final String uploaderId;
+  final String uploaderName;
+  final String title;
+  final String resourceType; // file | link | course | algo
+  final String? filePath;
+  final String? externalUrl;
+  final DateTime createdAt;
+
+  const GroupResource({
+    required this.id,
+    required this.groupId,
+    required this.uploaderId,
+    required this.uploaderName,
+    required this.title,
+    required this.resourceType,
+    this.filePath,
+    this.externalUrl,
+    required this.createdAt,
+  });
+}

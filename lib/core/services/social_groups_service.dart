@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/social_group.dart';
 import 'auth_service.dart';
@@ -338,5 +339,217 @@ class SocialGroupsService {
             DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
       );
     }).toList();
+  }
+
+  // ── MESSAGERIE DE GROUPE ──────────────────────────────────────────────────
+
+  static Future<List<GroupChatMessage>> fetchGroupMessages(
+    String groupId, {
+    int limit = 80,
+  }) async {
+    final rows = await _client
+        .from('group_messages')
+        .select('*')
+        .eq('group_id', groupId)
+        .eq('is_deleted', false)
+        .order('created_at', ascending: true)
+        .limit(limit);
+
+    final list = List<Map<String, dynamic>>.from(rows);
+    if (list.isEmpty) return [];
+
+    final uids = list.map((m) => m['sender_id'].toString()).toSet().toList();
+    final profs = await _client
+        .from('public_profiles')
+        .select('id, username')
+        .inFilter('id', uids);
+    final pMap = {
+      for (final p in profs)
+        p['id'].toString(): p['username'] as String? ?? 'Membre',
+    };
+
+    return list.map((m) {
+      final sid = m['sender_id'].toString();
+      return GroupChatMessage(
+        id: m['id'].toString(),
+        groupId: groupId,
+        senderId: sid,
+        senderName: pMap[sid] ?? 'Membre',
+        body: m['body'] as String? ?? '',
+        createdAt:
+            DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now(),
+      );
+    }).toList();
+  }
+
+  static Future<void> sendGroupMessage({
+    required String groupId,
+    required String body,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) throw Exception('Connecte-toi pour envoyer un message.');
+    await _client.from('group_messages').insert({
+      'group_id': groupId,
+      'sender_id': uid,
+      'body': body.trim(),
+    });
+  }
+
+  // ── TÂCHES DE PROJET ──────────────────────────────────────────────────────
+
+  static Future<List<GroupTask>> fetchGroupTasks(String groupId) async {
+    final rows = await _client
+        .from('group_tasks')
+        .select('*')
+        .eq('group_id', groupId)
+        .order('created_at', ascending: false);
+
+    final list = List<Map<String, dynamic>>.from(rows);
+    if (list.isEmpty) return [];
+
+    final uids = list
+        .map((t) => t['assigned_to']?.toString())
+        .whereType<String>()
+        .toSet()
+        .toList();
+    final pMap = <String, String>{};
+    if (uids.isNotEmpty) {
+      final profs = await _client
+          .from('public_profiles')
+          .select('id, username')
+          .inFilter('id', uids);
+      for (final p in profs) {
+        pMap[p['id'].toString()] = p['username'] as String? ?? 'Membre';
+      }
+    }
+
+    return list.map((t) {
+      final aid = t['assigned_to']?.toString();
+      return GroupTask(
+        id: t['id'].toString(),
+        groupId: groupId,
+        title: t['title'] as String? ?? '',
+        description: t['description'] as String? ?? '',
+        assignedTo: aid,
+        assignedToName: aid != null ? pMap[aid] : null,
+        status: t['status'] as String? ?? 'todo',
+        createdAt:
+            DateTime.tryParse(t['created_at'].toString()) ?? DateTime.now(),
+      );
+    }).toList();
+  }
+
+  static Future<void> createGroupTask({
+    required String groupId,
+    required String title,
+    String description = '',
+    String? assignedTo,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) return;
+    await _client.from('group_tasks').insert({
+      'group_id': groupId,
+      'title': title.trim(),
+      'description': description.trim(),
+      if (assignedTo != null && assignedTo.isNotEmpty) 'assigned_to': assignedTo,
+      'status': 'todo',
+      'created_by': uid,
+    });
+  }
+
+  static Future<void> updateGroupTaskStatus({
+    required String taskId,
+    required String status,
+  }) async {
+    await _client
+        .from('group_tasks')
+        .update({'status': status})
+        .eq('id', taskId);
+  }
+
+  // ── RESSOURCES & FICHIERS PRIVÉS DU GROUPE ────────────────────────────────
+
+  static Future<List<GroupResource>> fetchGroupResources(String groupId) async {
+    final rows = await _client
+        .from('group_resources')
+        .select('*')
+        .eq('group_id', groupId)
+        .order('created_at', ascending: false);
+
+    final list = List<Map<String, dynamic>>.from(rows);
+    if (list.isEmpty) return [];
+
+    final uids = list.map((r) => r['uploader_id'].toString()).toSet().toList();
+    final profs = await _client
+        .from('public_profiles')
+        .select('id, username')
+        .inFilter('id', uids);
+    final pMap = {
+      for (final p in profs)
+        p['id'].toString(): p['username'] as String? ?? 'Membre',
+    };
+
+    return list.map((r) {
+      final uid = r['uploader_id'].toString();
+      return GroupResource(
+        id: r['id'].toString(),
+        groupId: groupId,
+        uploaderId: uid,
+        uploaderName: pMap[uid] ?? 'Membre',
+        title: r['title'] as String? ?? 'Ressource',
+        resourceType: r['resource_type'] as String? ?? 'file',
+        filePath: r['file_path'] as String?,
+        externalUrl: r['external_url'] as String?,
+        createdAt:
+            DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+      );
+    }).toList();
+  }
+
+  static Future<void> uploadGroupResourceFile({
+    required String groupId,
+    required String title,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) throw Exception('Connecte-toi pour partager un fichier.');
+    if (bytes.lengthInBytes > 10 * 1024 * 1024) {
+      throw Exception('Le fichier ne doit pas dépasser 10 Mo.');
+    }
+
+    final safeName = fileName.trim().replaceAll(RegExp(r'[^\w.\-]'), '_');
+    final path = '$groupId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+
+    await _client.storage.from('group-resources').uploadBinary(path, bytes);
+    await _client.from('group_resources').insert({
+      'group_id': groupId,
+      'uploader_id': uid,
+      'title': title.trim().isNotEmpty ? title.trim() : safeName,
+      'resource_type': 'file',
+      'file_path': path,
+    });
+  }
+
+  static Future<void> addGroupResourceLink({
+    required String groupId,
+    required String title,
+    required String url,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) return;
+    await _client.from('group_resources').insert({
+      'group_id': groupId,
+      'uploader_id': uid,
+      'title': title.trim(),
+      'resource_type': 'link',
+      'external_url': url.trim(),
+    });
+  }
+
+  static Future<String> getGroupResourceSignedUrl(String filePath) async {
+    return _client.storage
+        .from('group-resources')
+        .createSignedUrl(filePath, 300);
   }
 }
