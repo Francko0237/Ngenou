@@ -41,6 +41,13 @@ class AdaptiveFeedService {
     await prefs.setStringList(_mutedTopicsKey, set.toList());
   }
 
+  static Future<void> unmuteTopic(String topicKey) async {
+    final prefs = await SharedPreferences.getInstance();
+    final set = (prefs.getStringList(_mutedTopicsKey) ?? const []).toSet();
+    set.remove(topicKey);
+    await prefs.setStringList(_mutedTopicsKey, set.toList());
+  }
+
   static Future<void> resetAdaptivePreferences() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_scoresKey);

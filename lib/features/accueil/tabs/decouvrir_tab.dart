@@ -45,6 +45,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
   List<RankedPost> _rankedForYou = [];
   List<MediaArticleItem> _mediaArticles = [];
   Set<String> _followingIds = {};
+  Set<String> _mutedTopics = {};
+  Set<String> _hiddenPostIds = {};
 
   @override
   void initState() {
@@ -60,6 +62,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
       SocialPostsService.isDataSaverEnabled(),
       MediaSourcesService.fetchActiveArticles(),
       AdaptiveFeedService.isCalmRevisionMode(),
+      AdaptiveFeedService.getMutedTopics(),
+      SocialPostsService.getHiddenPostIds(),
     ]);
 
     final allPosts = results[0] as List<SocialPost>;
@@ -77,9 +81,100 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
         _dataSaver = results[2] as bool;
         _mediaArticles = results[3] as List<MediaArticleItem>;
         _calmMode = results[4] as bool;
+        _mutedTopics = results[5] as Set<String>;
+        _hiddenPostIds = results[6] as Set<String>;
         _loading = false;
       });
     }
+  }
+
+  Future<void> _openFeedPreferencesSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Préférences du fil Découvrir',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Thèmes affichés dans « Pour toi »',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: PostType.values.map((t) {
+                    final active = !_mutedTopics.contains(t.value);
+                    return FilterChip(
+                      label: Text(t.label),
+                      selected: active,
+                      onSelected: (val) async {
+                        if (val) {
+                          await AdaptiveFeedService.unmuteTopic(t.value);
+                          _mutedTopics.remove(t.value);
+                        } else {
+                          await AdaptiveFeedService.muteTopic(t.value);
+                          _mutedTopics.add(t.value);
+                        }
+                        setSheetState(() {});
+                        _loadFeed();
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _hiddenPostIds.isEmpty
+                            ? 'Aucune publication masquée.'
+                            : '${_hiddenPostIds.length} publication(s) masquée(s)',
+                        style: const TextStyle(fontSize: 13.5),
+                      ),
+                    ),
+                    if (_hiddenPostIds.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: () async {
+                          await SocialPostsService.unhideAllPosts();
+                          _hiddenPostIds.clear();
+                          setSheetState(() {});
+                          _loadFeed();
+                        },
+                        icon: const Icon(Icons.visibility_rounded, size: 18),
+                        label: const Text('Tout réafficher'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _toggleCalmMode() async {
@@ -181,6 +276,15 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Préférences du fil (thèmes & masqués)',
+                    onPressed: _openFeedPreferencesSheet,
+                    icon: Badge(
+                      isLabelVisible:
+                          _mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty,
+                      child: const Icon(Icons.tune_rounded),
                     ),
                   ),
                   IconButton(
@@ -364,11 +468,18 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
-                      TextButton.icon(
-                        onPressed: _openComposer,
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Partager la première publication'),
-                      ),
+                      if (_mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: _openFeedPreferencesSheet,
+                          icon: const Icon(Icons.tune_rounded),
+                          label: const Text('Gérer les thèmes / posts masqués'),
+                        )
+                      else
+                        TextButton.icon(
+                          onPressed: _openComposer,
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Partager la première publication'),
+                        ),
                     ],
                   ),
                 )
@@ -400,11 +511,18 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
-                      TextButton.icon(
-                        onPressed: _openComposer,
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Partager la première publication'),
-                      ),
+                      if (_mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: _openFeedPreferencesSheet,
+                          icon: const Icon(Icons.tune_rounded),
+                          label: const Text('Gérer les thèmes / posts masqués'),
+                        )
+                      else
+                        TextButton.icon(
+                          onPressed: _openComposer,
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Partager la première publication'),
+                        ),
                     ],
                   ),
                 )

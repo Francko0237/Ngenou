@@ -27,6 +27,18 @@ class SocialPostsService {
     await prefs.setStringList(_hiddenPostsKey, hidden.toList());
   }
 
+  static Future<void> unhidePostForMe(String postId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final hidden = (prefs.getStringList(_hiddenPostsKey) ?? const []).toSet();
+    hidden.remove(postId);
+    await prefs.setStringList(_hiddenPostsKey, hidden.toList());
+  }
+
+  static Future<void> unhideAllPosts() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_hiddenPostsKey);
+  }
+
   static Future<bool> isDataSaverEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_dataSaverKey) ?? false;

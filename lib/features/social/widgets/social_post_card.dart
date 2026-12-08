@@ -276,10 +276,25 @@ class _SocialPostCardState extends State<SocialPostCard> {
       );
       if (confirm != true) return;
       await SocialPostsService.deletePost(_post.id);
+      widget.onPostRemoved?.call();
     } else {
       await SocialPostsService.hidePostForMe(_post.id);
+      widget.onPostRemoved?.call();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Publication masquée.'),
+            action: SnackBarAction(
+              label: 'Annuler',
+              onPressed: () async {
+                await SocialPostsService.unhidePostForMe(_post.id);
+                widget.onPostRemoved?.call();
+              },
+            ),
+          ),
+        );
+      }
     }
-    widget.onPostRemoved?.call();
   }
 
   Color _typeColor(PostType t) {
@@ -439,6 +454,24 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   if (v == 'less') {
                     AdaptiveFeedService.muteTopic(_post.postType.value).then((_) {
                       widget.onLessOfTopic?.call();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Thème « ${_post.postType.label} » masqué.',
+                            ),
+                            action: SnackBarAction(
+                              label: 'Annuler',
+                              onPressed: () async {
+                                await AdaptiveFeedService.unmuteTopic(
+                                  _post.postType.value,
+                                );
+                                widget.onLessOfTopic?.call();
+                              },
+                            ),
+                          ),
+                        );
+                      }
                     });
                   }
                   if (v == 'hide') _hidePost();
