@@ -10,6 +10,7 @@ import '../../core/providers/theme_provider.dart';
 import '../../core/providers/schedule_provider.dart';
 import '../../core/services/focus_mode_service.dart';
 import '../../core/services/schedule_notification_service.dart';
+import '../../core/services/adaptive_feed_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/sync_service.dart';
@@ -46,6 +47,7 @@ class _ParametresPageState extends State<ParametresPage>
   String _userRole = 'student';
   bool _notifFriends = true;
   bool _notifInteractions = true;
+  bool _calmRevisionMode = false;
   String _schoolLevel = 'secondaire';
 
   // ── Clés pour le tutoriel interactif des paramètres ─────────────────────────
@@ -181,6 +183,7 @@ class _ParametresPageState extends State<ParametresPage>
     final level = await AuthService.getSchoolLevel();
     final nf = await SocialNotificationsService.isFriendNotifEnabled();
     final ni = await SocialNotificationsService.isInteractionNotifEnabled();
+    final cm = await AdaptiveFeedService.isCalmRevisionMode();
     if (mounted) {
       setState(() {
         _username = name;
@@ -188,6 +191,7 @@ class _ParametresPageState extends State<ParametresPage>
         _schoolLevel = level ?? 'secondaire';
         _notifFriends = nf;
         _notifInteractions = ni;
+        _calmRevisionMode = cm;
       });
     }
   }
@@ -1085,6 +1089,43 @@ class _ParametresPageState extends State<ParametresPage>
                             if (mounted) setState(() => _notifInteractions = v);
                           },
                         ),
+                      ),
+                      Divider(height: 1, color: dividerColor),
+                      _settingsTile(
+                        icon: Icons.self_improvement_rounded,
+                        iconColor: const Color(0xFF9B59B6),
+                        title: 'Mode Révision calme (Focus)',
+                        subtitle:
+                            'Mettre le fil social en pause pendant les examens',
+                        isDark: isDark,
+                        trailing: Switch(
+                          value: _calmRevisionMode,
+                          onChanged: (v) async {
+                            await AdaptiveFeedService.setCalmRevisionMode(v);
+                            if (mounted) setState(() => _calmRevisionMode = v);
+                          },
+                        ),
+                      ),
+                      Divider(height: 1, color: dividerColor),
+                      _settingsTile(
+                        icon: Icons.tune_rounded,
+                        iconColor: const Color(0xFF3498DB),
+                        title: 'Réinitialiser mes suggestions',
+                        subtitle:
+                            'Remettre à zéro les thèmes masqués et affinités',
+                        isDark: isDark,
+                        onTap: () async {
+                          await AdaptiveFeedService.resetAdaptivePreferences();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Préférences d\'adaptation réinitialisées !',
+                                ),
+                              ),
+                            );
+                          }
+                        },
                       ),
                     ],
                   ),

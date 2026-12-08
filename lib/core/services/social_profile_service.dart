@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/teacher_course_item.dart';
+import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 
 class PublicProfile {
@@ -174,11 +175,19 @@ class SocialProfileService {
         avatarBytes.isNotEmpty &&
         avatarFileName != null &&
         avatarFileName.trim().isNotEmpty) {
-      if (avatarBytes.lengthInBytes > 2 * 1024 * 1024) {
+      final compressed = await ImageCompressionHelper.compressImageBytes(
+        avatarBytes,
+        maxDimension: 512,
+        maxBytes: 250 * 1024,
+      );
+      final finalBytes = compressed.bytes;
+      if (finalBytes.lengthInBytes > 2 * 1024 * 1024) {
         throw Exception('L\'image d\'avatar ne doit pas dépasser 2 Mo.');
       }
 
-      final ext = avatarFileName.split('.').last.toLowerCase();
+      final ext = compressed.isPng
+          ? 'png'
+          : avatarFileName.split('.').last.toLowerCase();
       final safeExt = switch (ext) {
         'png' => 'png',
         'webp' => 'webp',
@@ -194,7 +203,7 @@ class SocialProfileService {
 
       await _client.storage.from('avatars').uploadBinary(
             path,
-            avatarBytes,
+            finalBytes,
             fileOptions: FileOptions(contentType: contentType, upsert: true),
           );
 

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/models/social_post.dart';
+import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/media_sources_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
@@ -38,8 +39,10 @@ class DecouvrirTab extends StatefulWidget {
 class _DecouvrirTabState extends State<DecouvrirTab> {
   bool _loading = true;
   bool _dataSaver = false;
+  bool _calmMode = false;
   _FeedFilter _filter = _FeedFilter.forYou;
   List<SocialPost> _allPosts = [];
+  List<RankedPost> _rankedForYou = [];
   List<MediaArticleItem> _mediaArticles = [];
   Set<String> _followingIds = {};
 
@@ -56,16 +59,34 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
       SocialProfileService.getMyFollowingIds(),
       SocialPostsService.isDataSaverEnabled(),
       MediaSourcesService.fetchActiveArticles(),
+      AdaptiveFeedService.isCalmRevisionMode(),
     ]);
+
+    final allPosts = results[0] as List<SocialPost>;
+    final following = results[1] as Set<String>;
+    final ranked = await AdaptiveFeedService.rankForYou(
+      posts: allPosts,
+      followingIds: following,
+    );
 
     if (mounted) {
       setState(() {
-        _allPosts = results[0] as List<SocialPost>;
-        _followingIds = results[1] as Set<String>;
+        _allPosts = allPosts;
+        _followingIds = following;
+        _rankedForYou = ranked;
         _dataSaver = results[2] as bool;
         _mediaArticles = results[3] as List<MediaArticleItem>;
+        _calmMode = results[4] as bool;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _toggleCalmMode() async {
+    final next = !_calmMode;
+    await AdaptiveFeedService.setCalmRevisionMode(next);
+    if (mounted) {
+      setState(() => _calmMode = next);
     }
   }
 
@@ -163,6 +184,18 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     ),
                   ),
                   IconButton(
+                    tooltip: _calmMode
+                        ? 'Désactiver Révision calme'
+                        : 'Mode Révision calme (Focus)',
+                    onPressed: _toggleCalmMode,
+                    icon: Icon(
+                      _calmMode
+                          ? Icons.self_improvement_rounded
+                          : Icons.self_improvement_outlined,
+                      color: _calmMode ? const Color(0xFF9B59B6) : null,
+                    ),
+                  ),
+                  IconButton(
                     tooltip: _dataSaver
                         ? 'Économie de data : Activée'
                         : 'Activer l\'économie de data',
@@ -216,6 +249,62 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
               ),
               const SizedBox(height: 14),
 
+              // ── Mode Révision calme (Focus) ───────────────────────────────
+              if (_calmMode) ...[
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: const Color(0xFF9B59B6).withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.self_improvement_rounded,
+                        size: 46,
+                        color: Color(0xFF9B59B6),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Mode Révision calme actif',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Le fil social est mis en pause pour te laisser te concentrer sur tes cours, tes tâches et le Tuteur IA.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isDark ? Colors.white70 : Colors.black54,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (widget.onExploreCourses != null)
+                            FilledButton.icon(
+                              onPressed: widget.onExploreCourses,
+                              icon: const Icon(Icons.auto_stories_rounded, size: 18),
+                              label: const Text('Aller à mes cours'),
+                            ),
+                          OutlinedButton(
+                            onPressed: _toggleCalmMode,
+                            child: const Text('Réafficher le fil'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
               // ── Carte douce de démarrage / reprise ─────────────────────────
               FirstStepsChecklistCard(
                 onExploreCourses: widget.onExploreCourses,
@@ -247,8 +336,43 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   padding: EdgeInsets.symmetric(vertical: 48),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else if (items.isEmpty &&
-                  (_filter != _FeedFilter.forYou || _mediaArticles.isEmpty))
+              else if (_filter == _FeedFilter.forYou &&
+                  _rankedForYou.isEmpty &&
+                  _mediaArticles.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.black.withValues(alpha: 0.05),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.explore_outlined,
+                        size: 38,
+                        color: primary.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Aucune publication ici pour le moment.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: _openComposer,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Partager la première publication'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_filter != _FeedFilter.forYou && items.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
@@ -284,7 +408,28 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     ],
                   ),
                 )
-              else ...[
+              else if (_filter == _FeedFilter.forYou) ...[
+                ..._rankedForYou.map(
+                  (rp) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SocialPostCard(
+                      post: rp.post,
+                      dataSaverMode: _dataSaver,
+                      adaptiveReason: rp.reasonLabel,
+                      onPostRemoved: _loadFeed,
+                      onAuthorBlocked: (_) => _loadFeed(),
+                      onLessOfTopic: _loadFeed,
+                    ),
+                  ),
+                ),
+                if (_mediaArticles.isNotEmpty)
+                  ..._mediaArticles.map(
+                    (art) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: MediaArticleCard(article: art),
+                    ),
+                  ),
+              ] else ...[
                 ...items.map(
                   (post) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -293,16 +438,11 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                       dataSaverMode: _dataSaver,
                       onPostRemoved: _loadFeed,
                       onAuthorBlocked: (_) => _loadFeed(),
+                      onLessOfTopic: _loadFeed,
                     ),
                   ),
                 ),
-                if (_filter == _FeedFilter.forYou && _mediaArticles.isNotEmpty)
-                  ..._mediaArticles.map(
-                    (art) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: MediaArticleCard(article: art),
-                    ),
-                  ),
+              ],
               ],
             ],
           ),

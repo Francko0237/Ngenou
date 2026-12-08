@@ -61,6 +61,7 @@ class _GroupsPageState extends State<GroupsPage>
     var iconKey = 'groups';
     Uint8List? logoBytes;
     String? logoName;
+    bool saving = false;
 
     final created = await showDialog<bool>(
       context: context,
@@ -215,32 +216,53 @@ class _GroupsPageState extends State<GroupsPage>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
+              onPressed: saving ? null : () => Navigator.pop(ctx, false),
               child: const Text('Annuler'),
             ),
             FilledButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().length < 3) return;
-                String? coverUrl;
-                if (logoBytes != null && logoName != null) {
-                  coverUrl = await SocialGroupsService.uploadGroupLogo(
-                    bytes: logoBytes!,
-                    fileName: logoName!,
-                  );
-                }
-                await SocialGroupsService.createGroup(
-                  name: nameCtrl.text,
-                  description: descCtrl.text,
-                  category: category,
-                  visibility: visibility,
-                  joinPolicy: joinPolicy,
-                  rules: rulesCtrl.text,
-                  iconKey: iconKey,
-                  coverUrl: coverUrl,
-                );
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              },
-              child: const Text('Créer'),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().length < 3) return;
+                      setDialogState(() => saving = true);
+                      try {
+                        String? coverUrl;
+                        if (logoBytes != null && logoName != null) {
+                          coverUrl = await SocialGroupsService.uploadGroupLogo(
+                            bytes: logoBytes!,
+                            fileName: logoName!,
+                          );
+                        }
+                        await SocialGroupsService.createGroup(
+                          name: nameCtrl.text,
+                          description: descCtrl.text,
+                          category: category,
+                          visibility: visibility,
+                          joinPolicy: joinPolicy,
+                          rules: rulesCtrl.text,
+                          iconKey: iconKey,
+                          coverUrl: coverUrl,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        setDialogState(() => saving = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Erreur : $e'),
+                              backgroundColor: Colors.redAccent,
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Créer'),
             ),
           ],
         ),
@@ -251,7 +273,17 @@ class _GroupsPageState extends State<GroupsPage>
     descCtrl.dispose();
     rulesCtrl.dispose();
 
-    if (created == true) _load();
+    if (created == true) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Groupe créé avec succès !'),
+            backgroundColor: Color(0xFF2ECC71),
+          ),
+        );
+      }
+      _load();
+    }
   }
 
   @override

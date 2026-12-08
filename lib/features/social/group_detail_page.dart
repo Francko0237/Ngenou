@@ -505,6 +505,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     Uint8List? logoBytes;
     String? logoName;
     bool clearLogo = false;
+    bool saving = false;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -651,33 +652,54 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
+              onPressed: saving ? null : () => Navigator.pop(ctx, false),
               child: const Text('Annuler'),
             ),
             FilledButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().length < 3) return;
-                String? coverUrl;
-                if (logoBytes != null && logoName != null) {
-                  coverUrl = await SocialGroupsService.uploadGroupLogo(
-                    bytes: logoBytes!,
-                    fileName: logoName!,
-                  );
-                }
-                await SocialGroupsService.updateGroupInfo(
-                  groupId: _group.id,
-                  name: nameCtrl.text,
-                  description: descCtrl.text,
-                  rules: rulesCtrl.text,
-                  visibility: visibility,
-                  joinPolicy: joinPolicy,
-                  iconKey: iconKey,
-                  coverUrl: coverUrl,
-                  clearCoverUrl: clearLogo && coverUrl == null,
-                );
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              },
-              child: const Text('Enregistrer'),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().length < 3) return;
+                      setDialogState(() => saving = true);
+                      try {
+                        String? coverUrl;
+                        if (logoBytes != null && logoName != null) {
+                          coverUrl = await SocialGroupsService.uploadGroupLogo(
+                            bytes: logoBytes!,
+                            fileName: logoName!,
+                          );
+                        }
+                        await SocialGroupsService.updateGroupInfo(
+                          groupId: _group.id,
+                          name: nameCtrl.text,
+                          description: descCtrl.text,
+                          rules: rulesCtrl.text,
+                          visibility: visibility,
+                          joinPolicy: joinPolicy,
+                          iconKey: iconKey,
+                          coverUrl: coverUrl,
+                          clearCoverUrl: clearLogo && coverUrl == null,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        setDialogState(() => saving = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Erreur : $e'),
+                              backgroundColor: Colors.redAccent,
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Enregistrer'),
             ),
           ],
         ),
@@ -687,7 +709,17 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     descCtrl.dispose();
     rulesCtrl.dispose();
 
-    if (saved == true) _load();
+    if (saved == true) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Informations et logo du groupe enregistrés !'),
+            backgroundColor: Color(0xFF2ECC71),
+          ),
+        );
+      }
+      _load();
+    }
   }
 
   Future<void> _toggleTaskWithNote(GroupTask t, bool markDone) async {

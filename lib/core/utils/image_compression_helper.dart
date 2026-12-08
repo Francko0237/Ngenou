@@ -95,4 +95,66 @@ class ImageCompressionHelper {
       return bytes;
     }
   }
+
+  /// Redimensionne proportionnellement une image (Windows, Web & Mobile)
+  /// si elle dépasse [maxDimension] ou [maxBytes].
+  static Future<({Uint8List bytes, bool isPng})> compressImageBytes(
+    Uint8List bytes, {
+    int maxDimension = 512,
+    int maxBytes = 250 * 1024,
+  }) async {
+    ui.Codec? probeCodec;
+    ui.FrameInfo? probeFrame;
+    ui.Codec? resizeCodec;
+    ui.FrameInfo? resizeFrame;
+    try {
+      probeCodec = await ui.instantiateImageCodec(bytes);
+      probeFrame = await probeCodec.getNextFrame();
+      final w = probeFrame.image.width;
+      final h = probeFrame.image.height;
+
+      if (w <= maxDimension && h <= maxDimension && bytes.lengthInBytes <= maxBytes) {
+        return (bytes: bytes, isPng: false);
+      }
+
+      int targetW = w;
+      int targetH = h;
+      if (w > maxDimension || h > maxDimension) {
+        if (w >= h) {
+          targetW = maxDimension;
+          targetH = ((h * maxDimension) / w).round().clamp(1, maxDimension);
+        } else {
+          targetH = maxDimension;
+          targetW = ((w * maxDimension) / h).round().clamp(1, maxDimension);
+        }
+      }
+
+      resizeCodec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: targetW,
+        targetHeight: targetH,
+      );
+      resizeFrame = await resizeCodec.getNextFrame();
+      final data =
+          await resizeFrame.image.toByteData(format: ui.ImageByteFormat.png);
+      if (data != null) {
+        final resized = data.buffer.asUint8List();
+        if (resized.lengthInBytes < bytes.lengthInBytes ||
+            w > maxDimension ||
+            h > maxDimension) {
+          return (bytes: resized, isPng: true);
+        }
+      }
+    } catch (e) {
+      debugPrint('[ImageCompression] compressImageBytes error: $e');
+    } finally {
+      try {
+        probeFrame?.image.dispose();
+        probeCodec?.dispose();
+        resizeFrame?.image.dispose();
+        resizeCodec?.dispose();
+      } catch (_) {}
+    }
+    return (bytes: bytes, isPng: false);
+  }
 }

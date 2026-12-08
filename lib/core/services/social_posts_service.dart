@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/social_post.dart';
+import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 import 'social_profile_service.dart';
 
@@ -58,10 +59,18 @@ class SocialPostsService {
         imageBytes.isNotEmpty &&
         imageFileName != null &&
         imageFileName.trim().isNotEmpty) {
-      if (imageBytes.lengthInBytes > 5 * 1024 * 1024) {
+      final compressed = await ImageCompressionHelper.compressImageBytes(
+        imageBytes,
+        maxDimension: 1280,
+        maxBytes: 450 * 1024,
+      );
+      final finalBytes = compressed.bytes;
+      if (finalBytes.lengthInBytes > 5 * 1024 * 1024) {
         throw Exception('L\'image ne doit pas dépasser 5 Mo.');
       }
-      final ext = imageFileName.split('.').last.toLowerCase();
+      final ext = compressed.isPng
+          ? 'png'
+          : imageFileName.split('.').last.toLowerCase();
       final safeExt = switch (ext) {
         'png' => 'png',
         'webp' => 'webp',
@@ -77,7 +86,7 @@ class SocialPostsService {
 
       await _client.storage.from('post-media').uploadBinary(
             path,
-            imageBytes,
+            finalBytes,
             fileOptions: FileOptions(contentType: contentType, upsert: false),
           );
       mediaUrls.add(_client.storage.from('post-media').getPublicUrl(path));

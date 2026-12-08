@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/models/social_post.dart';
+import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../post_comments_sheet.dart';
@@ -11,17 +12,21 @@ import '../public_profile_page.dart';
 class SocialPostCard extends StatefulWidget {
   final SocialPost post;
   final bool dataSaverMode;
+  final String? adaptiveReason;
   final ValueChanged<SocialPost>? onPostUpdated;
   final VoidCallback? onPostRemoved;
   final ValueChanged<String>? onAuthorBlocked;
+  final VoidCallback? onLessOfTopic;
 
   const SocialPostCard({
     super.key,
     required this.post,
     this.dataSaverMode = false,
+    this.adaptiveReason,
     this.onPostUpdated,
     this.onPostRemoved,
     this.onAuthorBlocked,
+    this.onLessOfTopic,
   });
 
   @override
@@ -68,6 +73,9 @@ class _SocialPostCardState extends State<SocialPostCard> {
         current: prev,
         target: target,
       );
+      if (!removing) {
+        await AdaptiveFeedService.recordInteraction(_post.postType, delta: 1.0);
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _post = widget.post);
@@ -89,6 +97,9 @@ class _SocialPostCardState extends State<SocialPostCard> {
         currentlySaved: prev,
         postForCache: _post,
       );
+      if (!prev) {
+        await AdaptiveFeedService.recordInteraction(_post.postType, delta: 1.5);
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _post = _post.copyWith(isSaved: prev));
@@ -213,6 +224,33 @@ class _SocialPostCardState extends State<SocialPostCard> {
     if (confirm != true) return;
     await SocialPostsService.blockUser(_post.authorId);
     widget.onAuthorBlocked?.call(_post.authorId);
+  }
+
+  Future<void> _showWhyThisPost() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pourquoi je vois cette publication ?'),
+        content: Text(
+          widget.adaptiveReason ??
+              'Publication récente partagée dans NGENOU.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await AdaptiveFeedService.muteTopic(_post.postType.value);
+              if (ctx.mounted) Navigator.pop(ctx);
+              widget.onLessOfTopic?.call();
+            },
+            child: Text('Moins de « ${_post.postType.label} »'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Compris'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _hidePost() async {
@@ -397,11 +435,26 @@ class _SocialPostCardState extends State<SocialPostCard> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, size: 18),
                 onSelected: (v) {
+                  if (v == 'why') _showWhyThisPost();
+                  if (v == 'less') {
+                    AdaptiveFeedService.muteTopic(_post.postType.value).then((_) {
+                      widget.onLessOfTopic?.call();
+                    });
+                  }
                   if (v == 'hide') _hidePost();
                   if (v == 'report') _reportPost();
                   if (v == 'block') _blockAuthor();
                 },
                 itemBuilder: (_) => [
+                  if (widget.adaptiveReason != null)
+                    const PopupMenuItem(
+                      value: 'why',
+                      child: Text('Pourquoi je vois ça ?'),
+                    ),
+                  PopupMenuItem(
+                    value: 'less',
+                    child: Text('Moins de « ${_post.postType.label} »'),
+                  ),
                   const PopupMenuItem(
                     value: 'hide',
                     child: Text('Masquer'),

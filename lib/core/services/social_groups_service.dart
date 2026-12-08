@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/social_group.dart';
+import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 
 class SocialGroupsService {
@@ -12,10 +13,20 @@ class SocialGroupsService {
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) throw Exception('Connecte-toi pour importer un logo.');
-    if (bytes.lengthInBytes > 2 * 1024 * 1024) {
-      throw Exception('Le logo ne doit pas dépasser 2 Mo.');
+
+    final compressed = await ImageCompressionHelper.compressImageBytes(
+      bytes,
+      maxDimension: 512,
+      maxBytes: 250 * 1024,
+    );
+    final finalBytes = compressed.bytes;
+    if (finalBytes.lengthInBytes > 2 * 1024 * 1024) {
+      throw Exception('Le logo compressé dépasse encore 2 Mo.');
     }
-    final ext = fileName.split('.').last.toLowerCase();
+
+    final ext = compressed.isPng
+        ? 'png'
+        : fileName.split('.').last.toLowerCase();
     final safeExt = switch (ext) {
       'png' => 'png',
       'webp' => 'webp',
@@ -29,7 +40,7 @@ class SocialGroupsService {
     final path = '$uid/logo_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
     await _client.storage.from('group-logos').uploadBinary(
           path,
-          bytes,
+          finalBytes,
           fileOptions: FileOptions(contentType: contentType, upsert: true),
         );
     return _client.storage.from('group-logos').getPublicUrl(path);
