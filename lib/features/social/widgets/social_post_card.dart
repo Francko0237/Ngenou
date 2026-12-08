@@ -5,6 +5,7 @@ import '../../../core/models/social_post.dart';
 import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/social_posts_service.dart';
+import '../../../core/widgets/ngenou_feedback.dart';
 import '../post_comments_sheet.dart';
 import '../post_composer_page.dart';
 import '../public_profile_page.dart';
@@ -79,9 +80,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
     } catch (e) {
       if (mounted) {
         setState(() => _post = widget.post);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
+        showUserErrorSnackBar(context, e);
       }
     }
   }
@@ -103,9 +102,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
     } catch (e) {
       if (mounted) {
         setState(() => _post = _post.copyWith(isSaved: prev));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
+        showUserErrorSnackBar(context, e);
       }
     }
   }
@@ -186,18 +183,13 @@ class _SocialPostCardState extends State<SocialPostCard> {
         details: details,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Signalement envoyé. Merci pour ta vigilance.'),
-          ),
+        showUserSuccessSnackBar(
+          context,
+          'Signalement envoyé. Merci pour ta vigilance.',
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     }
   }
 

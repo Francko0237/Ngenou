@@ -3,6 +3,7 @@ import '../../core/models/teacher_course_item.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
 import '../parametres/edit_profile_page.dart';
 
 class PublicProfilePage extends StatefulWidget {
@@ -86,14 +87,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
         }
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur : $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _followLoading = false);
     }
@@ -128,11 +122,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
         });
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _friendLoading = false);
     }

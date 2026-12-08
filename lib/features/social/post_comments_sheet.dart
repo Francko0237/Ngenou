@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/social_posts_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
 
 class PostCommentsSheet extends StatefulWidget {
   final SocialPost post;
@@ -65,9 +66,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _sending = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
+        showUserErrorSnackBar(context, e);
       }
     }
   }

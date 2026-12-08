@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
 
 class TeacherRequestsAdminPage extends StatefulWidget {
   const TeacherRequestsAdminPage({super.key});
@@ -12,7 +13,7 @@ class TeacherRequestsAdminPage extends StatefulWidget {
 
 class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
   bool _loading = true;
-  String? _error;
+  Object? _error;
   List<Map<String, dynamic>> _requests = [];
   String _filter = 'pending';
 
@@ -38,7 +39,7 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = e;
           _loading = false;
         });
       }
@@ -104,14 +105,7 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
         ),
       );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur d\'ouverture du document : $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     }
   }
 
@@ -171,14 +165,7 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
       }
       await _loadRequests();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur : $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     }
   }
 
@@ -218,10 +205,13 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(child: Text('Erreur : $_error'))
+                    ? NgenouErrorView(error: _error!, onRetry: _loadRequests)
                     : filtered.isEmpty
-                        ? const Center(
-                            child: Text('Aucune demande dans cette catégorie.'),
+                        ? const NgenouEmptyState(
+                            icon: Icons.verified_user_outlined,
+                            title: 'Aucune demande',
+                            subtitle:
+                                'Aucune demande de statut enseignant dans cette catégorie.',
                           )
                         : ListView.separated(
                             padding: const EdgeInsets.all(16),

@@ -9,6 +9,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
 import 'post_composer_page.dart';
 import 'public_profile_page.dart';
 import 'widgets/social_post_card.dart';
@@ -137,17 +138,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       } else if (_group.joinPolicy == GroupJoinPolicy.approval) {
         await SocialGroupsService.requestToJoinGroup(_group.id);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Demande d\'adhésion envoyée.')),
-          );
+          showUserSuccessSnackBar(context, 'Demande d\'adhésion envoyée.');
         }
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     }
   }
 
@@ -333,11 +328,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       _chatCtrl.clear();
       await _reloadChatOnly();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _sendingChat = false);
     }
@@ -683,14 +674,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                         if (ctx.mounted) Navigator.pop(ctx, true);
                       } catch (e) {
                         setDialogState(() => saving = false);
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Erreur : $e'),
-                              backgroundColor: Colors.redAccent,
-                            ),
-                          );
-                        }
+                        if (mounted) showUserErrorSnackBar(context, e);
                       }
                     },
               child: saving
@@ -711,11 +695,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
     if (saved == true) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Informations et logo du groupe enregistrés !'),
-            backgroundColor: Color(0xFF2ECC71),
-          ),
+        showUserSuccessSnackBar(
+          context,
+          'Informations et logo du groupe enregistrés !',
         );
       }
       _load();
@@ -843,11 +825,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       );
       _load();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e')),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     }
   }
 

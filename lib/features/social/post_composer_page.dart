@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/social_posts_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
 
 class PostComposerPage extends StatefulWidget {
   final PostType initialType;
@@ -106,14 +107,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
       );
       if (mounted) Navigator.pop(context, created);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur : $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (mounted) showUserErrorSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

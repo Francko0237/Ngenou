@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models/social_group.dart';
 import '../../core/services/social_groups_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
 import 'group_detail_page.dart';
 
 class GroupsPage extends StatefulWidget {
@@ -246,14 +247,7 @@ class _GroupsPageState extends State<GroupsPage>
                         if (ctx.mounted) Navigator.pop(ctx, true);
                       } catch (e) {
                         setDialogState(() => saving = false);
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Erreur : $e'),
-                              backgroundColor: Colors.redAccent,
-                            ),
-                          );
-                        }
+                        if (mounted) showUserErrorSnackBar(context, e);
                       }
                     },
               child: saving
@@ -275,12 +269,7 @@ class _GroupsPageState extends State<GroupsPage>
 
     if (created == true) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Groupe créé avec succès !'),
-            backgroundColor: Color(0xFF2ECC71),
-          ),
-        );
+        showUserSuccessSnackBar(context, 'Groupe créé avec succès !');
       }
       _load();
     }

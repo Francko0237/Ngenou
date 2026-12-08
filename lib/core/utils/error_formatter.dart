@@ -1,3 +1,25 @@
+/// Indique si [error] correspond à un problème de réseau / connectivité.
+bool isNetworkError(Object error) {
+  final raw = error.toString().toLowerCase();
+  return raw.contains('socketexception') ||
+      raw.contains('failed host lookup') ||
+      raw.contains('network is unreachable') ||
+      raw.contains('connection refused') ||
+      raw.contains('connection reset') ||
+      raw.contains('no route to host') ||
+      raw.contains('network error') ||
+      raw.contains('no internet') ||
+      raw.contains('clientexception') ||
+      raw.contains('xmlhttprequest') ||
+      raw.contains('handshakeexception') ||
+      raw.contains('timeout') ||
+      raw.contains('timed out') ||
+      raw.contains('errno = 101') ||
+      raw.contains('errno = 111') ||
+      raw.contains('errno = 121') ||
+      raw.contains('errno = 7');
+}
+
 /// Traduit une exception technique en message lisible pour l'utilisateur.
 /// Catégorise les erreurs par type (réseau, API, timeout, etc.)
 /// pour afficher un message clair au lieu du détail technique.
@@ -13,17 +35,51 @@ String formatUserError(Object error) {
       raw.contains('no route to host') ||
       raw.contains('network error') ||
       raw.contains('no internet') ||
+      raw.contains('clientexception') ||
+      raw.contains('xmlhttprequest') ||
+      raw.contains('handshakeexception') ||
       raw.contains('errno = 101') || // ENETUNREACH
-      raw.contains('errno = 111')) {
-    // ECONNREFUSED
-    return 'Impossible d\'accéder au service. Vérifiez votre connexion internet puis réessayez.';
+      raw.contains('errno = 111') || // ECONNREFUSED
+      raw.contains('errno = 121') || // ERROR_SEM_TIMEOUT
+      raw.contains('errno = 7')) {
+    return 'Pas de connexion internet ou serveur inaccessible. Vérifiez votre réseau et réessayez.';
   }
 
   // ── Timeout ─────────────────────────────────────────────────────────────
   if (raw.contains('timeout') ||
       raw.contains('timed out') ||
       raw.contains('timeoutexception')) {
-    return 'La connexion a pris trop de temps. Vérifiez votre connexion et réessayez.';
+    return 'La connexion a pris trop de temps. Vérifiez votre réseau et réessayez.';
+  }
+
+  // ── Stockage / Fichiers ─────────────────────────────────────────────────
+  if (raw.contains('storageexception') || raw.contains('payload too large')) {
+    if (raw.contains('maximum allowed size') || raw.contains('too large') || raw.contains('413')) {
+      return 'Le fichier est trop volumineux. Choisissez un fichier plus léger.';
+    }
+    if (raw.contains('mime type') || raw.contains('not allowed')) {
+      return 'Ce format de fichier n\'est pas autorisé.';
+    }
+    return 'Impossible d\'envoyer le fichier pour le moment. Réessayez.';
+  }
+
+  // ── Permissions / RLS / Auth ────────────────────────────────────────────
+  if (raw.contains('row-level security') ||
+      raw.contains('permission denied') ||
+      raw.contains('42501')) {
+    return 'Vous n\'avez pas l\'autorisation d\'effectuer cette action.';
+  }
+
+  if (raw.contains('jwt expired') ||
+      raw.contains('refresh_token') ||
+      raw.contains('session')) {
+    if (raw.contains('expired') || raw.contains('invalid')) {
+      return 'Votre session a expiré. Reconnectez-vous pour continuer.';
+    }
+  }
+
+  if (raw.contains('duplicate key') || raw.contains('unique constraint') || raw.contains('23505')) {
+    return 'Cette action ou cet élément existe déjà.';
   }
 
   // ── Edge Function Supabase ──────────────────────────────────────────────
