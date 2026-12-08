@@ -253,48 +253,68 @@ class _SocialPostCardState extends State<SocialPostCard> {
     );
   }
 
-  Future<void> _hidePost() async {
-    if (_isMine) {
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Masquer cette publication ?'),
-          content: const Text(
-            'Elle ne sera plus visible dans le fil communautaire.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Masquer'),
-            ),
-          ],
+  void _showUndoSnackBar({
+    required ScaffoldMessengerState messenger,
+    required String message,
+    required Future<void> Function() onUndo,
+  }) {
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 3),
+        content: Text(message),
+        action: SnackBarAction(
+          label: 'Annuler',
+          onPressed: () {
+            onUndo();
+          },
         ),
+      ),
+    );
+    Future.delayed(const Duration(seconds: 3), () {
+      messenger.hideCurrentSnackBar();
+    });
+  }
+
+  Future<void> _hidePost() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await SocialPostsService.hidePostForMe(_post.id);
+    widget.onPostRemoved?.call();
+    if (mounted) {
+      _showUndoSnackBar(
+        messenger: messenger,
+        message: 'Publication masquée.',
+        onUndo: () async {
+          await SocialPostsService.unhidePostForMe(_post.id);
+          widget.onPostRemoved?.call();
+        },
       );
-      if (confirm != true) return;
-      await SocialPostsService.deletePost(_post.id);
-      widget.onPostRemoved?.call();
-    } else {
-      await SocialPostsService.hidePostForMe(_post.id);
-      widget.onPostRemoved?.call();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Publication masquée.'),
-            action: SnackBarAction(
-              label: 'Annuler',
-              onPressed: () async {
-                await SocialPostsService.unhidePostForMe(_post.id);
-                widget.onPostRemoved?.call();
-              },
-            ),
-          ),
-        );
-      }
     }
+  }
+
+  Future<void> _deleteMyPost() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer définitivement ?'),
+        content: const Text(
+          'Cette publication sera supprimée pour tout le monde.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    await SocialPostsService.deletePost(_post.id);
+    widget.onPostRemoved?.call();
   }
 
   Color _typeColor(PostType t) {
@@ -452,29 +472,25 @@ class _SocialPostCardState extends State<SocialPostCard> {
                 onSelected: (v) {
                   if (v == 'why') _showWhyThisPost();
                   if (v == 'less') {
+                    final messenger = ScaffoldMessenger.of(context);
                     AdaptiveFeedService.muteTopic(_post.postType.value).then((_) {
                       widget.onLessOfTopic?.call();
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Thème « ${_post.postType.label} » masqué.',
-                            ),
-                            action: SnackBarAction(
-                              label: 'Annuler',
-                              onPressed: () async {
-                                await AdaptiveFeedService.unmuteTopic(
-                                  _post.postType.value,
-                                );
-                                widget.onLessOfTopic?.call();
-                              },
-                            ),
-                          ),
+                        _showUndoSnackBar(
+                          messenger: messenger,
+                          message: 'Thème « ${_post.postType.label} » masqué.',
+                          onUndo: () async {
+                            await AdaptiveFeedService.unmuteTopic(
+                              _post.postType.value,
+                            );
+                            widget.onLessOfTopic?.call();
+                          },
                         );
                       }
                     });
                   }
                   if (v == 'hide') _hidePost();
+                  if (v == 'delete') _deleteMyPost();
                   if (v == 'report') _reportPost();
                   if (v == 'block') _blockAuthor();
                 },
@@ -492,6 +508,11 @@ class _SocialPostCardState extends State<SocialPostCard> {
                     value: 'hide',
                     child: Text('Masquer'),
                   ),
+                  if (_isMine)
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Supprimer définitivement'),
+                    ),
                   if (!_isMine) ...[
                     const PopupMenuItem(
                       value: 'report',
