@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models/social_group.dart';
 import '../../core/services/social_groups_service.dart';
@@ -57,6 +59,8 @@ class _GroupsPageState extends State<GroupsPage>
     var visibility = GroupVisibility.public;
     var joinPolicy = GroupJoinPolicy.open;
     var iconKey = 'groups';
+    Uint8List? logoBytes;
+    String? logoName;
 
     final created = await showDialog<bool>(
       context: context,
@@ -84,6 +88,54 @@ class _GroupsPageState extends State<GroupsPage>
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundImage:
+                          logoBytes != null ? MemoryImage(logoBytes!) : null,
+                      child: logoBytes == null
+                          ? Icon(groupIconFromKey(iconKey))
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final res = await FilePicker.pickFiles(
+                            type: FileType.custom,
+                            allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+                            withData: true,
+                          );
+                          if (res != null && res.files.isNotEmpty) {
+                            final f = res.files.first;
+                            if (f.bytes != null &&
+                                f.bytes!.lengthInBytes <= 2 * 1024 * 1024) {
+                              setDialogState(() {
+                                logoBytes = f.bytes;
+                                logoName = f.name;
+                              });
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.image_outlined, size: 17),
+                        label: Text(
+                          logoName ?? 'Importer une image',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (logoBytes != null)
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => setDialogState(() {
+                          logoBytes = null;
+                          logoName = null;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -169,6 +221,13 @@ class _GroupsPageState extends State<GroupsPage>
             FilledButton(
               onPressed: () async {
                 if (nameCtrl.text.trim().length < 3) return;
+                String? coverUrl;
+                if (logoBytes != null && logoName != null) {
+                  coverUrl = await SocialGroupsService.uploadGroupLogo(
+                    bytes: logoBytes!,
+                    fileName: logoName!,
+                  );
+                }
                 await SocialGroupsService.createGroup(
                   name: nameCtrl.text,
                   description: descCtrl.text,
@@ -177,6 +236,7 @@ class _GroupsPageState extends State<GroupsPage>
                   joinPolicy: joinPolicy,
                   rules: rulesCtrl.text,
                   iconKey: iconKey,
+                  coverUrl: coverUrl,
                 );
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
@@ -261,12 +321,18 @@ class _GroupsPageState extends State<GroupsPage>
           return Card(
             child: ListTile(
               leading: CircleAvatar(
-                child: Icon(
-                  groupIconFromKey(
-                    g.iconKey,
-                    isProject: g.category == GroupCategory.project,
-                  ),
-                ),
+                backgroundImage:
+                    (g.coverUrl != null && g.coverUrl!.isNotEmpty)
+                        ? NetworkImage(g.coverUrl!)
+                        : null,
+                child: (g.coverUrl == null || g.coverUrl!.isEmpty)
+                    ? Icon(
+                        groupIconFromKey(
+                          g.iconKey,
+                          isProject: g.category == GroupCategory.project,
+                        ),
+                      )
+                    : null,
               ),
               title: Row(
                 children: [

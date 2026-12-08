@@ -6,6 +6,35 @@ import 'auth_service.dart';
 class SocialGroupsService {
   static final SupabaseClient _client = Supabase.instance.client;
 
+  static Future<String> uploadGroupLogo({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) throw Exception('Connecte-toi pour importer un logo.');
+    if (bytes.lengthInBytes > 2 * 1024 * 1024) {
+      throw Exception('Le logo ne doit pas dépasser 2 Mo.');
+    }
+    final ext = fileName.split('.').last.toLowerCase();
+    final safeExt = switch (ext) {
+      'png' => 'png',
+      'webp' => 'webp',
+      _ => 'jpg',
+    };
+    final contentType = switch (safeExt) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    final path = '$uid/logo_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    await _client.storage.from('group-logos').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
+        );
+    return _client.storage.from('group-logos').getPublicUrl(path);
+  }
+
   /// Crée un groupe et définit le créateur comme Chef (`owner`).
   static Future<String> createGroup({
     required String name,
@@ -15,6 +44,7 @@ class SocialGroupsService {
     required GroupJoinPolicy joinPolicy,
     String rules = '',
     String iconKey = 'groups',
+    String? coverUrl,
   }) async {
     final res = await _client.rpc(
       'create_group_with_owner',
@@ -28,7 +58,14 @@ class SocialGroupsService {
         'p_icon_key': iconKey,
       },
     );
-    return res.toString();
+    final groupId = res.toString();
+    if (coverUrl != null && coverUrl.isNotEmpty) {
+      await _client
+          .from('groups')
+          .update({'cover_url': coverUrl})
+          .eq('id', groupId);
+    }
+    return groupId;
   }
 
   /// [Chef / Admin] Met à jour les informations et paramètres du groupe.
@@ -40,6 +77,8 @@ class SocialGroupsService {
     required GroupVisibility visibility,
     required GroupJoinPolicy joinPolicy,
     required String iconKey,
+    String? coverUrl,
+    bool clearCoverUrl = false,
   }) async {
     await _client.from('groups').update({
       'name': name.trim(),
@@ -48,6 +87,10 @@ class SocialGroupsService {
       'visibility': visibility.value,
       'join_policy': joinPolicy.value,
       'icon_key': iconKey,
+      if (clearCoverUrl)
+        'cover_url': null
+      else if (coverUrl != null)
+        'cover_url': coverUrl,
     }).eq('id', groupId);
   }
 

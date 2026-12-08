@@ -83,6 +83,7 @@ class SocialGroup {
   final DateTime ownerLastActiveAt;
   final String rules;
   final String iconKey;
+  final String? coverUrl;
   final String? myRole;
   final String? myStatus;
   final int membersCount;
@@ -98,6 +99,7 @@ class SocialGroup {
     required this.ownerLastActiveAt,
     this.rules = '',
     this.iconKey = 'groups',
+    this.coverUrl,
     this.myRole,
     this.myStatus,
     this.membersCount = 0,
@@ -131,6 +133,7 @@ class SocialGroup {
           : DateTime.now(),
       rules: json['rules'] as String? ?? '',
       iconKey: json['icon_key'] as String? ?? 'groups',
+      coverUrl: json['cover_url'] as String?,
       myRole: myRole,
       myStatus: myStatus,
       membersCount: membersCount,

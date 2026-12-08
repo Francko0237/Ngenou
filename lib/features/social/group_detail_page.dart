@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -264,10 +265,16 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       appBar: AppBar(
         title: Row(
           children: [
-            Icon(
-              groupIconFromKey(_group.iconKey, isProject: _isProject),
-              size: 20,
-            ),
+            if (_group.coverUrl != null && _group.coverUrl!.isNotEmpty)
+              CircleAvatar(
+                radius: 14,
+                backgroundImage: NetworkImage(_group.coverUrl!),
+              )
+            else
+              Icon(
+                groupIconFromKey(_group.iconKey, isProject: _isProject),
+                size: 20,
+              ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(_group.name, overflow: TextOverflow.ellipsis),
@@ -495,6 +502,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     var visibility = _group.visibility;
     var joinPolicy = _group.joinPolicy;
     var iconKey = _group.iconKey;
+    Uint8List? logoBytes;
+    String? logoName;
+    bool clearLogo = false;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -522,6 +532,67 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundImage: logoBytes != null
+                          ? MemoryImage(logoBytes!)
+                          : (!clearLogo &&
+                                  _group.coverUrl != null &&
+                                  _group.coverUrl!.isNotEmpty)
+                              ? NetworkImage(_group.coverUrl!)
+                              : null,
+                      child: (logoBytes == null &&
+                              (clearLogo ||
+                                  _group.coverUrl == null ||
+                                  _group.coverUrl!.isEmpty))
+                          ? Icon(groupIconFromKey(iconKey))
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final res = await FilePicker.pickFiles(
+                            type: FileType.custom,
+                            allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+                            withData: true,
+                          );
+                          if (res != null && res.files.isNotEmpty) {
+                            final f = res.files.first;
+                            if (f.bytes != null &&
+                                f.bytes!.lengthInBytes <= 2 * 1024 * 1024) {
+                              setDialogState(() {
+                                logoBytes = f.bytes;
+                                logoName = f.name;
+                                clearLogo = false;
+                              });
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.image_outlined, size: 17),
+                        label: Text(
+                          logoName ?? 'Importer une image',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (logoBytes != null ||
+                        (!clearLogo &&
+                            _group.coverUrl != null &&
+                            _group.coverUrl!.isNotEmpty))
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => setDialogState(() {
+                          logoBytes = null;
+                          logoName = null;
+                          clearLogo = true;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -586,6 +657,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
             FilledButton(
               onPressed: () async {
                 if (nameCtrl.text.trim().length < 3) return;
+                String? coverUrl;
+                if (logoBytes != null && logoName != null) {
+                  coverUrl = await SocialGroupsService.uploadGroupLogo(
+                    bytes: logoBytes!,
+                    fileName: logoName!,
+                  );
+                }
                 await SocialGroupsService.updateGroupInfo(
                   groupId: _group.id,
                   name: nameCtrl.text,
@@ -594,6 +672,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   visibility: visibility,
                   joinPolicy: joinPolicy,
                   iconKey: iconKey,
+                  coverUrl: coverUrl,
+                  clearCoverUrl: clearLogo && coverUrl == null,
                 );
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
