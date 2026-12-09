@@ -36,7 +36,10 @@ class PublicProfile {
   factory PublicProfile.fromJson(Map<String, dynamic> json) {
     final rawInterests = json['interests'];
     final interests = rawInterests is List
-        ? rawInterests.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        ? rawInterests
+              .map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList()
         : <String>[];
     final role = json['role'] as String? ?? 'student';
     return PublicProfile(
@@ -49,7 +52,8 @@ class PublicProfile {
       interests: interests,
       role: role,
       schoolLevel: json['school_level'] as String?,
-      isVerified: (json['is_verified'] as bool?) ??
+      isVerified:
+          (json['is_verified'] as bool?) ??
           (role == 'teacher' || role == 'admin'),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
@@ -60,23 +64,20 @@ class PublicProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'username': username,
-        'bio': bio,
-        'avatar_url': avatarUrl,
-        'interests': interests,
-        'role': role,
-        'school_level': schoolLevel,
-        'is_verified': isVerified,
-        'created_at': createdAt?.toIso8601String(),
-        'followers_count': followersCount,
-        'following_count': followingCount,
-      };
+    'id': id,
+    'username': username,
+    'bio': bio,
+    'avatar_url': avatarUrl,
+    'interests': interests,
+    'role': role,
+    'school_level': schoolLevel,
+    'is_verified': isVerified,
+    'created_at': createdAt?.toIso8601String(),
+    'followers_count': followersCount,
+    'following_count': followingCount,
+  };
 
-  PublicProfile copyWith({
-    int? followersCount,
-    int? followingCount,
-  }) {
+  PublicProfile copyWith({int? followersCount, int? followingCount}) {
     return PublicProfile(
       id: id,
       username: username,
@@ -201,7 +202,9 @@ class SocialProfileService {
       final path =
           '${user.id}/avatar_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
 
-      await _client.storage.from('avatars').uploadBinary(
+      await _client.storage
+          .from('avatars')
+          .uploadBinary(
             path,
             finalBytes,
             fileOptions: FileOptions(contentType: contentType, upsert: true),
@@ -222,6 +225,11 @@ class SocialProfileService {
     // Invalider le cache local du profil courant
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('$_profileCachePrefix${user.id}');
+
+    // Mettre à jour le cache avatar synchrone pour éviter le flash au prochain démarrage
+    if (newAvatarUrl != null) {
+      await AuthService.cacheAvatarUrl(newAvatarUrl);
+    }
 
     return newAvatarUrl;
   }
@@ -268,7 +276,8 @@ class SocialProfileService {
     });
 
     final prefs = await SharedPreferences.getInstance();
-    final cached = (prefs.getStringList(_followingCacheKey) ?? const []).toSet();
+    final cached = (prefs.getStringList(_followingCacheKey) ?? const [])
+        .toSet();
     cached.add(targetUserId);
     await prefs.setStringList(_followingCacheKey, cached.toList());
     await prefs.remove('$_profileCachePrefix$targetUserId');
@@ -285,7 +294,8 @@ class SocialProfileService {
         .eq('following_id', targetUserId);
 
     final prefs = await SharedPreferences.getInstance();
-    final cached = (prefs.getStringList(_followingCacheKey) ?? const []).toSet();
+    final cached = (prefs.getStringList(_followingCacheKey) ?? const [])
+        .toSet();
     cached.remove(targetUserId);
     await prefs.setStringList(_followingCacheKey, cached.toList());
     await prefs.remove('$_profileCachePrefix$targetUserId');

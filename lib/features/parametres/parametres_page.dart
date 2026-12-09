@@ -13,6 +13,7 @@ import '../../core/services/schedule_notification_service.dart';
 import '../../core/services/adaptive_feed_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_notifications_service.dart';
+import '../../core/services/social_profile_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
@@ -213,12 +214,15 @@ class _ParametresPageState extends State<ParametresPage>
     final level = await AuthService.getSchoolLevel();
     final nf = await SocialNotificationsService.isFriendNotifEnabled();
     final ni = await SocialNotificationsService.isInteractionNotifEnabled();
-    // Relire l'avatar depuis les métadonnées à jour
-    final user = AuthService.currentUser;
-    final url = user?.userMetadata != null
-        ? ((user!.userMetadata!['avatar_url'] ?? user.userMetadata!['picture'])
-              as String?)
-        : null;
+    // Lire l'avatar depuis profiles Supabase et mettre en cache local
+    final publicFields = await SocialProfileService.getMyPublicFields();
+    final dbUrl = publicFields['avatar_url'] as String?;
+    // Google / userMetadata prime si déjà renseigné, sinon profil Supabase
+    final metaUrl = AuthService.cachedAvatarUrl;
+    final resolvedUrl = (metaUrl != null && metaUrl.trim().isNotEmpty)
+        ? metaUrl
+        : (dbUrl != null && dbUrl.trim().isNotEmpty ? dbUrl : null);
+    if (resolvedUrl != null) await AuthService.cacheAvatarUrl(resolvedUrl);
     if (mounted) {
       setState(() {
         _username = name;
@@ -226,7 +230,9 @@ class _ParametresPageState extends State<ParametresPage>
         _schoolLevel = level ?? 'secondaire';
         _notifFriends = nf;
         _notifInteractions = ni;
-        if (url != null && url.trim().isNotEmpty) _avatarUrl = url.trim();
+        if (resolvedUrl != null && resolvedUrl.trim().isNotEmpty) {
+          _avatarUrl = resolvedUrl.trim();
+        }
       });
     }
   }
