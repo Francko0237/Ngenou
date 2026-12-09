@@ -1,0 +1,146 @@
+# Audit du Système de Design — Ngenou
+
+Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features/`, mesure les valeurs codées en dur (`Color(0x...)` / `Colors.xxx`, `TextStyle(...)`, `BorderRadius` / `EdgeInsets`), identifie les composants dupliqués à remplacer, analyse les écarts de `parametres_page.dart` et propose un ordre de migration priorisé.
+
+---
+
+## 1. Inventaire complet des pages, feuilles et dialogues
+
+### Accueil & Navigation
+| Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
+|---|---|---:|---:|---:|---|
+| Accueil (Shell mobile/desktop) | `lib/features/accueil/accueil_page.dart` | 8 | 2 | 16 | Déjà migré (Phase 1) |
+| Onglet Découvrir | `lib/features/accueil/tabs/decouvrir_tab.dart` | 9 | 10 | 13 | Déjà migré (Phase 1) |
+| Onglet Communauté | `lib/features/accueil/tabs/communaute_tab.dart` | 4 | 2 | 2 | Faible |
+| Onglet Cours | `lib/features/accueil/tabs/cours_tab.dart` | 61 | 16 | 32 | Moyen |
+| Onglet Explorer | `lib/features/accueil/tabs/explorer_tab.dart` | 27 | 6 | 8 | Moyen |
+| Onglet Quotidien | `lib/features/accueil/tabs/quotidien_tab.dart` | 54 | 16 | 22 | Moyen |
+| Tuteur IA global | `lib/features/accueil/ai_global_chat_page.dart` | 202 | 41 | 71 | Élevé |
+
+### Social & Messagerie
+| Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
+|---|---|---:|---:|---:|---|
+| Carte de publication | `lib/features/social/widgets/social_post_card.dart` | 9 | 9 | 7 | Déjà migré (Phase 1) |
+| Feuille commentaires | `lib/features/social/post_comments_sheet.dart` | 17 | 13 | 21 | Faible (aligné) |
+| Compositeur de publication | `lib/features/social/post_composer_page.dart` | 6 | 6 | 7 | Faible |
+| Détail d'une publication | `lib/features/social/post_detail_page.dart` | 2 | 1 | 1 | Faible |
+| Éditeur d'image | `lib/features/social/image_editor_page.dart` | 30 | 5 | 12 | Moyen (palette dessin attendue) |
+| Notifications | `lib/features/social/notifications_page.dart` | 20 | 8 | 14 | Faible |
+| Amis & Messages | `lib/features/social/friends_page.dart` | 17 | 13 | 13 | Faible |
+| Tchat direct (1-à-1) | `lib/features/social/direct_chat_page.dart` | 12 | 6 | 7 | Faible |
+| Groupes (liste & découverte) | `lib/features/social/groups_page.dart` | 5 | 4 | 5 | Faible |
+| Détail d'un groupe | `lib/features/social/group_detail_page.dart` | 6 | 14 | 11 | Moyen |
+| Formulaire groupe (dialogue) | `lib/features/social/widgets/group_form_dialog.dart` | 2 | 1 | 7 | Faible |
+| Profil public | `lib/features/social/public_profile_page.dart` | 18 | 9 | 6 | Faible |
+| Espace personnel | `lib/features/social/personal_space_page.dart` | 2 | 2 | 4 | Faible |
+| Lecteur PDF intégré | `lib/features/social/widgets/in_app_pdf_viewer_page.dart` | 1 | 1 | 1 | Faible |
+| Widgets tchat riche | `lib/features/social/widgets/rich_chat_widgets.dart` | 58 | 23 | 41 | Moyen |
+| Carte article média | `lib/features/social/widgets/media_article_card.dart` | 10 | 7 | 9 | Faible |
+
+### Authentification, Onboarding & Paramètres
+| Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
+|---|---|---:|---:|---:|---|
+| Connexion / Inscription | `lib/features/auth/login_page.dart` | 211 | 47 | 64 | Élevé |
+| Splash Screen | `lib/features/splash/splash_screen.dart` | 8 | 2 | 1 | Faible |
+| Onboarding | `lib/features/splash/onboarding_page.dart` | 68 | 5 | 29 | Moyen |
+| Configuration marque | `lib/features/splash/brand_setup_page.dart` | 19 | 5 | 8 | Faible |
+| Overlay synchro initiale | `lib/features/splash/initial_sync_overlay.dart` | 26 | 5 | 6 | Faible |
+| Paramètres du compte | `lib/features/parametres/parametres_page.dart` | 101 | 29 | 33 | Moyen-Élevé |
+| Modifier le profil | `lib/features/parametres/edit_profile_page.dart` | 70 | 16 | 25 | Moyen |
+| Politique de confidentialité | `lib/features/parametres/privacy_policy_page.dart` | 24 | 0 | 11 | Faible |
+
+### Cours, Catalogue, Exercices & Création de cours
+| Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
+|---|---|---:|---:|---:|---|
+| Liste des cours d'une matière | `lib/features/cours/cours_list_page.dart` | 32 | 9 | 17 | Moyen |
+| Page Leçon | `lib/features/cours/lecon_page.dart` | 72 | 20 | 34 | Élevé |
+| Feuille Tuteur IA (cours) | `lib/features/cours/widgets/ai_tutor_chat_sheet.dart` | 109 | 18 | 46 | Élevé |
+| Catalogue public | `lib/features/catalogue/catalogue_courses_page.dart` | 68 | 17 | 29 | Moyen |
+| Exercices | `lib/features/exercice/exercice_page.dart` | 9 | 1 | 2 | Faible |
+| Résultat d'exercice | `lib/features/exercice/resultat_page.dart` | 5 | 4 | 3 | Faible |
+| Studio de création de cours | `lib/features/course_builder/course_studio_page.dart` | 59 | 23 | 49 | Moyen |
+| Assistant création cours | `lib/features/course_builder/course_builder_wizard_page.dart` | 231 | 66 | 93 | Élevé |
+| Import de cours | `lib/features/course_builder/course_import_page.dart` | 6 | 5 | 2 | Faible |
+| Gestion cours personnalisé | `lib/features/course_builder/manage_custom_course_page.dart` | 3 | 2 | 1 | Faible |
+| Tableau de bord enseignant | `lib/features/enseignant/enseignant_dashboard_page.dart` | 45 | 18 | 28 | Moyen |
+
+### Quotidien : Défis, Tâches, Planning, Progression
+| Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
+|---|---|---:|---:|---:|---|
+| Défis quotidiens | `lib/features/defis/daily_defis_page.dart` | 117 | 27 | 45 | Élevé |
+| Résolution défi algo | `lib/features/defis/daily_defi_algo_solve_page.dart` | 38 | 8 | 17 | Moyen |
+| Liste des défis | `lib/features/defis/defis_list_page.dart` | 9 | 3 | 6 | Faible |
+| Résolution défi | `lib/features/defis/defi_solve_page.dart` | 11 | 5 | 8 | Faible |
+| Hub des tâches | `lib/features/tasks/tasks_hub_page.dart` | 24 | 13 | 22 | Moyen |
+| Feuille ajout tâche | `lib/features/tasks/widgets/add_task_sheet.dart` | 39 | 12 | 23 | Moyen |
+| Feuille action tâche | `lib/features/tasks/widgets/task_action_sheet.dart` | 6 | 2 | 8 | Faible |
+| Planning | `lib/features/planning/planning_page.dart` | 50 | 17 | 24 | Moyen |
+| Détail planning | `lib/features/planning/schedule_detail_page.dart` | 116 | 40 | 47 | Élevé |
+| Assistant planning | `lib/features/planning/schedule_wizard_page.dart` | 145 | 40 | 61 | Élevé |
+| Dialogue alarme tâche | `lib/features/planning/widgets/task_alarm_dialog.dart` | 9 | 4 | 6 | Faible |
+| Progression | `lib/features/progression/progression_page.dart` | 138 | 43 | 59 | Élevé |
+
+### Projets, Terminal, Outils Maths, Extensions & Admin
+| Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
+|---|---|---:|---:|---:|---|
+| Détail projet | `lib/features/projets/projet_detail_page.dart` | 50 | 15 | 16 | Moyen |
+| Assistant création projet | `lib/features/projets/create_project_wizard_page.dart` | 56 | 20 | 20 | Moyen |
+| Terminal algo | `lib/features/terminal/terminal_page.dart` | 85 | 27 | 51 | Élevé |
+| Fichiers algo | `lib/features/terminal/fichiers_page.dart` | 87 | 30 | 57 | Élevé |
+| Outils maths (3 pages) | `lib/features/math_tools/*.dart` | 187 | 58 | 88 | Moyen-Élevé |
+| Gestionnaire d'extensions | `lib/features/extensions/extensions_manager_page.dart` | 103 | 32 | 45 | Élevé |
+| Hôte & Runtime extension | `lib/features/extensions/extension_host_page.dart`, `universal_dynamic_extension_runtime.dart` | 94 | 33 | 41 | Élevé |
+| Admin Validation enseignants | `lib/features/admin/teacher_requests_admin_page.dart` | 6 | 2 | 3 | Faible |
+| Admin Sources médias | `lib/features/admin/media_sources_admin_page.dart` | 0 | 1 | 1 | Faible |
+| Admin Avis & Satisfaction | `lib/features/admin/app_feedback_admin_page.dart` | 11 | 8 | 11 | Faible |
+
+---
+
+## 2. Composants dupliqués à remplacer par les widgets partagés
+
+1. **Cartes personnalisées (`Container` avec `BoxDecoration` + bordure + rayon)** :
+   - Présents dans `ngenou_ui.dart` (`NgenouCard`), `parametres_page.dart` (`_card`), `public_profile_page.dart` (`_buildSectionCard`), `cours_tab.dart`, `quotidien_tab.dart`, `progression_page.dart`, `catalogue_courses_page.dart`.
+   - **Remplacement** : `AppCard` (`lib/core/widgets/app_card.dart`).
+2. **Avatars avec repli initiale (`CircleAvatar` dupliqué)** :
+   - Présents dans `friends_page.dart`, `direct_chat_page.dart`, `public_profile_page.dart`, `group_detail_page.dart`, `groups_page.dart`, `teacher_requests_admin_page.dart`.
+   - **Remplacement** : `UserAvatar` (`lib/core/widgets/user_avatar.dart`).
+3. **Feuilles modales (`showModalBottomSheet` avec poignée manuelle et coins en dur)** :
+   - Présents dans `tasks/widgets/add_task_sheet.dart`, `tasks/widgets/task_action_sheet.dart`, `parametres_page.dart` (`_openAppFeedbackSheet`), `cours/widgets/ai_tutor_chat_sheet.dart`.
+   - **Remplacement** : `showAppModalBottomSheet` + `AppBottomSheet` (`lib/core/widgets/app_bottom_sheet.dart`).
+4. **Onglets pilules (`NgenouPillTabs`)** :
+   - Présents dans `communaute_tab.dart`, `friends_page.dart`, `groups_page.dart`, `notifications_page.dart`, `app_feedback_admin_page.dart`.
+   - **Remplacement** : `AppTabBar` (`lib/core/widgets/app_tab_bar.dart`).
+5. **États vides (`NgenouEmptyState`)** :
+   - Présents dans `friends_page.dart`, `groups_page.dart`, `notifications_page.dart`, `app_feedback_admin_page.dart`.
+   - **Remplacement** : `AppEmptyState` (`lib/core/widgets/app_empty_state.dart`).
+6. **Champs texte (`ngenouInputDecoration`)** :
+   - Présents dans `friends_page.dart`, `groups_page.dart`, `post_composer_page.dart`, `rich_chat_widgets.dart`.
+   - **Remplacement** : `AppTextField` (`lib/core/widgets/app_text_field.dart`).
+
+---
+
+## 3. Écarts de `parametres_page.dart` par rapport au nouveau système
+
+Bien que `parametres_page.dart` soit déjà structuré en cartes et sections :
+- **101 couleurs codées en dur** : utilise encore `Colors.white`, `Color(0xFF1E1E26)`, `Color(0xFF121216)` et des couleurs d'icônes fixes (`0xFF3498DB`, `0xFFE67E22`, `0xFF9B59B6`) au lieu de `context.colors.background`, `context.colors.cardSurface` et `context.colors.primary`.
+- **Conteneur `_card` local** : duplique le comportement de `AppCard` avec un rayon `16 px` au lieu de `AppRadius.card` (`20 px`).
+- **Interrupteurs (`Switch`) personnalisés localement** : définissent manuellement `activeThumbColor` / `inactiveTrackColor` au lieu de s'appuyer sur `SwitchThemeData` ou `AppSwitchTile`.
+- **Feuille d'avis (`_openAppFeedbackSheet`)** : utilise `showModalBottomSheet` brut au lieu de `showAppModalBottomSheet` + `AppBottomSheet` (ce qui l'empêche de s'ouvrir en boîte de dialogue centrée sur desktop).
+- **Mise en page desktop** : pas de largeur max centrée (`AppBreakpoints.feedMaxWidth` = 720 px) pour éviter l'étirement sur grand écran.
+
+---
+
+## 4. Ordre de migration proposé (de la plus visible à la moins visible)
+
+1. **Lot 1 — Cœur Social & Navigation** *(déjà très proche de Découvrir)* :
+   - `communaute_tab.dart`, `notifications_page.dart`, `friends_page.dart`, `direct_chat_page.dart`, `public_profile_page.dart`, `post_composer_page.dart`, `post_detail_page.dart`.
+2. **Lot 2 — Groupes & Tchat riche** :
+   - `groups_page.dart`, `group_detail_page.dart`, `group_form_dialog.dart`, `rich_chat_widgets.dart`.
+3. **Lot 3 — Paramètres & Authentification** :
+   - `parametres_page.dart`, `edit_profile_page.dart`, `login_page.dart`, `onboarding_page.dart`.
+4. **Lot 4 — Onglets principaux Cours & Quotidien** :
+   - `cours_tab.dart`, `quotidien_tab.dart`, `catalogue_courses_page.dart`, `tasks_hub_page.dart`, `add_task_sheet.dart`.
+5. **Lot 5 — Écrans d'apprentissage & Productivité** :
+   - `cours_list_page.dart`, `lecon_page.dart`, `ai_global_chat_page.dart`, `ai_tutor_chat_sheet.dart`, `daily_defis_page.dart`, `progression_page.dart`, `planning_page.dart`.
+6. **Lot 6 — Outils avancés, Création de cours & Admin** :
+   - `course_studio_page.dart`, `course_builder_wizard_page.dart`, `terminal_page.dart`, `fichiers_page.dart`, `math_tools/*`, `extensions/*`, `admin/*`.

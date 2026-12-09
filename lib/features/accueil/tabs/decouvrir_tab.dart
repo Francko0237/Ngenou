@@ -8,8 +8,10 @@ import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/media_sources_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
-import '../../../core/theme/ngenou_theme_ext.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/app_chip.dart';
+import '../../../core/widgets/app_switch_tile.dart';
 import '../../../core/widgets/app_tab_bar.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/ngenou_ui.dart';
@@ -131,9 +133,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          final scheme = Theme.of(ctx).colorScheme;
-          final tokens = ctx.ngenouTokens;
+          final c = ctx.colors;
 
           return AppBottomSheet(
             title: 'Préférences du fil Découvrir',
@@ -147,7 +147,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   Builder(
                     builder: (sheetCtx) {
                       final themeProvider = sheetCtx.watch<ThemeProvider>();
-                      return _PreferenceToggleRow(
+                      return AppSwitchTile(
                         icon: Icons.center_focus_strong_rounded,
                         title: 'Mode Focus',
                         subtitle:
@@ -158,7 +158,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     },
                   ),
                   const SizedBox(height: 10),
-                  _PreferenceToggleRow(
+                  AppSwitchTile(
                     icon: Icons.data_saver_on_rounded,
                     title: 'Économie de data',
                     subtitle: 'Charger les images à la demande',
@@ -170,7 +170,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     },
                   ),
                   const SizedBox(height: 18),
-                  Divider(height: 1, color: tokens.cardBorder),
+                  Divider(height: 1, color: c.border),
                   const SizedBox(height: 16),
                   const Text(
                     'Thèmes affichés dans « Pour toi »',
@@ -182,72 +182,20 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     runSpacing: 8,
                     children: PostType.values.map((t) {
                       final active = !_mutedTopics.contains(t.value);
-                      return Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(
-                            tokens.chipRadius,
-                          ),
-                          onTap: () async {
-                            if (active) {
-                              await AdaptiveFeedService.muteTopic(t.value);
-                              _mutedTopics.add(t.value);
-                            } else {
-                              await AdaptiveFeedService.unmuteTopic(t.value);
-                              _mutedTopics.remove(t.value);
-                            }
-                            setSheetState(() {});
-                            _loadFeed();
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? scheme.primary.withValues(
-                                      alpha: isDark ? 0.22 : 0.13,
-                                    )
-                                  : tokens.subtleSurface,
-                              borderRadius: BorderRadius.circular(
-                                tokens.chipRadius,
-                              ),
-                              border: Border.all(
-                                color: active
-                                    ? scheme.primary
-                                    : tokens.cardBorder,
-                                width: 1,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (active) ...[
-                                  Icon(
-                                    Icons.check_rounded,
-                                    size: 15,
-                                    color: scheme.primary,
-                                  ),
-                                  const SizedBox(width: 5),
-                                ],
-                                Text(
-                                  t.label,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: active
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: active
-                                        ? scheme.primary
-                                        : tokens.mutedText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      return AppChip(
+                        label: t.label,
+                        selected: active,
+                        onTap: () async {
+                          if (active) {
+                            await AdaptiveFeedService.muteTopic(t.value);
+                            _mutedTopics.add(t.value);
+                          } else {
+                            await AdaptiveFeedService.unmuteTopic(t.value);
+                            _mutedTopics.remove(t.value);
+                          }
+                          setSheetState(() {});
+                          _loadFeed();
+                        },
                       );
                     }).toList(),
                   ),
@@ -261,7 +209,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                               : '${_hiddenPostIds.length} publication(s) masquée(s)',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: tokens.mutedText,
+                            color: c.textSecondary,
                           ),
                         ),
                       ),
@@ -337,13 +285,12 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
-    final tokens = context.ngenouTokens;
+    final tokens = context.colors;
     final primary = scheme.primary;
     final isFocusMode = context.watch<ThemeProvider>().isFocusMode;
     final items = _filteredPosts;
-    final screenW = MediaQuery.sizeOf(context).width;
-    final isDesktop = screenW >= 1024;
-    final showRightPanel = screenW >= 1280;
+    final isDesktop = context.isDesktop;
+    final showRightPanel = context.isLargeDesktop;
 
     List<Widget> buildFeedBody({required bool includeComposerCard}) {
       if (isFocusMode) {
@@ -367,7 +314,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                 Text(
                   'Les notifications sont réduites et le fil social est en pause pour te laisser te concentrer sur tes cours, tes tâches et le Tuteur IA.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: tokens.mutedText),
+                  style: TextStyle(color: tokens.textSecondary),
                 ),
                 const SizedBox(height: 16),
                 Wrap(
@@ -410,11 +357,14 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     decoration: BoxDecoration(
                       color: tokens.subtleSurface,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: tokens.cardBorder),
+                      border: Border.all(color: tokens.border),
                     ),
                     child: Text(
                       'Partager une découverte ou poser une question...',
-                      style: TextStyle(fontSize: 13.5, color: tokens.mutedText),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: tokens.textSecondary,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -563,7 +513,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                                 'Découvertes, questions et partages de la communauté',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: tokens.mutedText,
+                                  color: tokens.textSecondary,
                                 ),
                               ),
                             ],
@@ -655,7 +605,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                           context,
                         ).scaffoldBackgroundColor.withValues(alpha: 0.92),
                         border: Border(
-                          bottom: BorderSide(color: tokens.cardBorder),
+                          bottom: BorderSide(color: tokens.border),
                         ),
                       ),
                       child: Column(
@@ -683,7 +633,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                                       'Découvertes, questions et partages de la communauté',
                                       style: TextStyle(
                                         fontSize: 12.5,
-                                        color: tokens.mutedText,
+                                        color: tokens.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -791,78 +741,6 @@ class _AnimatedFeedItem extends StatelessWidget {
         ),
       ),
       child: child,
-    );
-  }
-}
-
-class _PreferenceToggleRow extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _PreferenceToggleRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final tokens = context.ngenouTokens;
-    final primary = scheme.primary;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: tokens.subtleSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 20, color: primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(fontSize: 12, color: tokens.mutedText),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Switch(
-            value: value,
-            activeThumbColor: scheme.onPrimary,
-            activeTrackColor: primary,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
     );
   }
 }

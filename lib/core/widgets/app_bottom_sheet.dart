@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../theme/ngenou_theme_ext.dart';
+import '../design/design_system.dart';
 
 /// Feuille modale réutilisable respectant la surface du thème :
 /// - Sur mobile (< 1024 px) : feuille qui monte du bas avec poignée discrète
@@ -21,9 +21,8 @@ class AppBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tokens = context.ngenouTokens;
-    final screenW = MediaQuery.sizeOf(context).width;
-    final isDesktop = screenW >= 1024;
+    final c = context.colors;
+    final isDesktop = context.isDesktop;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     final inner = Column(
@@ -50,55 +49,44 @@ class AppBottomSheet extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: context.text.titleLarge?.copyWith(fontSize: 17),
                 ),
               ),
               IconButton(
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 padding: EdgeInsets.zero,
-                icon: Icon(Icons.close_rounded, color: tokens.mutedText),
+                icon: Icon(Icons.close_rounded, color: c.textSecondary),
                 onPressed: onClose ?? () => Navigator.pop(context),
               ),
             ],
           ),
         ),
-        Divider(height: 1, color: tokens.cardBorder),
+        Divider(height: 1, color: c.border),
         if (heightFactor != null) Expanded(child: child) else child,
       ],
     );
 
     final borderRadius = isDesktop
-        ? BorderRadius.circular(24)
-        : const BorderRadius.vertical(top: Radius.circular(24));
+        ? BorderRadius.circular(AppRadius.sheet)
+        : const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet));
 
     return SafeArea(
       top: isDesktop,
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: isDesktop ? 560 : 680),
+          constraints: BoxConstraints(
+            maxWidth: isDesktop
+                ? AppBreakpoints.dialogMaxWidth
+                : AppBreakpoints.feedMaxWidth,
+          ),
           child: Container(
             decoration: BoxDecoration(
-              color: tokens.cardSurface,
+              color: c.cardSurface,
               borderRadius: borderRadius,
-              border: isDark
-                  ? Border.all(color: tokens.cardBorder)
-                  : (isDesktop
-                        ? Border.all(color: tokens.cardBorder)
-                        : null),
+              border: isDark || isDesktop ? Border.all(color: c.border) : null,
               boxShadow: isDesktop
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.45 : 0.14,
-                        ),
-                        blurRadius: 28,
-                        offset: const Offset(0, 12),
-                      ),
-                    ]
+                  ? AppShadows.desktopDialog(isDark: isDark)
                   : null,
             ),
             padding: EdgeInsets.only(bottom: isDesktop ? 0 : bottomInset),
@@ -125,7 +113,7 @@ Future<T?> showAppModalBottomSheet<T>({
   bool isScrollControlled = true,
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
-  final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
+  final isDesktop = context.isDesktop;
   final barrier = Colors.black.withValues(alpha: isDark ? 0.50 : 0.32);
 
   if (isDesktop) {

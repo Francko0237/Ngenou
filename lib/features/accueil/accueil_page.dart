@@ -14,7 +14,7 @@ import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
-import '../../core/theme/ngenou_theme_ext.dart';
+import '../../core/design/design_system.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../social/notifications_page.dart';
 import '../social/public_profile_page.dart';
@@ -397,11 +397,10 @@ class _AccueilPageState extends State<AccueilPage> {
     final themeProvider = context.watch<ThemeProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
-    final tokens = context.ngenouTokens;
-    final screenW = MediaQuery.sizeOf(context).width;
-    final isDesktop = screenW >= 1024;
-    final isCompactSidebar = screenW < 1280;
-    final showRightPanel = screenW >= 1280;
+    final c = context.colors;
+    final isDesktop = context.isDesktop;
+    final isCompactSidebar = !context.isLargeDesktop;
+    final showRightPanel = context.isLargeDesktop;
     final hideFab = isDesktop && _navIndex == 0 && showRightPanel;
 
     final actionButtons = <Widget>[
@@ -608,7 +607,7 @@ class _AccueilPageState extends State<AccueilPage> {
                                   context,
                                 ).scaffoldBackgroundColor,
                                 border: Border(
-                                  bottom: BorderSide(color: tokens.cardBorder),
+                                  bottom: BorderSide(color: c.border),
                                 ),
                               ),
                               child: Row(
