@@ -13,7 +13,6 @@ import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
-import '../../core/theme/ngenou_theme_ext.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../social/notifications_page.dart';
 import 'tabs/communaute_tab.dart';
@@ -368,7 +367,7 @@ class _AccueilPageState extends State<AccueilPage> {
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tokens = context.ngenouTokens;
+    final scheme = Theme.of(context).colorScheme;
 
     return Stack(
       children: [
@@ -394,7 +393,8 @@ class _AccueilPageState extends State<AccueilPage> {
             actions: [
               IconButton(
                 tooltip: 'Notifications sociales',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                padding: EdgeInsets.zero,
                 onPressed: () {
                   Navigator.push(
                     context,
@@ -405,26 +405,25 @@ class _AccueilPageState extends State<AccueilPage> {
                 },
                 icon: Badge(
                   isLabelVisible: _unreadNotifs > 0,
-                  backgroundColor: tokens.brandGold,
-                  textColor: const Color(0xFF101B3A),
+                  backgroundColor: scheme.primary,
+                  textColor: scheme.onPrimary,
                   label: Text('$_unreadNotifs'),
-                  child: const Icon(Icons.notifications_outlined, size: 22),
+                  child: const Icon(Icons.notifications_outlined, size: 21),
                 ),
               ),
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: TutorialLightbulbButton(
-                  buttonKey: _keyTutorialBtn,
-                  tooltip: 'Guide de bienvenue',
-                  onTap: _startTutorial,
-                ),
+              const SizedBox(width: 4),
+              TutorialLightbulbButton(
+                buttonKey: _keyTutorialBtn,
+                tooltip: 'Guide de bienvenue',
+                onTap: _startTutorial,
               ),
+              const SizedBox(width: 4),
               // ── Toggle thème ───────────────────────────────────────────
               IconButton(
                 key: _keyThemeToggle,
                 tooltip: 'Thème clair / sombre',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                padding: EdgeInsets.zero,
                 icon: Icon(
                   isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
                   size: 21,
@@ -433,16 +432,18 @@ class _AccueilPageState extends State<AccueilPage> {
                   isDark ? ThemeMode.light : ThemeMode.dark,
                 ),
               ),
+              const SizedBox(width: 4),
               // ── Paramètres ─────────────────────────────────────────────
               IconButton(
                 key: _keySettings,
                 tooltip: 'Paramètres du compte',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                padding: EdgeInsets.zero,
                 icon: const Icon(Icons.settings_rounded, size: 21),
                 onPressed: () =>
                     context.push('/parametres').then((_) => _loadUsername()),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
             ],
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -450,30 +451,33 @@ class _AccueilPageState extends State<AccueilPage> {
             key: _keyFab,
             heroTag: 'ngenou_ai_fab',
             onPressed: () => context.push('/ngenou-chat'),
-            backgroundColor: isDark ? tokens.brandNavy : tokens.brandNavy,
-            foregroundColor: Colors.white,
-            elevation: 4,
-            highlightElevation: 6,
-            extendedPadding: const EdgeInsets.symmetric(horizontal: 14),
+            backgroundColor: isDark ? const Color(0xFF1E1E28) : Colors.white,
+            elevation: 3,
+            highlightElevation: 5,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(28),
               side: BorderSide(
-                color: tokens.brandGold.withValues(alpha: 0.65),
-                width: 1.2,
+                color: isDark ? Colors.white12 : Colors.black12,
+                width: 1,
               ),
             ),
             icon: Image.asset(
               'assets/images/launcher_icon.png',
-              height: 22,
-              width: 22,
+              height: 28,
+              width: 28,
             ),
-            label: Text(
-              'Ngenou IA',
-              style: TextStyle(
-                color: tokens.brandGold,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-                letterSpacing: 0.2,
+            label: ShaderMask(
+              shaderCallback: (bounds) => const LinearGradient(
+                colors: [Color(0xFF3498DB), Color(0xFFF1C40F)],
+              ).createShader(bounds),
+              child: const Text(
+                'Ngenou IA',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                  letterSpacing: 0.3,
+                ),
               ),
             ),
           ),

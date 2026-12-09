@@ -7,6 +7,7 @@ import '../../../core/services/media_sources_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_tab_bar.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/ngenou_ui.dart';
@@ -106,124 +107,159 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
   }
 
   Future<void> _openFeedPreferencesSheet() async {
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
-      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          return Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Préférences du fil Découvrir',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final scheme = Theme.of(ctx).colorScheme;
+          final tokens = ctx.ngenouTokens;
+
+          return AppBottomSheet(
+            title: 'Préférences du fil Découvrir',
+            onClose: () => Navigator.pop(ctx),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Builder(
+                    builder: (sheetCtx) {
+                      final themeProvider = sheetCtx.watch<ThemeProvider>();
+                      return _PreferenceToggleRow(
+                        icon: Icons.center_focus_strong_rounded,
+                        title: 'Mode Focus',
+                        subtitle:
+                            'Plein écran, silence des distractions et pause du fil social',
+                        value: themeProvider.isFocusMode,
+                        onChanged: (v) => themeProvider.toggleFocusMode(v),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _PreferenceToggleRow(
+                    icon: Icons.data_saver_on_rounded,
+                    title: 'Économie de data',
+                    subtitle: 'Charger les images à la demande',
+                    value: _dataSaver,
+                    onChanged: (v) async {
+                      await SocialPostsService.setDataSaverEnabled(v);
+                      setSheetState(() => _dataSaver = v);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  Divider(height: 1, color: tokens.cardBorder),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Thèmes affichés dans « Pour toi »',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: PostType.values.map((t) {
+                      final active = !_mutedTopics.contains(t.value);
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(
+                            tokens.chipRadius,
+                          ),
+                          onTap: () async {
+                            if (active) {
+                              await AdaptiveFeedService.muteTopic(t.value);
+                              _mutedTopics.add(t.value);
+                            } else {
+                              await AdaptiveFeedService.unmuteTopic(t.value);
+                              _mutedTopics.remove(t.value);
+                            }
+                            setSheetState(() {});
+                            _loadFeed();
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? scheme.primary.withValues(
+                                      alpha: isDark ? 0.22 : 0.13,
+                                    )
+                                  : tokens.subtleSurface,
+                              borderRadius: BorderRadius.circular(
+                                tokens.chipRadius,
+                              ),
+                              border: Border.all(
+                                color: active
+                                    ? scheme.primary
+                                    : tokens.cardBorder,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (active) ...[
+                                  Icon(
+                                    Icons.check_rounded,
+                                    size: 15,
+                                    color: scheme.primary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                ],
+                                Text(
+                                  t.label,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: active
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: active
+                                        ? scheme.primary
+                                        : tokens.mutedText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _hiddenPostIds.isEmpty
+                              ? 'Aucune publication masquée.'
+                              : '${_hiddenPostIds.length} publication(s) masquée(s)',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: tokens.mutedText,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Builder(
-                  builder: (sheetCtx) {
-                    final themeProvider = sheetCtx.watch<ThemeProvider>();
-                    return SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(
-                        Icons.center_focus_strong_rounded,
-                        color: Color(0xFF3498DB),
-                      ),
-                      title: const Text('Mode Focus'),
-                      subtitle: const Text(
-                        'Plein écran, silence des distractions et pause du fil social',
-                      ),
-                      value: themeProvider.isFocusMode,
-                      onChanged: (v) async {
-                        await themeProvider.toggleFocusMode(v);
-                      },
-                    );
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(
-                    Icons.data_saver_on_rounded,
-                    color: Color(0xFF2ECC71),
+                      if (_hiddenPostIds.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () async {
+                            await SocialPostsService.unhideAllPosts();
+                            _hiddenPostIds.clear();
+                            setSheetState(() {});
+                            _loadFeed();
+                          },
+                          icon: const Icon(Icons.visibility_rounded, size: 18),
+                          label: const Text('Tout réafficher'),
+                        ),
+                    ],
                   ),
-                  title: const Text('Économie de data'),
-                  subtitle: const Text('Charger les images à la demande'),
-                  value: _dataSaver,
-                  onChanged: (v) async {
-                    await SocialPostsService.setDataSaverEnabled(v);
-                    setSheetState(() => _dataSaver = v);
-                    if (mounted) setState(() {});
-                  },
-                ),
-                const Divider(),
-                const SizedBox(height: 6),
-                const Text(
-                  'Thèmes affichés dans « Pour toi »',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: PostType.values.map((t) {
-                    final active = !_mutedTopics.contains(t.value);
-                    return FilterChip(
-                      label: Text(t.label),
-                      selected: active,
-                      onSelected: (val) async {
-                        if (val) {
-                          await AdaptiveFeedService.unmuteTopic(t.value);
-                          _mutedTopics.remove(t.value);
-                        } else {
-                          await AdaptiveFeedService.muteTopic(t.value);
-                          _mutedTopics.add(t.value);
-                        }
-                        setSheetState(() {});
-                        _loadFeed();
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _hiddenPostIds.isEmpty
-                            ? 'Aucune publication masquée.'
-                            : '${_hiddenPostIds.length} publication(s) masquée(s)',
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                    ),
-                    if (_hiddenPostIds.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: () async {
-                          await SocialPostsService.unhideAllPosts();
-                          _hiddenPostIds.clear();
-                          setSheetState(() {});
-                          _loadFeed();
-                        },
-                        icon: const Icon(Icons.visibility_rounded, size: 18),
-                        label: const Text('Tout réafficher'),
-                      ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -280,13 +316,14 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     final tokens = context.ngenouTokens;
-    final primary = isDark ? tokens.brandGold : tokens.brandNavy;
+    final primary = scheme.primary;
     final isFocusMode = context.watch<ThemeProvider>().isFocusMode;
     final items = _filteredPosts;
 
     return RefreshIndicator(
-      color: tokens.brandGold,
+      color: primary,
       onRefresh: _loadFeed,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -317,7 +354,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                                 letterSpacing: -0.3,
                                 color: isDark
                                     ? Colors.white
-                                    : tokens.brandNavy,
+                                    : const Color(0xFF101B3A),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -343,10 +380,12 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                         onPressed: _openFeedPreferencesSheet,
                         icon: Badge(
                           isLabelVisible: _hasUnseenPrefDot,
-                          backgroundColor: tokens.brandGold,
+                          backgroundColor: primary,
                           child: Icon(
                             Icons.tune_rounded,
-                            color: isDark ? Colors.white70 : tokens.brandNavy,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF101B3A),
                           ),
                         ),
                       ),
@@ -360,8 +399,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: tokens.brandGold,
-                          foregroundColor: const Color(0xFF101B3A),
+                          backgroundColor: primary,
+                          foregroundColor: scheme.onPrimary,
                           shape: const StadiumBorder(),
                           minimumSize: const Size(0, 42),
                           padding: const EdgeInsets.symmetric(
@@ -377,14 +416,14 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   // ── Mode Focus (sans distractions + pause du fil) ──────────
                   if (isFocusMode) ...[
                     NgenouCard(
-                      highlightColor: tokens.brandGold,
+                      highlightColor: primary,
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         children: [
                           Icon(
                             Icons.center_focus_strong_rounded,
                             size: 46,
-                            color: tokens.brandGold,
+                            color: primary,
                           ),
                           const SizedBox(height: 12),
                           const Text(
@@ -559,6 +598,78 @@ class _AnimatedFeedItem extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+  }
+}
+
+class _PreferenceToggleRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _PreferenceToggleRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tokens = context.ngenouTokens;
+    final primary = scheme.primary;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: tokens.subtleSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tokens.cardBorder),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 12, color: tokens.mutedText),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch(
+            value: value,
+            activeThumbColor: scheme.onPrimary,
+            activeTrackColor: primary,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
     );
   }
 }

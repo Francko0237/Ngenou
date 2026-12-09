@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_posts_service.dart';
+import '../../core/theme/ngenou_theme_ext.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/widgets/ngenou_feedback.dart';
-import '../../core/widgets/ngenou_ui.dart';
+import '../../core/widgets/user_avatar.dart';
 
 class PostCommentsSheet extends StatefulWidget {
   final SocialPost post;
@@ -156,7 +158,8 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final primary = Theme.of(context).colorScheme.primary;
+    final tokens = context.ngenouTokens;
 
     final roots = _comments.where((c) => c.parentId == null).toList();
     final childrenByParent = <String, List<PostComment>>{};
@@ -171,104 +174,67 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) Navigator.pop(context, _comments.length);
       },
-      child: Container(
-        decoration: BoxDecoration(
-          color: ngenouBgColor(isDark),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.78,
-          child: Column(
-            children: [
-              const SizedBox(height: 10),
+      child: AppBottomSheet(
+        title: 'Commentaires (${_comments.length})',
+        heightFactor: 0.80,
+        onClose: () => Navigator.pop(context, _comments.length),
+        child: Column(
+          children: [
+            if (_offlineWarning)
               Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : Colors.black12,
-                  borderRadius: BorderRadius.circular(4),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 10, 8),
+                color: tokens.subtleSurface,
                 child: Row(
                   children: [
-                    Text(
-                      'Commentaires (${_comments.length})',
-                      style: const TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
+                    Icon(
+                      Icons.wifi_off_rounded,
+                      size: 16,
+                      color: tokens.mutedText,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Vérifiez votre connexion internet (données en cache).',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () =>
-                          Navigator.pop(context, _comments.length),
+                    TextButton(
+                      onPressed: _load,
+                      child: const Text('Réessayer'),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: ngenouBorderColor(isDark)),
-              if (_offlineWarning)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  color: Colors.orange.withValues(alpha: 0.14),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.wifi_off_rounded,
-                        size: 16,
-                        color: Colors.orange,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Vérifiez votre connexion internet (données en cache).',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _load,
-                        child: const Text('Réessayer'),
-                      ),
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : roots.isEmpty
-                        ? const NgenouEmptyState(
-                            icon: Icons.chat_bubble_outline_rounded,
-                            title: 'Aucun commentaire',
-                            subtitle:
-                                'Sois le premier à réagir ou poser une question !',
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: roots.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 14),
-                            itemBuilder: (_, idx) => _buildThreadNode(
-                              roots[idx],
-                              childrenByParent: childrenByParent,
-                              depth: 0,
-                              isDark: isDark,
-                              primary: primary,
-                            ),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : roots.isEmpty
+                      ? const NgenouEmptyState(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          title: 'Aucun commentaire',
+                          subtitle:
+                              'Sois le premier à réagir ou poser une question !',
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: roots.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 14),
+                          itemBuilder: (_, idx) => _buildThreadNode(
+                            roots[idx],
+                            childrenByParent: childrenByParent,
+                            depth: 0,
+                            isDark: isDark,
+                            primary: primary,
                           ),
-              ),
-              _buildComposerBar(isDark, primary),
-            ],
-          ),
+                        ),
+            ),
+            _buildComposerBar(isDark, primary),
+          ],
         ),
       ),
     );
@@ -380,36 +346,22 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   }) {
     final myUid = AuthService.currentUser?.id;
     final isMine = myUid != null && myUid == c.authorId;
-    final bubbleColor =
-        isDark ? const Color(0xFF262833) : const Color(0xFFF0F2F5);
+    final tokens = context.ngenouTokens;
+    final bubbleColor = tokens.subtleSurface;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
+        UserAvatar(
+          name: c.authorName,
+          avatarUrl: c.authorAvatarUrl,
           radius: isReply ? 14 : 17,
-          backgroundColor: primary.withValues(alpha: 0.14),
-          backgroundImage:
-              (c.authorAvatarUrl != null && c.authorAvatarUrl!.isNotEmpty)
-                  ? NetworkImage(c.authorAvatarUrl!)
-                  : null,
-          child: (c.authorAvatarUrl == null || c.authorAvatarUrl!.isEmpty)
-              ? Text(
-                  c.authorName.characters.first.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: isReply ? 11 : 13,
-                    fontWeight: FontWeight.bold,
-                    color: primary,
-                  ),
-                )
-              : null,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Bulle compacte style Facebook
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 13,
@@ -417,7 +369,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                 ),
                 decoration: BoxDecoration(
                   color: bubbleColor,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,10 +438,8 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: c.isLikedByMe
-                                    ? const Color(0xFF1877F2)
-                                    : (isDark
-                                        ? Colors.white70
-                                        : Colors.black54),
+                                    ? primary
+                                    : tokens.mutedText,
                               ),
                             ),
                           ),
@@ -506,7 +456,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white70 : Colors.black54,
+                                color: tokens.mutedText,
                               ),
                             ),
                           ),
@@ -525,8 +475,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color:
-                                      isDark ? Colors.white70 : Colors.black54,
+                                  color: tokens.mutedText,
                                 ),
                               ),
                             ),
@@ -571,6 +520,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   }
 
   Widget _buildComposerBar(bool isDark, Color primary) {
+    final tokens = context.ngenouTokens;
     final activeBannerTitle = _editingComment != null
         ? 'Modification de votre commentaire'
         : _replyTo != null
@@ -581,9 +531,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       decoration: BoxDecoration(
-        color: ngenouCardColor(isDark),
+        color: tokens.cardSurface,
         border: Border(
-          top: BorderSide(color: ngenouBorderColor(isDark)),
+          top: BorderSide(color: tokens.cardBorder),
         ),
       ),
       child: Column(
@@ -643,19 +593,42 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                 child: TextField(
                   controller: _ctrl,
                   focusNode: _focusNode,
-                  decoration: ngenouInputDecoration(
-                    context,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: tokens.subtleSurface,
                     hintText: _editingComment != null
                         ? 'Modifier le commentaire...'
                         : _replyTo != null
                             ? 'Répondre à ${_replyTo!.authorName}...'
                             : 'Écrire un commentaire...',
+                    hintStyle: TextStyle(color: tokens.mutedText),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: primary, width: 1.5),
+                    ),
                   ),
                   onSubmitted: (_) => _submit(),
                 ),
               ),
               const SizedBox(width: 8),
               IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  minimumSize: const Size(44, 44),
+                ),
                 onPressed: _sending ? null : _submit,
                 icon: _sending
                     ? const SizedBox(

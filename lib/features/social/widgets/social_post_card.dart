@@ -6,6 +6,7 @@ import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../post_comments_sheet.dart';
@@ -114,10 +115,8 @@ class _SocialPostCardState extends State<SocialPostCard> {
   }
 
   Future<void> _openComments() async {
-    final newCount = await showModalBottomSheet<int>(
+    final newCount = await showAppModalBottomSheet<int>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => PostCommentsSheet(post: _post),
     );
     if (newCount != null && mounted) {
@@ -525,7 +524,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: tokens.brandGold,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -581,10 +580,44 @@ class _SocialPostCardState extends State<SocialPostCard> {
           if (_post.mediaUrls.isNotEmpty) ...[
             const SizedBox(height: 10),
             if (widget.dataSaverMode && !_loadImageAnyway)
-              OutlinedButton.icon(
-                onPressed: () => setState(() => _loadImageAnyway = true),
-                icon: const Icon(Icons.data_saver_on_rounded, size: 18),
-                label: const Text('Charger l\'image (mode éco)'),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(tokens.chipRadius),
+                  onTap: () => setState(() => _loadImageAnyway = true),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.data_saver_on_rounded,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Charger l\'image (mode éco)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               )
             else
               GestureDetector(
