@@ -1,8 +1,12 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import '../../core/models/teacher_course_item.dart';
+import '../../core/providers/custom_courses_provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/services/teacher_courses_service.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../parametres/edit_profile_page.dart';
 import 'direct_chat_page.dart';
@@ -25,6 +29,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   bool _loading = true;
   bool _followLoading = false;
   bool _friendLoading = false;
+  String? _openingCourseId;
   PublicProfile? _profile;
   bool _isFollowing = false;
   FriendshipStatus _friendStatus = FriendshipStatus.none;
@@ -129,6 +134,33 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
     }
   }
 
+  Future<void> _openPublishedCourse(TeacherCourseItem course) async {
+    if (_openingCourseId != null) return;
+    final customProvider = context.read<CustomCoursesProvider>();
+    final alreadyInstalled = customProvider.modules.any(
+      (m) => m.matiere.id == course.matiereId,
+    );
+    if (alreadyInstalled) {
+      context.push('/cours/${course.matiereId}');
+      return;
+    }
+
+    setState(() => _openingCourseId = course.id);
+    try {
+      TeacherCoursesService.markAsPublic(course.matiereId);
+      final err = await customProvider.importCourse(course.toPackage());
+      if (err != null) throw Exception(err);
+      await TeacherCoursesService.incrementDownloads(course.id);
+      if (mounted) {
+        context.push('/cours/${course.matiereId}');
+      }
+    } catch (e) {
+      if (mounted) showUserErrorSnackBar(context, e);
+    } finally {
+      if (mounted) setState(() => _openingCourseId = null);
+    }
+  }
+
   String _roleLabel(PublicProfile p) {
     if (p.role == 'admin') return 'Administrateur';
     if (p.role == 'teacher') return 'Enseignant vérifié';
@@ -216,35 +248,52 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                   : Column(
                                       children: _courses
                                           .map(
-                                            (c) => ListTile(
-                                              contentPadding: EdgeInsets.zero,
-                                              leading: CircleAvatar(
-                                                backgroundColor: primary
-                                                    .withValues(alpha: 0.14),
-                                                child: Icon(
-                                                  Icons.menu_book_rounded,
-                                                  color: primary,
+                                            (c) {
+                                              final isOpening =
+                                                  _openingCourseId == c.id;
+                                              return ListTile(
+                                                contentPadding: EdgeInsets.zero,
+                                                onTap: isOpening
+                                                    ? null
+                                                    : () =>
+                                                          _openPublishedCourse(
+                                                            c,
+                                                          ),
+                                                leading: CircleAvatar(
+                                                  backgroundColor: primary
+                                                      .withValues(alpha: 0.14),
+                                                  child: Icon(
+                                                    Icons.menu_book_rounded,
+                                                    color: primary,
+                                                  ),
                                                 ),
-                                              ),
-                                              title: Text(
-                                                c.titre,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w600,
+                                                title: Text(
+                                                  c.titre,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
-                                              ),
-                                              subtitle: Text(
-                                                '${c.matiereNom} • ${c.schoolLevel}',
-                                              ),
-                                              trailing: Text(
-                                                '${c.downloadsCount} téléch.',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: isDark
-                                                      ? Colors.white60
-                                                      : Colors.black54,
+                                                subtitle: Text(
+                                                  '${c.matiereNom} • ${c.schoolLevel} • ${c.downloadsCount} téléch.',
                                                 ),
-                                              ),
-                                            ),
+                                                trailing: isOpening
+                                                    ? const SizedBox(
+                                                        width: 20,
+                                                        height: 20,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                      )
+                                                    : Icon(
+                                                        Icons
+                                                            .chevron_right_rounded,
+                                                        color: isDark
+                                                            ? Colors.white60
+                                                            : Colors.black54,
+                                                      ),
+                                              );
+                                            },
                                           )
                                           .toList(),
                                     ),

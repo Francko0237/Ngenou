@@ -131,6 +131,7 @@ class ChatMessageBubble extends StatelessWidget {
   final ChatMessageModel message;
   final String myUid;
   final bool showSenderName;
+  final VoidCallback? onTapSender;
   final VoidCallback onReply;
   final ValueChanged<String> onToggleReaction;
 
@@ -139,6 +140,7 @@ class ChatMessageBubble extends StatelessWidget {
     required this.message,
     required this.myUid,
     this.showSenderName = false,
+    this.onTapSender,
     required this.onReply,
     required this.onToggleReaction,
   });
@@ -269,15 +271,40 @@ class ChatMessageBubble extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (showSenderName && !_isMine) ...[
-                      Text(
-                        message.senderName,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: primary,
+                      GestureDetector(
+                        onTap: onTapSender,
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                message.senderName,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: primary,
+                                  decoration: onTapSender != null
+                                      ? TextDecoration.underline
+                                      : null,
+                                  decorationColor: primary.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                ),
+                              ),
+                              if (onTapSender != null) ...[
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 13,
+                                  color: primary.withValues(alpha: 0.8),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 3),
                     ],
                     if (message.replyToId != null &&
                         message.replyToPreview != null) ...[

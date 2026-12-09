@@ -97,8 +97,23 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   Future<void> _reloadChatOnly() async {
     try {
       final msgs = await SocialGroupsService.fetchGroupMessages(_group.id);
-      if (mounted) setState(() => _messages = msgs);
+      if (mounted) {
+        setState(() => _messages = msgs);
+        _scrollChatToBottom();
+      }
     } catch (_) {}
+  }
+
+  void _scrollChatToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_chatScrollCtrl.hasClients) {
+        _chatScrollCtrl.animateTo(
+          _chatScrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   Future<void> _load() async {
@@ -489,6 +504,15 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                           message: model,
                           myUid: myUid,
                           showSenderName: true,
+                          onTapSender: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PublicProfilePage(
+                                userId: m.senderId,
+                                initialName: m.senderName,
+                              ),
+                            ),
+                          ),
                           onReply: () => setState(() => _replyTo = model),
                           onToggleReaction: (emoji) async {
                             await SocialGroupsService.toggleGroupMessageReaction(
