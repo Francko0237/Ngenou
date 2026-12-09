@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/services/direct_messages_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
+import '../../core/widgets/ngenou_ui.dart';
+import 'direct_chat_page.dart';
 import 'public_profile_page.dart';
 
 class FriendsPage extends StatefulWidget {
-  const FriendsPage({super.key});
+  final bool embedded;
+  const FriendsPage({super.key, this.embedded = false});
 
   @override
   State<FriendsPage> createState() => _FriendsPageState();
@@ -14,15 +19,22 @@ class _FriendsPageState extends State<FriendsPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final _searchCtrl = TextEditingController();
+  int _tabIndex = 0;
   bool _loading = true;
   bool _searching = false;
   List<FriendshipEntry> _entries = [];
   List<PublicProfile> _searchResults = [];
+  List<DirectConversationSummary> _conversations = [];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging && mounted) {
+        setState(() => _tabIndex = _tabController.index);
+      }
+    });
     _load();
   }
 
@@ -36,10 +48,18 @@ class _FriendsPageState extends State<FriendsPage>
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final list = await SocialFriendsService.fetchMyFriendships();
+      final results = await Future.wait([
+        SocialFriendsService.fetchMyFriendships(),
+        SocialFriendsService.searchUsers(''),
+        DirectMessagesService.fetchConversations().catchError(
+          (_) => <DirectConversationSummary>[],
+        ),
+      ]);
       if (mounted) {
         setState(() {
-          _entries = list;
+          _entries = results[0] as List<FriendshipEntry>;
+          _searchResults = results[1] as List<PublicProfile>;
+          _conversations = results[2] as List<DirectConversationSummary>;
           _loading = false;
         });
       }
@@ -49,10 +69,6 @@ class _FriendsPageState extends State<FriendsPage>
   }
 
   Future<void> _runSearch(String q) async {
-    if (q.trim().isEmpty) {
-      setState(() => _searchResults = []);
-      return;
-    }
     setState(() => _searching = true);
     try {
       final res = await SocialFriendsService.searchUsers(q);
@@ -67,33 +83,238 @@ class _FriendsPageState extends State<FriendsPage>
     }
   }
 
+  void _openChat(PublicProfile user) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DirectChatPage(otherUser: user)),
+    ).then((_) => _load());
+  }
+
+  void _openProfile(PublicProfile user) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            PublicProfilePage(userId: user.id, initialName: user.username),
+      ),
+    ).then((_) => _load());
+  }
+
+  FriendshipStatus _statusForUser(String userId) {
+    for (final e in _entries) {
+      if (e.otherUser.id == userId) {
+        if (e.status == 'accepted') return FriendshipStatus.accepted;
+        if (e.status == 'pending') {
+          return e.isIncoming
+              ? FriendshipStatus.pendingReceived
+              : FriendshipStatus.pendingSent;
+        }
+      }
+    }
+    return FriendshipStatus.none;
+  }
+
+  Widget _friendshipBadge(FriendshipStatus status) {
+    final (label, color) = switch (status) {
+      FriendshipStatus.accepted => ('Amis', const Color(0xFF2ECC71)),
+      FriendshipStatus.pendingSent => (
+        'Invitation envoyée',
+        const Color(0xFFF59E0B),
+      ),
+      FriendshipStatus.pendingReceived => (
+        'Invitation reçue',
+        const Color(0xFF3498DB),
+      ),
+      FriendshipStatus.none => ('Non amis', Colors.grey),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final friends = _entries.where((e) => e.status == 'accepted').toList();
     final requests = _entries.where((e) => e.status == 'pending').toList();
+    final unreadTotal = _conversations.fold<int>(
+      0,
+      (sum, c) => sum + c.unreadCount,
+    );
+
+    final content = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: NgenouPillTabs(
+            labels: [
+              unreadTotal > 0 ? 'Messages ($unreadTotal)' : 'Messages',
+              'Amis (${friends.length})',
+              'Demandes (${requests.length})',
+              'Rechercher',
+            ],
+            selectedIndex: _tabIndex,
+            scrollable: true,
+            onChanged: (idx) {
+              setState(() => _tabIndex = idx);
+              _tabController.animateTo(idx);
+            },
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildMessagesTab(),
+                    _buildFriendsList(friends),
+                    _buildRequestsList(requests),
+                    _buildSearchTab(),
+                  ],
+                ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) return content;
 
     return Scaffold(
+      backgroundColor: ngenouBgColor(
+        Theme.of(context).brightness == Brightness.dark,
+      ),
       appBar: AppBar(
-        title: const Text('Amis & Camarades'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: 'Amis (${friends.length})'),
-            Tab(text: 'Demandes (${requests.length})'),
-            const Tab(text: 'Rechercher'),
+        title: const Text(
+          'Amis & Messages',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+      ),
+      body: content,
+    );
+  }
+
+  Widget _buildMessagesTab() {
+    if (_conversations.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          children: [
+            const SizedBox(height: 36),
+            NgenouEmptyState(
+              icon: Icons.chat_bubble_outline_rounded,
+              title: 'Aucune conversation',
+              subtitle:
+                  'Écris à un ami ou à n\'importe quel apprenant depuis l\'onglet Rechercher.',
+              actionLabel: 'Rechercher',
+              onAction: () {
+                setState(() => _tabIndex = 3);
+                _tabController.animateTo(3);
+              },
+            ),
           ],
         ),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: _conversations.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (_, idx) {
+          final c = _conversations[idx];
+          final u = c.otherUser;
+          return NgenouCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            onTap: () => _openChat(u),
+            child: Row(
               children: [
-                _buildFriendsList(friends),
-                _buildRequestsList(requests),
-                _buildSearchTab(),
+                CircleAvatar(
+                  backgroundImage:
+                      (u.avatarUrl != null && u.avatarUrl!.isNotEmpty)
+                      ? NetworkImage(u.avatarUrl!)
+                      : null,
+                  child: (u.avatarUrl == null || u.avatarUrl!.isEmpty)
+                      ? Text(u.username.characters.first.toUpperCase())
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              u.username,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _friendshipBadge(c.friendshipStatus),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        c.lastMessage.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: c.unreadCount > 0
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: c.unreadCount > 0 ? null : Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (c.unreadCount > 0)
+                  Container(
+                    margin: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).primaryColor,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${c.unreadCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  )
+                else
+                  const Icon(Icons.chevron_right_rounded, size: 20),
               ],
             ),
+          );
+        },
+      ),
     );
   }
 
@@ -102,15 +323,18 @@ class _FriendsPageState extends State<FriendsPage>
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          children: const [
-            Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(
-                child: Text(
-                  'Tu n\'as pas encore d\'amis ajoutés. Utilise l\'onglet Rechercher pour trouver des camarades.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+          children: [
+            const SizedBox(height: 36),
+            NgenouEmptyState(
+              icon: Icons.people_outline_rounded,
+              title: 'Aucun ami pour le moment',
+              subtitle:
+                  'Recherche tes camarades de classe ou collègues pour partager et discuter.',
+              actionLabel: 'Rechercher',
+              onAction: () {
+                setState(() => _tabIndex = 3);
+                _tabController.animateTo(3);
+              },
             ),
           ],
         ),
@@ -125,46 +349,74 @@ class _FriendsPageState extends State<FriendsPage>
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (_, idx) {
           final e = friends[idx];
-          return Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundImage: (e.otherUser.avatarUrl != null &&
-                        e.otherUser.avatarUrl!.isNotEmpty)
-                    ? NetworkImage(e.otherUser.avatarUrl!)
-                    : null,
-                child: (e.otherUser.avatarUrl == null ||
-                        e.otherUser.avatarUrl!.isEmpty)
-                    ? Text(e.otherUser.username.characters.first.toUpperCase())
-                    : null,
-              ),
-              title: Text(
-                e.otherUser.username,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                e.otherUser.bio?.isNotEmpty == true
-                    ? e.otherUser.bio!
-                    : 'Apprenant NGENOU',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: IconButton(
-                tooltip: 'Retirer des amis',
-                icon: const Icon(Icons.person_remove_outlined),
-                onPressed: () async {
-                  await SocialFriendsService.removeFriendship(e.friendshipId);
-                  _load();
-                },
-              ),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PublicProfilePage(
-                    userId: e.otherUser.id,
-                    initialName: e.otherUser.username,
+          return NgenouCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            onTap: () => _openProfile(e.otherUser),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundImage:
+                      (e.otherUser.avatarUrl != null &&
+                          e.otherUser.avatarUrl!.isNotEmpty)
+                      ? NetworkImage(e.otherUser.avatarUrl!)
+                      : null,
+                  child:
+                      (e.otherUser.avatarUrl == null ||
+                          e.otherUser.avatarUrl!.isEmpty)
+                      ? Text(e.otherUser.username.characters.first.toUpperCase())
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              e.otherUser.username,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _friendshipBadge(FriendshipStatus.accepted),
+                        ],
+                      ),
+                      Text(
+                        e.otherUser.bio?.isNotEmpty == true
+                            ? e.otherUser.bio!
+                            : 'Apprenant NGENOU',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ).then((_) => _load()),
+                IconButton(
+                  tooltip: 'Écrire un message',
+                  icon: Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    color: Theme.of(context).primaryColor,
+                  ),
+                  onPressed: () => _openChat(e.otherUser),
+                ),
+                IconButton(
+                  tooltip: 'Retirer des amis',
+                  icon: const Icon(Icons.person_remove_outlined),
+                  onPressed: () async {
+                    await SocialFriendsService.removeFriendship(e.friendshipId);
+                    _load();
+                  },
+                ),
+              ],
             ),
           );
         },
@@ -178,9 +430,12 @@ class _FriendsPageState extends State<FriendsPage>
         onRefresh: _load,
         child: ListView(
           children: const [
-            Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: Text('Aucune demande en attente.')),
+            SizedBox(height: 36),
+            NgenouEmptyState(
+              icon: Icons.mark_email_read_outlined,
+              title: 'Aucune demande en attente',
+              subtitle:
+                  'Les demandes d\'amitié reçues et envoyées s\'afficheront ici.',
             ),
           ],
         ),
@@ -209,39 +464,43 @@ class _FriendsPageState extends State<FriendsPage>
               subtitle: Text(
                 e.isIncoming ? 'Demande reçue' : 'Demande envoyée',
               ),
-              trailing: e.isIncoming
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Refuser',
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: Colors.redAccent,
-                          ),
-                          onPressed: () async {
-                            await SocialFriendsService.declineRequest(
-                              e.friendshipId,
-                            );
-                            _load();
-                          },
-                        ),
-                        IconButton(
-                          tooltip: 'Accepter',
-                          icon: const Icon(
-                            Icons.check_rounded,
-                            color: Color(0xFF2ECC71),
-                          ),
-                          onPressed: () async {
-                            await SocialFriendsService.acceptRequest(
-                              e.friendshipId,
-                            );
-                            _load();
-                          },
-                        ),
-                      ],
-                    )
-                  : TextButton(
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Écrire',
+                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    onPressed: () => _openChat(e.otherUser),
+                  ),
+                  if (e.isIncoming) ...[
+                    IconButton(
+                      tooltip: 'Refuser',
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.redAccent,
+                      ),
+                      onPressed: () async {
+                        await SocialFriendsService.declineRequest(
+                          e.friendshipId,
+                        );
+                        _load();
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Accepter',
+                      icon: const Icon(
+                        Icons.check_rounded,
+                        color: Color(0xFF2ECC71),
+                      ),
+                      onPressed: () async {
+                        await SocialFriendsService.acceptRequest(
+                          e.friendshipId,
+                        );
+                        _load();
+                      },
+                    ),
+                  ] else
+                    TextButton(
                       onPressed: () async {
                         await SocialFriendsService.removeFriendship(
                           e.friendshipId,
@@ -250,15 +509,9 @@ class _FriendsPageState extends State<FriendsPage>
                       },
                       child: const Text('Annuler'),
                     ),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PublicProfilePage(
-                    userId: e.otherUser.id,
-                    initialName: e.otherUser.username,
-                  ),
-                ),
-              ).then((_) => _load()),
+                ],
+              ),
+              onTap: () => _openProfile(e.otherUser),
             ),
           );
         },
@@ -273,10 +526,10 @@ class _FriendsPageState extends State<FriendsPage>
           padding: const EdgeInsets.all(16),
           child: TextField(
             controller: _searchCtrl,
-            decoration: InputDecoration(
+            decoration: ngenouInputDecoration(
+              context,
               hintText: 'Rechercher un nom d\'utilisateur...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              border: const OutlineInputBorder(),
+              prefixIcon: Icons.search_rounded,
               suffixIcon: _searchCtrl.text.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear_rounded),
@@ -294,49 +547,93 @@ class _FriendsPageState extends State<FriendsPage>
           child: _searching
               ? const Center(child: CircularProgressIndicator())
               : _searchResults.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Saisis un nom pour trouver des membres.',
+              ? const NgenouEmptyState(
+                  icon: Icons.person_search_rounded,
+                  title: 'Trouver des camarades',
+                  subtitle:
+                      'Saisis un nom d\'utilisateur ci-dessus pour découvrir des profils.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: _searchResults.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (_, idx) {
+                    final p = _searchResults[idx];
+                    final fStatus = _statusForUser(p.id);
+                    return NgenouCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: _searchResults.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, idx) {
-                        final p = _searchResults[idx];
-                        return Card(
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              child: Text(
-                                p.username.characters.first.toUpperCase(),
-                              ),
-                            ),
-                            title: Text(
-                              p.username,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              p.role == 'teacher'
-                                  ? 'Enseignant vérifié'
-                                  : 'Apprenant',
-                            ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => PublicProfilePage(
-                                  userId: p.id,
-                                  initialName: p.username,
-                                ),
-                              ),
-                            ).then((_) => _load()),
+                      onTap: () => _openProfile(p),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundImage:
+                                (p.avatarUrl != null && p.avatarUrl!.isNotEmpty)
+                                ? NetworkImage(p.avatarUrl!)
+                                : null,
+                            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty)
+                                ? Text(
+                                    p.username.characters.first.toUpperCase(),
+                                  )
+                                : null,
                           ),
-                        );
-                      },
-                    ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        p.username,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (p.isVerified) ...[
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.verified_rounded,
+                                        size: 14,
+                                        color: Color(0xFF3498DB),
+                                      ),
+                                    ],
+                                    const SizedBox(width: 6),
+                                    _friendshipBadge(fStatus),
+                                  ],
+                                ),
+                                Text(
+                                  p.role == 'teacher'
+                                      ? 'Enseignant vérifié'
+                                      : 'Apprenant',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: fStatus == FriendshipStatus.accepted
+                                ? 'Écrire à votre ami(e)'
+                                : 'Écrire (envoie une invitation)',
+                            icon: Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                            onPressed: () => _openChat(p),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );

@@ -4,12 +4,15 @@ import '../../core/models/teacher_course_item.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/widgets/ngenou_feedback.dart';
+import '../../core/widgets/ngenou_ui.dart';
 import '../enseignant/enseignant_dashboard_page.dart';
 import 'post_composer_page.dart';
 import 'widgets/social_post_card.dart';
 
 class PersonalSpacePage extends StatefulWidget {
-  const PersonalSpacePage({super.key});
+  final bool embedded;
+  const PersonalSpacePage({super.key, this.embedded = false});
 
   @override
   State<PersonalSpacePage> createState() => _PersonalSpacePageState();
@@ -18,6 +21,7 @@ class PersonalSpacePage extends StatefulWidget {
 class _PersonalSpacePageState extends State<PersonalSpacePage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  int _tabIndex = 0;
   bool _loading = true;
   String _role = 'student';
   List<SocialPost> _myPosts = [];
@@ -28,6 +32,11 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging && mounted) {
+        setState(() => _tabIndex = _tabController.index);
+      }
+    });
     _loadAll();
   }
 
@@ -74,41 +83,82 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mon Jardin & Contenus'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: 'Publications (${_myPosts.length})'),
-            Tab(text: 'Enregistrés (${_savedPosts.length})'),
-            Tab(text: 'Créations (${_myCourses.length})'),
-          ],
+    final content = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: NgenouPillTabs(
+            labels: [
+              'Publications (${_myPosts.length})',
+              'Enregistrés (${_savedPosts.length})',
+              'Créations (${_myCourses.length})',
+            ],
+            selectedIndex: _tabIndex,
+            onChanged: (idx) {
+              setState(() => _tabIndex = idx);
+              _tabController.animateTo(idx);
+            },
+          ),
         ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildPostList(
+                      _myPosts,
+                      emptyText:
+                          'Tu n\'as encore rien publié. Partage une découverte ou une question !',
+                    ),
+                    _buildPostList(
+                      _savedPosts,
+                      emptyText:
+                          'Aucune publication enregistrée. Les éléments enregistrés restent lisibles hors-ligne.',
+                    ),
+                    _buildCreationsTab(),
+                  ],
+                ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Stack(
+        children: [
+          content,
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: FloatingActionButton.extended(
+              heroTag: 'personal_post_embedded_fab',
+              onPressed: _openComposer,
+              icon: const Icon(Icons.edit_rounded),
+              label: const Text('Publier'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: ngenouBgColor(
+        Theme.of(context).brightness == Brightness.dark,
+      ),
+      appBar: AppBar(
+        title: const Text(
+          'Mon Jardin & Contenus',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openComposer,
         icon: const Icon(Icons.edit_rounded),
         label: const Text('Publier'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _buildPostList(
-                  _myPosts,
-                  emptyText:
-                      'Tu n\'as encore rien publié. Partage une découverte ou une question !',
-                ),
-                _buildPostList(
-                  _savedPosts,
-                  emptyText:
-                      'Aucune publication enregistrée. Les éléments enregistrés restent lisibles hors-ligne.',
-                ),
-                _buildCreationsTab(),
-              ],
-            ),
+      body: content,
     );
   }
 
@@ -118,11 +168,13 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
         onRefresh: _loadAll,
         child: ListView(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(
-                child: Text(emptyText, textAlign: TextAlign.center),
-              ),
+            const SizedBox(height: 36),
+            NgenouEmptyState(
+              icon: Icons.bookmarks_outlined,
+              title: 'Rien ici pour l\'instant',
+              subtitle: emptyText,
+              actionLabel: 'Publier',
+              onAction: _openComposer,
             ),
           ],
         ),

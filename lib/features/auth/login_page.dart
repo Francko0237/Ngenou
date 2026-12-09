@@ -83,11 +83,14 @@ class _LoginPageState extends State<LoginPage> {
       listen: false,
     );
     if (!connectivity.hasConnection) {
-      setState(
-        () => _errorMessage =
-            "Connexion impossible. Vérifiez votre connexion Internet.",
-      );
-      return;
+      await connectivity.recheck();
+      if (!connectivity.hasConnection) {
+        setState(
+          () => _errorMessage =
+              "Connexion impossible. Vérifiez votre connexion Internet.",
+        );
+        return;
+      }
     }
     setState(() {
       _isLoading = true;
@@ -399,11 +402,14 @@ class _LoginPageState extends State<LoginPage> {
       listen: false,
     );
     if (!connectivity.hasConnection) {
-      setState(
-        () => _errorMessage =
-            "Connexion impossible. Vérifiez votre connexion Internet.",
-      );
-      return;
+      await connectivity.recheck();
+      if (!connectivity.hasConnection) {
+        setState(
+          () => _errorMessage =
+              "Connexion impossible. Vérifiez votre connexion Internet.",
+        );
+        return;
+      }
     }
     setState(() {
       _isLoading = true;

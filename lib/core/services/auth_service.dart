@@ -18,6 +18,40 @@ class AuthService {
   static const String _localRoleKey = 'local_user_role';
   static const String _localLevelKey = 'local_school_level';
 
+  /// Cache synchrone des SharedPreferences — rempli dès le premier appel async.
+  /// Permet aux getters synchrones de lire le rôle/niveau sans await.
+  static SharedPreferences? _prefs;
+
+  /// Précharge le cache SharedPreferences. À appeler dans main() ou au démarrage.
+  static Future<void> warmUpCache() async {
+    _prefs ??= await SharedPreferences.getInstance();
+  }
+
+  /// Rôle disponible immédiatement (sans await), depuis le cache.
+  /// Priorité : userMetadata Supabase → cache local.
+  static String get cachedRole {
+    final meta = currentUser?.userMetadata;
+    if (meta != null) {
+      final r = meta['role'] as String?;
+      if (r != null && r.trim().isNotEmpty) return r.trim();
+    }
+    return _prefs?.getString(_localRoleKey) ?? 'student';
+  }
+
+  /// Niveau scolaire disponible immédiatement (sans await), depuis le cache.
+  static String get cachedSchoolLevel {
+    final meta = currentUser?.userMetadata;
+    if (meta != null) {
+      final l = meta['school_level'] as String?;
+      if (l != null && l.trim().isNotEmpty) {
+        return (l == 'college' || l == 'lycee') ? 'secondaire' : l.trim();
+      }
+    }
+    final local = _prefs?.getString(_localLevelKey);
+    if (local == null) return 'secondaire';
+    return (local == 'college' || local == 'lycee') ? 'secondaire' : local;
+  }
+
   // Domaine interne utilisé pour transformer un numéro de téléphone en email
   // virtuel afin d'éviter d'avoir besoin du fournisseur SMS de Supabase.
   static const String _phoneDomain = 'ngenou.app';
@@ -189,7 +223,9 @@ class AuthService {
         _ => 'image/jpeg',
       };
 
-      await _client.storage.from('teacher-verifications').uploadBinary(
+      await _client.storage
+          .from('teacher-verifications')
+          .uploadBinary(
             uploadedPath,
             documentBytes,
             fileOptions: FileOptions(contentType: contentType, upsert: false),
@@ -233,11 +269,7 @@ class AuthService {
   }) async {
     await _client.rpc(
       'review_teacher_request',
-      params: {
-        'p_request_id': requestId,
-        'p_approve': approve,
-        'p_note': note,
-      },
+      params: {'p_request_id': requestId, 'p_approve': approve, 'p_note': note},
     );
   }
 
@@ -284,7 +316,8 @@ class AuthService {
       if (!email.endsWith('@ngenou.internal')) return email;
     }
     final metaPhone = currentUser?.userMetadata?['phone'] as String?;
-    if (metaPhone != null && metaPhone.trim().isNotEmpty) return metaPhone.trim();
+    if (metaPhone != null && metaPhone.trim().isNotEmpty)
+      return metaPhone.trim();
     return null;
   }
 
@@ -298,14 +331,15 @@ class AuthService {
     }
     if (isAuthenticated) {
       await _client.auth.updateUser(
-        UserAttributes(data: isPhone ? {'phone': trimmed} : {'contact_email': trimmed}),
+        UserAttributes(
+          data: isPhone ? {'phone': trimmed} : {'contact_email': trimmed},
+        ),
       );
     }
   }
 
   /// Alias pour updateUserRole
   static Future<void> updateRole(String role) => updateUserRole(role);
-
 
   // ─── TÉLÉPHONE + MOT DE PASSE ────────────────────────────────────────────
   // Supabase Phone Provider nécessite un SMS OTP.
@@ -457,20 +491,26 @@ class AuthService {
     // on connecte l'utilisateur directement sans bloquer sur la confirmation.
     // C'est l'approche correcte pour une application mobile.
     if (response.session == null && response.user != null) {
-      debugPrint('[AuthService] Pas de session après signup → tentative de connexion directe...');
+      debugPrint(
+        '[AuthService] Pas de session après signup → tentative de connexion directe...',
+      );
       try {
         final signInResponse = await _client.auth.signInWithPassword(
           email: email,
           password: password,
         );
         if (signInResponse.session != null) {
-          debugPrint('[AuthService] ✅ Connexion directe réussie après inscription.');
+          debugPrint(
+            '[AuthService] ✅ Connexion directe réussie après inscription.',
+          );
           response = signInResponse;
         }
       } on AuthException catch (signInErr) {
         // Si email_not_confirmed, l'utilisateur devra confirmer — on retourne quand même
         // la réponse signup originale pour que l'UI puisse afficher un message adapté.
-        debugPrint('[AuthService] Connexion directe échouée : ${signInErr.message}');
+        debugPrint(
+          '[AuthService] Connexion directe échouée : ${signInErr.message}',
+        );
       }
     }
 
@@ -478,14 +518,13 @@ class AuthService {
     if (response.user != null) {
       await prefs.setBool('welcome_email_sent_${response.user!.id}', true);
     }
-    EmailService.sendWelcomeEmail(
-      toEmail: email,
-      username: username,
-    ).then((sent) {
-      debugPrint('[AuthService] ✅ E-mail de bienvenue envoyé : $sent');
-    }).catchError((Object e) {
-      debugPrint('[AuthService] ⚠️ Erreur e-mail de bienvenue : $e');
-    });
+    EmailService.sendWelcomeEmail(toEmail: email, username: username)
+        .then((sent) {
+          debugPrint('[AuthService] ✅ E-mail de bienvenue envoyé : $sent');
+        })
+        .catchError((Object e) {
+          debugPrint('[AuthService] ⚠️ Erreur e-mail de bienvenue : $e');
+        });
 
     return response;
   }
@@ -605,11 +644,15 @@ class AuthService {
 
     if (res is Map && res['success'] == true) {
       // Envoyer l'e-mail de confirmation de sécurité attestant le succès
-      EmailService.sendPasswordResetSuccessEmail(toEmail: cleanEmail).then((sent) {
-        debugPrint('[AuthService] ✅ Confirmation post-reset envoyée : $sent');
-      }).catchError((Object e) {
-        debugPrint('[AuthService] ⚠️ Erreur confirmation post-reset : $e');
-      });
+      EmailService.sendPasswordResetSuccessEmail(toEmail: cleanEmail)
+          .then((sent) {
+            debugPrint(
+              '[AuthService] ✅ Confirmation post-reset envoyée : $sent',
+            );
+          })
+          .catchError((Object e) {
+            debugPrint('[AuthService] ⚠️ Erreur confirmation post-reset : $e');
+          });
 
       try {
         await signInWithEmail(email: cleanEmail, password: newPassword);
@@ -623,17 +666,12 @@ class AuthService {
 
   /// Met à jour le mot de passe de l'utilisateur (après réinitialisation ou dans les paramètres)
   static Future<void> updatePassword(String newPassword) async {
-    await _client.auth.updateUser(
-      UserAttributes(password: newPassword),
-    );
+    await _client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   /// Renvoie un e-mail de confirmation d'inscription
   static Future<void> resendVerificationEmail(String email) async {
-    await _client.auth.resend(
-      type: OtpType.signup,
-      email: email.trim(),
-    );
+    await _client.auth.resend(type: OtpType.signup, email: email.trim());
   }
 
   // ─── GOOGLE ──────────────────────────────────────────────────────────────
@@ -658,7 +696,9 @@ class AuthService {
       // Sur Linux / Windows Desktop, le plugin natif google_sign_in n'existe pas.
       // On utilise le flux OAuth standard Supabase avec le navigateur par défaut.
       if (!kIsWeb && (Platform.isLinux || Platform.isWindows)) {
-        debugPrint('=== Exécution du flux OAuth Google Desktop (Linux/Windows) ===');
+        debugPrint(
+          '=== Exécution du flux OAuth Google Desktop (Linux/Windows) ===',
+        );
         return await _signInWithGoogleDesktop();
       }
 
@@ -684,7 +724,9 @@ class AuthService {
       debugPrint('=== Authenticated as: ${googleUser.email} ===');
 
       final idToken = googleUser.authentication.idToken;
-      debugPrint("=== idToken is ${idToken == null ? 'NULL ❌' : 'present ✓'} ===");
+      debugPrint(
+        "=== idToken is ${idToken == null ? 'NULL ❌' : 'present ✓'} ===",
+      );
 
       if (idToken == null) {
         throw Exception('Google ID token introuvable.');
@@ -848,16 +890,21 @@ class AuthService {
 
           // Cas A : Erreur ou annulation signalée par Google / Supabase
           if (error != null && error.isNotEmpty) {
-            debugPrint('[AuthService] ❌ Erreur OAuth: error=$error, desc=$errorDescription');
+            debugPrint(
+              '[AuthService] ❌ Erreur OAuth: error=$error, desc=$errorDescription',
+            );
             request.response
               ..statusCode = HttpStatus.ok
               ..headers.contentType = ContentType.html
-              ..write(_buildConfirmationHtml(
-                status: 'error',
-                message: errorDescription != null && errorDescription.isNotEmpty
-                    ? 'Erreur: $errorDescription ($error)'
-                    : 'L\'authentification a été annulée ou refusée.',
-              ));
+              ..write(
+                _buildConfirmationHtml(
+                  status: 'error',
+                  message:
+                      errorDescription != null && errorDescription.isNotEmpty
+                      ? 'Erreur: $errorDescription ($error)'
+                      : 'L\'authentification a été annulée ou refusée.',
+                ),
+              );
             await request.response.close();
 
             if (!completer.isCompleted) completer.complete(false);
@@ -873,7 +920,9 @@ class AuthService {
               success = true;
 
               if (!kIsWeb &&
-                  (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+                  (Platform.isWindows ||
+                      Platform.isLinux ||
+                      Platform.isMacOS)) {
                 try {
                   await windowManager.show();
                   await windowManager.focus();
@@ -886,12 +935,14 @@ class AuthService {
             request.response
               ..statusCode = HttpStatus.ok
               ..headers.contentType = ContentType.html
-              ..write(_buildConfirmationHtml(
-                status: success ? 'success' : 'error',
-                message: success
-                    ? 'Votre compte Google est connecté à Ngenou.'
-                    : 'Impossible de valider la session. Veuillez réessayer.',
-              ));
+              ..write(
+                _buildConfirmationHtml(
+                  status: success ? 'success' : 'error',
+                  message: success
+                      ? 'Votre compte Google est connecté à Ngenou.'
+                      : 'Impossible de valider la session. Veuillez réessayer.',
+                ),
+              );
             await request.response.close();
 
             if (!completer.isCompleted) completer.complete(success);
@@ -945,15 +996,16 @@ class AuthService {
     final title = isSuccess
         ? 'Authentification réussie !'
         : isError
-            ? 'Connexion interrompue'
-            : 'Finalisation de la connexion...';
+        ? 'Connexion interrompue'
+        : 'Finalisation de la connexion...';
 
-    final desc = message ??
+    final desc =
+        message ??
         (isSuccess
             ? 'Votre compte Google a été vérifié avec succès. Vous pouvez désormais retourner dans votre application Ngenou.'
             : isError
-                ? 'L\'authentification Google a été interrompue ou n\'a pas pu aboutir. Aucune modification n\'a été apportée à votre compte.'
-                : 'Vérification sécurisée de vos identifiants en cours, veuillez patienter un instant...');
+            ? 'L\'authentification Google a été interrompue ou n\'a pas pu aboutir. Aucune modification n\'a été apportée à votre compte.'
+            : 'Vérification sécurisée de vos identifiants en cours, veuillez patienter un instant...');
 
     return '''<!DOCTYPE html>
 <html lang="fr">
@@ -1136,19 +1188,23 @@ class AuthService {
     </div>
 
     <div id="status-icon">
-      ${isSuccess ? '''
+      ${isSuccess
+        ? '''
       <div class="icon-badge success">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-      </div>''' : isError ? '''
+      </div>'''
+        : isError
+        ? '''
       <div class="icon-badge error">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="15" y1="9" x2="9" y2="15"></line>
           <line x1="9" y1="9" x2="15" y2="15"></line>
         </svg>
-      </div>''' : '''
+      </div>'''
+        : '''
       <div class="icon-badge processing">
         <div class="spinner"></div>
       </div>'''}
@@ -1158,13 +1214,17 @@ class AuthService {
     <p id="desc">$desc</p>
 
     <div id="action-area">
-      ${isSuccess ? '''
+      ${isSuccess
+        ? '''
       <button class="btn btn-primary" onclick="window.close()">🚀 Revenir sur Ngenou</button>
       <div class="subtext">Cette fenêtre va se fermer ou peut être fermée.</div>
-      ''' : isError ? '''
+      '''
+        : isError
+        ? '''
       <button class="btn btn-secondary" onclick="window.close()">Fermer cette fenêtre</button>
       <div class="subtext">Retournez sur Ngenou pour réessayer la connexion.</div>
-      ''' : '''
+      '''
+        : '''
       <div class="subtext">Connexion à votre espace d'apprentissage Ngenou...</div>
       '''}
     </div>
@@ -1287,14 +1347,17 @@ class AuthService {
           !email.endsWith('@ngenou.app')) {
         await prefs.setBool(welcomeKey, true);
         final displayName = prefs.getString(_localUsernameKey) ?? 'Ami';
-        EmailService.sendWelcomeEmail(
-          toEmail: email,
-          username: displayName,
-        ).then((sent) {
-          debugPrint('[AuthService] ✅ E-mail de bienvenue (Google/OAuth) envoyé : $sent');
-        }).catchError((Object e) {
-          debugPrint('[AuthService] ⚠️ Erreur e-mail de bienvenue (Google/OAuth) : $e');
-        });
+        EmailService.sendWelcomeEmail(toEmail: email, username: displayName)
+            .then((sent) {
+              debugPrint(
+                '[AuthService] ✅ E-mail de bienvenue (Google/OAuth) envoyé : $sent',
+              );
+            })
+            .catchError((Object e) {
+              debugPrint(
+                '[AuthService] ⚠️ Erreur e-mail de bienvenue (Google/OAuth) : $e',
+              );
+            });
       }
     }
   }
@@ -1317,7 +1380,10 @@ class AuthService {
       await prefs.remove(_localUsernameKey);
       await prefs.remove(_localRoleKey);
       await prefs.remove(_localLevelKey);
-      final syncKeys = prefs.getKeys().where((k) => k.startsWith('ngenou_initial_sync_done_')).toList();
+      final syncKeys = prefs
+          .getKeys()
+          .where((k) => k.startsWith('ngenou_initial_sync_done_'))
+          .toList();
       for (final k in syncKeys) {
         await prefs.remove(k);
       }
@@ -1390,4 +1456,3 @@ class AuthService {
     }
   }
 }
-

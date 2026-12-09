@@ -166,17 +166,23 @@ class SocialFriendsService {
     }).toList();
   }
 
-  /// Recherche des utilisateurs par nom dans `public_profiles`.
+  /// Recherche des utilisateurs par nom dans `public_profiles`,
+  /// ou retourne des suggestions récentes si [query] est vide.
   static Future<List<PublicProfile>> searchUsers(String query) async {
     final q = query.trim();
-    if (q.isEmpty) return [];
     final uid = AuthService.currentUser?.id;
 
-    final rows = await _client
-        .from('public_profiles')
-        .select('*')
-        .ilike('username', '%$q%')
-        .limit(20);
+    final rows = q.isEmpty
+        ? await _client
+            .from('public_profiles')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(20)
+        : await _client
+            .from('public_profiles')
+            .select('*')
+            .ilike('username', '%$q%')
+            .limit(20);
 
     return (rows as List)
         .map((e) => PublicProfile.fromJson(e as Map<String, dynamic>))

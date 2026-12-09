@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,8 +9,10 @@ import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/ngenou_feedback.dart';
+import '../../core/widgets/ngenou_ui.dart';
 import 'post_composer_page.dart';
 import 'public_profile_page.dart';
+import 'widgets/group_form_dialog.dart';
 import 'widgets/social_post_card.dart';
 
 class GroupDetailPage extends StatefulWidget {
@@ -26,6 +27,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   late SocialGroup _group;
+  int _tabIndex = 0;
   final _chatCtrl = TextEditingController();
   RealtimeChannel? _chatChannel;
   bool _loading = true;
@@ -45,6 +47,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     super.initState();
     _group = widget.group;
     _tabController = TabController(length: _isProject ? 5 : 4, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging && mounted) {
+        setState(() => _tabIndex = _tabController.index);
+      }
+    });
     _load();
     _subscribeChat();
   }
@@ -256,8 +263,21 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       );
     }
 
+    final tabLabels = [
+      'Tchat',
+      'Publications',
+      if (_isProject) 'Projet',
+      'Membres (${_members.length})',
+      'Gouvernance',
+    ];
+
     return Scaffold(
+      backgroundColor: ngenouBgColor(
+        Theme.of(context).brightness == Brightness.dark,
+      ),
       appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         title: Row(
           children: [
             if (_group.coverUrl != null && _group.coverUrl!.isNotEmpty)
@@ -272,7 +292,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(_group.name, overflow: TextOverflow.ellipsis),
+              child: Text(
+                _group.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ),
@@ -289,30 +313,37 @@ class _GroupDetailPageState extends State<GroupDetailPage>
             onPressed: _inviteFriendDialog,
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabs: [
-            const Tab(text: 'Tchat'),
-            const Tab(text: 'Publications'),
-            if (_isProject) const Tab(text: 'Projet'),
-            Tab(text: 'Membres (${_members.length})'),
-            const Tab(text: 'Gouvernance'),
-          ],
-        ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _buildChatTab(),
-                _buildPostsTab(),
-                if (_isProject) _buildProjectTab(),
-                _buildMembersTab(),
-                _buildGovernanceTab(),
-              ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: NgenouPillTabs(
+              labels: tabLabels,
+              selectedIndex: _tabIndex,
+              scrollable: true,
+              onChanged: (idx) {
+                setState(() => _tabIndex = idx);
+                _tabController.animateTo(idx);
+              },
             ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildChatTab(),
+                      _buildPostsTab(),
+                      if (_isProject) _buildProjectTab(),
+                      _buildMembersTab(),
+                      _buildGovernanceTab(),
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -406,10 +437,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                 Expanded(
                   child: TextField(
                     controller: _chatCtrl,
-                    decoration: const InputDecoration(
+                    decoration: ngenouInputDecoration(
+                      context,
                       hintText: 'Écrire un message au groupe...',
-                      border: OutlineInputBorder(),
-                      isDense: true,
                     ),
                     onSubmitted: (_) => _sendChatMessage(),
                   ),
@@ -487,212 +517,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _editGroupInfoDialog() async {
-    final nameCtrl = TextEditingController(text: _group.name);
-    final descCtrl = TextEditingController(text: _group.description);
-    final rulesCtrl = TextEditingController(text: _group.rules);
-    var visibility = _group.visibility;
-    var joinPolicy = _group.joinPolicy;
-    var iconKey = _group.iconKey;
-    Uint8List? logoBytes;
-    String? logoName;
-    bool clearLogo = false;
-    bool saving = false;
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Modifier les infos du groupe'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nom du groupe'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Logo / Icône',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundImage: logoBytes != null
-                          ? MemoryImage(logoBytes!)
-                          : (!clearLogo &&
-                                  _group.coverUrl != null &&
-                                  _group.coverUrl!.isNotEmpty)
-                              ? NetworkImage(_group.coverUrl!)
-                              : null,
-                      child: (logoBytes == null &&
-                              (clearLogo ||
-                                  _group.coverUrl == null ||
-                                  _group.coverUrl!.isEmpty))
-                          ? Icon(groupIconFromKey(iconKey))
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final res = await FilePicker.pickFiles(
-                            type: FileType.custom,
-                            allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
-                            withData: true,
-                          );
-                          if (res != null && res.files.isNotEmpty) {
-                            final f = res.files.first;
-                            if (f.bytes != null &&
-                                f.bytes!.lengthInBytes <= 2 * 1024 * 1024) {
-                              setDialogState(() {
-                                logoBytes = f.bytes;
-                                logoName = f.name;
-                                clearLogo = false;
-                              });
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.image_outlined, size: 17),
-                        label: Text(
-                          logoName ?? 'Importer une image',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    if (logoBytes != null ||
-                        (!clearLogo &&
-                            _group.coverUrl != null &&
-                            _group.coverUrl!.isNotEmpty))
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () => setDialogState(() {
-                          logoBytes = null;
-                          logoName = null;
-                          clearLogo = true;
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: kGroupIconOptions.map((opt) {
-                    return ChoiceChip(
-                      avatar: Icon(opt.icon, size: 16),
-                      label: Text(opt.label, style: const TextStyle(fontSize: 11.5)),
-                      selected: iconKey == opt.key,
-                      onSelected: (_) => setDialogState(() => iconKey = opt.key),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<GroupVisibility>(
-                  initialValue: visibility,
-                  decoration: const InputDecoration(labelText: 'Confidentialité'),
-                  items: GroupVisibility.values
-                      .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setDialogState(() {
-                        visibility = v;
-                        if (v == GroupVisibility.private &&
-                            joinPolicy == GroupJoinPolicy.open) {
-                          joinPolicy = GroupJoinPolicy.inviteOnly;
-                        }
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<GroupJoinPolicy>(
-                  initialValue: joinPolicy,
-                  decoration: const InputDecoration(labelText: 'Adhésion'),
-                  items: GroupJoinPolicy.values
-                      .where(
-                        (j) =>
-                            visibility == GroupVisibility.public ||
-                            j != GroupJoinPolicy.open,
-                      )
-                      .map((j) => DropdownMenuItem(value: j, child: Text(j.label)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => joinPolicy = v);
-                  },
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: rulesCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Règles du groupe'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (nameCtrl.text.trim().length < 3) return;
-                      setDialogState(() => saving = true);
-                      try {
-                        String? coverUrl;
-                        if (logoBytes != null && logoName != null) {
-                          coverUrl = await SocialGroupsService.uploadGroupLogo(
-                            bytes: logoBytes!,
-                            fileName: logoName!,
-                          );
-                        }
-                        await SocialGroupsService.updateGroupInfo(
-                          groupId: _group.id,
-                          name: nameCtrl.text,
-                          description: descCtrl.text,
-                          rules: rulesCtrl.text,
-                          visibility: visibility,
-                          joinPolicy: joinPolicy,
-                          iconKey: iconKey,
-                          coverUrl: coverUrl,
-                          clearCoverUrl: clearLogo && coverUrl == null,
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx, true);
-                      } catch (e) {
-                        setDialogState(() => saving = false);
-                        if (mounted) showUserErrorSnackBar(context, e);
-                      }
-                    },
-              child: saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Enregistrer'),
-            ),
-          ],
-        ),
-      ),
-    );
-    nameCtrl.dispose();
-    descCtrl.dispose();
-    rulesCtrl.dispose();
-
+    final saved = await GroupFormDialog.show(context, existing: _group);
     if (saved == true) {
       if (mounted) {
         showUserSuccessSnackBar(

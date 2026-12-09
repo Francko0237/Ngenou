@@ -325,15 +325,24 @@ class _SocialPostCardState extends State<SocialPostCard> {
     final badgeColor = _typeColor(_post.postType);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
               ? Colors.white.withValues(alpha: 0.07)
-              : Colors.black.withValues(alpha: 0.06),
+              : Colors.black.withValues(alpha: 0.05),
         ),
+        boxShadow: isDark
+            ? const []
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -594,20 +603,64 @@ class _SocialPostCardState extends State<SocialPostCard> {
                 label: const Text('Charger l\'image (mode éco)'),
               )
             else
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  _post.mediaUrls.first,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: 210,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              GestureDetector(
+                onTap: () => showDialog<void>(
+                  context: context,
+                  barrierColor: Colors.black87,
+                  builder: (ctx) => Dialog.fullscreen(
+                    backgroundColor: Colors.black,
+                    child: Stack(
+                      children: [
+                        Center(
+                          child: InteractiveViewer(
+                            minScale: 0.8,
+                            maxScale: 4.0,
+                            child: Image.network(
+                              _post.mediaUrls.first,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 16,
+                          right: 16,
+                          child: SafeArea(
+                            child: IconButton.filled(
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.black54,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () => Navigator.pop(ctx),
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 460),
+                    child: Image.network(
+                      _post.mediaUrls.first,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
               ),
           ],
+          const SizedBox(height: 14),
+          Divider(
+            height: 1,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : Colors.black.withValues(alpha: 0.05),
+          ),
           const SizedBox(height: 10),
-          const Divider(height: 1),
-          const SizedBox(height: 6),
           Row(
             children: [
               _actionBtn(
@@ -617,20 +670,26 @@ class _SocialPostCardState extends State<SocialPostCard> {
                 label: 'Utile (${_post.reactionsCount})',
                 active: _post.myReaction != null,
                 activeColor: primary,
+                isDark: isDark,
                 onTap: () => _react(ReactionType.useful),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
               _actionBtn(
                 icon: Icons.chat_bubble_outline_rounded,
                 label: '${_post.commentsCount}',
                 active: false,
                 activeColor: primary,
+                isDark: isDark,
                 onTap: _openComments,
               ),
-              const SizedBox(width: 4),
-              IconButton(
-                tooltip: 'Expliquer avec Ngenou IA',
-                onPressed: () {
+              const SizedBox(width: 8),
+              _actionBtn(
+                icon: Icons.psychology_outlined,
+                label: 'IA',
+                active: false,
+                activeColor: const Color(0xFF8B5CF6),
+                isDark: isDark,
+                onTap: () {
                   context.push(
                     '/ngenou-chat',
                     extra: <String, String?>{
@@ -643,11 +702,12 @@ class _SocialPostCardState extends State<SocialPostCard> {
                     },
                   );
                 },
-                icon: const Icon(Icons.psychology_outlined, size: 19),
               ),
-              if (_post.audience == PostAudience.public && _post.allowReshare)
+              if (_post.audience == PostAudience.public && _post.allowReshare) ...[
+                const SizedBox(width: 6),
                 IconButton(
                   tooltip: 'Modifier et repartager',
+                  visualDensity: VisualDensity.compact,
                   onPressed: () async {
                     final prefix = _post.title != null && _post.title!.isNotEmpty
                         ? 'Partagé depuis ${_post.authorName} — ${_post.title}\n\n'
@@ -665,26 +725,31 @@ class _SocialPostCardState extends State<SocialPostCard> {
                       ),
                     );
                     if (created != null && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Publication repartagée !'),
-                        ),
-                      );
+                      showUserSuccessSnackBar(context, 'Publication repartagée !');
                     }
                   },
-                  icon: const Icon(Icons.repeat_rounded, size: 19),
+                  icon: Icon(
+                    Icons.repeat_rounded,
+                    size: 18,
+                    color: isDark ? Colors.white60 : Colors.black54,
+                  ),
                 ),
+              ],
               const Spacer(),
               IconButton(
                 tooltip: _post.isSaved
                     ? 'Retirer des enregistrés'
                     : 'Enregistrer hors-ligne',
+                visualDensity: VisualDensity.compact,
                 onPressed: _toggleSave,
                 icon: Icon(
                   _post.isSaved
                       ? Icons.bookmark_rounded
                       : Icons.bookmark_outline_rounded,
-                  color: _post.isSaved ? primary : null,
+                  size: 20,
+                  color: _post.isSaved
+                      ? primary
+                      : (isDark ? Colors.white60 : Colors.black54),
                 ),
               ),
             ],
@@ -699,23 +764,38 @@ class _SocialPostCardState extends State<SocialPostCard> {
     required String label,
     required bool active,
     required Color activeColor,
+    required bool isDark,
     required VoidCallback onTap,
   }) {
+    final bg = active
+        ? activeColor.withValues(alpha: 0.13)
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.black.withValues(alpha: 0.04));
+    final fg = active
+        ? activeColor
+        : (isDark ? Colors.white70 : Colors.black87);
+
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+        ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: active ? activeColor : null),
+            Icon(icon, size: 16, color: fg),
             const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active ? activeColor : null,
+                fontSize: 12,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                color: fg,
               ),
             ),
           ],

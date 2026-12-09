@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/adaptive_feed_service.dart';
 import '../services/focus_mode_service.dart';
 import '../services/schedule_notification_service.dart';
 
@@ -75,10 +76,13 @@ class ThemeProvider with ChangeNotifier {
     if (darkHex  != null) _accentDark  = Color(darkHex);
 
     _isFocusMode =
-        prefs.getBool('focusMode') ?? prefs.getBool('immersiveMode') ?? false;
+        prefs.getBool('focusMode') ??
+        prefs.getBool('immersiveMode') ??
+        await AdaptiveFeedService.isCalmRevisionMode();
     if (_isFocusMode) {
       final result = await FocusModeService.enable();
       _notificationsSilenced = result.notificationsBlocked;
+      await AdaptiveFeedService.setCalmRevisionMode(true);
     }
 
     notifyListeners();
@@ -106,6 +110,7 @@ class ThemeProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('focusMode', enabled);
     await prefs.remove('immersiveMode');
+    await AdaptiveFeedService.setCalmRevisionMode(enabled);
 
     FocusModeApplyResult result;
     if (enabled) {

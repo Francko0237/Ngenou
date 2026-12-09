@@ -36,6 +36,7 @@ class CoursTab extends StatefulWidget {
 }
 
 class _CoursTabState extends State<CoursTab> {
+  static const bool _showProjetsInUi = false;
   late final PageController _pageController;
 
   @override
@@ -245,12 +246,12 @@ class _CoursTabState extends State<CoursTab> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Accès rapide Outils & Explorer (Catalogue, Studio IA, Extensions, Bilan)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _quickToolChip(
+                    // Accès allégé : Catalogue + Menu Outils & Bilan
+                    Row(
+                      key: _showProjetsInUi ? null : widget.toggleKey,
+                      children: [
+                        Expanded(
+                          child: _quickToolChip(
                             context: context,
                             icon: Icons.public_rounded,
                             label: 'Catalogue public',
@@ -258,38 +259,23 @@ class _CoursTabState extends State<CoursTab> {
                             isDark: isDark,
                             onTap: () => context.push('/catalogue'),
                           ),
-                          const SizedBox(width: 8),
-                          _quickToolChip(
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _quickToolChip(
                             context: context,
-                            icon: Icons.auto_awesome_rounded,
-                            label: 'Créateur IA',
-                            color: const Color(0xFFF59E0B),
+                            icon: Icons.apps_rounded,
+                            label: 'Outils & Bilan',
+                            color: primary,
                             isDark: isDark,
-                            onTap: () => context.push('/course-builder'),
+                            onTap: () => _openToolsSheet(context, isDark),
                           ),
-                          const SizedBox(width: 8),
-                          _quickToolChip(
-                            context: context,
-                            icon: Icons.extension_rounded,
-                            label: 'Extensions',
-                            color: const Color(0xFF8B5CF6),
-                            isDark: isDark,
-                            onTap: () => context.push('/extensions'),
-                          ),
-                          const SizedBox(width: 8),
-                          _quickToolChip(
-                            context: context,
-                            icon: Icons.bar_chart_rounded,
-                            label: 'Bilan & Progrès',
-                            color: const Color(0xFF3498DB),
-                            isDark: isDark,
-                            onTap: () => context.push('/progression'),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 14),
 
+                    if (_showProjetsInUi) ...[
                     // Toggle Mes cours / Projets
                     Center(
                       child: Container(
@@ -366,44 +352,111 @@ class _CoursTabState extends State<CoursTab> {
                       ),
                     ),
                     const SizedBox(height: 18),
+                    ],
                   ],
                 ),
               ),
             ),
 
-            // ─── PageView swipeable ────────────────────────────────────────
+            // ─── Contenu principal ──────────────────────────────────────────
             Expanded(
-              child: PageView(
-                controller: _pageController,
-                physics: const ClampingScrollPhysics(),
-                onPageChanged: (index) {
-                  // Notifie le parent pour que le toggle se mette à jour
-                  widget.onSubTabChanged(index);
-                },
-                children: [
-                  // Page 0 : Mes cours
-                  _CoursPage(
-                    matieres: matieres,
-                    progProvider: progProvider,
-                    hPad: hPad,
-                    cols: cols,
-                    ratio: ratio,
-                    isDark: isDark,
-                  ),
-                  // Page 1 : Projets
-                  _ProjetsPage(
-                    projetsProvider: projetsProvider,
-                    progProvider: progProvider,
-                    hPad: hPad,
-                    isDark: isDark,
-                    onRefresh: widget.onRefresh,
-                  ),
-                ],
-              ),
+              child: _showProjetsInUi
+                  ? PageView(
+                      controller: _pageController,
+                      physics: const ClampingScrollPhysics(),
+                      onPageChanged: (index) {
+                        widget.onSubTabChanged(index);
+                      },
+                      children: [
+                        _CoursPage(
+                          matieres: matieres,
+                          progProvider: progProvider,
+                          hPad: hPad,
+                          cols: cols,
+                          ratio: ratio,
+                          isDark: isDark,
+                        ),
+                        _ProjetsPage(
+                          projetsProvider: projetsProvider,
+                          progProvider: progProvider,
+                          hPad: hPad,
+                          isDark: isDark,
+                          onRefresh: widget.onRefresh,
+                        ),
+                      ],
+                    )
+                  : _CoursPage(
+                      matieres: matieres,
+                      progProvider: progProvider,
+                      hPad: hPad,
+                      cols: cols,
+                      ratio: ratio,
+                      isDark: isDark,
+                    ),
             ),
           ],
         );
       },
+    );
+  }
+
+  void _openToolsSheet(BuildContext context, bool isDark) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Outils & Ressources',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0x22F59E0B),
+                child: Icon(Icons.auto_awesome_rounded, color: Color(0xFFF59E0B)),
+              ),
+              title: const Text('Créateur de cours IA'),
+              subtitle: const Text('Générer un programme complet sur mesure'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.pop(ctx);
+                context.push('/course-builder');
+              },
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0x228B5CF6),
+                child: Icon(Icons.extension_rounded, color: Color(0xFF8B5CF6)),
+              ),
+              title: const Text('Extensions interactives'),
+              subtitle: const Text('Fractions, conversions, droite graduée...'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.pop(ctx);
+                context.push('/extensions');
+              },
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0x223498DB),
+                child: Icon(Icons.bar_chart_rounded, color: Color(0xFF3498DB)),
+              ),
+              title: const Text('Bilan & Progression'),
+              subtitle: const Text('Courbes de progression, scores et badges'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.pop(ctx);
+                context.push('/progression');
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 

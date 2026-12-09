@@ -441,38 +441,156 @@ class SocialPostsService {
         .eq('id', postId);
   }
 
-  /// Récupère les commentaires d'une publication.
+  /// Récupère les commentaires d'une publication (cache instantané + réseau rapide).
   static Future<List<PostComment>> fetchComments(String postId) async {
-    final rows = await _client
-        .from('post_comments')
-        .select('*')
-        .eq('post_id', postId)
-        .eq('is_deleted', false)
-        .order('created_at', ascending: true);
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'ngenou_comments_cache_$postId';
 
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
+    try {
+      final rows = await _client
+          .from('post_comments')
+          .select('*')
+          .eq('post_id', postId)
+          .eq('is_deleted', false)
+          .order('created_at', ascending: true)
+          .timeout(const Duration(seconds: 6));
 
-    final authorIds =
-        list.map((c) => c['author_id'].toString()).toSet().toList();
-    final profs = await _client
-        .from('public_profiles')
-        .select('id, username, avatar_url, is_verified')
-        .inFilter('id', authorIds);
-    final profMap = {
-      for (final p in profs as List)
-        (p as Map<String, dynamic>)['id'].toString(): p,
-    };
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty) {
+        await prefs.setString(cacheKey, '[]');
+        return [];
+      }
 
-    return list.map((row) {
-      final prof = profMap[row['author_id'].toString()];
-      return PostComment.fromJson(
-        row,
-        authorName: prof?['username'] as String? ?? 'Apprenant',
-        authorAvatarUrl: prof?['avatar_url'] as String?,
-        authorVerified: (prof?['is_verified'] as bool?) ?? false,
+      final commentIds = list.map((c) => c['id'].toString()).toList();
+      final authorIds =
+          list.map((c) => c['author_id'].toString()).toSet().toList();
+      final currentUid = AuthService.currentUser?.id;
+
+      // Requêtes profils et likes en parallèle
+      final results = await Future.wait([
+        _client
+            .from('public_profiles')
+            .select('id, username, avatar_url, is_verified')
+            .inFilter('id', authorIds)
+            .timeout(const Duration(seconds: 6)),
+        _client
+            .from('post_comment_likes')
+            .select('comment_id, user_id')
+            .inFilter('comment_id', commentIds)
+            .timeout(const Duration(seconds: 6))
+            .catchError((_) => <Map<String, dynamic>>[]),
+      ]);
+
+      final profMap = {
+        for (final p in results[0] as List)
+          (p as Map<String, dynamic>)['id'].toString(): p,
+      };
+
+      final likeCounts = <String, int>{};
+      final likedByMe = <String>{};
+      for (final l in results[1] as List) {
+        final m = l as Map<String, dynamic>;
+        final cid = m['comment_id'].toString();
+        likeCounts[cid] = (likeCounts[cid] ?? 0) + 1;
+        if (currentUid != null && m['user_id'].toString() == currentUid) {
+          likedByMe.add(cid);
+        }
+      }
+
+      final comments = list.map((row) {
+        final cid = row['id'].toString();
+        final prof = profMap[row['author_id'].toString()];
+        return PostComment.fromJson(
+          row,
+          authorName: prof?['username'] as String? ?? 'Apprenant',
+          authorAvatarUrl: prof?['avatar_url'] as String?,
+          authorVerified: (prof?['is_verified'] as bool?) ?? false,
+          likesCount: likeCounts[cid] ?? 0,
+          isLikedByMe: likedByMe.contains(cid),
+        );
+      }).toList();
+
+      await prefs.setString(
+        cacheKey,
+        jsonEncode(
+          comments
+              .map(
+                (c) => {
+                  'id': c.id,
+                  'post_id': c.postId,
+                  'author_id': c.authorId,
+                  'author_name': c.authorName,
+                  'author_avatar_url': c.authorAvatarUrl,
+                  'author_verified': c.authorVerified,
+                  'parent_id': c.parentId,
+                  'body': c.body,
+                  'created_at': c.createdAt.toIso8601String(),
+                  'likes_count': c.likesCount,
+                  'is_liked_by_me': c.isLikedByMe,
+                },
+              )
+              .toList(),
+        ),
       );
-    }).toList();
+      return comments;
+    } catch (_) {
+      rethrow;
+    }
+  }
+
+  /// Lit immédiatement les commentaires en cache local (sans attente réseau).
+  static Future<List<PostComment>> getCachedComments(String postId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('ngenou_comments_cache_$postId');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list.map((e) {
+        final m = e as Map<String, dynamic>;
+        return PostComment.fromJson(
+          m,
+          authorName: m['author_name'] as String?,
+          authorAvatarUrl: m['author_avatar_url'] as String?,
+          authorVerified: (m['author_verified'] as bool?) ?? false,
+          likesCount: (m['likes_count'] as num?)?.toInt() ?? 0,
+          isLikedByMe: (m['is_liked_by_me'] as bool?) ?? false,
+        );
+      }).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Modifie le texte d'un de ses propres commentaires.
+  static Future<void> updateComment({
+    required String commentId,
+    required String body,
+  }) async {
+    await _client
+        .from('post_comments')
+        .update({'body': body.trim()})
+        .eq('id', commentId);
+  }
+
+  /// Ajoute ou retire un like sur un commentaire.
+  static Future<void> toggleCommentLike({
+    required String commentId,
+    required bool currentlyLiked,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) throw Exception('Connecte-toi pour aimer un commentaire.');
+    if (currentlyLiked) {
+      await _client
+          .from('post_comment_likes')
+          .delete()
+          .eq('comment_id', commentId)
+          .eq('user_id', uid);
+    } else {
+      await _client.from('post_comment_likes').upsert({
+        'comment_id': commentId,
+        'user_id': uid,
+      });
+    }
   }
 
   /// Ajoute un commentaire (ou une réponse de niveau 1 via parentId).

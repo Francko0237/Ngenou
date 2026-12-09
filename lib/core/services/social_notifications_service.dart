@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_service.dart';
@@ -43,6 +44,7 @@ class SocialNotificationsService {
   static final SupabaseClient _client = Supabase.instance.client;
   static const String _prefFriendsKey = 'ngenou_notif_friends_v1';
   static const String _prefInteractionsKey = 'ngenou_notif_interactions_v1';
+  static const String _notifCacheKey = 'ngenou_notifications_cache_v1';
 
   static Future<bool> isFriendNotifEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -64,48 +66,85 @@ class SocialNotificationsService {
     await prefs.setBool(_prefInteractionsKey, value);
   }
 
-  /// Récupère les notifications sociales (filtrées selon les préférences locales).
+  static Future<List<SocialNotificationItem>> getCachedNotifications() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_notifCacheKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .map(
+            (e) => SocialNotificationItem.fromJson(e as Map<String, dynamic>),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Récupère les notifications sociales (rapide avec timeout et cache local).
   static Future<List<SocialNotificationItem>> fetchNotifications({
     int limit = 40,
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return [];
 
-    try {
-      final rows = await _client
-          .from('notifications')
-          .select('*')
-          .eq('user_id', uid)
-          .order('created_at', ascending: false)
-          .limit(limit);
+    final prefs = await SharedPreferences.getInstance();
+    final rows = await _client
+        .from('notifications')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(limit)
+        .timeout(const Duration(seconds: 6));
 
-      final friendsEnabled = await isFriendNotifEnabled();
-      final interactionsEnabled = await isInteractionNotifEnabled();
+    final friendsEnabled = await isFriendNotifEnabled();
+    final interactionsEnabled = await isInteractionNotifEnabled();
 
-      return (rows as List)
-          .map((e) => SocialNotificationItem.fromJson(e as Map<String, dynamic>))
-          .where((n) {
-        if (!friendsEnabled &&
-            (n.type == 'friend_request' || n.type == 'friend_accepted')) {
-          return false;
-        }
-        if (!interactionsEnabled &&
-            (n.type == 'post_comment' || n.type == 'post_reaction')) {
-          return false;
-        }
-        return true;
-      }).toList();
-    } catch (_) {
-      return [];
-    }
+    final rawList = List<Map<String, dynamic>>.from(rows);
+    await prefs.setString(_notifCacheKey, jsonEncode(rawList));
+
+    return rawList.map(SocialNotificationItem.fromJson).where((n) {
+      if (!friendsEnabled &&
+          (n.type == 'friend_request' || n.type == 'friend_accepted')) {
+        return false;
+      }
+      if (!interactionsEnabled &&
+          (n.type == 'post_comment' || n.type == 'post_reaction')) {
+        return false;
+      }
+      return true;
+    }).toList();
   }
 
   static Future<int> fetchUnreadCount() async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return 0;
     try {
-      final list = await fetchNotifications(limit: 50);
-      return list.where((n) => !n.isRead).length;
+      final rows = await _client
+          .from('notifications')
+          .select('id, type')
+          .eq('user_id', uid)
+          .eq('is_read', false)
+          .limit(50)
+          .timeout(const Duration(seconds: 5));
+
+      final friendsEnabled = await isFriendNotifEnabled();
+      final interactionsEnabled = await isInteractionNotifEnabled();
+      int count = 0;
+      for (final r in rows as List) {
+        final t = r['type'] as String? ?? '';
+        if (!friendsEnabled &&
+            (t == 'friend_request' || t == 'friend_accepted')) {
+          continue;
+        }
+        if (!interactionsEnabled &&
+            (t == 'post_comment' || t == 'post_reaction')) {
+          continue;
+        }
+        count++;
+      }
+      return count;
     } catch (_) {
       return 0;
     }

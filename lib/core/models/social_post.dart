@@ -202,6 +202,8 @@ class PostComment {
   final String? parentId;
   final String body;
   final DateTime createdAt;
+  final int likesCount;
+  final bool isLikedByMe;
 
   const PostComment({
     required this.id,
@@ -213,13 +215,37 @@ class PostComment {
     this.parentId,
     required this.body,
     required this.createdAt,
+    this.likesCount = 0,
+    this.isLikedByMe = false,
   });
+
+  PostComment copyWith({
+    String? body,
+    int? likesCount,
+    bool? isLikedByMe,
+  }) {
+    return PostComment(
+      id: id,
+      postId: postId,
+      authorId: authorId,
+      authorName: authorName,
+      authorAvatarUrl: authorAvatarUrl,
+      authorVerified: authorVerified,
+      parentId: parentId,
+      body: body ?? this.body,
+      createdAt: createdAt,
+      likesCount: likesCount ?? this.likesCount,
+      isLikedByMe: isLikedByMe ?? this.isLikedByMe,
+    );
+  }
 
   factory PostComment.fromJson(
     Map<String, dynamic> json, {
     String? authorName,
     String? authorAvatarUrl,
     bool authorVerified = false,
+    int likesCount = 0,
+    bool isLikedByMe = false,
   }) {
     return PostComment(
       id: json['id']?.toString() ?? '',
@@ -233,6 +259,8 @@ class PostComment {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
+      likesCount: likesCount,
+      isLikedByMe: isLikedByMe,
     );
   }
 }

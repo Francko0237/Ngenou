@@ -23,6 +23,7 @@ import 'core/services/supabase_credentials.dart';
 import 'core/services/connectivity_service.dart';
 import 'core/services/sync_service.dart';
 import 'core/services/extensions_service.dart';
+import 'core/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -57,6 +58,7 @@ void main() async {
   // logique de migration. Ils seront re-débloqués correctement avec popup
   // la prochaine fois que l'utilisateur effectuera l'action correspondante.
   final prefs = await SharedPreferences.getInstance();
+  await AuthService.warmUpCache(); // cache synchrone pour cachedRole / cachedSchoolLevel
   final badgeResetDone = prefs.getBool('badge_reset_v2') ?? false;
   if (!badgeResetDone) {
     try {

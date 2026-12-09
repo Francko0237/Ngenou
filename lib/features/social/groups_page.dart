@@ -1,13 +1,14 @@
-import 'dart:typed_data';
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models/social_group.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/widgets/ngenou_feedback.dart';
+import '../../core/widgets/ngenou_ui.dart';
 import 'group_detail_page.dart';
+import 'widgets/group_form_dialog.dart';
 
 class GroupsPage extends StatefulWidget {
-  const GroupsPage({super.key});
+  final bool embedded;
+  const GroupsPage({super.key, this.embedded = false});
 
   @override
   State<GroupsPage> createState() => _GroupsPageState();
@@ -16,6 +17,7 @@ class GroupsPage extends StatefulWidget {
 class _GroupsPageState extends State<GroupsPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  int _tabIndex = 0;
   bool _loading = true;
   List<SocialGroup> _groups = [];
   List<GroupInvitationItem> _invitations = [];
@@ -24,6 +26,11 @@ class _GroupsPageState extends State<GroupsPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging && mounted) {
+        setState(() => _tabIndex = _tabController.index);
+      }
+    });
     _load();
   }
 
@@ -53,220 +60,7 @@ class _GroupsPageState extends State<GroupsPage>
   }
 
   Future<void> _showCreateGroupDialog() async {
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final rulesCtrl = TextEditingController();
-    var category = GroupCategory.community;
-    var visibility = GroupVisibility.public;
-    var joinPolicy = GroupJoinPolicy.open;
-    var iconKey = 'groups';
-    Uint8List? logoBytes;
-    String? logoName;
-    bool saving = false;
-
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Créer un groupe'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nom du groupe'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Logo / Icône',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundImage:
-                          logoBytes != null ? MemoryImage(logoBytes!) : null,
-                      child: logoBytes == null
-                          ? Icon(groupIconFromKey(iconKey))
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final res = await FilePicker.pickFiles(
-                            type: FileType.custom,
-                            allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
-                            withData: true,
-                          );
-                          if (res != null && res.files.isNotEmpty) {
-                            final f = res.files.first;
-                            if (f.bytes != null &&
-                                f.bytes!.lengthInBytes <= 2 * 1024 * 1024) {
-                              setDialogState(() {
-                                logoBytes = f.bytes;
-                                logoName = f.name;
-                              });
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.image_outlined, size: 17),
-                        label: Text(
-                          logoName ?? 'Importer une image',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    if (logoBytes != null)
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () => setDialogState(() {
-                          logoBytes = null;
-                          logoName = null;
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: kGroupIconOptions.map((opt) {
-                    final selected = iconKey == opt.key;
-                    return ChoiceChip(
-                      avatar: Icon(opt.icon, size: 16),
-                      label: Text(opt.label, style: const TextStyle(fontSize: 11.5)),
-                      selected: selected,
-                      onSelected: (_) => setDialogState(() => iconKey = opt.key),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<GroupCategory>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Catégorie'),
-                  items: GroupCategory.values
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setDialogState(() {
-                        category = v;
-                        if (v == GroupCategory.project && iconKey == 'groups') {
-                          iconKey = 'rocket';
-                        }
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<GroupVisibility>(
-                  initialValue: visibility,
-                  decoration: const InputDecoration(labelText: 'Confidentialité'),
-                  items: GroupVisibility.values
-                      .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setDialogState(() {
-                        visibility = v;
-                        if (v == GroupVisibility.private &&
-                            joinPolicy == GroupJoinPolicy.open) {
-                          joinPolicy = GroupJoinPolicy.inviteOnly;
-                        }
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<GroupJoinPolicy>(
-                  initialValue: joinPolicy,
-                  decoration: const InputDecoration(labelText: 'Adhésion'),
-                  items: GroupJoinPolicy.values
-                      .where(
-                        (j) =>
-                            visibility == GroupVisibility.public ||
-                            j != GroupJoinPolicy.open,
-                      )
-                      .map((j) => DropdownMenuItem(value: j, child: Text(j.label)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => joinPolicy = v);
-                  },
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: rulesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Règles du groupe (optionnel)',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (nameCtrl.text.trim().length < 3) return;
-                      setDialogState(() => saving = true);
-                      try {
-                        String? coverUrl;
-                        if (logoBytes != null && logoName != null) {
-                          coverUrl = await SocialGroupsService.uploadGroupLogo(
-                            bytes: logoBytes!,
-                            fileName: logoName!,
-                          );
-                        }
-                        await SocialGroupsService.createGroup(
-                          name: nameCtrl.text,
-                          description: descCtrl.text,
-                          category: category,
-                          visibility: visibility,
-                          joinPolicy: joinPolicy,
-                          rules: rulesCtrl.text,
-                          iconKey: iconKey,
-                          coverUrl: coverUrl,
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx, true);
-                      } catch (e) {
-                        setDialogState(() => saving = false);
-                        if (mounted) showUserErrorSnackBar(context, e);
-                      }
-                    },
-              child: saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Créer'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    nameCtrl.dispose();
-    descCtrl.dispose();
-    rulesCtrl.dispose();
-
+    final created = await GroupFormDialog.show(context);
     if (created == true) {
       if (mounted) {
         showUserSuccessSnackBar(context, 'Groupe créé avec succès !');
@@ -280,39 +74,80 @@ class _GroupsPageState extends State<GroupsPage>
     final myGroups = _groups.where((g) => g.isMember).toList();
     final discoverGroups = _groups.where((g) => !g.isMember).toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Groupes & Communautés'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: 'Mes groupes (${myGroups.length})'),
-            Tab(text: 'Découvrir (${discoverGroups.length})'),
-            Tab(text: 'Invitations (${_invitations.length})'),
-          ],
+    final bodyContent = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: NgenouPillTabs(
+            labels: [
+              'Mes groupes (${myGroups.length})',
+              'Découvrir (${discoverGroups.length})',
+              'Invitations (${_invitations.length})',
+            ],
+            selectedIndex: _tabIndex,
+            onChanged: (idx) {
+              setState(() => _tabIndex = idx);
+              _tabController.animateTo(idx);
+            },
+          ),
         ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildGroupList(
+                      myGroups,
+                      empty: 'Tu n\'as pas encore rejoint de groupe.',
+                    ),
+                    _buildGroupList(
+                      discoverGroups,
+                      empty: 'Aucun autre groupe public disponible.',
+                    ),
+                    _buildInvitationsList(),
+                  ],
+                ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Stack(
+        children: [
+          bodyContent,
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: FloatingActionButton.extended(
+              heroTag: 'create_group_embedded_fab',
+              onPressed: _showCreateGroupDialog,
+              icon: const Icon(Icons.group_add_rounded),
+              label: const Text('Créer un groupe'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: ngenouBgColor(
+        Theme.of(context).brightness == Brightness.dark,
+      ),
+      appBar: AppBar(
+        title: const Text(
+          'Groupes & Communautés',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showCreateGroupDialog,
         icon: const Icon(Icons.group_add_rounded),
         label: const Text('Créer'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _buildGroupList(
-                  myGroups,
-                  empty: 'Tu n\'as pas encore rejoint de groupe.',
-                ),
-                _buildGroupList(
-                  discoverGroups,
-                  empty: 'Aucun autre groupe public disponible.',
-                ),
-                _buildInvitationsList(),
-              ],
-            ),
+      body: bodyContent,
     );
   }
 
@@ -322,9 +157,13 @@ class _GroupsPageState extends State<GroupsPage>
         onRefresh: _load,
         child: ListView(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(child: Text(empty, textAlign: TextAlign.center)),
+            const SizedBox(height: 36),
+            NgenouEmptyState(
+              icon: Icons.groups_outlined,
+              title: 'Aucun groupe ici',
+              subtitle: empty,
+              actionLabel: 'Créer un groupe',
+              onAction: _showCreateGroupDialog,
             ),
           ],
         ),
@@ -339,46 +178,75 @@ class _GroupsPageState extends State<GroupsPage>
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (_, idx) {
           final g = list[idx];
-          return Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundImage:
-                    (g.coverUrl != null && g.coverUrl!.isNotEmpty)
-                        ? NetworkImage(g.coverUrl!)
-                        : null,
-                child: (g.coverUrl == null || g.coverUrl!.isEmpty)
-                    ? Icon(
-                        groupIconFromKey(
-                          g.iconKey,
-                          isProject: g.category == GroupCategory.project,
+          final primary = Theme.of(context).primaryColor;
+          return NgenouCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => GroupDetailPage(group: g)),
+            ).then((_) => _load()),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: primary.withValues(alpha: 0.14),
+                  backgroundImage:
+                      (g.coverUrl != null && g.coverUrl!.isNotEmpty)
+                          ? NetworkImage(g.coverUrl!)
+                          : null,
+                  child: (g.coverUrl == null || g.coverUrl!.isEmpty)
+                      ? Icon(
+                          groupIconFromKey(
+                            g.iconKey,
+                            isProject: g.category == GroupCategory.project,
+                          ),
+                          color: primary,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              g.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (g.visibility == GroupVisibility.private)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(Icons.lock_outline_rounded, size: 15),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${g.category.label} • ${g.membersCount} membre(s)'
+                        '${g.description.isNotEmpty ? ' — ${g.description}' : ''}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white60
+                              : Colors.black54,
                         ),
-                      )
-                    : null,
-              ),
-              title: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      g.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                      ),
+                    ],
                   ),
-                  if (g.visibility == GroupVisibility.private)
-                    const Icon(Icons.lock_outline_rounded, size: 15),
-                ],
-              ),
-              subtitle: Text(
-                '${g.category.label} • ${g.membersCount} membre(s)'
-                '${g.description.isNotEmpty ? ' — ${g.description}' : ''}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => GroupDetailPage(group: g)),
-              ).then((_) => _load()),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right_rounded, size: 20),
+              ],
             ),
           );
         },
@@ -388,7 +256,12 @@ class _GroupsPageState extends State<GroupsPage>
 
   Widget _buildInvitationsList() {
     if (_invitations.isEmpty) {
-      return const Center(child: Text('Aucune invitation en attente.'));
+      return const NgenouEmptyState(
+        icon: Icons.mail_outline_rounded,
+        title: 'Aucune invitation',
+        subtitle:
+            'Les invitations envoyées par vos amis apparaîtront ici.',
+      );
     }
 
     return ListView.separated(

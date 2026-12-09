@@ -15,6 +15,7 @@ import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../social/notifications_page.dart';
+import 'tabs/communaute_tab.dart';
 import 'tabs/cours_tab.dart';
 import 'tabs/decouvrir_tab.dart';
 import 'tabs/quotidien_tab.dart';
@@ -41,11 +42,20 @@ class _AccueilPageState extends State<AccueilPage> {
   final _keySettings = GlobalKey();
   final _keyThemeToggle = GlobalKey();
 
-  // ── Clés pour le tutoriel Quotidien (onglet index 2) ─────────────────────
+  // ── Clés pour le tutoriel Découvrir (onglet index 0) ─────────────────────
+  final _keyDecouvrirOptions = GlobalKey();
+  final _keyDecouvrirPublish = GlobalKey();
+
+  // ── Clés pour le tutoriel Communauté (onglet index 1) ────────────────────
+  final _keyCommunauteSegment = GlobalKey();
+
+  // ── Clés pour le tutoriel Quotidien (onglet index 3) ─────────────────────
   final _keyDefiHero = GlobalKey();
   final _keyTachesSection = GlobalKey();
   final _keyPlanningSection = GlobalKey();
 
+  bool _showDecouvrirTutorial = false;
+  bool _showCommunauteTutorial = false;
   bool _showTutorial = false;
   bool _showQuotidienTutorial = false;
   int _unreadNotifs = 0;
@@ -71,10 +81,16 @@ class _AccueilPageState extends State<AccueilPage> {
   }
 
   Future<void> _checkCurrentTabTutorial() async {
-    if (_navIndex == 1) {
+    if (_navIndex == 0) {
+      final should = await TutorialService.shouldShow('decouvrir_tab');
+      if (should && mounted) setState(() => _showDecouvrirTutorial = true);
+    } else if (_navIndex == 1) {
+      final should = await TutorialService.shouldShow('communaute_tab');
+      if (should && mounted) setState(() => _showCommunauteTutorial = true);
+    } else if (_navIndex == 2) {
       final should = await TutorialService.shouldShow();
       if (should && mounted) setState(() => _showTutorial = true);
-    } else if (_navIndex == 2) {
+    } else if (_navIndex == 3) {
       final should = await TutorialService.shouldShow('quotidien_tab');
       if (should && mounted) setState(() => _showQuotidienTutorial = true);
     }
@@ -135,11 +151,19 @@ class _AccueilPageState extends State<AccueilPage> {
   /// Bouton ampoule — relance le tutoriel de l'onglet actif
   void _startTutorial() {
     switch (_navIndex) {
+      case 0:
+        TutorialService.reset('decouvrir_tab').then((_) {
+          if (mounted) setState(() => _showDecouvrirTutorial = true);
+        });
       case 1:
+        TutorialService.reset('communaute_tab').then((_) {
+          if (mounted) setState(() => _showCommunauteTutorial = true);
+        });
+      case 2:
         TutorialService.reset('dashboard').then((_) {
           if (mounted) setState(() => _showTutorial = true);
         });
-      case 2:
+      case 3:
         TutorialService.reset('quotidien_tab').then((_) {
           if (mounted) setState(() => _showQuotidienTutorial = true);
         });
@@ -149,10 +173,16 @@ class _AccueilPageState extends State<AccueilPage> {
   // ── Gestion du changement d'onglet avec déclenchement du bon tutoriel ────
   Future<void> _onTabChanged(int idx) async {
     setState(() => _navIndex = idx);
-    if (idx == 1) {
+    if (idx == 0) {
+      final should = await TutorialService.shouldShow('decouvrir_tab');
+      if (should && mounted) setState(() => _showDecouvrirTutorial = true);
+    } else if (idx == 1) {
+      final should = await TutorialService.shouldShow('communaute_tab');
+      if (should && mounted) setState(() => _showCommunauteTutorial = true);
+    } else if (idx == 2) {
       final should = await TutorialService.shouldShow();
       if (should && mounted) setState(() => _showTutorial = true);
-    } else if (idx == 2) {
+    } else if (idx == 3) {
       final should = await TutorialService.shouldShow('quotidien_tab');
       if (should && mounted) setState(() => _showQuotidienTutorial = true);
     }
@@ -278,6 +308,60 @@ class _AccueilPageState extends State<AccueilPage> {
     ),
   ];
 
+  List<TutorialStep> _buildDecouvrirSteps() => [
+    TutorialStep(
+      targetKey: _keyDecouvrirPublish,
+      spotShape: SpotShape.roundedRect,
+      spotRadius: 14,
+      padding: const EdgeInsets.all(6),
+      category: 'PARTAGER',
+      icon: Icons.edit_rounded,
+      title: 'Partage tes idées et questions',
+      description:
+          'Publie une découverte, une question de cours ou un projet. Choisis l\'audience (Public, Amis ou Privé) en toute liberté.',
+      highlights: ['Questions & Entraide', 'Extraits algo testables'],
+    ),
+    TutorialStep(
+      targetKey: _keyDecouvrirOptions,
+      spotShape: SpotShape.roundedRect,
+      spotRadius: 14,
+      padding: const EdgeInsets.all(6),
+      category: 'CONTRÔLE DU FIL',
+      icon: Icons.tune_rounded,
+      title: 'Garde la main sur ton fil',
+      description:
+          'Active le mode Économie de data, le Mode Focus pendant les examens, ou réaffiche les thèmes et posts masqués.',
+      highlights: ['Économie de data', 'Mode Focus'],
+    ),
+    TutorialStep(
+      targetKey: _keyFab,
+      spotShape: SpotShape.roundedRect,
+      spotRadius: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      category: 'TUTEUR IA',
+      icon: Icons.psychology_rounded,
+      title: 'Demande à Ngenou IA',
+      description:
+          'Sur chaque publication, clique sur le cerveau IA pour poser une question directement avec l\'aperçu du texte.',
+      highlights: ['Réponse contextualisée'],
+    ),
+  ];
+
+  List<TutorialStep> _buildCommunauteSteps() => [
+    TutorialStep(
+      targetKey: _keyCommunauteSegment,
+      spotShape: SpotShape.roundedRect,
+      spotRadius: 16,
+      padding: const EdgeInsets.all(6),
+      category: 'COMMUNAUTÉ',
+      icon: Icons.groups_rounded,
+      title: 'Groupes, Amis & Mon Jardin',
+      description:
+          'Retrouve ici tes groupes (avec tchat temps réel et tâches de projet), tes demandes d\'amis, et tes publications enregistrées hors-ligne.',
+      highlights: ['Tchat de groupe', 'Amis & Abonnements', 'Enregistrés hors-ligne'],
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
@@ -393,8 +477,11 @@ class _AccueilPageState extends State<AccueilPage> {
             children: [
               DecouvrirTab(
                 username: _username,
-                onExploreCourses: () => _onTabChanged(1),
+                onExploreCourses: () => _onTabChanged(2),
+                optionsKey: _keyDecouvrirOptions,
+                publishKey: _keyDecouvrirPublish,
               ),
+              CommunauteTab(segmentedKey: _keyCommunauteSegment),
               CoursTab(
                 username: _username,
                 userRole: _userRole,
@@ -448,6 +535,15 @@ class _AccueilPageState extends State<AccueilPage> {
                   label: 'Découvrir',
                 ),
                 NavigationDestination(
+                  icon: const Icon(Icons.groups_outlined, size: 22),
+                  selectedIcon: Icon(
+                    Icons.groups_rounded,
+                    size: 22,
+                    color: primary,
+                  ),
+                  label: 'Communauté',
+                ),
+                NavigationDestination(
                   icon: const Icon(Icons.auto_stories_outlined, size: 22),
                   selectedIcon: Icon(
                     Icons.auto_stories_rounded,
@@ -470,8 +566,24 @@ class _AccueilPageState extends State<AccueilPage> {
           ),
         ),
 
+        // ── Overlay tutoriel Découvrir ────────────────────────────────────
+        if (_showDecouvrirTutorial && _navIndex == 0)
+          TutorialOverlay(
+            tutorialId: 'decouvrir_tab',
+            steps: _buildDecouvrirSteps(),
+            onDone: () => setState(() => _showDecouvrirTutorial = false),
+          ),
+
+        // ── Overlay tutoriel Communauté ───────────────────────────────────
+        if (_showCommunauteTutorial && _navIndex == 1)
+          TutorialOverlay(
+            tutorialId: 'communaute_tab',
+            steps: _buildCommunauteSteps(),
+            onDone: () => setState(() => _showCommunauteTutorial = false),
+          ),
+
         // ── Overlay tutoriel Dashboard (onglet Cours) ────────────────────
-        if (_showTutorial && _navIndex == 1)
+        if (_showTutorial && _navIndex == 2)
           TutorialOverlay(
             tutorialId: 'dashboard',
             steps: _buildSteps(),
@@ -479,7 +591,7 @@ class _AccueilPageState extends State<AccueilPage> {
           ),
 
         // ── Overlay tutoriel Quotidien ────────────────────────────────────
-        if (_showQuotidienTutorial && _navIndex == 2)
+        if (_showQuotidienTutorial && _navIndex == 3)
           TutorialOverlay(
             tutorialId: 'quotidien_tab',
             steps: _buildQuotidienSteps(),

@@ -5,6 +5,7 @@ import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../parametres/edit_profile_page.dart';
+import 'direct_chat_page.dart';
 
 class PublicProfilePage extends StatefulWidget {
   final String userId;
@@ -359,6 +360,16 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DirectChatPage(otherUser: p),
+                    ),
+                  ).then((_) => _loadData()),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  label: const Text('Écrire'),
+                ),
                 FilledButton.icon(
                   onPressed: _followLoading ? null : _toggleFollow,
                   icon: Icon(

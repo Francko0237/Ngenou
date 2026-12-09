@@ -20,9 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
 import '../admin/media_sources_admin_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
-import '../social/friends_page.dart';
-import '../social/groups_page.dart';
-import '../social/personal_space_page.dart';
 import '../splash/onboarding_page.dart';
 import 'edit_profile_page.dart';
 import 'privacy_policy_page.dart';
@@ -43,12 +40,38 @@ class _ParametresPageState extends State<ParametresPage>
   bool _isPlaying = false;
   String? _playingSound;
   bool _batteryExempted = false;
-  String _username = 'Ami';
+  late String _username;
   String _userRole = 'student';
   bool _notifFriends = true;
   bool _notifInteractions = true;
-  bool _calmRevisionMode = false;
   String _schoolLevel = 'secondaire';
+  String? _avatarUrl;
+
+  /// Résout le nom, l'avatar, le rôle et le niveau directement depuis le
+  /// currentUser synchrone, sans attendre le Future → aucun flash au premier build.
+  void _initFromCurrentUser() {
+    final user = AuthService.currentUser;
+    if (user?.userMetadata != null) {
+      final meta = user!.userMetadata!;
+
+      // Nom
+      final name =
+          (meta['username'] ?? meta['full_name'] ?? meta['name']) as String?;
+      _username = (name != null && name.trim().isNotEmpty)
+          ? name.trim().split(' ').first
+          : 'Ami';
+
+      // Avatar
+      final url = (meta['avatar_url'] ?? meta['picture']) as String?;
+      if (url != null && url.trim().isNotEmpty) _avatarUrl = url.trim();
+    } else {
+      _username = 'Ami';
+    }
+
+    // Rôle et niveau — getters synchrones alimentés par le cache warmUpCache()
+    _userRole = AuthService.cachedRole;
+    _schoolLevel = AuthService.cachedSchoolLevel;
+  }
 
   // ── Clés pour le tutoriel interactif des paramètres ─────────────────────────
   final GlobalKey _keyAccountCard = GlobalKey();
@@ -64,7 +87,8 @@ class _ParametresPageState extends State<ParametresPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadUsername();
+    _initFromCurrentUser(); // synchrone — aucun flash au premier build
+    _loadUsername(); // async — met à jour si le cache local diffère
     _audioPlayer.onPlayerComplete.listen((_) {
       if (mounted) {
         setState(() {
@@ -111,7 +135,11 @@ class _ParametresPageState extends State<ParametresPage>
         title: 'Gère ton compte & profil',
         description:
             'Retrouve ton profil, ton niveau scolaire et le statut de synchronisation cloud Supabase pour ne jamais perdre tes données.',
-        highlights: const ['Niveau scolaire', 'Modifier le profil', 'Synchronisation Supabase'],
+        highlights: const [
+          'Niveau scolaire',
+          'Modifier le profil',
+          'Synchronisation Supabase',
+        ],
       ),
       TutorialStep(
         targetKey: _keyAppearanceCard,
@@ -147,7 +175,11 @@ class _ParametresPageState extends State<ParametresPage>
         title: 'Personnalise tes sonneries',
         description:
             'Choisis le son qui te réveille pour tes cours : mélodies intégrées ou fichiers MP3/WAV personnalisés avec aperçu audio.',
-        highlights: const ['Sonneries personnalisées', 'Aperçu audio', 'Rappels réguliers'],
+        highlights: const [
+          'Sonneries personnalisées',
+          'Aperçu audio',
+          'Rappels réguliers',
+        ],
       ),
       TutorialStep(
         targetKey: _keyHelpCard,
@@ -159,7 +191,11 @@ class _ParametresPageState extends State<ParametresPage>
         title: 'Guides & visites guidées',
         description:
             'Revois l\'introduction de Ngenou, réinitialise la checklist des premiers pas ou relance les tutoriels guidés de toute l\'application.',
-        highlights: const ['Revoir l\'introduction', 'Réinitialiser checklist', 'Relancer visites guidées'],
+        highlights: const [
+          'Revoir l\'introduction',
+          'Réinitialiser checklist',
+          'Relancer visites guidées',
+        ],
       ),
     ];
   }
@@ -183,7 +219,12 @@ class _ParametresPageState extends State<ParametresPage>
     final level = await AuthService.getSchoolLevel();
     final nf = await SocialNotificationsService.isFriendNotifEnabled();
     final ni = await SocialNotificationsService.isInteractionNotifEnabled();
-    final cm = await AdaptiveFeedService.isCalmRevisionMode();
+    // Relire l'avatar depuis les métadonnées à jour
+    final user = AuthService.currentUser;
+    final url = user?.userMetadata != null
+        ? ((user!.userMetadata!['avatar_url'] ?? user.userMetadata!['picture'])
+              as String?)
+        : null;
     if (mounted) {
       setState(() {
         _username = name;
@@ -191,7 +232,7 @@ class _ParametresPageState extends State<ParametresPage>
         _schoolLevel = level ?? 'secondaire';
         _notifFriends = nf;
         _notifInteractions = ni;
-        _calmRevisionMode = cm;
+        if (url != null && url.trim().isNotEmpty) _avatarUrl = url.trim();
       });
     }
   }
@@ -249,8 +290,11 @@ class _ParametresPageState extends State<ParametresPage>
       builder: (ctx) => AlertDialog(
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded,
-                color: Color(0xFFE74C3C), size: 28),
+            Icon(
+              Icons.warning_amber_rounded,
+              color: Color(0xFFE74C3C),
+              size: 28,
+            ),
             SizedBox(width: 10),
             Expanded(child: Text('Supprimer définitivement le compte ?')),
           ],
@@ -307,9 +351,7 @@ class _ParametresPageState extends State<ParametresPage>
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(
-          child: CircularProgressIndicator(),
-        ),
+        builder: (_) => const Center(child: CircularProgressIndicator()),
       );
 
       try {
@@ -321,7 +363,8 @@ class _ParametresPageState extends State<ParametresPage>
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                  'Votre compte et toutes vos données ont été définitivement supprimés.'),
+                'Votre compte et toutes vos données ont été définitivement supprimés.',
+              ),
               behavior: SnackBarBehavior.floating,
               duration: Duration(seconds: 4),
             ),
@@ -706,548 +749,441 @@ class _ParametresPageState extends State<ParametresPage>
               child: Container(height: 1, color: dividerColor),
             ),
           ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.of(context).size.width > 600 ? 24 : 16,
-              vertical: 16,
-            ),
-            children: [
-              _sectionLabel('Compte', isDark),
-              _card(
-                key: _keyAccountCard,
-                isDark: isDark,
-                cardColor: cardColor,
-                dividerColor: dividerColor,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Row(
-                        children: [
-                          Stack(
-                            clipBehavior: Clip.none,
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: ListView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: MediaQuery.of(context).size.width > 600 ? 24 : 16,
+                  vertical: 16,
+                ),
+                children: [
+                  _sectionLabel('Compte', isDark),
+                  _card(
+                    key: _keyAccountCard,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    dividerColor: dividerColor,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Row(
                             children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      primary,
-                                      primary.withValues(alpha: 0.65),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                    width: 56,
+                                    height: 56,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: _avatarUrl == null
+                                          ? LinearGradient(
+                                              colors: [
+                                                primary,
+                                                primary.withValues(alpha: 0.65),
+                                              ],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            )
+                                          : null,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: primary.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                          blurRadius: 14,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: _avatarUrl != null
+                                        ? ClipOval(
+                                            child: Image.network(
+                                              _avatarUrl!,
+                                              width: 56,
+                                              height: 56,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) =>
+                                                  _avatarFallback(primary),
+                                            ),
+                                          )
+                                        : _avatarFallback(primary),
                                   ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: primary.withValues(alpha: 0.35),
-                                      blurRadius: 14,
-                                      offset: const Offset(0, 6),
+                                  if (user != null)
+                                    Positioned(
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        width: 15,
+                                        height: 15,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF2ECC71),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: cardColor,
+                                            width: 2.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _username,
+                                      style: TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.2,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF15151C),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      user != null
+                                          ? (user.phone ??
+                                                user.email ??
+                                                'Connecté')
+                                          : 'Non connecté',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: textSecondary,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            (_userRole == 'admin'
+                                                    ? const Color(0xFFE67E22)
+                                                    : _userRole == 'teacher'
+                                                    ? const Color(0xFF9B59B6)
+                                                    : primary)
+                                                .withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color:
+                                              (_userRole == 'admin'
+                                                      ? const Color(0xFFE67E22)
+                                                      : _userRole == 'teacher'
+                                                      ? const Color(0xFF9B59B6)
+                                                      : primary)
+                                                  .withValues(alpha: 0.25),
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            _userRole == 'admin'
+                                                ? Icons
+                                                      .admin_panel_settings_rounded
+                                                : _userRole == 'teacher'
+                                                ? Icons
+                                                      .cast_for_education_rounded
+                                                : Icons.school_rounded,
+                                            size: 12,
+                                            color: _userRole == 'admin'
+                                                ? const Color(0xFFE67E22)
+                                                : _userRole == 'teacher'
+                                                ? const Color(0xFF9B59B6)
+                                                : primary,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            _userRole == 'admin'
+                                                ? 'Admin'
+                                                : _userRole == 'teacher'
+                                                ? 'Enseignant'
+                                                : 'Élève • $_schoolLevelLabel',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: _userRole == 'admin'
+                                                  ? const Color(0xFFE67E22)
+                                                  : _userRole == 'teacher'
+                                                  ? const Color(0xFF9B59B6)
+                                                  : primary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  _username.isNotEmpty
-                                      ? _username[0].toUpperCase()
-                                      : 'A',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 23,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
                               ),
-                              if (user != null)
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    width: 15,
-                                    height: 15,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF2ECC71),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: cardColor,
-                                        width: 2.5,
-                                      ),
+                              Material(
+                                color: primary.withValues(alpha: 0.1),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  onTap: _openEditProfile,
+                                  customBorder: const CircleBorder(),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(9),
+                                    child: Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                      color: primary,
                                     ),
                                   ),
                                 ),
+                              ),
                             ],
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
+                        ),
+
+                        if (user != null) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: _actionButton(
+                                label: syncService.isSyncing
+                                    ? 'Synchronisation en cours...'
+                                    : 'Synchroniser mes données',
+                                icon: syncService.isSyncing
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.sync_rounded,
+                                        size: 18,
+                                        color: Colors.white,
+                                      ),
+                                color: const Color(0xFF2ECC71),
+                                onPressed:
+                                    syncService.isSyncing ||
+                                        !connectivity.hasConnection
+                                    ? null
+                                    : () async {
+                                        await SyncService.instance.syncAll();
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Synchronisation terminée !',
+                                              ),
+                                              backgroundColor: Color(
+                                                0xFF2ECC71,
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                              ),
+                            ),
+                          ),
+                        ] else ...[
+                          Divider(height: 1, color: dividerColor),
+                          Padding(
+                            padding: const EdgeInsets.all(18),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _username,
+                                  'Créez un compte pour synchroniser vos cours et votre progression.',
                                   style: TextStyle(
-                                    fontSize: 16.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF15151C),
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  user != null
-                                      ? (user.phone ?? user.email ?? 'Connecté')
-                                      : 'Non connecté',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w500,
                                     color: textSecondary,
+                                    height: 1.5,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        (_userRole == 'admin'
-                                                ? const Color(0xFFE67E22)
-                                                : _userRole == 'teacher'
-                                                ? const Color(0xFF9B59B6)
-                                                : primary)
-                                            .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color:
-                                          (_userRole == 'admin'
-                                                  ? const Color(0xFFE67E22)
-                                                  : _userRole == 'teacher'
-                                                  ? const Color(0xFF9B59B6)
-                                                  : primary)
-                                              .withValues(alpha: 0.25),
-                                      width: 0.8,
+                                const SizedBox(height: 14),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: _actionButton(
+                                    label: 'Se connecter / Créer un compte',
+                                    icon: const Icon(
+                                      Icons.login_rounded,
+                                      size: 18,
+                                      color: Colors.white,
                                     ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        _userRole == 'admin'
-                                            ? Icons.admin_panel_settings_rounded
-                                            : _userRole == 'teacher'
-                                            ? Icons.cast_for_education_rounded
-                                            : Icons.school_rounded,
-                                        size: 12,
-                                        color: _userRole == 'admin'
-                                            ? const Color(0xFFE67E22)
-                                            : _userRole == 'teacher'
-                                            ? const Color(0xFF9B59B6)
-                                            : primary,
+                                    color: primary,
+                                    onPressed: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const LoginPage(),
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _userRole == 'admin'
-                                            ? 'Admin'
-                                            : _userRole == 'teacher'
-                                            ? 'Enseignant'
-                                            : 'Élève • $_schoolLevelLabel',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: _userRole == 'admin'
-                                              ? const Color(0xFFE67E22)
-                                              : _userRole == 'teacher'
-                                              ? const Color(0xFF9B59B6)
-                                              : primary,
-                                        ),
-                                      ),
-                                    ],
+                                    ).then((_) => _loadUsername()),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          Material(
-                            color: primary.withValues(alpha: 0.1),
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              onTap: _openEditProfile,
-                              customBorder: const CircleBorder(),
-                              child: Padding(
-                                padding: const EdgeInsets.all(9),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 18,
-                                  color: primary,
-                                ),
-                              ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (user != null) ...[
+                    const SizedBox(height: 20),
+                    _sectionLabel('Préférences sociales & Focus', isDark),
+                    _card(
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      dividerColor: dividerColor,
+                      child: Column(
+                        children: [
+                          _settingsTile(
+                            icon: Icons.person_add_outlined,
+                            iconColor: const Color(0xFF9B59B6),
+                            title: 'Alertes demandes d\'amitié',
+                            subtitle: 'Être notifié des nouvelles demandes',
+                            isDark: isDark,
+                            trailing: Switch(
+                              value: _notifFriends,
+                              onChanged: (v) async {
+                                await SocialNotificationsService.setFriendNotifEnabled(
+                                  v,
+                                );
+                                if (mounted) setState(() => _notifFriends = v);
+                              },
                             ),
+                          ),
+                          Divider(height: 1, color: dividerColor),
+                          _settingsTile(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            iconColor: const Color(0xFFE67E22),
+                            title: 'Alertes commentaires & réactions',
+                            subtitle: 'Être notifié des échanges sur vos posts',
+                            isDark: isDark,
+                            trailing: Switch(
+                              value: _notifInteractions,
+                              onChanged: (v) async {
+                                await SocialNotificationsService.setInteractionNotifEnabled(
+                                  v,
+                                );
+                                if (mounted)
+                                  setState(() => _notifInteractions = v);
+                              },
+                            ),
+                          ),
+                          Divider(height: 1, color: dividerColor),
+                          _settingsTile(
+                            icon: Icons.tune_rounded,
+                            iconColor: const Color(0xFF3498DB),
+                            title: 'Réinitialiser mes suggestions',
+                            subtitle:
+                                'Remettre à zéro les thèmes masqués et affinités',
+                            isDark: isDark,
+                            onTap: () async {
+                              await AdaptiveFeedService.resetAdaptivePreferences();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Préférences d\'adaptation réinitialisées !',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
                           ),
                         ],
                       ),
                     ),
-
-                    if (user != null) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: _actionButton(
-                            label: syncService.isSyncing
-                                ? 'Synchronisation en cours...'
-                                : 'Synchroniser mes données',
-                            icon: syncService.isSyncing
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.sync_rounded,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                            color: const Color(0xFF2ECC71),
-                            onPressed:
-                                syncService.isSyncing ||
-                                    !connectivity.hasConnection
-                                ? null
-                                : () async {
-                                    await SyncService.instance.syncAll();
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Synchronisation terminée !',
-                                          ),
-                                          backgroundColor: Color(0xFF2ECC71),
-                                        ),
-                                      );
-                                    }
-                                  },
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      Divider(height: 1, color: dividerColor),
-                      Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Créez un compte pour synchroniser vos cours et votre progression.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: textSecondary,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            SizedBox(
-                              width: double.infinity,
-                              child: _actionButton(
-                                label: 'Se connecter / Créer un compte',
-                                icon: const Icon(
-                                  Icons.login_rounded,
-                                  size: 18,
-                                  color: Colors.white,
-                                ),
-                                color: primary,
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const LoginPage(),
-                                  ),
-                                ).then((_) => _loadUsername()),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ],
-                ),
-              ),
-              if (user != null) ...[
-                const SizedBox(height: 20),
-                _sectionLabel('Espace Social', isDark),
-                _card(
-                  isDark: isDark,
-                  cardColor: cardColor,
-                  dividerColor: dividerColor,
-                  child: Column(
-                    children: [
-                      _settingsTile(
-                        icon: Icons.bookmarks_outlined,
-                        iconColor: const Color(0xFF2ECC71),
-                        title: 'Mon Jardin & Publications',
-                        subtitle:
-                            'Mes publications, enregistrés hors-ligne et créations',
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: textSecondary,
-                          size: 20,
-                        ),
-                        isDark: isDark,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => const PersonalSpacePage(),
+                  if (_userRole == 'admin') ...[
+                    const SizedBox(height: 20),
+                    _sectionLabel('Administration', isDark),
+                    _card(
+                      isDark: isDark,
+                      cardColor: cardColor,
+                      dividerColor: dividerColor,
+                      child: Column(
+                        children: [
+                          _settingsTile(
+                            icon: Icons.admin_panel_settings_rounded,
+                            iconColor: const Color(0xFFE67E22),
+                            title: 'Validation des enseignants',
+                            subtitle: 'Examiner les demandes et justificatifs',
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: textSecondary,
+                              size: 20,
                             ),
-                          );
-                        },
-                      ),
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.people_outline_rounded,
-                        iconColor: const Color(0xFF3498DB),
-                        title: 'Amis & Camarades',
-                        subtitle: 'Gérer mes amis, demandes et recherches',
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: textSecondary,
-                          size: 20,
-                        ),
-                        isDark: isDark,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => const FriendsPage(),
-                            ),
-                          );
-                        },
-                      ),
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.groups_outlined,
-                        iconColor: const Color(0xFF0D9488),
-                        title: 'Groupes & Communautés',
-                        subtitle: 'Rejoindre, créer ou gérer mes groupes',
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: textSecondary,
-                          size: 20,
-                        ),
-                        isDark: isDark,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => const GroupsPage(),
-                            ),
-                          );
-                        },
-                      ),
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.person_add_outlined,
-                        iconColor: const Color(0xFF9B59B6),
-                        title: 'Alertes demandes d\'amitié',
-                        subtitle: 'Être notifié des nouvelles demandes',
-                        isDark: isDark,
-                        trailing: Switch(
-                          value: _notifFriends,
-                          onChanged: (v) async {
-                            await SocialNotificationsService
-                                .setFriendNotifEnabled(v);
-                            if (mounted) setState(() => _notifFriends = v);
-                          },
-                        ),
-                      ),
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        iconColor: const Color(0xFFE67E22),
-                        title: 'Alertes commentaires & réactions',
-                        subtitle: 'Être notifié des échanges sur vos posts',
-                        isDark: isDark,
-                        trailing: Switch(
-                          value: _notifInteractions,
-                          onChanged: (v) async {
-                            await SocialNotificationsService
-                                .setInteractionNotifEnabled(v);
-                            if (mounted) setState(() => _notifInteractions = v);
-                          },
-                        ),
-                      ),
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.self_improvement_rounded,
-                        iconColor: const Color(0xFF9B59B6),
-                        title: 'Mode Révision calme (Focus)',
-                        subtitle:
-                            'Mettre le fil social en pause pendant les examens',
-                        isDark: isDark,
-                        trailing: Switch(
-                          value: _calmRevisionMode,
-                          onChanged: (v) async {
-                            await AdaptiveFeedService.setCalmRevisionMode(v);
-                            if (mounted) setState(() => _calmRevisionMode = v);
-                          },
-                        ),
-                      ),
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.tune_rounded,
-                        iconColor: const Color(0xFF3498DB),
-                        title: 'Réinitialiser mes suggestions',
-                        subtitle:
-                            'Remettre à zéro les thèmes masqués et affinités',
-                        isDark: isDark,
-                        onTap: () async {
-                          await AdaptiveFeedService.resetAdaptivePreferences();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Préférences d\'adaptation réinitialisées !',
+                            isDark: isDark,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (ctx) =>
+                                      const TeacherRequestsAdminPage(),
                                 ),
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (_userRole == 'admin') ...[
-                const SizedBox(height: 20),
-                _sectionLabel('Administration', isDark),
-                _card(
-                  isDark: isDark,
-                  cardColor: cardColor,
-                  dividerColor: dividerColor,
-                  child: Column(
-                    children: [
-                      _settingsTile(
-                        icon: Icons.admin_panel_settings_rounded,
-                        iconColor: const Color(0xFFE67E22),
-                        title: 'Validation des enseignants',
-                        subtitle: 'Examiner les demandes et justificatifs',
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: textSecondary,
-                          size: 20,
-                        ),
-                        isDark: isDark,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => const TeacherRequestsAdminPage(),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor),
+                          _settingsTile(
+                            icon: Icons.newspaper_rounded,
+                            iconColor: const Color(0xFF0D9488),
+                            title: 'Sources Médias & Curation',
+                            subtitle: 'Gérer les médias partenaires et fiches',
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: textSecondary,
+                              size: 20,
                             ),
-                          );
-                        },
+                            isDark: isDark,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (ctx) =>
+                                      const MediaSourcesAdminPage(),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.newspaper_rounded,
-                        iconColor: const Color(0xFF0D9488),
-                        title: 'Sources Médias & Curation',
-                        subtitle: 'Gérer les médias partenaires et fiches',
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: textSecondary,
-                          size: 20,
-                        ),
-                        isDark: isDark,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => const MediaSourcesAdminPage(),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              _sectionLabel('Apparence', isDark),
-              _card(
-                key: _keyAppearanceCard,
-                isDark: isDark,
-                cardColor: cardColor,
-                dividerColor: dividerColor,
-                child: _settingsTile(
-                  icon: isDark
-                      ? Icons.dark_mode_rounded
-                      : Icons.light_mode_rounded,
-                  iconColor: isDark
-                      ? const Color(0xFF6C63FF)
-                      : const Color(0xFFF39C12),
-                  title: 'Thème',
-                  subtitle: isDark ? 'Mode sombre' : 'Mode clair',
-                  isDark: isDark,
-                  trailing: Switch(
-                    value: isDark,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: primary,
-                    inactiveThumbColor: isDark
-                        ? Colors.grey[400]
-                        : Colors.grey[600],
-                    inactiveTrackColor: isDark
-                        ? const Color(0xFF2C2C35)
-                        : const Color(0xFFE2E8F0),
-                    trackOutlineColor: WidgetStateProperty.resolveWith<Color?>((
-                      states,
-                    ) {
-                      if (states.contains(WidgetState.selected)) {
-                        return Colors.transparent;
-                      }
-                      return isDark ? Colors.grey[700] : Colors.grey[400];
-                    }),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    onChanged: (val) => themeProvider.toggleTheme(
-                      val ? ThemeMode.dark : ThemeMode.light,
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              _sectionLabel('Concentration', isDark),
-              _card(
-                key: _keyFocusCard,
-                isDark: isDark,
-                cardColor: cardColor,
-                dividerColor: dividerColor,
-                child: Column(
-                  children: [
-                    _settingsTile(
-                      icon: Icons.center_focus_strong_rounded,
-                      iconColor: const Color(0xFF3498DB),
-                      title: 'Mode Focus',
-                      subtitle: themeProvider.isFocusMode
-                          ? (themeProvider.notificationsSilenced
-                                ? 'Actif — notifications silencieuses'
-                                : 'Actif — accordez "Ne pas déranger"')
-                          : 'Plein écran + silence des distractions',
+                  ],
+                  const SizedBox(height: 20),
+                  _sectionLabel('Apparence', isDark),
+                  _card(
+                    key: _keyAppearanceCard,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    dividerColor: dividerColor,
+                    child: _settingsTile(
+                      icon: isDark
+                          ? Icons.dark_mode_rounded
+                          : Icons.light_mode_rounded,
+                      iconColor: isDark
+                          ? const Color(0xFF6C63FF)
+                          : const Color(0xFFF39C12),
+                      title: 'Thème',
+                      subtitle: isDark ? 'Mode sombre' : 'Mode clair',
                       isDark: isDark,
                       trailing: Switch(
-                        value: themeProvider.isFocusMode,
+                        value: isDark,
                         activeThumbColor: Colors.white,
                         activeTrackColor: primary,
                         inactiveThumbColor: isDark
@@ -1266,386 +1202,449 @@ class _ParametresPageState extends State<ParametresPage>
                                   : Colors.grey[400];
                             }),
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        onChanged: (val) =>
-                            _onFocusModeChanged(context, themeProvider, val),
+                        onChanged: (val) => themeProvider.toggleTheme(
+                          val ? ThemeMode.dark : ThemeMode.light,
+                        ),
                       ),
                     ),
-                    if (Platform.isAndroid &&
-                        themeProvider.isFocusMode &&
-                        !themeProvider.notificationsSilenced) ...[
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: Icons.notifications_off_outlined,
-                        iconColor: const Color(0xFFE67E22),
-                        title: 'Autoriser le silence',
-                        subtitle: 'Accès "Ne pas déranger" requis',
-                        isDark: isDark,
-                        onTap: () =>
-                            _openNotificationPermissionSettings(context),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              _sectionLabel('Alarmes', isDark),
-              _card(
-                key: _keyAlarmsCard,
-                isDark: isDark,
-                cardColor: cardColor,
-                dividerColor: dividerColor,
-                child: Column(
-                  children: [
-                    _settingsTile(
-                      icon: Icons.alarm_rounded,
-                      iconColor: const Color(0xFF9B59B6),
-                      title: 'Sonnerie',
-                      subtitle: _getSoundDisplayName(themeProvider.alarmSound),
-                      isDark: isDark,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          GestureDetector(
-                            onTap: () =>
-                                _togglePreview(themeProvider.alarmSound),
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: primary.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                _isPlaying &&
-                                        _playingSound ==
-                                            themeProvider.alarmSound
-                                    ? Icons.stop_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 20,
-                                color: primary,
-                              ),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionLabel('Concentration', isDark),
+                  _card(
+                    key: _keyFocusCard,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    dividerColor: dividerColor,
+                    child: Column(
+                      children: [
+                        _settingsTile(
+                          icon: Icons.center_focus_strong_rounded,
+                          iconColor: const Color(0xFF3498DB),
+                          title: 'Mode Focus',
+                          subtitle: themeProvider.isFocusMode
+                              ? (themeProvider.notificationsSilenced
+                                    ? 'Actif — notifications silencieuses et fil en pause'
+                                    : 'Actif — fil en pause (accordez "Ne pas déranger")')
+                              : 'Plein écran, silence des distractions et pause du fil social',
+                          isDark: isDark,
+                          trailing: Switch(
+                            value: themeProvider.isFocusMode,
+                            activeThumbColor: Colors.white,
+                            activeTrackColor: primary,
+                            inactiveThumbColor: isDark
+                                ? Colors.grey[400]
+                                : Colors.grey[600],
+                            inactiveTrackColor: isDark
+                                ? const Color(0xFF2C2C35)
+                                : const Color(0xFFE2E8F0),
+                            trackOutlineColor:
+                                WidgetStateProperty.resolveWith<Color?>((
+                                  states,
+                                ) {
+                                  if (states.contains(WidgetState.selected)) {
+                                    return Colors.transparent;
+                                  }
+                                  return isDark
+                                      ? Colors.grey[700]
+                                      : Colors.grey[400];
+                                }),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onChanged: (val) => _onFocusModeChanged(
+                              context,
+                              themeProvider,
+                              val,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Icon(
+                        ),
+                        if (Platform.isAndroid &&
+                            themeProvider.isFocusMode &&
+                            !themeProvider.notificationsSilenced) ...[
+                          Divider(height: 1, color: dividerColor),
+                          _settingsTile(
+                            icon: Icons.notifications_off_outlined,
+                            iconColor: const Color(0xFFE67E22),
+                            title: 'Autoriser le silence',
+                            subtitle: 'Accès "Ne pas déranger" requis',
+                            isDark: isDark,
+                            onTap: () =>
+                                _openNotificationPermissionSettings(context),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionLabel('Alarmes', isDark),
+                  _card(
+                    key: _keyAlarmsCard,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    dividerColor: dividerColor,
+                    child: Column(
+                      children: [
+                        _settingsTile(
+                          icon: Icons.alarm_rounded,
+                          iconColor: const Color(0xFF9B59B6),
+                          title: 'Sonnerie',
+                          subtitle: _getSoundDisplayName(
+                            themeProvider.alarmSound,
+                          ),
+                          isDark: isDark,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () =>
+                                    _togglePreview(themeProvider.alarmSound),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: primary.withValues(alpha: 0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    _isPlaying &&
+                                            _playingSound ==
+                                                themeProvider.alarmSound
+                                        ? Icons.stop_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 20,
+                                    color: primary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: textSecondary,
+                                size: 20,
+                              ),
+                            ],
+                          ),
+                          onTap: () =>
+                              _showSoundSelectorDialog(context, themeProvider),
+                        ),
+                        if (Platform.isAndroid) ...[
+                          Divider(height: 1, color: dividerColor),
+                          _settingsTile(
+                            icon: _batteryExempted
+                                ? Icons.battery_charging_full_rounded
+                                : Icons.battery_alert_rounded,
+                            iconColor: _batteryExempted
+                                ? const Color(0xFF2ECC71)
+                                : const Color(0xFFE74C3C),
+                            title: 'Optimisation batterie',
+                            subtitle: _batteryExempted
+                                ? 'Non bloquée par la batterie ✓'
+                                : 'Désactiver pour que les alarmes sonnent',
+                            isDark: isDark,
+                            trailing: _batteryExempted
+                                ? Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(
+                                        0xFF2ECC71,
+                                      ).withValues(alpha: 0.12),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF2ECC71),
+                                      size: 18,
+                                    ),
+                                  )
+                                : TextButton(
+                                    onPressed: () =>
+                                        _showBatteryOptimizationDialog(context),
+                                    style: TextButton.styleFrom(
+                                      backgroundColor: primary.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 8,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Configurer',
+                                      style: TextStyle(
+                                        color: primary,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                            onTap: _batteryExempted
+                                ? null
+                                : () => _showBatteryOptimizationDialog(context),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionLabel('À propos & Légal', isDark),
+                  _card(
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    dividerColor: dividerColor,
+                    child: Column(
+                      children: [
+                        _settingsTile(
+                          icon: Icons.info_outline_rounded,
+                          iconColor: const Color(0xFF4A90D9),
+                          title: 'Ngenou',
+                          subtitle:
+                              'Version ${AppUpdateService.currentVersionName} • Par Yamga Mokube Franck Daniel',
+                          isDark: isDark,
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        _settingsTile(
+                          icon: Icons.system_update_rounded,
+                          iconColor: const Color(0xFF38BDF8),
+                          title: 'Mise à jour de l\'application',
+                          subtitle: 'Vérifier les nouvelles versions',
+                          trailing: Icon(
                             Icons.chevron_right_rounded,
                             color: textSecondary,
                             size: 20,
                           ),
-                        ],
-                      ),
-                      onTap: () =>
-                          _showSoundSelectorDialog(context, themeProvider),
+                          isDark: isDark,
+                          onTap: () => AppUpdateService.checkForUpdate(
+                            context,
+                            isManual: true,
+                          ),
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        _settingsTile(
+                          icon: Icons.privacy_tip_outlined,
+                          iconColor: const Color(0xFF10B981),
+                          title: 'Politique de Confidentialité',
+                          subtitle: 'Traitement des données, IA, RGPD & Stores',
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: textSecondary,
+                            size: 20,
+                          ),
+                          isDark: isDark,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (ctx) =>
+                                    const PrivacyPolicyPage(initialTab: 0),
+                              ),
+                            );
+                          },
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        _settingsTile(
+                          icon: Icons.gavel_rounded,
+                          iconColor: const Color(0xFF6C63FF),
+                          title: "Conditions Générales d'Utilisation (CGU)",
+                          subtitle:
+                              "Règles d'utilisation du tuteur et services Ngenou",
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: textSecondary,
+                            size: 20,
+                          ),
+                          isDark: isDark,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (ctx) =>
+                                    const PrivacyPolicyPage(initialTab: 1),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
-                    if (Platform.isAndroid) ...[
-                      Divider(height: 1, color: dividerColor),
-                      _settingsTile(
-                        icon: _batteryExempted
-                            ? Icons.battery_charging_full_rounded
-                            : Icons.battery_alert_rounded,
-                        iconColor: _batteryExempted
-                            ? const Color(0xFF2ECC71)
-                            : const Color(0xFFE74C3C),
-                        title: 'Optimisation batterie',
-                        subtitle: _batteryExempted
-                            ? 'Non bloquée par la batterie ✓'
-                            : 'Désactiver pour que les alarmes sonnent',
-                        isDark: isDark,
-                        trailing: _batteryExempted
-                            ? Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFF2ECC71,
-                                  ).withValues(alpha: 0.12),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF2ECC71),
-                                  size: 18,
-                                ),
-                              )
-                            : TextButton(
-                                onPressed: () =>
-                                    _showBatteryOptimizationDialog(context),
-                                style: TextButton.styleFrom(
-                                  backgroundColor: primary.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 8,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Configurer',
-                                  style: TextStyle(
-                                    color: primary,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12.5,
-                                  ),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionLabel('Aide & Découverte', isDark),
+                  _card(
+                    key: _keyHelpCard,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    dividerColor: dividerColor,
+                    child: Column(
+                      children: [
+                        _settingsTile(
+                          icon: Icons.rocket_launch_rounded,
+                          iconColor: const Color(0xFF6C63FF),
+                          title: "Revoir l'introduction",
+                          subtitle:
+                              "Relancer la visite guidée et les conseils Ngenou",
+                          isDark: isDark,
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: textSecondary,
+                            size: 20,
+                          ),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (ctx) => OnboardingPage(
+                                  onDone: () => Navigator.pop(ctx),
                                 ),
                               ),
-                        onTap: _batteryExempted
-                            ? null
-                            : () => _showBatteryOptimizationDialog(context),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              _sectionLabel('À propos & Légal', isDark),
-              _card(
-                isDark: isDark,
-                cardColor: cardColor,
-                dividerColor: dividerColor,
-                child: Column(
-                  children: [
-                    _settingsTile(
-                      icon: Icons.info_outline_rounded,
-                      iconColor: const Color(0xFF4A90D9),
-                      title: 'Ngenou',
-                      subtitle:
-                          'Version ${AppUpdateService.currentVersionName} • Par Yamga Mokube Franck Daniel',
-                      isDark: isDark,
-                    ),
-                    Divider(height: 1, color: dividerColor),
-                    _settingsTile(
-                      icon: Icons.system_update_rounded,
-                      iconColor: const Color(0xFF38BDF8),
-                      title: 'Mise à jour de l\'application',
-                      subtitle: 'Vérifier les nouvelles versions',
-                      trailing: Icon(
-                        Icons.chevron_right_rounded,
-                        color: textSecondary,
-                        size: 20,
-                      ),
-                      isDark: isDark,
-                      onTap: () => AppUpdateService.checkForUpdate(context, isManual: true),
-                    ),
-                    Divider(height: 1, color: dividerColor),
-                    _settingsTile(
-                      icon: Icons.privacy_tip_outlined,
-                      iconColor: const Color(0xFF10B981),
-                      title: 'Politique de Confidentialité',
-                      subtitle:
-                          'Traitement des données, IA, RGPD & Stores',
-                      trailing: Icon(
-                        Icons.chevron_right_rounded,
-                        color: textSecondary,
-                        size: 20,
-                      ),
-                      isDark: isDark,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (ctx) =>
-                                const PrivacyPolicyPage(initialTab: 0),
+                            );
+                          },
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        _settingsTile(
+                          icon: Icons.checklist_rounded,
+                          iconColor: const Color(0xFF10B981),
+                          title: "Réinitialiser la checklist 'Premiers pas'",
+                          subtitle:
+                              "Réafficher la carte des objectifs sur le tableau de bord",
+                          isDark: isDark,
+                          onTap: () async {
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.remove(
+                              'ngenou_first_steps_dismissed_v1',
+                            );
+                            await prefs.remove(
+                              'ngenou_first_steps_chat_visited',
+                            );
+                            await prefs.remove(
+                              'ngenou_first_steps_progression_visited',
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    "Checklist 'Premiers pas' réinitialisée sur votre tableau de bord !",
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  duration: Duration(seconds: 3),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        _settingsTile(
+                          icon: Icons.school_rounded,
+                          iconColor: const Color(0xFFE67E22),
+                          title: "Relancer toutes les visites guidées",
+                          subtitle:
+                              "Réactiver les bulles d'aide interactives sur tous les écrans",
+                          isDark: isDark,
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: textSecondary,
+                            size: 20,
                           ),
-                        );
-                      },
-                    ),
-                    Divider(height: 1, color: dividerColor),
-                    _settingsTile(
-                      icon: Icons.gavel_rounded,
-                      iconColor: const Color(0xFF6C63FF),
-                      title: "Conditions Générales d'Utilisation (CGU)",
-                      subtitle:
-                          "Règles d'utilisation du tuteur et services Ngenou",
-                      trailing: Icon(
-                        Icons.chevron_right_rounded,
-                        color: textSecondary,
-                        size: 20,
-                      ),
-                      isDark: isDark,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (ctx) =>
-                                const PrivacyPolicyPage(initialTab: 1),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              _sectionLabel('Aide & Découverte', isDark),
-              _card(
-                key: _keyHelpCard,
-                isDark: isDark,
-                cardColor: cardColor,
-                dividerColor: dividerColor,
-                child: Column(
-                  children: [
-                    _settingsTile(
-                      icon: Icons.rocket_launch_rounded,
-                      iconColor: const Color(0xFF6C63FF),
-                      title: "Revoir l'introduction",
-                      subtitle: "Relancer la visite guidée et les conseils Ngenou",
-                      isDark: isDark,
-                      trailing: Icon(
-                        Icons.chevron_right_rounded,
-                        color: textSecondary,
-                        size: 20,
-                      ),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (ctx) => OnboardingPage(
-                              onDone: () => Navigator.pop(ctx),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Divider(height: 1, color: dividerColor),
-                    _settingsTile(
-                      icon: Icons.checklist_rounded,
-                      iconColor: const Color(0xFF10B981),
-                      title: "Réinitialiser la checklist 'Premiers pas'",
-                      subtitle:
-                          "Réafficher la carte des objectifs sur le tableau de bord",
-                      isDark: isDark,
-                      onTap: () async {
-                        final prefs = await SharedPreferences.getInstance();
-                        await prefs.remove('ngenou_first_steps_dismissed_v1');
-                        await prefs.remove('ngenou_first_steps_chat_visited');
-                        await prefs.remove(
-                            'ngenou_first_steps_progression_visited');
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                  "Checklist 'Premiers pas' réinitialisée sur votre tableau de bord !"),
-                              behavior: SnackBarBehavior.floating,
-                              duration: Duration(seconds: 3),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    Divider(height: 1, color: dividerColor),
-                    _settingsTile(
-                      icon: Icons.school_rounded,
-                      iconColor: const Color(0xFFE67E22),
-                      title: "Relancer toutes les visites guidées",
-                      subtitle:
-                          "Réactiver les bulles d'aide interactives sur tous les écrans",
-                      isDark: isDark,
-                      trailing: Icon(
-                        Icons.chevron_right_rounded,
-                        color: textSecondary,
-                        size: 20,
-                      ),
-                      onTap: () async {
-                        await TutorialService.resetAll();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                  "Toutes les visites guidées ont été réinitialisées !"),
-                              behavior: SnackBarBehavior.floating,
-                              duration: Duration(seconds: 3),
-                            ),
-                          );
-                          _startTutorial();
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              if (user != null) ...[
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: _handleLogout,
-                    icon: const Icon(
-                      Icons.logout_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    label: const Text(
-                      'Se déconnecter',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                        color: Colors.white,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE74C3C),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shadowColor: const Color(
-                        0xFFE74C3C,
-                      ).withValues(alpha: 0.35),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                          onTap: () async {
+                            await TutorialService.resetAll();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    "Toutes les visites guidées ont été réinitialisées !",
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  duration: Duration(seconds: 3),
+                                ),
+                              );
+                              _startTutorial();
+                            }
+                          },
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: _handleDeleteAccount,
-                    icon: const Icon(
-                      Icons.delete_forever_rounded,
-                      color: Color(0xFFE74C3C),
-                      size: 20,
-                    ),
-                    label: const Text(
-                      'Supprimer définitivement mon compte',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                        color: Color(0xFFE74C3C),
+                  if (user != null) ...[
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: _handleLogout,
+                        icon: const Icon(
+                          Icons.logout_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        label: const Text(
+                          'Se déconnecter',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFE74C3C),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shadowColor: const Color(
+                            0xFFE74C3C,
+                          ).withValues(alpha: 0.35),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
                       ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(
-                        color: Color(0xFFE74C3C),
-                        width: 1.2,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: _handleDeleteAccount,
+                        icon: const Icon(
+                          Icons.delete_forever_rounded,
+                          color: Color(0xFFE74C3C),
+                          size: 20,
+                        ),
+                        label: const Text(
+                          'Supprimer définitivement mon compte',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: Color(0xFFE74C3C),
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(
+                            color: Color(0xFFE74C3C),
+                            width: 1.2,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 48),
-            ],
+                  ],
+                  const SizedBox(height: 48),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-    if (_showTutorial)
-      TutorialOverlay(
-        tutorialId: 'parametres',
-        steps: _buildTutorialSteps(),
-        onDone: _dismissTutorial,
-      ),
-    ],
-  );
-}
+        if (_showTutorial)
+          TutorialOverlay(
+            tutorialId: 'parametres',
+            steps: _buildTutorialSteps(),
+            onDone: _dismissTutorial,
+          ),
+      ],
+    );
+  }
 
   Widget _sectionLabel(String label, bool isDark) {
     return Padding(
@@ -1714,6 +1713,30 @@ class _ParametresPageState extends State<ParametresPage>
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
+    );
+  }
+
+  Widget _avatarFallback(Color primary) {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: [primary, primary.withValues(alpha: 0.65)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        _username.isNotEmpty ? _username[0].toUpperCase() : 'A',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 23,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 

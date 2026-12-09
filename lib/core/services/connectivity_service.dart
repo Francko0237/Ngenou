@@ -37,23 +37,34 @@ class ConnectivityService extends ChangeNotifier {
     }
   }
 
-  /// Vérifie si on a un accès internet réel en tentant une connexion TCP
-  /// sur le DNS de Cloudflare (1.1.1.1:80) — rapide et sans dépendance HTTP.
+  /// Vérifie si on a un accès internet réel sans dépendre d'un seul port/IP
+  /// (certains FAI/pare-feu bloquent 1.1.1.1:80).
   Future<bool> _checkRealInternet() async {
-    // Sur Web, on ne peut pas ouvrir de socket — on suppose connecté si
-    // connectivity_plus dit oui
     if (kIsWeb) return true;
+
+    // 1. Résolution DNS standard (fonctionne aussi derrière la plupart des proxys/FAI)
     try {
-      final socket = await Socket.connect(
-        '1.1.1.1',
-        80,
-        timeout: const Duration(seconds: 4),
-      );
-      socket.destroy();
-      return true;
-    } catch (_) {
-      return false;
+      final res = await InternetAddress.lookup('google.com')
+          .timeout(const Duration(seconds: 4));
+      if (res.isNotEmpty && res.first.rawAddress.isNotEmpty) {
+        return true;
+      }
+    } catch (_) {}
+
+    // 2. Fallback TCP sur DNS publics (443 / 53)
+    for (final target in const [('1.1.1.1', 443), ('8.8.8.8', 53)]) {
+      try {
+        final socket = await Socket.connect(
+          target.$1,
+          target.$2,
+          timeout: const Duration(seconds: 3),
+        );
+        socket.destroy();
+        return true;
+      } catch (_) {}
     }
+
+    return false;
   }
 
   Future<void> _updateConnectionStatus(List<ConnectivityResult> results) async {
