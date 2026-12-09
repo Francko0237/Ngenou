@@ -2,19 +2,20 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/chat_media_service.dart';
 import '../../core/services/direct_messages_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/ngenou_feedback.dart';
-import '../../core/widgets/ngenou_ui.dart';
+import '../../core/widgets/user_avatar.dart';
 import 'public_profile_page.dart';
 import 'widgets/rich_chat_widgets.dart';
 
 class DirectChatPage extends StatefulWidget {
   final PublicProfile otherUser;
-
   const DirectChatPage({super.key, required this.otherUser});
 
   @override
@@ -77,17 +78,14 @@ class _DirectChatPageState extends State<DirectChatPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final dismissed = prefs.getBool(_dismissKey) ?? false;
-
       final results = await Future.wait([
         DirectMessagesService.fetchConversation(widget.otherUser.id),
         SocialFriendsService.getFriendshipStatus(widget.otherUser.id),
       ]);
-
       if (!mounted) return;
       final msgs = results[0] as List<DirectMessage>;
       final fInfo =
           results[1] as ({FriendshipStatus status, String? friendshipId});
-
       setState(() {
         _messages = msgs;
         _friendStatus = fInfo.status;
@@ -109,7 +107,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
           _scrollCtrl.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
+          duration: AppDurations.slow,
           curve: Curves.easeOut,
         );
       }
@@ -190,9 +188,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
           _messages.add(res.message);
         }
         _replyTo = null;
-        if (res.invitationSent) {
-          _friendStatus = FriendshipStatus.pendingSent;
-        }
+        if (res.invitationSent) _friendStatus = FriendshipStatus.pendingSent;
         _sending = false;
       });
       _scrollToBottom();
@@ -251,9 +247,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
           _messages.add(res.message);
         }
         _replyTo = null;
-        if (res.invitationSent) {
-          _friendStatus = FriendshipStatus.pendingSent;
-        }
+        if (res.invitationSent) _friendStatus = FriendshipStatus.pendingSent;
         _sending = false;
       });
       _scrollToBottom();
@@ -306,41 +300,45 @@ class _DirectChatPageState extends State<DirectChatPage> {
     };
   }
 
+  /// Badge statut amitié dans l'AppBar
   Widget _friendshipChip() {
-    final (label, color) = switch (_friendStatus) {
-      FriendshipStatus.accepted => ('Amis', const Color(0xFF2ECC71)),
+    final c = context.colors;
+    final (tone, label) = switch (_friendStatus) {
+      FriendshipStatus.accepted => (AppSemanticTone.success, 'Amis'),
       FriendshipStatus.pendingSent => (
+        AppSemanticTone.warning,
         'Invitation envoyée',
-        const Color(0xFFF59E0B),
       ),
       FriendshipStatus.pendingReceived => (
+        AppSemanticTone.info,
         'Invitation reçue',
-        const Color(0xFF3498DB),
       ),
-      FriendshipStatus.none => ('Non amis', Colors.grey),
+      FriendshipStatus.none => (AppSemanticTone.primary, 'Non amis'),
+    };
+    final accent = switch (tone) {
+      AppSemanticTone.success => c.success,
+      AppSemanticTone.warning => c.warning,
+      AppSemanticTone.info => c.info,
+      _ => c.textSecondary,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
+        color: accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
+        style: context.text.labelSmall?.copyWith(color: accent),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     final u = widget.otherUser;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final showIncomingFriendPrompt =
         !_loading &&
@@ -349,9 +347,9 @@ class _DirectChatPageState extends State<DirectChatPage> {
         _messages.any((m) => m.senderId == u.id);
 
     return Scaffold(
-      backgroundColor: ngenouBgColor(isDark),
+      backgroundColor: c.background,
       appBar: AppBar(
-        backgroundColor: ngenouCardColor(isDark),
+        backgroundColor: c.cardSurface,
         elevation: 0,
         titleSpacing: 0,
         title: InkWell(
@@ -364,17 +362,8 @@ class _DirectChatPageState extends State<DirectChatPage> {
           ).then((_) => _load()),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundImage:
-                    (u.avatarUrl != null && u.avatarUrl!.isNotEmpty)
-                    ? NetworkImage(u.avatarUrl!)
-                    : null,
-                child: (u.avatarUrl == null || u.avatarUrl!.isEmpty)
-                    ? Text(u.username.characters.first.toUpperCase())
-                    : null,
-              ),
-              const SizedBox(width: 10),
+              UserAvatar(name: u.username, avatarUrl: u.avatarUrl, radius: 18),
+              const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,19 +374,14 @@ class _DirectChatPageState extends State<DirectChatPage> {
                           child: Text(
                             u.username,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: context.text.titleSmall?.copyWith(
                               fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
                         if (u.isVerified) ...[
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.verified_rounded,
-                            size: 14,
-                            color: Color(0xFF3498DB),
-                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Icon(Icons.verified_rounded, size: 14, color: c.info),
                         ],
                       ],
                     ),
@@ -412,28 +396,37 @@ class _DirectChatPageState extends State<DirectChatPage> {
       ),
       body: Column(
         children: [
+          // ── Bandeau invitation amitié ──────────────────────────────────
           if (showIncomingFriendPrompt)
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.fromLTRB(
+                AppSpacing.sm + 4,
+                AppSpacing.sm + 2,
+                AppSpacing.sm + 4,
+                AppSpacing.xs,
+              ),
+              padding: const EdgeInsets.all(AppSpacing.cardPadding - 4),
               decoration: BoxDecoration(
-                color: primary.withValues(alpha: isDark ? 0.16 : 0.08),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: primary.withValues(alpha: 0.3)),
+                color: c.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                border: Border.all(color: c.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.person_add_rounded, color: primary, size: 20),
-                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.person_add_rounded,
+                        color: c.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
                           '${u.username} vous a écrit directement sans que vous soyez encore amis.',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                          style: context.text.titleSmall?.copyWith(
                             fontSize: 13.5,
                           ),
                         ),
@@ -446,23 +439,20 @@ class _DirectChatPageState extends State<DirectChatPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     'Vous pouvez accepter ou rejeter l\'amitié, ou simplement lui répondre sans accepter.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                    ),
+                    style: context.text.bodySmall,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.sm + 2),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
                       FilledButton.icon(
                         onPressed: _actingFriend ? null : _acceptFriend,
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF2ECC71),
+                          backgroundColor: c.success,
                           foregroundColor: Colors.white,
                           visualDensity: VisualDensity.compact,
                         ),
@@ -472,7 +462,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
                       OutlinedButton.icon(
                         onPressed: _actingFriend ? null : _declineFriend,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.redAccent,
+                          foregroundColor: c.error,
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.close_rounded, size: 16),
@@ -483,39 +473,37 @@ class _DirectChatPageState extends State<DirectChatPage> {
                 ],
               ),
             ),
+
+          // ── Fil de messages ────────────────────────────────────────────
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _messages.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(AppSpacing.xl),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.chat_bubble_outline_rounded,
                             size: 46,
-                            color: primary.withValues(alpha: 0.6),
+                            color: c.primary.withValues(alpha: 0.6),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.sm + 4),
                           Text(
                             'Démarre la conversation avec ${u.username}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
+                            style: context.text.titleSmall?.copyWith(
                               fontSize: 15.5,
                             ),
                           ),
                           if (_friendStatus == FriendshipStatus.none) ...[
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpacing.xs + 2),
                             Text(
                               'Une invitation d\'amitié sera envoyée automatiquement avec ton premier message.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isDark ? Colors.white60 : Colors.black54,
-                              ),
+                              style: context.text.bodyMedium,
                             ),
                           ],
                         ],
@@ -525,8 +513,8 @@ class _DirectChatPageState extends State<DirectChatPage> {
                 : ListView.builder(
                     controller: _scrollCtrl,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                      horizontal: AppSpacing.sm + 6,
+                      vertical: AppSpacing.sm + 4,
                     ),
                     itemCount: _messages.length,
                     itemBuilder: (_, idx) {
@@ -538,7 +526,6 @@ class _DirectChatPageState extends State<DirectChatPage> {
                             m.createdAt,
                           );
                       final model = _toChatModel(m);
-
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -560,6 +547,8 @@ class _DirectChatPageState extends State<DirectChatPage> {
                     },
                   ),
           ),
+
+          // ── Barre de composition ───────────────────────────────────────
           ChatComposerBar(
             controller: _msgCtrl,
             hintText: 'Écrire un message à ${u.username}...',

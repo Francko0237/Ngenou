@@ -1,13 +1,16 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/services/teacher_courses_service.dart';
+import '../../core/widgets/app_card.dart';
 import '../../core/widgets/ngenou_feedback.dart';
+import '../../core/widgets/user_avatar.dart';
 import '../parametres/edit_profile_page.dart';
 import 'direct_chat_page.dart';
 
@@ -15,11 +18,7 @@ class PublicProfilePage extends StatefulWidget {
   final String userId;
   final String? initialName;
 
-  const PublicProfilePage({
-    super.key,
-    required this.userId,
-    this.initialName,
-  });
+  const PublicProfilePage({super.key, required this.userId, this.initialName});
 
   @override
   State<PublicProfilePage> createState() => _PublicProfilePageState();
@@ -52,10 +51,9 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
       SocialProfileService.fetchPublishedCoursesByTeacher(widget.userId),
       SocialFriendsService.getFriendshipStatus(widget.userId),
     ]);
-
     if (mounted) {
-      final friendRes = results[3]
-          as ({FriendshipStatus status, String? friendshipId});
+      final friendRes =
+          results[3] as ({FriendshipStatus status, String? friendshipId});
       setState(() {
         _profile = results[0] as PublicProfile?;
         _isFollowing = results[1] as bool;
@@ -119,8 +117,9 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
           }
           break;
       }
-      final updated =
-          await SocialFriendsService.getFriendshipStatus(widget.userId);
+      final updated = await SocialFriendsService.getFriendshipStatus(
+        widget.userId,
+      );
       if (mounted) {
         setState(() {
           _friendStatus = updated.status;
@@ -144,16 +143,13 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
       context.push('/cours/${course.matiereId}');
       return;
     }
-
     setState(() => _openingCourseId = course.id);
     try {
       TeacherCoursesService.markAsPublic(course.matiereId);
       final err = await customProvider.importCourse(course.toPackage());
       if (err != null) throw Exception(err);
       await TeacherCoursesService.incrementDownloads(course.id);
-      if (mounted) {
-        context.push('/cours/${course.matiereId}');
-      }
+      if (mounted) context.push('/cours/${course.matiereId}');
     } catch (e) {
       if (mounted) showUserErrorSnackBar(context, e);
     } finally {
@@ -167,57 +163,209 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
     return 'Apprenant';
   }
 
+  Color _roleColor(PublicProfile p, AppColorTokens c) {
+    if (p.role == 'admin') return c.warning;
+    if (p.role == 'teacher') return const Color(0xFF9B59B6);
+    return c.primary;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     final displayName = _profile?.username ?? widget.initialName ?? 'Profil';
 
     return Scaffold(
+      backgroundColor: c.background,
       appBar: AppBar(
         title: Text(displayName),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _profile == null
-              ? const Center(
-                  child: Text('Profil introuvable ou hors-ligne sans cache.'),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: ListView(
-                        padding: const EdgeInsets.all(20),
-                        children: [
-                          _buildHeaderCard(context, _profile!, isDark, primary),
-                          if (_profile!.bio != null &&
-                              _profile!.bio!.trim().isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            _buildSectionCard(
-                              isDark: isDark,
-                              title: 'À propos',
-                              child: Text(
-                                _profile!.bio!,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  height: 1.45,
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.9)
-                                      : Colors.black87,
+          ? Center(
+              child: Text(
+                'Profil introuvable ou hors-ligne sans cache.',
+                style: context.text.bodyMedium,
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _loadData,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppBreakpoints.feedMaxWidth + 40,
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    children: [
+                      // ── En-tête profil ───────────────────────────────────
+                      AppCard(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          children: [
+                            UserAvatar(
+                              name: _profile!.username,
+                              avatarUrl: _profile!.avatarUrl,
+                              radius: 42,
+                            ),
+                            const SizedBox(height: AppSpacing.sm + 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _profile!.username,
+                                    style: context.text.titleLarge,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
+                                if (_profile!.isVerified) ...[
+                                  const SizedBox(width: AppSpacing.xs + 2),
+                                  Icon(
+                                    Icons.verified_rounded,
+                                    size: 20,
+                                    color: c.info,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              _roleLabel(_profile!),
+                              style: context.text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: _roleColor(_profile!, c),
                               ),
                             ),
+                            const SizedBox(height: AppSpacing.md),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _statItem('Abonnés', _profile!.followersCount),
+                                const SizedBox(width: 28),
+                                _statItem(
+                                  'Abonnements',
+                                  _profile!.followingCount,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            if (_isOwnProfile)
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final updated = await Navigator.push<bool>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const EditProfilePage(),
+                                    ),
+                                  );
+                                  if (updated == true) _loadData();
+                                },
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                label: const Text('Modifier mon profil'),
+                              )
+                            else
+                              Wrap(
+                                spacing: AppSpacing.sm + 2,
+                                runSpacing: AppSpacing.sm,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  FilledButton.tonalIcon(
+                                    onPressed: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => DirectChatPage(
+                                          otherUser: _profile!,
+                                        ),
+                                      ),
+                                    ).then((_) => _loadData()),
+                                    icon: const Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Écrire'),
+                                  ),
+                                  FilledButton.icon(
+                                    onPressed: _followLoading
+                                        ? null
+                                        : _toggleFollow,
+                                    icon: Icon(
+                                      _isFollowing
+                                          ? Icons.check_rounded
+                                          : Icons.rss_feed_rounded,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      _isFollowing ? 'Suivi' : 'Suivre',
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: _friendLoading
+                                        ? null
+                                        : _handleFriendAction,
+                                    icon: Icon(switch (_friendStatus) {
+                                      FriendshipStatus.accepted =>
+                                        Icons.how_to_reg_rounded,
+                                      FriendshipStatus.pendingSent =>
+                                        Icons.hourglass_top_rounded,
+                                      FriendshipStatus.pendingReceived =>
+                                        Icons.person_add_alt_1_rounded,
+                                      FriendshipStatus.none =>
+                                        Icons.person_add_outlined,
+                                    }, size: 18),
+                                    label: Text(switch (_friendStatus) {
+                                      FriendshipStatus.accepted => 'Ami(e)',
+                                      FriendshipStatus.pendingSent =>
+                                        'Demande envoyée',
+                                      FriendshipStatus.pendingReceived =>
+                                        'Accepter l\'ami',
+                                      FriendshipStatus.none => 'Ajouter en ami',
+                                    }),
+                                  ),
+                                ],
+                              ),
                           ],
-                          if (_profile!.interests.isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            _buildSectionCard(
-                              isDark: isDark,
-                              title: 'Centres d\'intérêt',
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
+                        ),
+                      ),
+
+                      // ── Bio ──────────────────────────────────────────────
+                      if (_profile!.bio != null &&
+                          _profile!.bio!.trim().isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        AppCard(
+                          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('À propos', style: context.text.titleSmall),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                _profile!.bio!,
+                                style: context.text.bodyLarge,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      // ── Centres d'intérêt ────────────────────────────────
+                      if (_profile!.interests.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        AppCard(
+                          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Centres d\'intérêt',
+                                style: context.text.titleSmall,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Wrap(
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.sm,
                                 children: _profile!.interests
                                     .map(
                                       (i) => Chip(
@@ -227,280 +375,97 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                     )
                                     .toList(),
                               ),
-                            ),
-                          ],
-                          if (_courses.isNotEmpty ||
-                              _profile!.role == 'teacher' ||
-                              _profile!.role == 'admin') ...[
-                            const SizedBox(height: 16),
-                            _buildSectionCard(
-                              isDark: isDark,
-                              title: 'Cours publiés (${_courses.length})',
-                              child: _courses.isEmpty
-                                  ? Text(
-                                      'Aucun cours publié pour le moment.',
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? Colors.white60
-                                            : Colors.black54,
-                                      ),
-                                    )
-                                  : Column(
-                                      children: _courses
-                                          .map(
-                                            (c) {
-                                              final isOpening =
-                                                  _openingCourseId == c.id;
-                                              return ListTile(
-                                                contentPadding: EdgeInsets.zero,
-                                                onTap: isOpening
-                                                    ? null
-                                                    : () =>
-                                                          _openPublishedCourse(
-                                                            c,
-                                                          ),
-                                                leading: CircleAvatar(
-                                                  backgroundColor: primary
-                                                      .withValues(alpha: 0.14),
-                                                  child: Icon(
-                                                    Icons.menu_book_rounded,
-                                                    color: primary,
-                                                  ),
-                                                ),
-                                                title: Text(
-                                                  c.titre,
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                                subtitle: Text(
-                                                  '${c.matiereNom} • ${c.schoolLevel} • ${c.downloadsCount} téléch.',
-                                                ),
-                                                trailing: isOpening
-                                                    ? const SizedBox(
-                                                        width: 20,
-                                                        height: 20,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                          strokeWidth: 2,
-                                                        ),
-                                                      )
-                                                    : Icon(
-                                                        Icons
-                                                            .chevron_right_rounded,
-                                                        color: isDark
-                                                            ? Colors.white60
-                                                            : Colors.black54,
-                                                      ),
-                                              );
-                                            },
-                                          )
-                                          .toList(),
-                                    ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-    );
-  }
+                            ],
+                          ),
+                        ),
+                      ],
 
-  Widget _buildHeaderCard(
-    BuildContext context,
-    PublicProfile p,
-    bool isDark,
-    Color primary,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
-      ),
-      child: Column(
-        children: [
-          CircleAvatar(
-            radius: 42,
-            backgroundColor: primary.withValues(alpha: 0.18),
-            backgroundImage:
-                (p.avatarUrl != null && p.avatarUrl!.isNotEmpty)
-                    ? NetworkImage(p.avatarUrl!)
-                    : null,
-            child: (p.avatarUrl == null || p.avatarUrl!.isEmpty)
-                ? Text(
-                    p.username.characters.first.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: primary,
-                    ),
-                  )
-                : null,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  p.username,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                      // ── Cours publiés ────────────────────────────────────
+                      if (_courses.isNotEmpty ||
+                          _profile!.role == 'teacher' ||
+                          _profile!.role == 'admin') ...[
+                        const SizedBox(height: AppSpacing.md),
+                        AppCard(
+                          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Cours publiés (${_courses.length})',
+                                style: context.text.titleSmall,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              if (_courses.isEmpty)
+                                Text(
+                                  'Aucun cours publié pour le moment.',
+                                  style: context.text.bodyMedium,
+                                )
+                              else
+                                ...(_courses.map((course) {
+                                  final isOpening =
+                                      _openingCourseId == course.id;
+                                  return ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    onTap: isOpening
+                                        ? null
+                                        : () => _openPublishedCourse(course),
+                                    leading: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: c.primaryContainer,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.chip,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.menu_book_rounded,
+                                        color: c.primary,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    title: Text(
+                                      course.titre,
+                                      style: context.text.titleSmall?.copyWith(
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${course.matiereNom} • ${course.schoolLevel} • ${course.downloadsCount} téléch.',
+                                      style: context.text.bodySmall,
+                                    ),
+                                    trailing: isOpening
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : Icon(
+                                            Icons.chevron_right_rounded,
+                                            color: c.textDisabled,
+                                          ),
+                                  );
+                                })),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (p.isVerified) ...[
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.verified_rounded,
-                  size: 20,
-                  color: Color(0xFF3498DB),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _roleLabel(p),
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: p.role == 'teacher'
-                  ? const Color(0xFF9B59B6)
-                  : p.role == 'admin'
-                  ? const Color(0xFFE67E22)
-                  : primary,
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _statItem('Abonnés', p.followersCount),
-              const SizedBox(width: 28),
-              _statItem('Abonnements', p.followingCount),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_isOwnProfile)
-            OutlinedButton.icon(
-              onPressed: () async {
-                final updated = await Navigator.push<bool>(
-                  context,
-                  MaterialPageRoute(builder: (_) => const EditProfilePage()),
-                );
-                if (updated == true) _loadData();
-              },
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('Modifier mon profil'),
-            )
-          else
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => DirectChatPage(otherUser: p),
-                    ),
-                  ).then((_) => _loadData()),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: const Text('Écrire'),
-                ),
-                FilledButton.icon(
-                  onPressed: _followLoading ? null : _toggleFollow,
-                  icon: Icon(
-                    _isFollowing
-                        ? Icons.check_rounded
-                        : Icons.rss_feed_rounded,
-                    size: 18,
-                  ),
-                  label: Text(_isFollowing ? 'Suivi' : 'Suivre'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _friendLoading ? null : _handleFriendAction,
-                  icon: Icon(
-                    switch (_friendStatus) {
-                      FriendshipStatus.accepted => Icons.how_to_reg_rounded,
-                      FriendshipStatus.pendingSent =>
-                        Icons.hourglass_top_rounded,
-                      FriendshipStatus.pendingReceived =>
-                        Icons.person_add_alt_1_rounded,
-                      FriendshipStatus.none => Icons.person_add_outlined,
-                    },
-                    size: 18,
-                  ),
-                  label: Text(
-                    switch (_friendStatus) {
-                      FriendshipStatus.accepted => 'Ami(e)',
-                      FriendshipStatus.pendingSent => 'Demande envoyée',
-                      FriendshipStatus.pendingReceived => 'Accepter l\'ami',
-                      FriendshipStatus.none => 'Ajouter en ami',
-                    },
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
     );
   }
 
   Widget _statItem(String label, int value) {
     return Column(
       children: [
-        Text(
-          '$value',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-        ),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
-        ),
+        Text('$value', style: context.text.titleLarge?.copyWith(fontSize: 18)),
+        Text(label, style: context.text.bodySmall),
       ],
-    );
-  }
-
-  Widget _buildSectionCard({
-    required bool isDark,
-    required String title,
-    required Widget child,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          child,
-        ],
-      ),
     );
   }
 }

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/social_posts_service.dart';
-import '../../core/widgets/ngenou_feedback.dart';
-import '../../core/widgets/ngenou_ui.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/app_tab_bar.dart';
 import 'friends_page.dart';
 import 'post_detail_page.dart';
 import 'public_profile_page.dart';
@@ -67,7 +69,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
-  /// Affiche une seule notification « Publication jugée utile » par publication.
   List<SocialNotificationItem> _dedupeReactions(
     List<SocialNotificationItem> list,
   ) {
@@ -110,41 +111,51 @@ class _NotificationsPageState extends State<NotificationsPage> {
     };
   }
 
-  (IconData, Color, String) _styleFor(String type) {
+  (IconData, AppSemanticTone, String) _styleFor(String type) {
     return switch (type) {
       'friend_request' => (
         Icons.person_add_alt_1_rounded,
-        const Color(0xFF6366F1),
+        AppSemanticTone.info,
         'Invitation',
       ),
       'friend_accepted' => (
         Icons.how_to_reg_rounded,
-        const Color(0xFF2ECC71),
+        AppSemanticTone.success,
         'Amitié',
       ),
       'post_comment' => (
         Icons.chat_bubble_rounded,
-        const Color(0xFF1877F2),
+        AppSemanticTone.primary,
         'Commentaire',
       ),
       'post_reaction' => (
         Icons.lightbulb_rounded,
-        const Color(0xFFF59E0B),
+        AppSemanticTone.question,
         'Réaction',
       ),
       'teacher_approved' => (
         Icons.verified_rounded,
-        const Color(0xFF0EA5E9),
+        AppSemanticTone.info,
         'Certification',
       ),
       'direct_message' => (
         Icons.mark_chat_unread_rounded,
-        const Color(0xFF14B8A6),
+        AppSemanticTone.success,
         'Message',
       ),
-      _ => (Icons.notifications_rounded, const Color(0xFF64748B), 'Alerte'),
+      _ => (Icons.notifications_rounded, AppSemanticTone.primary, 'Alerte'),
     };
   }
+
+  Color _accentForTone(AppSemanticTone tone, AppColorTokens c) =>
+      switch (tone) {
+        AppSemanticTone.primary => c.primary,
+        AppSemanticTone.success => c.success,
+        AppSemanticTone.warning => c.warning,
+        AppSemanticTone.error => c.error,
+        AppSemanticTone.info => c.info,
+        AppSemanticTone.question => c.questionBadge,
+      };
 
   String _relativeTime(DateTime dt) {
     final diff = DateTime.now().difference(dt);
@@ -157,9 +168,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _onNotificationTap(SocialNotificationItem n) async {
-    if (!n.isRead) {
-      await SocialNotificationsService.markAsRead(n.id);
-    }
+    if (!n.isRead) await SocialNotificationsService.markAsRead(n.id);
     if (!mounted) return;
 
     if (n.type == 'post_comment' || n.type == 'post_reaction') {
@@ -167,18 +176,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
         _load();
         return;
       }
-
-      // Afficher un léger indicateur pendant le chargement du post cible
       showDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (_) => const Center(child: CircularProgressIndicator()),
       );
-
       final post = await SocialPostsService.fetchPostById(n.targetId!);
       if (!mounted) return;
-      Navigator.pop(context); // Ferme le loader
-
+      Navigator.pop(context);
       if (post == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -190,7 +195,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
         _load();
         return;
       }
-
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -226,12 +230,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     final filtered = _filteredItems;
     final unreadCount = _items.where((n) => !n.isRead).length;
 
-    // Groupement temporel : Aujourd'hui / Cette semaine / Plus ancien
     final now = DateTime.now();
     final today = <SocialNotificationItem>[];
     final thisWeek = <SocialNotificationItem>[];
@@ -249,29 +251,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
 
     return Scaffold(
-      backgroundColor: ngenouBgColor(isDark),
+      backgroundColor: c.background,
       appBar: AppBar(
         title: Row(
           children: [
-            const Text(
+            Text(
               'Notifications',
-              style: TextStyle(fontWeight: FontWeight.w800),
+              style: context.text.titleLarge?.copyWith(fontSize: 19),
             ),
             if (unreadCount > 0) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: primary,
-                  borderRadius: BorderRadius.circular(999),
+                  color: c.primary,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
                   '$unreadCount',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: context.text.labelSmall?.copyWith(color: c.onPrimary),
                 ),
               ),
             ],
@@ -293,20 +291,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
           if (_offlineWarning)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              color: Colors.orange.withValues(alpha: 0.14),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              color: c.warning.withValues(alpha: 0.14),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.wifi_off_rounded,
-                    size: 16,
-                    color: Colors.orange,
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
+                  Icon(Icons.wifi_off_rounded, size: 16, color: c.warning),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
                     child: Text(
                       'Vérifiez votre connexion internet (notifications en cache).',
-                      style: TextStyle(fontSize: 12),
+                      style: context.text.bodySmall,
                     ),
                   ),
                   TextButton(onPressed: _load, child: const Text('Réessayer')),
@@ -314,8 +311,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: NgenouPillTabs(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: AppTabBar(
               labels: _NotifFilter.values.map((f) => f.label).toList(),
               selectedIndex: _filter.index,
               scrollable: true,
@@ -327,7 +329,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                ? const NgenouEmptyState(
+                ? const AppEmptyState(
                     icon: Icons.notifications_none_rounded,
                     title: 'Aucune notification',
                     subtitle:
@@ -336,25 +338,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs + 2,
+                        AppSpacing.md,
+                        AppSpacing.xl,
+                      ),
                       children: [
                         if (today.isNotEmpty) ...[
-                          _sectionTitle('Aujourd\'hui', isDark),
-                          ...today.map(
-                            (n) => _buildNotificationCard(n, isDark, primary),
-                          ),
+                          _sectionLabel('Aujourd\'hui'),
+                          ...today.map(_buildNotifCard),
                         ],
                         if (thisWeek.isNotEmpty) ...[
-                          _sectionTitle('Cette semaine', isDark),
-                          ...thisWeek.map(
-                            (n) => _buildNotificationCard(n, isDark, primary),
-                          ),
+                          _sectionLabel('Cette semaine'),
+                          ...thisWeek.map(_buildNotifCard),
                         ],
                         if (older.isNotEmpty) ...[
-                          _sectionTitle('Plus ancien', isDark),
-                          ...older.map(
-                            (n) => _buildNotificationCard(n, isDark, primary),
-                          ),
+                          _sectionLabel('Plus ancien'),
+                          ...older.map(_buildNotifCard),
                         ],
                       ],
                     ),
@@ -365,27 +366,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
-  Widget _sectionTitle(String title, bool isDark) {
+  Widget _sectionLabel(String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+      padding: const EdgeInsets.fromLTRB(
+        4,
+        AppSpacing.sm + 2,
+        4,
+        AppSpacing.sm,
+      ),
       child: Text(
         title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.7,
-          color: isDark ? Colors.white54 : Colors.black54,
-        ),
+        style: context.text.labelSmall?.copyWith(letterSpacing: 0.7),
       ),
     );
   }
 
-  Widget _buildNotificationCard(
-    SocialNotificationItem n,
-    bool isDark,
-    Color primary,
-  ) {
-    final (icon, accent, tag) = _styleFor(n.type);
+  Widget _buildNotifCard(SocialNotificationItem n) {
+    final c = context.colors;
+    final (icon, tone, tag) = _styleFor(n.type);
+    final accent = _accentForTone(tone, c);
     final isActionable =
         n.type == 'post_comment' ||
         n.type == 'post_reaction' ||
@@ -394,32 +393,29 @@ class _NotificationsPageState extends State<NotificationsPage> {
         n.type == 'direct_message';
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: () => _onNotificationTap(n),
-        child: Container(
-          padding: const EdgeInsets.all(14),
+        child: AnimatedContainer(
+          duration: AppDurations.normal,
+          padding: const EdgeInsets.all(AppSpacing.cardPadding - 4),
           decoration: BoxDecoration(
             color: n.isRead
-                ? ngenouCardColor(isDark)
-                : accent.withValues(alpha: isDark ? 0.14 : 0.06),
-            borderRadius: BorderRadius.circular(16),
+                ? c.cardSurface
+                : accent.withValues(
+                    alpha: Theme.of(context).brightness == Brightness.dark
+                        ? 0.14
+                        : 0.06,
+                  ),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(
-              color: n.isRead
-                  ? ngenouBorderColor(isDark)
-                  : accent.withValues(alpha: 0.38),
+              color: n.isRead ? c.border : accent.withValues(alpha: 0.38),
               width: n.isRead ? 1 : 1.3,
             ),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+            boxShadow: Theme.of(context).brightness == Brightness.light
+                ? AppShadows.cardLight()
+                : null,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,45 +425,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 height: 44,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(AppRadius.chip + 1),
                 ),
                 child: Icon(icon, color: accent, size: 22),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm + 4),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            tag,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: accent,
-                            ),
-                          ),
-                        ),
+                        AppBadge(label: tag, tone: tone),
                         const Spacer(),
                         Text(
                           _relativeTime(n.createdAt),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: isDark ? Colors.white54 : Colors.black45,
-                          ),
+                          style: context.text.bodySmall,
                         ),
                         if (!n.isRead) ...[
-                          const SizedBox(width: 6),
+                          const SizedBox(width: AppSpacing.xs + 2),
                           Container(
                             width: 8,
                             height: 8,
@@ -479,11 +455,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xs + 2),
                     Text(
                       n.title,
-                      style: TextStyle(
-                        fontSize: 14.5,
+                      style: context.text.titleSmall?.copyWith(
                         fontWeight: n.isRead
                             ? FontWeight.w600
                             : FontWeight.w800,
@@ -491,26 +466,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     ),
                     if (n.body.isNotEmpty) ...[
                       const SizedBox(height: 3),
-                      Text(
-                        n.body,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
-                      ),
+                      Text(n.body, style: context.text.bodyMedium),
                     ],
                   ],
                 ),
               ),
               if (isActionable) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xs + 2),
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.only(top: AppSpacing.sm + 4),
                   child: Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
-                    color: isDark ? Colors.white38 : Colors.black38,
+                    color: c.textDisabled,
                   ),
                 ),
               ],

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/social_post.dart';
-import '../../core/widgets/ngenou_ui.dart';
 import 'post_comments_sheet.dart';
 import 'widgets/social_post_card.dart';
 
@@ -38,23 +38,25 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.colors;
 
     return Scaffold(
-      backgroundColor: ngenouBgColor(isDark),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Publication',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: context.text.titleLarge?.copyWith(fontSize: 19),
         ),
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.feedMaxWidth,
+            ),
             child: SocialPostCard(
               post: widget.post,
               onPostRemoved: () {
