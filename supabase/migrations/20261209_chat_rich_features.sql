@@ -35,7 +35,7 @@ ALTER TABLE public.direct_messages
     ADD COLUMN IF NOT EXISTS media_url TEXT,
     ADD COLUMN IF NOT EXISTS media_name TEXT,
     ADD COLUMN IF NOT EXISTS media_duration_ms INTEGER,
-    ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
+    ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
 
 -- 3. RÉACTIONS SUR direct_messages

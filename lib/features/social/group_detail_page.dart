@@ -452,7 +452,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       replyToId: m.replyToId,
       replyToSenderName: parent?.senderName,
       replyToPreview: parent == null ? null : previewOf(parent),
-      isDelivered: true,
+      isDelivered: m.readBy.any((uid) => uid != m.senderId),
       isRead: m.readBy.any((uid) => uid != m.senderId),
       reactions: m.reactions,
       createdAt: m.createdAt,

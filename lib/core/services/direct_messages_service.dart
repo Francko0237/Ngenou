@@ -132,11 +132,13 @@ class DirectMessagesService {
 
     final hasUnread = messages.any((m) => m.recipientId == uid && !m.isRead);
     if (hasUnread) {
+      final nowIso = DateTime.now().toUtc().toIso8601String();
       _client
           .from('direct_messages')
           .update({
             'is_read': true,
-            'read_at': DateTime.now().toUtc().toIso8601String(),
+            'read_at': nowIso,
+            'delivered_at': nowIso,
           })
           .eq('sender_id', otherUserId)
           .eq('recipient_id', uid)
@@ -248,6 +250,20 @@ class DirectMessagesService {
         .map((e) => DirectMessage.fromJson(e as Map<String, dynamic>))
         .toList();
     if (all.isEmpty) return [];
+
+    // Marquer comme reçus (delivered_at) les messages entrants non encore livrés
+    final undeliveredIds = all
+        .where((m) => m.recipientId == uid && !m.isDelivered)
+        .map((m) => m.id)
+        .toList();
+    if (undeliveredIds.isNotEmpty) {
+      _client
+          .from('direct_messages')
+          .update({'delivered_at': DateTime.now().toUtc().toIso8601String()})
+          .inFilter('id', undeliveredIds)
+          .then((_) {})
+          .catchError((_) {});
+    }
 
     final Map<String, DirectMessage> latestByOther = {};
     final Map<String, int> unreadByOther = {};

@@ -11,6 +11,7 @@ import '../../core/providers/schedule_provider.dart';
 import '../../core/services/focus_mode_service.dart';
 import '../../core/services/schedule_notification_service.dart';
 import '../../core/services/adaptive_feed_service.dart';
+import '../../core/services/app_feedback_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/social_profile_service.dart';
@@ -19,6 +20,7 @@ import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
+import '../admin/app_feedback_admin_page.dart';
 import '../admin/media_sources_admin_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
 import '../splash/onboarding_page.dart';
@@ -1161,6 +1163,28 @@ class _ParametresPageState extends State<ParametresPage>
                               );
                             },
                           ),
+                          Divider(height: 1, color: dividerColor),
+                          _settingsTile(
+                            icon: Icons.star_rate_rounded,
+                            iconColor: const Color(0xFFF59E0B),
+                            title: 'Avis & Satisfaction utilisateurs',
+                            subtitle: 'Consulter les notes et suggestions reçues',
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: textSecondary,
+                              size: 20,
+                            ),
+                            isDark: isDark,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (ctx) =>
+                                      const AppFeedbackAdminPage(),
+                                ),
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
@@ -1560,6 +1584,21 @@ class _ParametresPageState extends State<ParametresPage>
                               _startTutorial();
                             }
                           },
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        _settingsTile(
+                          icon: Icons.rate_review_rounded,
+                          iconColor: const Color(0xFFF59E0B),
+                          title: "Donner mon avis sur l'application",
+                          subtitle:
+                              "Notez Ngenou et partagez vos idées d'amélioration",
+                          isDark: isDark,
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: textSecondary,
+                            size: 20,
+                          ),
+                          onTap: _openAppFeedbackSheet,
                         ),
                       ],
                     ),
@@ -2114,5 +2153,182 @@ class _ParametresPageState extends State<ParametresPage>
       'steps':
           'Paramètres → Applications → Ngenou → Batterie → Sélectionner "Sans restriction" ou "Non optimisé".',
     };
+  }
+
+  Future<void> _openAppFeedbackSheet() async {
+    int rating = 5;
+    String category = 'general';
+    final commentCtrl = TextEditingController();
+    bool submitting = false;
+
+    const categories = {
+      'general': 'Général',
+      'ui_ux': 'Design & UX',
+      'feature': 'Nouvelle idée',
+      'bug': 'Bug',
+      'performance': 'Performance',
+    };
+
+    String ratingLabel(int r) => switch (r) {
+      1 => 'Très insatisfait',
+      2 => 'Peut mieux faire',
+      3 => 'Correct',
+      4 => 'Très bien',
+      _ => 'Excellent !',
+    };
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Votre avis compte !',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Notez votre expérience et proposez des améliorations pour Ngenou.',
+                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 14),
+                  Center(
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(5, (idx) {
+                            final star = idx + 1;
+                            return IconButton(
+                              onPressed: () =>
+                                  setSheetState(() => rating = star),
+                              icon: Icon(
+                                star <= rating
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                size: 38,
+                                color: const Color(0xFFF59E0B),
+                              ),
+                            );
+                          }),
+                        ),
+                        Text(
+                          ratingLabel(rating),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFF59E0B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Catégorie',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: categories.entries.map((e) {
+                      final selected = category == e.key;
+                      return ChoiceChip(
+                        label: Text(e.value),
+                        selected: selected,
+                        onSelected: (_) =>
+                            setSheetState(() => category = e.key),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: commentCtrl,
+                    minLines: 3,
+                    maxLines: 5,
+                    decoration: const InputDecoration(
+                      labelText: 'Votre commentaire ou suggestion',
+                      hintText:
+                          'Dites-nous ce que vous aimez ou ce que nous pouvons améliorer...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              setSheetState(() => submitting = true);
+                              try {
+                                await AppFeedbackService.submitFeedback(
+                                  rating: rating,
+                                  category: category,
+                                  comment: commentCtrl.text,
+                                );
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Merci pour votre avis ! Il a bien été transmis à l\'équipe.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setSheetState(() => submitting = false);
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(content: Text('$e')),
+                                  );
+                                }
+                              }
+                            },
+                      icon: submitting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded, size: 18),
+                      label: Text(
+                        submitting ? 'Envoi en cours...' : 'Envoyer mon avis',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    commentCtrl.dispose();
   }
 }
