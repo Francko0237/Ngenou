@@ -8,27 +8,52 @@ class DirectMessage {
   final String senderId;
   final String recipientId;
   final String body;
+  final String messageType; // text | image | document | audio | voice
+  final String? mediaUrl;
+  final String? mediaName;
+  final int? mediaDurationMs;
+  final String? replyToId;
   final bool isRead;
+  final bool isDelivered;
   final DateTime createdAt;
+  final Map<String, List<String>> reactions;
 
   const DirectMessage({
     required this.id,
     required this.senderId,
     required this.recipientId,
     required this.body,
+    this.messageType = 'text',
+    this.mediaUrl,
+    this.mediaName,
+    this.mediaDurationMs,
+    this.replyToId,
     required this.isRead,
+    this.isDelivered = true,
     required this.createdAt,
+    this.reactions = const {},
   });
 
-  factory DirectMessage.fromJson(Map<String, dynamic> json) {
+  factory DirectMessage.fromJson(
+    Map<String, dynamic> json, {
+    Map<String, List<String>> reactions = const {},
+  }) {
     return DirectMessage(
       id: json['id'].toString(),
       senderId: json['sender_id'].toString(),
       recipientId: json['recipient_id'].toString(),
       body: json['body'] as String? ?? '',
+      messageType: json['message_type'] as String? ?? 'text',
+      mediaUrl: json['media_url'] as String?,
+      mediaName: json['media_name'] as String?,
+      mediaDurationMs: json['media_duration_ms'] as int?,
+      replyToId: json['reply_to_id']?.toString(),
       isRead: json['is_read'] as bool? ?? false,
+      isDelivered:
+          json['delivered_at'] != null || (json['is_read'] as bool? ?? false),
       createdAt:
           DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now(),
+      reactions: reactions,
     );
   }
 }
@@ -52,7 +77,8 @@ class DirectConversationSummary {
 class DirectMessagesService {
   static final SupabaseClient _client = Supabase.instance.client;
 
-  /// Charge les messages échangés avec [otherUserId] et marque les messages reçus comme lus.
+  /// Charge les messages + réactions échangés avec [otherUserId]
+  /// et marque les messages reçus comme lus.
   static Future<List<DirectMessage>> fetchConversation(
     String otherUserId,
   ) async {
@@ -71,16 +97,47 @@ class DirectMessagesService {
         .limit(200)
         .timeout(const Duration(seconds: 6));
 
-    final messages = (rows as List)
-        .map((e) => DirectMessage.fromJson(e as Map<String, dynamic>))
+    final list = List<Map<String, dynamic>>.from(rows);
+    if (list.isEmpty) return [];
+
+    final msgIds = list.map((e) => e['id'].toString()).toList();
+    final Map<String, Map<String, List<String>>> reactionsByMsg = {};
+    try {
+      final reactRows = await _client
+          .from('direct_message_reactions')
+          .select('message_id, user_id, emoji')
+          .inFilter('message_id', msgIds)
+          .timeout(const Duration(seconds: 5));
+      for (final r in reactRows as List) {
+        final m = r as Map<String, dynamic>;
+        final mid = m['message_id'].toString();
+        final emoji = m['emoji'] as String? ?? '';
+        final userId = m['user_id'].toString();
+        if (emoji.isEmpty) continue;
+        reactionsByMsg
+            .putIfAbsent(mid, () => {})
+            .putIfAbsent(emoji, () => [])
+            .add(userId);
+      }
+    } catch (_) {}
+
+    final messages = list
+        .map(
+          (e) => DirectMessage.fromJson(
+            e,
+            reactions: reactionsByMsg[e['id'].toString()] ?? const {},
+          ),
+        )
         .toList();
 
-    // Marquer les messages reçus non lus comme lus en arrière-plan
     final hasUnread = messages.any((m) => m.recipientId == uid && !m.isRead);
     if (hasUnread) {
       _client
           .from('direct_messages')
-          .update({'is_read': true})
+          .update({
+            'is_read': true,
+            'read_at': DateTime.now().toUtc().toIso8601String(),
+          })
           .eq('sender_id', otherUserId)
           .eq('recipient_id', uid)
           .eq('is_read', false)
@@ -91,19 +148,23 @@ class DirectMessagesService {
     return messages;
   }
 
-  /// Envoie un message direct à [recipientId].
-  /// Si les deux utilisateurs ne sont pas encore amis (`FriendshipStatus.none`),
-  /// envoie automatiquement une invitation d'amitié et retourne `invitationSent: true`.
+  /// Envoie un message direct (texte, image, document, audio ou vocal) à [recipientId].
+  /// Envoie automatiquement une invitation d'amitié si [FriendshipStatus.none].
   static Future<({DirectMessage message, bool invitationSent})> sendMessage({
     required String recipientId,
     required String body,
+    String messageType = 'text',
+    String? mediaUrl,
+    String? mediaName,
+    int? mediaDurationMs,
+    String? replyToId,
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) {
       throw Exception('Connecte-toi pour envoyer un message.');
     }
     final trimmed = body.trim();
-    if (trimmed.isEmpty) {
+    if (trimmed.isEmpty && mediaUrl == null) {
       throw Exception('Le message ne peut pas être vide.');
     }
 
@@ -115,9 +176,7 @@ class DirectMessagesService {
       try {
         await SocialFriendsService.sendFriendRequest(recipientId);
         invitationSent = true;
-      } catch (_) {
-        // Si une invitation existe déjà en concurrence, on continue l'envoi du message
-      }
+      } catch (_) {}
     }
 
     final inserted = await _client
@@ -126,6 +185,11 @@ class DirectMessagesService {
           'sender_id': uid,
           'recipient_id': recipientId,
           'body': trimmed,
+          'message_type': messageType,
+          if (mediaUrl != null) 'media_url': mediaUrl,
+          if (mediaName != null) 'media_name': mediaName,
+          if (mediaDurationMs != null) 'media_duration_ms': mediaDurationMs,
+          if (replyToId != null) 'reply_to_id': replyToId,
         })
         .select()
         .single()
@@ -137,8 +201,36 @@ class DirectMessagesService {
     );
   }
 
-  /// Liste toutes les conversations directes de l'utilisateur courant,
-  /// avec le dernier message, le nombre de non-lus et le statut d'amitié.
+  static Future<void> toggleReaction({
+    required String messageId,
+    required String emoji,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) return;
+
+    final existing = await _client
+        .from('direct_message_reactions')
+        .select('id')
+        .eq('message_id', messageId)
+        .eq('user_id', uid)
+        .eq('emoji', emoji)
+        .maybeSingle();
+
+    if (existing != null) {
+      await _client
+          .from('direct_message_reactions')
+          .delete()
+          .eq('id', existing['id']);
+    } else {
+      await _client.from('direct_message_reactions').insert({
+        'message_id': messageId,
+        'user_id': uid,
+        'emoji': emoji,
+      });
+    }
+  }
+
+  /// Liste toutes les conversations directes de l'utilisateur courant.
   static Future<List<DirectConversationSummary>> fetchConversations() async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return [];
@@ -219,29 +311,36 @@ class DirectMessagesService {
     }).toList();
   }
 
-  /// Abonnement Realtime aux nouveaux messages de la conversation avec [otherUserId].
+  /// Abonnement Realtime aux nouveaux messages & mises à jour de lecture.
   static RealtimeChannel subscribeToConversation(
     String otherUserId,
-    void Function(DirectMessage message) onNewMessage,
+    void Function() onChanged,
   ) {
     final uid = AuthService.currentUser?.id ?? '';
     final channel = _client.channel('dm_${uid}_$otherUserId');
     channel
         .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
+          event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'direct_messages',
           callback: (payload) {
-            final row = payload.newRecord;
+            final row = payload.newRecord.isNotEmpty
+                ? payload.newRecord
+                : payload.oldRecord;
             if (row.isEmpty) return;
-            final msg = DirectMessage.fromJson(row);
-            final matches =
-                (msg.senderId == uid && msg.recipientId == otherUserId) ||
-                (msg.senderId == otherUserId && msg.recipientId == uid);
-            if (matches) {
-              onNewMessage(msg);
+            final s = row['sender_id']?.toString();
+            final r = row['recipient_id']?.toString();
+            if ((s == uid && r == otherUserId) ||
+                (s == otherUserId && r == uid)) {
+              onChanged();
             }
           },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'direct_message_reactions',
+          callback: (_) => onChanged(),
         )
         .subscribe();
     return channel;

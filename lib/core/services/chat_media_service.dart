@@ -1,0 +1,139 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../utils/image_compression_helper.dart';
+import 'auth_service.dart';
+
+class PickedChatMedia {
+  final Uint8List bytes;
+  final String fileName;
+  final String messageType; // 'image' | 'document' | 'audio' | 'voice'
+  final String? contentType;
+
+  const PickedChatMedia({
+    required this.bytes,
+    required this.fileName,
+    required this.messageType,
+    this.contentType,
+  });
+}
+
+class ChatMediaService {
+  static final SupabaseClient _client = Supabase.instance.client;
+  static const String bucket = 'chat_media';
+  static const int _maxFileBytes = 10 * 1024 * 1024; // 10 Mo
+
+  static Future<PickedChatMedia?> pickImage() async {
+    final res = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
+      withData: true,
+    );
+    if (res == null || res.files.isEmpty) return null;
+    final file = res.files.first;
+    final raw = file.bytes;
+    if (raw == null || raw.isEmpty) return null;
+
+    final compressed = await ImageCompressionHelper.compressImageBytes(
+      raw,
+      maxDimension: 1280,
+      maxBytes: 500 * 1024,
+    );
+    final baseName = file.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+    return PickedChatMedia(
+      bytes: compressed.bytes,
+      fileName: '$baseName.${compressed.isPng ? 'png' : 'jpg'}',
+      messageType: 'image',
+      contentType: compressed.isPng ? 'image/png' : 'image/jpeg',
+    );
+  }
+
+  static Future<PickedChatMedia?> pickDocument() async {
+    final res = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: [
+        'pdf',
+        'doc',
+        'docx',
+        'ppt',
+        'pptx',
+        'xls',
+        'xlsx',
+        'txt',
+        'zip',
+      ],
+      withData: true,
+    );
+    if (res == null || res.files.isEmpty) return null;
+    final file = res.files.first;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) return null;
+    if (bytes.lengthInBytes > _maxFileBytes) {
+      throw Exception('Document limité à 10 Mo maximum.');
+    }
+    return PickedChatMedia(
+      bytes: bytes,
+      fileName: file.name,
+      messageType: 'document',
+    );
+  }
+
+  static Future<PickedChatMedia?> pickAudio() async {
+    final res = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'webm'],
+      withData: true,
+    );
+    if (res == null || res.files.isEmpty) return null;
+    final file = res.files.first;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) return null;
+    if (bytes.lengthInBytes > _maxFileBytes) {
+      throw Exception('Fichier audio limité à 10 Mo maximum.');
+    }
+    return PickedChatMedia(
+      bytes: bytes,
+      fileName: file.name,
+      messageType: 'audio',
+      contentType: _audioMime(file.name),
+    );
+  }
+
+  static String _audioMime(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.wav')) return 'audio/wav';
+    if (lower.endsWith('.ogg')) return 'audio/ogg';
+    if (lower.endsWith('.webm')) return 'audio/webm';
+    return 'audio/mp4';
+  }
+
+  static Future<String> uploadMedia({
+    required Uint8List bytes,
+    required String fileName,
+    required String folder,
+    String? contentType,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) {
+      throw Exception('Connecte-toi pour envoyer un fichier.');
+    }
+
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path =
+        '$folder/$uid/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+
+    await _client.storage
+        .from(bucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            upsert: false,
+            contentType: contentType ?? 'application/octet-stream',
+          ),
+        );
+
+    return _client.storage.from(bucket).getPublicUrl(path);
+  }
+}

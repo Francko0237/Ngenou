@@ -224,6 +224,13 @@ class GroupChatMessage {
   final String senderId;
   final String senderName;
   final String body;
+  final String messageType; // text | image | document | audio | voice
+  final String? mediaUrl;
+  final String? mediaName;
+  final int? mediaDurationMs;
+  final String? replyToId;
+  final List<String> readBy;
+  final Map<String, List<String>> reactions;
   final DateTime createdAt;
 
   const GroupChatMessage({
@@ -232,6 +239,13 @@ class GroupChatMessage {
     required this.senderId,
     required this.senderName,
     required this.body,
+    this.messageType = 'text',
+    this.mediaUrl,
+    this.mediaName,
+    this.mediaDurationMs,
+    this.replyToId,
+    this.readBy = const [],
+    this.reactions = const {},
     required this.createdAt,
   });
 }

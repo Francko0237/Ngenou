@@ -435,6 +435,8 @@ class SocialGroupsService {
     if (list.isEmpty) return [];
 
     final uids = list.map((m) => m['sender_id'].toString()).toSet().toList();
+    final msgIds = list.map((m) => m['id'].toString()).toList();
+
     final profs = await _client
         .from('public_profiles')
         .select('id, username')
@@ -444,14 +446,52 @@ class SocialGroupsService {
         p['id'].toString(): p['username'] as String? ?? 'Membre',
     };
 
+    final Map<String, Map<String, List<String>>> reactionsByMsg = {};
+    try {
+      final reactRows = await _client
+          .from('group_message_reactions')
+          .select('message_id, user_id, emoji')
+          .inFilter('message_id', msgIds)
+          .timeout(const Duration(seconds: 5));
+      for (final r in reactRows as List) {
+        final m = r as Map<String, dynamic>;
+        final mid = m['message_id'].toString();
+        final emoji = m['emoji'] as String? ?? '';
+        final userId = m['user_id'].toString();
+        if (emoji.isEmpty) continue;
+        reactionsByMsg
+            .putIfAbsent(mid, () => {})
+            .putIfAbsent(emoji, () => [])
+            .add(userId);
+      }
+    } catch (_) {}
+
+    // Marquer les messages reçus du groupe comme lus
+    _client
+        .rpc('mark_group_messages_read', params: {'p_group_id': groupId})
+        .then((_) {})
+        .catchError((_) {});
+
     return list.map((m) {
       final sid = m['sender_id'].toString();
+      final mid = m['id'].toString();
+      final rawReadBy = m['read_by'];
+      final readByList = rawReadBy is List
+          ? rawReadBy.map((e) => e.toString()).toList()
+          : <String>[];
       return GroupChatMessage(
-        id: m['id'].toString(),
+        id: mid,
         groupId: groupId,
         senderId: sid,
         senderName: pMap[sid] ?? 'Membre',
         body: m['body'] as String? ?? '',
+        messageType: m['message_type'] as String? ?? 'text',
+        mediaUrl: m['media_url'] as String?,
+        mediaName: m['media_name'] as String?,
+        mediaDurationMs: m['media_duration_ms'] as int?,
+        replyToId: m['reply_to_id']?.toString(),
+        readBy: readByList,
+        reactions: reactionsByMsg[mid] ?? const {},
         createdAt:
             DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now(),
       );
@@ -461,6 +501,11 @@ class SocialGroupsService {
   static Future<void> sendGroupMessage({
     required String groupId,
     required String body,
+    String messageType = 'text',
+    String? mediaUrl,
+    String? mediaName,
+    int? mediaDurationMs,
+    String? replyToId,
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) throw Exception('Connecte-toi pour envoyer un message.');
@@ -468,7 +513,41 @@ class SocialGroupsService {
       'group_id': groupId,
       'sender_id': uid,
       'body': body.trim(),
+      'message_type': messageType,
+      if (mediaUrl != null) 'media_url': mediaUrl,
+      if (mediaName != null) 'media_name': mediaName,
+      if (mediaDurationMs != null) 'media_duration_ms': mediaDurationMs,
+      if (replyToId != null) 'reply_to_id': replyToId,
     });
+  }
+
+  static Future<void> toggleGroupMessageReaction({
+    required String messageId,
+    required String emoji,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) return;
+
+    final existing = await _client
+        .from('group_message_reactions')
+        .select('id')
+        .eq('message_id', messageId)
+        .eq('user_id', uid)
+        .eq('emoji', emoji)
+        .maybeSingle();
+
+    if (existing != null) {
+      await _client
+          .from('group_message_reactions')
+          .delete()
+          .eq('id', existing['id']);
+    } else {
+      await _client.from('group_message_reactions').insert({
+        'message_id': messageId,
+        'user_id': uid,
+        'emoji': emoji,
+      });
+    }
   }
 
   // ── TÂCHES DE PROJET ──────────────────────────────────────────────────────

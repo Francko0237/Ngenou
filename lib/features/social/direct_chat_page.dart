@@ -1,13 +1,16 @@
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/chat_media_service.dart';
 import '../../core/services/direct_messages_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/ngenou_ui.dart';
 import 'public_profile_page.dart';
+import 'widgets/rich_chat_widgets.dart';
 
 class DirectChatPage extends StatefulWidget {
   final PublicProfile otherUser;
@@ -28,6 +31,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
   bool _promptDismissed = false;
 
   List<DirectMessage> _messages = [];
+  ChatMessageModel? _replyTo;
   FriendshipStatus _friendStatus = FriendshipStatus.none;
   String? _friendshipId;
   RealtimeChannel? _channel;
@@ -42,12 +46,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
     _load();
     _channel = DirectMessagesService.subscribeToConversation(
       widget.otherUser.id,
-      (msg) {
-        if (!mounted) return;
-        if (_messages.any((m) => m.id == msg.id)) return;
-        setState(() => _messages.add(msg));
-        _scrollToBottom();
-      },
+      _reloadSilent,
     );
   }
 
@@ -59,6 +58,18 @@ class _DirectChatPageState extends State<DirectChatPage> {
     _msgCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _reloadSilent() async {
+    try {
+      final msgs = await DirectMessagesService.fetchConversation(
+        widget.otherUser.id,
+      );
+      if (mounted) {
+        setState(() => _messages = msgs);
+        _scrollToBottom();
+      }
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -163,15 +174,14 @@ class _DirectChatPageState extends State<DirectChatPage> {
     }
   }
 
-  Future<void> _send() async {
-    final text = _msgCtrl.text.trim();
+  Future<void> _sendText(String text) async {
     if (text.isEmpty || _sending) return;
-
     setState(() => _sending = true);
     try {
       final res = await DirectMessagesService.sendMessage(
         recipientId: widget.otherUser.id,
         body: text,
+        replyToId: _replyTo?.id,
       );
       _msgCtrl.clear();
       if (!mounted) return;
@@ -179,6 +189,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
         if (!_messages.any((m) => m.id == res.message.id)) {
           _messages.add(res.message);
         }
+        _replyTo = null;
         if (res.invitationSent) {
           _friendStatus = FriendshipStatus.pendingSent;
         }
@@ -201,6 +212,98 @@ class _DirectChatPageState extends State<DirectChatPage> {
         showUserErrorSnackBar(context, e);
       }
     }
+  }
+
+  Future<void> _sendMedia({
+    required Uint8List bytes,
+    required String fileName,
+    required String messageType,
+    String? contentType,
+    int? durationMs,
+  }) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      final url = await ChatMediaService.uploadMedia(
+        bytes: bytes,
+        fileName: fileName,
+        folder: 'dm',
+        contentType: contentType,
+      );
+      final label = switch (messageType) {
+        'image' => '📷 Image',
+        'voice' => '🎤 Message vocal',
+        'audio' => '🎵 $fileName',
+        _ => '📄 $fileName',
+      };
+      final res = await DirectMessagesService.sendMessage(
+        recipientId: widget.otherUser.id,
+        body: label,
+        messageType: messageType,
+        mediaUrl: url,
+        mediaName: fileName,
+        mediaDurationMs: durationMs,
+        replyToId: _replyTo?.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (!_messages.any((m) => m.id == res.message.id)) {
+          _messages.add(res.message);
+        }
+        _replyTo = null;
+        if (res.invitationSent) {
+          _friendStatus = FriendshipStatus.pendingSent;
+        }
+        _sending = false;
+      });
+      _scrollToBottom();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _sending = false);
+        showUserErrorSnackBar(context, e);
+      }
+    }
+  }
+
+  ChatMessageModel _toChatModel(DirectMessage m) {
+    DirectMessage? parent;
+    if (m.replyToId != null) {
+      for (final item in _messages) {
+        if (item.id == m.replyToId) {
+          parent = item;
+          break;
+        }
+      }
+    }
+    return ChatMessageModel(
+      id: m.id,
+      senderId: m.senderId,
+      senderName: m.senderId == _myUid ? 'Moi' : widget.otherUser.username,
+      body: m.body,
+      messageType: m.messageType,
+      mediaUrl: m.mediaUrl,
+      mediaName: m.mediaName,
+      mediaDurationMs: m.mediaDurationMs,
+      replyToId: m.replyToId,
+      replyToSenderName: parent == null
+          ? null
+          : (parent.senderId == _myUid ? 'Moi' : widget.otherUser.username),
+      replyToPreview: parent == null ? null : _previewOf(parent),
+      isDelivered: m.isDelivered,
+      isRead: m.isRead,
+      reactions: m.reactions,
+      createdAt: m.createdAt,
+    );
+  }
+
+  String _previewOf(DirectMessage m) {
+    return switch (m.messageType) {
+      'image' => '📷 Image',
+      'document' => '📄 ${m.mediaName ?? 'Document'}',
+      'audio' => '🎵 ${m.mediaName ?? 'Audio'}',
+      'voice' => '🎤 Message vocal',
+      _ => m.body,
+    };
   }
 
   Widget _friendshipChip() {
@@ -428,116 +531,43 @@ class _DirectChatPageState extends State<DirectChatPage> {
                     itemCount: _messages.length,
                     itemBuilder: (_, idx) {
                       final m = _messages[idx];
-                      final isMine = m.senderId == _myUid;
-                      final timeStr =
-                          '${m.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${m.createdAt.toLocal().minute.toString().padLeft(2, '0')}';
+                      final showDate =
+                          idx == 0 ||
+                          !isSameChatDay(
+                            _messages[idx - 1].createdAt,
+                            m.createdAt,
+                          );
+                      final model = _toChatModel(m);
 
-                      return Align(
-                        alignment: isMine
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.of(context).size.width * 0.75,
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (showDate) ChatDateDivider(date: m.createdAt),
+                          ChatMessageBubble(
+                            message: model,
+                            myUid: _myUid,
+                            onReply: () => setState(() => _replyTo = model),
+                            onToggleReaction: (emoji) async {
+                              await DirectMessagesService.toggleReaction(
+                                messageId: m.id,
+                                emoji: emoji,
+                              );
+                              _reloadSilent();
+                            },
                           ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isMine
-                                ? primary
-                                : (isDark
-                                      ? const Color(0xFF1F2330)
-                                      : Colors.white),
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(16),
-                              topRight: const Radius.circular(16),
-                              bottomLeft: Radius.circular(isMine ? 16 : 4),
-                              bottomRight: Radius.circular(isMine ? 4 : 16),
-                            ),
-                            border: isMine
-                                ? null
-                                : Border.all(color: ngenouBorderColor(isDark)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                m.body,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  color: isMine
-                                      ? Colors.white
-                                      : (isDark
-                                            ? Colors.white
-                                            : Colors.black87),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                timeStr,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: isMine
-                                      ? Colors.white70
-                                      : Colors.grey.shade500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       );
                     },
                   ),
           ),
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              decoration: BoxDecoration(
-                color: ngenouCardColor(isDark),
-                border: Border(
-                  top: BorderSide(color: ngenouBorderColor(isDark)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _msgCtrl,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: ngenouInputDecoration(
-                        context,
-                        hintText: 'Écrire un message à ${u.username}...',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _sending ? null : _send,
-                    style: FilledButton.styleFrom(
-                      shape: const CircleBorder(),
-                      padding: const EdgeInsets.all(14),
-                    ),
-                    child: _sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.send_rounded, size: 20),
-                  ),
-                ],
-              ),
-            ),
+          ChatComposerBar(
+            controller: _msgCtrl,
+            hintText: 'Écrire un message à ${u.username}...',
+            sending: _sending,
+            replyTo: _replyTo,
+            onCancelReply: () => setState(() => _replyTo = null),
+            onSendText: _sendText,
+            onSendMedia: _sendMedia,
           ),
         ],
       ),

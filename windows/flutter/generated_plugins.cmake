@@ -10,6 +10,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_timezone
   flutter_tts
   printing
+  record_windows
   screen_retriever
   speech_to_text_windows
   url_launcher_windows

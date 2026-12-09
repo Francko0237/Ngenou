@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/social_group.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/chat_media_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
@@ -13,6 +15,7 @@ import '../../core/widgets/ngenou_ui.dart';
 import 'post_composer_page.dart';
 import 'public_profile_page.dart';
 import 'widgets/group_form_dialog.dart';
+import 'widgets/rich_chat_widgets.dart';
 import 'widgets/social_post_card.dart';
 
 class GroupDetailPage extends StatefulWidget {
@@ -34,6 +37,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   bool _sendingChat = false;
   List<SocialPost> _posts = [];
   List<GroupChatMessage> _messages = [];
+  ChatMessageModel? _replyTo;
+  final ScrollController _chatScrollCtrl = ScrollController();
   List<GroupTask> _tasks = [];
   List<GroupResource> _resources = [];
   List<GroupMemberInfo> _members = [];
@@ -60,6 +65,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   void dispose() {
     _chatChannel?.unsubscribe();
     _chatCtrl.dispose();
+    _chatScrollCtrl.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -69,7 +75,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     _chatChannel = Supabase.instance.client
         .channel('group_chat_${_group.id}')
         .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
+          event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'group_messages',
           filter: PostgresChangeFilter(
@@ -77,6 +83,12 @@ class _GroupDetailPageState extends State<GroupDetailPage>
             column: 'group_id',
             value: _group.id,
           ),
+          callback: (_) => _reloadChatOnly(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'group_message_reactions',
           callback: (_) => _reloadChatOnly(),
         )
         .subscribe();
@@ -347,16 +359,17 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     );
   }
 
-  Future<void> _sendChatMessage() async {
-    final txt = _chatCtrl.text.trim();
+  Future<void> _sendChatText(String txt) async {
     if (txt.isEmpty || _sendingChat) return;
     setState(() => _sendingChat = true);
     try {
       await SocialGroupsService.sendGroupMessage(
         groupId: _group.id,
         body: txt,
+        replyToId: _replyTo?.id,
       );
       _chatCtrl.clear();
+      if (mounted) setState(() => _replyTo = null);
       await _reloadChatOnly();
     } catch (e) {
       if (mounted) showUserErrorSnackBar(context, e);
@@ -365,10 +378,87 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
   }
 
+  Future<void> _sendChatMedia({
+    required Uint8List bytes,
+    required String fileName,
+    required String messageType,
+    String? contentType,
+    int? durationMs,
+  }) async {
+    if (_sendingChat) return;
+    setState(() => _sendingChat = true);
+    try {
+      final url = await ChatMediaService.uploadMedia(
+        bytes: bytes,
+        fileName: fileName,
+        folder: 'groups/${_group.id}',
+        contentType: contentType,
+      );
+      final label = switch (messageType) {
+        'image' => '📷 Image',
+        'voice' => '🎤 Message vocal',
+        'audio' => '🎵 $fileName',
+        _ => '📄 $fileName',
+      };
+      await SocialGroupsService.sendGroupMessage(
+        groupId: _group.id,
+        body: label,
+        messageType: messageType,
+        mediaUrl: url,
+        mediaName: fileName,
+        mediaDurationMs: durationMs,
+        replyToId: _replyTo?.id,
+      );
+      if (mounted) setState(() => _replyTo = null);
+      await _reloadChatOnly();
+    } catch (e) {
+      if (mounted) showUserErrorSnackBar(context, e);
+    } finally {
+      if (mounted) setState(() => _sendingChat = false);
+    }
+  }
+
+  ChatMessageModel _toGroupChatModel(GroupChatMessage m) {
+    GroupChatMessage? parent;
+    if (m.replyToId != null) {
+      for (final item in _messages) {
+        if (item.id == m.replyToId) {
+          parent = item;
+          break;
+        }
+      }
+    }
+    String previewOf(GroupChatMessage msg) {
+      return switch (msg.messageType) {
+        'image' => '📷 Image',
+        'document' => '📄 ${msg.mediaName ?? 'Document'}',
+        'audio' => '🎵 ${msg.mediaName ?? 'Audio'}',
+        'voice' => '🎤 Message vocal',
+        _ => msg.body,
+      };
+    }
+
+    return ChatMessageModel(
+      id: m.id,
+      senderId: m.senderId,
+      senderName: m.senderName,
+      body: m.body,
+      messageType: m.messageType,
+      mediaUrl: m.mediaUrl,
+      mediaName: m.mediaName,
+      mediaDurationMs: m.mediaDurationMs,
+      replyToId: m.replyToId,
+      replyToSenderName: parent?.senderName,
+      replyToPreview: parent == null ? null : previewOf(parent),
+      isDelivered: true,
+      isRead: m.readBy.any((uid) => uid != m.senderId),
+      reactions: m.reactions,
+      createdAt: m.createdAt,
+    );
+  }
+
   Widget _buildChatTab() {
-    final myUid = AuthService.currentUser?.id;
-    final primary = Theme.of(context).primaryColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final myUid = AuthService.currentUser?.id ?? '';
 
     return Column(
       children: [
@@ -378,45 +468,38 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   child: Text('Démarre la conversation du groupe !'),
                 )
               : ListView.builder(
+                  controller: _chatScrollCtrl,
                   padding: const EdgeInsets.all(14),
                   itemCount: _messages.length,
                   itemBuilder: (_, idx) {
                     final m = _messages[idx];
-                    final isMine = m.senderId == myUid;
-                    return Align(
-                      alignment:
-                          isMine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                    final showDate =
+                        idx == 0 ||
+                        !isSameChatDay(
+                          _messages[idx - 1].createdAt,
+                          m.createdAt,
+                        );
+                    final model = _toGroupChatModel(m);
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showDate) ChatDateDivider(date: m.createdAt),
+                        ChatMessageBubble(
+                          message: model,
+                          myUid: myUid,
+                          showSenderName: true,
+                          onReply: () => setState(() => _replyTo = model),
+                          onToggleReaction: (emoji) async {
+                            await SocialGroupsService
+                                .toggleGroupMessageReaction(
+                                  messageId: m.id,
+                                  emoji: emoji,
+                                );
+                            _reloadChatOnly();
+                          },
                         ),
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        decoration: BoxDecoration(
-                          color: isMine
-                              ? primary.withValues(alpha: 0.16)
-                              : (isDark
-                                  ? const Color(0xFF1E1E26)
-                                  : const Color(0xFFF1F5F9)),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (!isMine)
-                              Text(
-                                m.senderName,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: primary,
-                                ),
-                              ),
-                            Text(m.body),
-                          ],
-                        ),
-                      ),
+                      ],
                     );
                   },
                 ),
@@ -430,27 +513,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
             ),
           )
         else
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _chatCtrl,
-                    decoration: ngenouInputDecoration(
-                      context,
-                      hintText: 'Écrire un message au groupe...',
-                    ),
-                    onSubmitted: (_) => _sendChatMessage(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _sendingChat ? null : _sendChatMessage,
-                  icon: const Icon(Icons.send_rounded),
-                ),
-              ],
-            ),
+          ChatComposerBar(
+            controller: _chatCtrl,
+            hintText: 'Écrire un message au groupe...',
+            sending: _sendingChat,
+            replyTo: _replyTo,
+            onCancelReply: () => setState(() => _replyTo = null),
+            onSendText: _sendChatText,
+            onSendMedia: _sendChatMedia,
           ),
       ],
     );
