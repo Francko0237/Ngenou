@@ -5,10 +5,15 @@ import '../../../core/models/social_post.dart';
 import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/social_posts_service.dart';
+import '../../../core/theme/ngenou_theme_ext.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../post_comments_sheet.dart';
 import '../post_composer_page.dart';
 import '../public_profile_page.dart';
+import 'post_action_bar.dart';
+import 'post_card.dart';
+import 'post_type_badge.dart';
 
 class SocialPostCard extends StatefulWidget {
   final SocialPost post;
@@ -37,6 +42,7 @@ class SocialPostCard extends StatefulWidget {
 class _SocialPostCardState extends State<SocialPostCard> {
   late SocialPost _post;
   bool _loadImageAnyway = false;
+  bool _expandedBody = false;
 
   @override
   void initState() {
@@ -309,167 +315,123 @@ class _SocialPostCardState extends State<SocialPostCard> {
     widget.onPostRemoved?.call();
   }
 
-  Color _typeColor(PostType t) {
-    return switch (t) {
-      PostType.discovery => const Color(0xFF3498DB),
-      PostType.question => const Color(0xFFE67E22),
-      PostType.projectShowcase => const Color(0xFF2ECC71),
-      PostType.discussion => const Color(0xFF9B59B6),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-    final badgeColor = _typeColor(_post.postType);
+    final tokens = context.ngenouTokens;
+    final isLongBody = _post.body.length > 180 || '\n'.allMatches(_post.body).length >= 3;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.black.withValues(alpha: 0.05),
-        ),
-        boxShadow: isDark
-            ? const []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
+    return PostCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PublicProfilePage(
-                      userId: _post.authorId,
-                      initialName: _post.authorName,
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PublicProfilePage(
+                        userId: _post.authorId,
+                        initialName: _post.authorName,
+                      ),
                     ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: primary.withValues(alpha: 0.16),
-                      backgroundImage: (_post.authorAvatarUrl != null &&
-                              _post.authorAvatarUrl!.isNotEmpty)
-                          ? NetworkImage(_post.authorAvatarUrl!)
-                          : null,
-                      child: (_post.authorAvatarUrl == null ||
-                              _post.authorAvatarUrl!.isEmpty)
-                          ? Text(
-                              _post.authorName.characters.first.toUpperCase(),
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: primary,
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  child: Row(
+                    children: [
+                      UserAvatar(
+                        name: _post.authorName,
+                        avatarUrl: _post.authorAvatarUrl,
+                        radius: 22,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _post.authorName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _post.authorName,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14.5,
+                                    ),
+                                  ),
+                                ),
+                                if (_post.authorVerified) ...[
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.verified_rounded,
+                                    size: 15,
+                                    color: tokens.discoveryColor,
+                                  ),
+                                ],
+                              ],
                             ),
-                            if (_post.authorVerified) ...[
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.verified_rounded,
-                                size: 14,
-                                color: Color(0xFF3498DB),
-                              ),
-                            ],
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                Text(
+                                  _formatDate(_post.createdAt),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: tokens.mutedText,
+                                  ),
+                                ),
+                                if (_post.audience == PostAudience.private) ...[
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 12,
+                                    color: tokens.mutedText,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    'Privé',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: tokens.mutedText,
+                                    ),
+                                  ),
+                                ] else if (_post.audience ==
+                                    PostAudience.friends) ...[
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.group_outlined,
+                                    size: 12,
+                                    color: tokens.mutedText,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    'Amis',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: tokens.mutedText,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ],
                         ),
-                        Row(
-                          children: [
-                            Text(
-                              _formatDate(_post.createdAt),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark ? Colors.white54 : Colors.black54,
-                              ),
-                            ),
-                            if (_post.audience == PostAudience.private) ...[
-                              const SizedBox(width: 6),
-                              Icon(
-                                Icons.lock_outline_rounded,
-                                size: 12,
-                                color: isDark ? Colors.white54 : Colors.black54,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                'Privé',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color:
-                                      isDark ? Colors.white54 : Colors.black54,
-                                ),
-                              ),
-                            ] else if (_post.audience ==
-                                PostAudience.friends) ...[
-                              const SizedBox(width: 6),
-                              Icon(
-                                Icons.group_outlined,
-                                size: 12,
-                                color: isDark ? Colors.white54 : Colors.black54,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                'Amis',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color:
-                                      isDark ? Colors.white54 : Colors.black54,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _post.postType.label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: badgeColor,
+                      ),
+                    ],
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
+              PostTypeBadge(postType: _post.postType),
+              const SizedBox(width: 2),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert_rounded, size: 18),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  size: 20,
+                  color: tokens.mutedText,
+                ),
                 onSelected: (v) {
                   if (v == 'why') _showWhyThisPost();
                   if (v == 'less') {
@@ -529,23 +491,45 @@ class _SocialPostCardState extends State<SocialPostCard> {
             ],
           ),
           if (_post.title != null && _post.title!.trim().isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               _post.title!,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
             ),
           ],
           const SizedBox(height: 8),
           Text(
             _post.body,
+            maxLines: _expandedBody ? null : 4,
+            overflow: _expandedBody ? TextOverflow.visible : TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 14,
-              height: 1.45,
+              fontSize: 14.2,
+              fontWeight: FontWeight.w400,
+              height: 1.5,
               color: isDark
-                  ? Colors.white.withValues(alpha: 0.92)
-                  : Colors.black87,
+                  ? Colors.white.withValues(alpha: 0.9)
+                  : const Color(0xFF1E293B),
             ),
           ),
+          if (isLongBody)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: GestureDetector(
+                onTap: () => setState(() => _expandedBody = !_expandedBody),
+                child: Text(
+                  _expandedBody ? 'Voir moins' : 'Voir plus',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.brandGold,
+                  ),
+                ),
+              ),
+            ),
           if (_post.algoSnippet != null &&
               _post.algoSnippet!.trim().isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -654,152 +638,53 @@ class _SocialPostCardState extends State<SocialPostCard> {
               ),
           ],
           const SizedBox(height: 14),
-          Divider(
-            height: 1,
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.black.withValues(alpha: 0.05),
-          ),
+          Divider(height: 1, color: tokens.cardBorder),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              _actionBtn(
-                icon: _post.myReaction == ReactionType.useful
-                    ? Icons.lightbulb_rounded
-                    : Icons.lightbulb_outline_rounded,
-                label: 'Utile (${_post.reactionsCount})',
-                active: _post.myReaction != null,
-                activeColor: primary,
-                isDark: isDark,
-                onTap: () => _react(ReactionType.useful),
-              ),
-              const SizedBox(width: 8),
-              _actionBtn(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: '${_post.commentsCount}',
-                active: false,
-                activeColor: primary,
-                isDark: isDark,
-                onTap: _openComments,
-              ),
-              const SizedBox(width: 8),
-              _actionBtn(
-                icon: Icons.psychology_outlined,
-                label: 'IA',
-                active: false,
-                activeColor: const Color(0xFF8B5CF6),
-                isDark: isDark,
-                onTap: () {
-                  context.push(
-                    '/ngenou-chat',
-                    extra: <String, String?>{
-                      'author': _post.authorName,
-                      'title': _post.title,
-                      'body': _post.algoSnippet != null &&
-                              _post.algoSnippet!.trim().isNotEmpty
-                          ? '${_post.body}\n\nCode algo :\n${_post.algoSnippet!}'
-                          : _post.body,
-                    },
-                  );
+          PostActionBar(
+            reactionsCount: _post.reactionsCount,
+            commentsCount: _post.commentsCount,
+            isUsefulActive: _post.myReaction != null,
+            isSaved: _post.isSaved,
+            showReshare:
+                _post.audience == PostAudience.public && _post.allowReshare,
+            onToggleUseful: () => _react(ReactionType.useful),
+            onOpenComments: _openComments,
+            onAskAi: () {
+              context.push(
+                '/ngenou-chat',
+                extra: <String, String?>{
+                  'author': _post.authorName,
+                  'title': _post.title,
+                  'body': _post.algoSnippet != null &&
+                          _post.algoSnippet!.trim().isNotEmpty
+                      ? '${_post.body}\n\nCode algo :\n${_post.algoSnippet!}'
+                      : _post.body,
                 },
-              ),
-              if (_post.audience == PostAudience.public && _post.allowReshare) ...[
-                const SizedBox(width: 6),
-                IconButton(
-                  tooltip: 'Modifier et repartager',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () async {
-                    final prefix = _post.title != null && _post.title!.isNotEmpty
-                        ? 'Partagé depuis ${_post.authorName} — ${_post.title}\n\n'
-                        : 'Partagé depuis ${_post.authorName} :\n\n';
-                    final created = await Navigator.push<SocialPost>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PostComposerPage(
-                          initialType: _post.postType,
-                          initialTitle: _post.title,
-                          initialBody: '$prefix${_post.body}',
-                          linkedCourseId: _post.linkedCourseId,
-                          initialAlgoSnippet: _post.algoSnippet,
-                        ),
-                      ),
-                    );
-                    if (created != null && context.mounted) {
-                      showUserSuccessSnackBar(context, 'Publication repartagée !');
-                    }
-                  },
-                  icon: Icon(
-                    Icons.repeat_rounded,
-                    size: 18,
-                    color: isDark ? Colors.white60 : Colors.black54,
+              );
+            },
+            onReshare: () async {
+              final prefix = _post.title != null && _post.title!.isNotEmpty
+                  ? 'Partagé depuis ${_post.authorName} — ${_post.title}\n\n'
+                  : 'Partagé depuis ${_post.authorName} :\n\n';
+              final created = await Navigator.push<SocialPost>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PostComposerPage(
+                    initialType: _post.postType,
+                    initialTitle: _post.title,
+                    initialBody: '$prefix${_post.body}',
+                    linkedCourseId: _post.linkedCourseId,
+                    initialAlgoSnippet: _post.algoSnippet,
                   ),
                 ),
-              ],
-              const Spacer(),
-              IconButton(
-                tooltip: _post.isSaved
-                    ? 'Retirer des enregistrés'
-                    : 'Enregistrer hors-ligne',
-                visualDensity: VisualDensity.compact,
-                onPressed: _toggleSave,
-                icon: Icon(
-                  _post.isSaved
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_outline_rounded,
-                  size: 20,
-                  color: _post.isSaved
-                      ? primary
-                      : (isDark ? Colors.white60 : Colors.black54),
-                ),
-              ),
-            ],
+              );
+              if (created != null && context.mounted) {
+                showUserSuccessSnackBar(context, 'Publication repartagée !');
+              }
+            },
+            onToggleSave: _toggleSave,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _actionBtn({
-    required IconData icon,
-    required String label,
-    required bool active,
-    required Color activeColor,
-    required bool isDark,
-    required VoidCallback onTap,
-  }) {
-    final bg = active
-        ? activeColor.withValues(alpha: 0.13)
-        : (isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.black.withValues(alpha: 0.04));
-    final fg = active
-        ? activeColor
-        : (isDark ? Colors.white70 : Colors.black87);
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: fg),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                color: fg,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

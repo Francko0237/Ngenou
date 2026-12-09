@@ -13,12 +13,14 @@ import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
+import '../../core/theme/ngenou_theme_ext.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../social/notifications_page.dart';
 import 'tabs/communaute_tab.dart';
 import 'tabs/cours_tab.dart';
 import 'tabs/decouvrir_tab.dart';
 import 'tabs/quotidien_tab.dart';
+import 'widgets/app_bottom_nav.dart';
 
 class AccueilPage extends StatefulWidget {
   const AccueilPage({super.key});
@@ -366,24 +368,22 @@ class _AccueilPageState extends State<AccueilPage> {
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final tokens = context.ngenouTokens;
 
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: isDark
-              ? const Color(0xFF121216)
-              : const Color(0xFFF7F8FA),
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: AppBar(
             title: Row(
               children: [
-                Image.asset('assets/images/logo.png', height: 42, width: 42),
+                Image.asset('assets/images/logo.png', height: 38, width: 38),
                 const SizedBox(width: 10),
                 const Text(
                   'Ngenou',
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
                     fontSize: 20,
                   ),
                 ),
@@ -394,6 +394,7 @@ class _AccueilPageState extends State<AccueilPage> {
             actions: [
               IconButton(
                 tooltip: 'Notifications sociales',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () {
                   Navigator.push(
                     context,
@@ -404,23 +405,29 @@ class _AccueilPageState extends State<AccueilPage> {
                 },
                 icon: Badge(
                   isLabelVisible: _unreadNotifs > 0,
+                  backgroundColor: tokens.brandGold,
+                  textColor: const Color(0xFF101B3A),
                   label: Text('$_unreadNotifs'),
-                  child: const Icon(Icons.notifications_outlined, size: 20),
+                  child: const Icon(Icons.notifications_outlined, size: 22),
                 ),
               ),
-              TutorialLightbulbButton(
-                buttonKey: _keyTutorialBtn,
-                tooltip: 'Guide de bienvenue',
-                onTap: _startTutorial,
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: TutorialLightbulbButton(
+                  buttonKey: _keyTutorialBtn,
+                  tooltip: 'Guide de bienvenue',
+                  onTap: _startTutorial,
+                ),
               ),
-              const SizedBox(width: 4),
               // ── Toggle thème ───────────────────────────────────────────
               IconButton(
                 key: _keyThemeToggle,
                 tooltip: 'Thème clair / sombre',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 icon: Icon(
                   isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                  size: 20,
+                  size: 21,
                 ),
                 onPressed: () => themeProvider.toggleTheme(
                   isDark ? ThemeMode.light : ThemeMode.dark,
@@ -430,7 +437,8 @@ class _AccueilPageState extends State<AccueilPage> {
               IconButton(
                 key: _keySettings,
                 tooltip: 'Paramètres du compte',
-                icon: const Icon(Icons.settings_rounded, size: 20),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                icon: const Icon(Icons.settings_rounded, size: 21),
                 onPressed: () =>
                     context.push('/parametres').then((_) => _loadUsername()),
               ),
@@ -442,33 +450,30 @@ class _AccueilPageState extends State<AccueilPage> {
             key: _keyFab,
             heroTag: 'ngenou_ai_fab',
             onPressed: () => context.push('/ngenou-chat'),
-            backgroundColor: isDark ? const Color(0xFF1E1E28) : Colors.white,
-            elevation: 3,
-            highlightElevation: 5,
+            backgroundColor: isDark ? tokens.brandNavy : tokens.brandNavy,
+            foregroundColor: Colors.white,
+            elevation: 4,
+            highlightElevation: 6,
+            extendedPadding: const EdgeInsets.symmetric(horizontal: 14),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(999),
               side: BorderSide(
-                color: isDark ? Colors.white12 : Colors.black12,
-                width: 1,
+                color: tokens.brandGold.withValues(alpha: 0.65),
+                width: 1.2,
               ),
             ),
             icon: Image.asset(
               'assets/images/launcher_icon.png',
-              height: 28,
-              width: 28,
+              height: 22,
+              width: 22,
             ),
-            label: ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFF3498DB), Color(0xFFF1C40F)],
-              ).createShader(bounds),
-              child: const Text(
-                'Ngenou IA',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13.5,
-                  letterSpacing: 0.3,
-                ),
+            label: Text(
+              'Ngenou IA',
+              style: TextStyle(
+                color: tokens.brandGold,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                letterSpacing: 0.2,
               ),
             ),
           ),
@@ -497,72 +502,32 @@ class _AccueilPageState extends State<AccueilPage> {
               ),
             ],
           ),
-          bottomNavigationBar: Container(
+          bottomNavigationBar: AppBottomNav(
             key: _keyBottomBar,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF16161E) : Colors.white,
-              border: Border(
-                top: BorderSide(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : Colors.black.withValues(alpha: 0.05),
-                  width: 1,
-                ),
+            selectedIndex: _navIndex,
+            onDestinationSelected: _onTabChanged,
+            items: const [
+              AppBottomNavItem(
+                label: 'Découvrir',
+                icon: Icons.explore_outlined,
+                activeIcon: Icons.explore_rounded,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                  blurRadius: 16,
-                  offset: const Offset(0, -3),
-                ),
-              ],
-            ),
-            child: NavigationBar(
-              selectedIndex: _navIndex,
-              onDestinationSelected: _onTabChanged,
-              elevation: 0,
-              backgroundColor: Colors.transparent,
-              indicatorColor: primary.withValues(alpha: isDark ? 0.25 : 0.12),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
-                NavigationDestination(
-                  icon: const Icon(Icons.explore_outlined, size: 22),
-                  selectedIcon: Icon(
-                    Icons.explore_rounded,
-                    size: 22,
-                    color: primary,
-                  ),
-                  label: 'Découvrir',
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.groups_outlined, size: 22),
-                  selectedIcon: Icon(
-                    Icons.groups_rounded,
-                    size: 22,
-                    color: primary,
-                  ),
-                  label: 'Communauté',
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.auto_stories_outlined, size: 22),
-                  selectedIcon: Icon(
-                    Icons.auto_stories_rounded,
-                    size: 22,
-                    color: primary,
-                  ),
-                  label: 'Cours',
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.calendar_today_outlined, size: 22),
-                  selectedIcon: Icon(
-                    Icons.calendar_month_rounded,
-                    size: 22,
-                    color: primary,
-                  ),
-                  label: 'Quotidien',
-                ),
-              ],
-            ),
+              AppBottomNavItem(
+                label: 'Communauté',
+                icon: Icons.groups_outlined,
+                activeIcon: Icons.groups_rounded,
+              ),
+              AppBottomNavItem(
+                label: 'Cours',
+                icon: Icons.auto_stories_outlined,
+                activeIcon: Icons.auto_stories_rounded,
+              ),
+              AppBottomNavItem(
+                label: 'Quotidien',
+                icon: Icons.calendar_today_outlined,
+                activeIcon: Icons.calendar_month_rounded,
+              ),
+            ],
           ),
         ),
 

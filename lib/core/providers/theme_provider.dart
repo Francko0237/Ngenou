@@ -25,8 +25,8 @@ class AppAccentColors {
     AccentOption('Cyan', Color(0xFF00BCD4), Color(0xFF26C6DA)),
   ];
 
-  static Color defaultLight = options[1].light; // Bleu
-  static Color defaultDark = options[0].dark; // Violet
+  static Color defaultLight = options[1].light; // Bleu (#4A90D9)
+  static Color defaultDark = options[0].dark; // Violet (#6C63FF)
 }
 
 

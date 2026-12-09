@@ -921,19 +921,18 @@ class TutorialLightbulbButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
+    final primary = Theme.of(context).colorScheme.primary;
     return IconButton(
       key: buttonKey,
       tooltip: tooltip,
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      padding: EdgeInsets.zero,
       icon: Container(
-        padding: const EdgeInsets.all(6),
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
           color: primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: primary.withValues(alpha: 0.35),
-            width: 1,
-          ),
         ),
         child: Icon(
           Icons.lightbulb_rounded,
