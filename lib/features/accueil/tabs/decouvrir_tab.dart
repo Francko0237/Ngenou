@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/social_post.dart';
@@ -11,10 +13,13 @@ import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_tab_bar.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/ngenou_ui.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../social/post_composer_page.dart';
 import '../../social/widgets/media_article_card.dart';
+import '../../social/widgets/post_card.dart';
 import '../../social/widgets/post_feed_skeleton.dart';
 import '../../social/widgets/social_post_card.dart';
+import '../widgets/decouvrir_right_panel.dart';
 import '../widgets/first_steps_checklist_card.dart';
 
 enum _FeedFilter {
@@ -30,6 +35,8 @@ enum _FeedFilter {
 class DecouvrirTab extends StatefulWidget {
   final String username;
   final VoidCallback? onExploreCourses;
+  final VoidCallback? onOpenQuotidien;
+  final ValueListenable<int>? composerSignal;
   final GlobalKey? optionsKey;
   final GlobalKey? publishKey;
 
@@ -37,6 +44,8 @@ class DecouvrirTab extends StatefulWidget {
     super.key,
     required this.username,
     this.onExploreCourses,
+    this.onOpenQuotidien,
+    this.composerSignal,
     this.optionsKey,
     this.publishKey,
   });
@@ -60,7 +69,18 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
   @override
   void initState() {
     super.initState();
+    widget.composerSignal?.addListener(_onComposerSignal);
     _loadFeed();
+  }
+
+  @override
+  void dispose() {
+    widget.composerSignal?.removeListener(_onComposerSignal);
+    super.dispose();
+  }
+
+  void _onComposerSignal() {
+    if (mounted) _openComposer();
   }
 
   Future<void> _loadFeed() async {
@@ -321,256 +341,429 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
     final primary = scheme.primary;
     final isFocusMode = context.watch<ThemeProvider>().isFocusMode;
     final items = _filteredPosts;
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenW >= 1024;
+    final showRightPanel = screenW >= 1280;
 
-    return RefreshIndicator(
-      color: primary,
-      onRefresh: _loadFeed,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final hPad = constraints.maxWidth > 760 ? 24.0 : 16.0;
-
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
+    List<Widget> buildFeedBody({required bool includeComposerCard}) {
+      if (isFocusMode) {
+        return [
+          NgenouCard(
+            highlightColor: primary,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.center_focus_strong_rounded,
+                  size: 46,
+                  color: primary,
                 ),
-                padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 116),
-                children: [
-                  // ── En-tête raffiné & bouton Publier ────────────────────────
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Bonjour, ${widget.username}',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF101B3A),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Découvertes, questions et partages de la communauté',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: tokens.mutedText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        key: widget.optionsKey,
-                        tooltip: 'Options & préférences du fil',
-                        constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
-                        ),
-                        onPressed: _openFeedPreferencesSheet,
-                        icon: Badge(
-                          isLabelVisible: _hasUnseenPrefDot,
-                          backgroundColor: primary,
-                          child: Icon(
-                            Icons.tune_rounded,
-                            color: isDark
-                                ? Colors.white70
-                                : const Color(0xFF101B3A),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
+                const SizedBox(height: 12),
+                const Text(
+                  'Mode Focus actif',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Les notifications sont réduites et le fil social est en pause pour te laisser te concentrer sur tes cours, tes tâches et le Tuteur IA.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: tokens.mutedText),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (widget.onExploreCourses != null)
                       FilledButton.icon(
-                        key: widget.publishKey,
-                        onPressed: _openComposer,
-                        icon: const Icon(Icons.edit_rounded, size: 16),
-                        label: const Text(
-                          'Publier',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: primary,
-                          foregroundColor: scheme.onPrimary,
-                          shape: const StadiumBorder(),
-                          minimumSize: const Size(0, 42),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                        ),
+                        onPressed: widget.onExploreCourses,
+                        icon: const Icon(Icons.auto_stories_rounded, size: 18),
+                        label: const Text('Aller à mes cours'),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                    OutlinedButton(
+                      onPressed: _toggleFocusMode,
+                      child: const Text('Désactiver le mode Focus'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ];
+      }
 
-                  // ── Mode Focus (sans distractions + pause du fil) ──────────
-                  if (isFocusMode) ...[
-                    NgenouCard(
-                      highlightColor: primary,
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.center_focus_strong_rounded,
-                            size: 46,
-                            color: primary,
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Mode Focus actif',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Les notifications sont réduites et le fil social est en pause pour te laisser te concentrer sur tes cours, tes tâches et le Tuteur IA.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: tokens.mutedText),
-                          ),
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
+      return [
+        if (includeComposerCard) ...[
+          PostCard(
+            onTap: _openComposer,
+            child: Row(
+              children: [
+                UserAvatar(name: widget.username, radius: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.subtleSurface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: tokens.cardBorder),
+                    ),
+                    child: Text(
+                      'Partager une découverte ou poser une question...',
+                      style: TextStyle(fontSize: 13.5, color: tokens.mutedText),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Icon(Icons.edit_rounded, size: 18, color: primary),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        FirstStepsChecklistCard(onExploreCourses: widget.onExploreCourses),
+        const SizedBox(height: 12),
+        if (!isDesktop) ...[
+          AppTabBar(
+            labels: _FeedFilter.values.map((f) => f.label).toList(),
+            selectedIndex: _filter.index,
+            scrollable: true,
+            onChanged: (idx) => setState(() => _filter = _FeedFilter.values[idx]),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (_loading)
+          const PostFeedSkeleton(count: 3)
+        else if (_filter == _FeedFilter.forYou &&
+            _rankedForYou.isEmpty &&
+            _mediaArticles.isEmpty)
+          NgenouCard(
+            padding: const EdgeInsets.all(16),
+            child: NgenouEmptyState(
+              icon: Icons.explore_outlined,
+              title: 'Aucune publication pour le moment',
+              subtitle:
+                  'Partage une découverte, une question ou réactive tes thèmes masqués.',
+              actionLabel:
+                  (_mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty)
+                  ? 'Gérer mes filtres'
+                  : 'Publier',
+              onAction: (_mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty)
+                  ? _openFeedPreferencesSheet
+                  : _openComposer,
+              accentColor: primary,
+            ),
+          )
+        else if (_filter != _FeedFilter.forYou && items.isEmpty)
+          NgenouCard(
+            padding: const EdgeInsets.all(16),
+            child: NgenouEmptyState(
+              icon: Icons.explore_outlined,
+              title: _filter == _FeedFilter.following
+                  ? 'Aucun post de tes abonnements'
+                  : 'Aucune publication dans ce filtre',
+              subtitle: _filter == _FeedFilter.following
+                  ? 'Abonne-toi à des enseignants ou créateurs pour suivre leurs nouveautés.'
+                  : 'Sois le premier à lancer la discussion !',
+              actionLabel: 'Publier',
+              onAction: _openComposer,
+              accentColor: primary,
+            ),
+          )
+        else if (_filter == _FeedFilter.forYou) ...[
+          ...List.generate(_rankedForYou.length, (idx) {
+            final rp = _rankedForYou[idx];
+            return _AnimatedFeedItem(
+              index: idx,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: SocialPostCard(
+                  post: rp.post,
+                  dataSaverMode: _dataSaver,
+                  adaptiveReason: rp.reasonLabel,
+                  onPostRemoved: _onNewPreferenceItem,
+                  onAuthorBlocked: (_) => _loadFeed(),
+                  onLessOfTopic: _onNewPreferenceItem,
+                ),
+              ),
+            );
+          }),
+          if (_mediaArticles.isNotEmpty)
+            ..._mediaArticles.map(
+              (art) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: MediaArticleCard(article: art),
+              ),
+            ),
+        ] else ...[
+          ...List.generate(items.length, (idx) {
+            final post = items[idx];
+            return _AnimatedFeedItem(
+              index: idx,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: SocialPostCard(
+                  post: post,
+                  dataSaverMode: _dataSaver,
+                  onPostRemoved: _onNewPreferenceItem,
+                  onAuthorBlocked: (_) => _loadFeed(),
+                  onLessOfTopic: _onNewPreferenceItem,
+                ),
+              ),
+            );
+          }),
+        ],
+      ];
+    }
+
+    // ── VERSION MOBILE (< 1024 px) — STRICTEMENT IDENTIQUE ─────────────────
+    if (!isDesktop) {
+      return RefreshIndicator(
+        color: primary,
+        onRefresh: _loadFeed,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final hPad = constraints.maxWidth > 760 ? 24.0 : 16.0;
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 116),
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (widget.onExploreCourses != null)
-                                FilledButton.icon(
-                                  onPressed: widget.onExploreCourses,
-                                  icon: const Icon(
-                                    Icons.auto_stories_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Aller à mes cours'),
+                              Text(
+                                'Bonjour, ${widget.username}',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF101B3A),
                                 ),
-                              OutlinedButton(
-                                onPressed: _toggleFocusMode,
-                                child: const Text('Désactiver le mode Focus'),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Découvertes, questions et partages de la communauté',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: tokens.mutedText,
+                                ),
                               ),
                             ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          key: widget.optionsKey,
+                          tooltip: 'Options & préférences du fil',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          onPressed: _openFeedPreferencesSheet,
+                          icon: Badge(
+                            isLabelVisible: _hasUnseenPrefDot,
+                            backgroundColor: primary,
+                            child: Icon(
+                              Icons.tune_rounded,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF101B3A),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        FilledButton.icon(
+                          key: widget.publishKey,
+                          onPressed: _openComposer,
+                          icon: const Icon(Icons.edit_rounded, size: 16),
+                          label: const Text(
+                            'Publier',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: primary,
+                            foregroundColor: scheme.onPrimary,
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    ...buildFeedBody(includeComposerCard: false),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    // ── VERSION DESKTOP (>= 1024 px) ───────────────────────────────────────
+    return Container(
+      decoration: isDark
+          ? BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.15, -0.6),
+                radius: 1.2,
+                colors: [
+                  primary.withValues(alpha: 0.06),
+                  Colors.transparent,
+                ],
+              ),
+            )
+          : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Colonne centrale : Bandeau collant + Fil
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  children: [
+                    // Bandeau collant (sticky)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).scaffoldBackgroundColor.withValues(alpha: 0.92),
+                        border: Border(
+                          bottom: BorderSide(color: tokens.cardBorder),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Bonjour, ${widget.username}',
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.3,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF101B3A),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      'Découvertes, questions et partages de la communauté',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: tokens.mutedText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                key: widget.optionsKey,
+                                tooltip: 'Options & préférences du fil',
+                                constraints: const BoxConstraints(
+                                  minWidth: 40,
+                                  minHeight: 40,
+                                ),
+                                onPressed: _openFeedPreferencesSheet,
+                                icon: Badge(
+                                  isLabelVisible: _hasUnseenPrefDot,
+                                  backgroundColor: primary,
+                                  child: Icon(
+                                    Icons.tune_rounded,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF101B3A),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          AppTabBar(
+                            labels: _FeedFilter.values
+                                .map((f) => f.label)
+                                .toList(),
+                            selectedIndex: _filter.index,
+                            scrollable: true,
+                            onChanged: (idx) => setState(
+                              () => _filter = _FeedFilter.values[idx],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ] else ...[
-                    // ── Carte douce de démarrage / reprise ────────────────────
-                    FirstStepsChecklistCard(
-                      onExploreCourses: widget.onExploreCourses,
+                    // Fil scrollable
+                    Expanded(
+                      child: RefreshIndicator(
+                        color: primary,
+                        onRefresh: _loadFeed,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            16,
+                            20,
+                            showRightPanel ? 32 : 116,
+                          ),
+                          children: buildFeedBody(includeComposerCard: true),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 12),
-
-                    // ── Filtres modernes du fil ──────────────────────────────
-                    AppTabBar(
-                      labels: _FeedFilter.values.map((f) => f.label).toList(),
-                      selectedIndex: _filter.index,
-                      scrollable: true,
-                      onChanged: (idx) =>
-                          setState(() => _filter = _FeedFilter.values[idx]),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ── Liste du fil vivant ──────────────────────────────────
-                    if (_loading)
-                      const PostFeedSkeleton(count: 3)
-                    else if (_filter == _FeedFilter.forYou &&
-                        _rankedForYou.isEmpty &&
-                        _mediaArticles.isEmpty)
-                      NgenouCard(
-                        padding: const EdgeInsets.all(16),
-                        child: NgenouEmptyState(
-                          icon: Icons.explore_outlined,
-                          title: 'Aucune publication pour le moment',
-                          subtitle:
-                              'Partage une découverte, une question ou réactive tes thèmes masqués.',
-                          actionLabel:
-                              (_mutedTopics.isNotEmpty ||
-                                  _hiddenPostIds.isNotEmpty)
-                              ? 'Gérer mes filtres'
-                              : 'Publier',
-                          onAction:
-                              (_mutedTopics.isNotEmpty ||
-                                  _hiddenPostIds.isNotEmpty)
-                              ? _openFeedPreferencesSheet
-                              : _openComposer,
-                          accentColor: primary,
-                        ),
-                      )
-                    else if (_filter != _FeedFilter.forYou && items.isEmpty)
-                      NgenouCard(
-                        padding: const EdgeInsets.all(16),
-                        child: NgenouEmptyState(
-                          icon: Icons.explore_outlined,
-                          title: _filter == _FeedFilter.following
-                              ? 'Aucun post de tes abonnements'
-                              : 'Aucune publication dans ce filtre',
-                          subtitle: _filter == _FeedFilter.following
-                              ? 'Abonne-toi à des enseignants ou créateurs pour suivre leurs nouveautés.'
-                              : 'Sois le premier à lancer la discussion !',
-                          actionLabel: 'Publier',
-                          onAction: _openComposer,
-                          accentColor: primary,
-                        ),
-                      )
-                    else if (_filter == _FeedFilter.forYou) ...[
-                      ...List.generate(_rankedForYou.length, (idx) {
-                        final rp = _rankedForYou[idx];
-                        return _AnimatedFeedItem(
-                          index: idx,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: SocialPostCard(
-                              post: rp.post,
-                              dataSaverMode: _dataSaver,
-                              adaptiveReason: rp.reasonLabel,
-                              onPostRemoved: _onNewPreferenceItem,
-                              onAuthorBlocked: (_) => _loadFeed(),
-                              onLessOfTopic: _onNewPreferenceItem,
-                            ),
-                          ),
-                        );
-                      }),
-                      if (_mediaArticles.isNotEmpty)
-                        ..._mediaArticles.map(
-                          (art) => Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: MediaArticleCard(article: art),
-                          ),
-                        ),
-                    ] else ...[
-                      ...List.generate(items.length, (idx) {
-                        final post = items[idx];
-                        return _AnimatedFeedItem(
-                          index: idx,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: SocialPostCard(
-                              post: post,
-                              dataSaverMode: _dataSaver,
-                              onPostRemoved: _onNewPreferenceItem,
-                              onAuthorBlocked: (_) => _loadFeed(),
-                              onLessOfTopic: _onNewPreferenceItem,
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          );
-        },
+          ),
+
+          // Panneau latéral droit (>= 1280 px)
+          if (showRightPanel) ...[
+            const SizedBox(width: 8),
+            DecouvrirRightPanel(
+              dataSaver: _dataSaver,
+              onToggleDataSaver: (v) async {
+                await SocialPostsService.setDataSaverEnabled(v);
+                if (mounted) setState(() => _dataSaver = v);
+              },
+              onOpenAi: () => context.push('/ngenou-chat'),
+              onExploreCourses: widget.onExploreCourses ?? () {},
+              onOpenQuotidien: widget.onOpenQuotidien ?? () {},
+            ),
+          ],
+        ],
       ),
     );
   }

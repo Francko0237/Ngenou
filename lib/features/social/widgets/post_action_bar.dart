@@ -141,6 +141,8 @@ class _AnimatedActionPill extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(tokens.chipRadius),
+        mouseCursor: SystemMouseCursors.click,
+        hoverColor: activeColor.withValues(alpha: 0.10),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),

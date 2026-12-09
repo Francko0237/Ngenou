@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -13,13 +14,16 @@ import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
+import '../../core/theme/ngenou_theme_ext.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../social/notifications_page.dart';
+import '../social/public_profile_page.dart';
 import 'tabs/communaute_tab.dart';
 import 'tabs/cours_tab.dart';
 import 'tabs/decouvrir_tab.dart';
 import 'tabs/quotidien_tab.dart';
 import 'widgets/app_bottom_nav.dart';
+import 'widgets/app_sidebar_nav.dart';
 
 class AccueilPage extends StatefulWidget {
   const AccueilPage({super.key});
@@ -60,6 +64,30 @@ class _AccueilPageState extends State<AccueilPage> {
   bool _showTutorial = false;
   bool _showQuotidienTutorial = false;
   int _unreadNotifs = 0;
+  final ValueNotifier<int> _composerSignal = ValueNotifier<int>(0);
+
+  static const List<AppBottomNavItem> _navItems = [
+    AppBottomNavItem(
+      label: 'Découvrir',
+      icon: Icons.explore_outlined,
+      activeIcon: Icons.explore_rounded,
+    ),
+    AppBottomNavItem(
+      label: 'Communauté',
+      icon: Icons.groups_outlined,
+      activeIcon: Icons.groups_rounded,
+    ),
+    AppBottomNavItem(
+      label: 'Cours',
+      icon: Icons.auto_stories_outlined,
+      activeIcon: Icons.auto_stories_rounded,
+    ),
+    AppBottomNavItem(
+      label: 'Quotidien',
+      icon: Icons.calendar_today_outlined,
+      activeIcon: Icons.calendar_month_rounded,
+    ),
+  ];
 
   @override
   void initState() {
@@ -100,6 +128,7 @@ class _AccueilPageState extends State<AccueilPage> {
 
   @override
   void dispose() {
+    _composerSignal.dispose();
     SyncService.instance.removeListener(_onSyncChanged);
     super.dispose();
   }
@@ -368,172 +397,243 @@ class _AccueilPageState extends State<AccueilPage> {
     final themeProvider = context.watch<ThemeProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
+    final tokens = context.ngenouTokens;
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenW >= 1024;
+    final isCompactSidebar = screenW < 1280;
+    final showRightPanel = screenW >= 1280;
+    final hideFab = isDesktop && _navIndex == 0 && showRightPanel;
 
-    return Stack(
+    final actionButtons = <Widget>[
+      IconButton(
+        tooltip: 'Notifications sociales',
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        padding: EdgeInsets.zero,
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const NotificationsPage()),
+          ).then((_) => _loadUnreadNotifs());
+        },
+        icon: Badge(
+          isLabelVisible: _unreadNotifs > 0,
+          backgroundColor: scheme.primary,
+          textColor: scheme.onPrimary,
+          label: Text('$_unreadNotifs'),
+          child: const Icon(Icons.notifications_outlined, size: 21),
+        ),
+      ),
+      const SizedBox(width: 4),
+      TutorialLightbulbButton(
+        buttonKey: _keyTutorialBtn,
+        tooltip: 'Guide de bienvenue',
+        onTap: _startTutorial,
+      ),
+      const SizedBox(width: 4),
+      IconButton(
+        key: _keyThemeToggle,
+        tooltip: 'Thème clair / sombre',
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        padding: EdgeInsets.zero,
+        icon: Icon(
+          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+          size: 21,
+        ),
+        onPressed: () =>
+            themeProvider.toggleTheme(isDark ? ThemeMode.light : ThemeMode.dark),
+      ),
+      const SizedBox(width: 4),
+      IconButton(
+        key: _keySettings,
+        tooltip: 'Paramètres du compte',
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.settings_rounded, size: 21),
+        onPressed: () =>
+            context.push('/parametres').then((_) => _loadUsername()),
+      ),
+      const SizedBox(width: 8),
+    ];
+
+    final tabsBody = IndexedStack(
+      index: _navIndex,
       children: [
-        Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: AppBar(
-            title: Row(
-              children: [
-                Image.asset('assets/images/logo.png', height: 38, width: 38),
-                const SizedBox(width: 10),
-                const Text(
-                  'Ngenou',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.4,
-                    fontSize: 20,
-                  ),
-                ),
-              ],
-            ),
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            actions: [
-              IconButton(
-                tooltip: 'Notifications sociales',
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                padding: EdgeInsets.zero,
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationsPage(),
-                    ),
-                  ).then((_) => _loadUnreadNotifs());
-                },
-                icon: Badge(
-                  isLabelVisible: _unreadNotifs > 0,
-                  backgroundColor: scheme.primary,
-                  textColor: scheme.onPrimary,
-                  label: Text('$_unreadNotifs'),
-                  child: const Icon(Icons.notifications_outlined, size: 21),
-                ),
-              ),
-              const SizedBox(width: 4),
-              TutorialLightbulbButton(
-                buttonKey: _keyTutorialBtn,
-                tooltip: 'Guide de bienvenue',
-                onTap: _startTutorial,
-              ),
-              const SizedBox(width: 4),
-              // ── Toggle thème ───────────────────────────────────────────
-              IconButton(
-                key: _keyThemeToggle,
-                tooltip: 'Thème clair / sombre',
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                  size: 21,
-                ),
-                onPressed: () => themeProvider.toggleTheme(
-                  isDark ? ThemeMode.light : ThemeMode.dark,
-                ),
-              ),
-              const SizedBox(width: 4),
-              // ── Paramètres ─────────────────────────────────────────────
-              IconButton(
-                key: _keySettings,
-                tooltip: 'Paramètres du compte',
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.settings_rounded, size: 21),
-                onPressed: () =>
-                    context.push('/parametres').then((_) => _loadUsername()),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          floatingActionButton: FloatingActionButton.extended(
-            key: _keyFab,
-            heroTag: 'ngenou_ai_fab',
-            onPressed: () => context.push('/ngenou-chat'),
-            backgroundColor: isDark ? const Color(0xFF1E1E28) : Colors.white,
-            elevation: 3,
-            highlightElevation: 5,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-              side: BorderSide(
-                color: isDark ? Colors.white12 : Colors.black12,
-                width: 1,
-              ),
-            ),
-            icon: Image.asset(
-              'assets/images/launcher_icon.png',
-              height: 28,
-              width: 28,
-            ),
-            label: ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFF3498DB), Color(0xFFF1C40F)],
-              ).createShader(bounds),
-              child: const Text(
-                'Ngenou IA',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13.5,
-                  letterSpacing: 0.3,
-                ),
-              ),
-            ),
-          ),
-          body: IndexedStack(
-            index: _navIndex,
-            children: [
-              DecouvrirTab(
-                username: _username,
-                onExploreCourses: () => _onTabChanged(2),
-                optionsKey: _keyDecouvrirOptions,
-                publishKey: _keyDecouvrirPublish,
-              ),
-              CommunauteTab(segmentedKey: _keyCommunauteSegment),
-              CoursTab(
-                username: _username,
-                userRole: _userRole,
-                selectedSubTab: _selectedSubTab,
-                onSubTabChanged: (val) => setState(() => _selectedSubTab = val),
-                onRefresh: _refreshAllDataQuietly,
-                toggleKey: _keyCourseToggle,
-              ),
-              QuotidienTab(
-                defiHeroKey: _keyDefiHero,
-                tachesSectionKey: _keyTachesSection,
-                planningSectionKey: _keyPlanningSection,
-              ),
-            ],
-          ),
-          bottomNavigationBar: AppBottomNav(
-            key: _keyBottomBar,
-            selectedIndex: _navIndex,
-            onDestinationSelected: _onTabChanged,
-            items: const [
-              AppBottomNavItem(
-                label: 'Découvrir',
-                icon: Icons.explore_outlined,
-                activeIcon: Icons.explore_rounded,
-              ),
-              AppBottomNavItem(
-                label: 'Communauté',
-                icon: Icons.groups_outlined,
-                activeIcon: Icons.groups_rounded,
-              ),
-              AppBottomNavItem(
-                label: 'Cours',
-                icon: Icons.auto_stories_outlined,
-                activeIcon: Icons.auto_stories_rounded,
-              ),
-              AppBottomNavItem(
-                label: 'Quotidien',
-                icon: Icons.calendar_today_outlined,
-                activeIcon: Icons.calendar_month_rounded,
-              ),
-            ],
+        DecouvrirTab(
+          username: _username,
+          onExploreCourses: () => _onTabChanged(2),
+          onOpenQuotidien: () => _onTabChanged(3),
+          composerSignal: _composerSignal,
+          optionsKey: _keyDecouvrirOptions,
+          publishKey: isDesktop ? null : _keyDecouvrirPublish,
+        ),
+        CommunauteTab(segmentedKey: _keyCommunauteSegment),
+        CoursTab(
+          username: _username,
+          userRole: _userRole,
+          selectedSubTab: _selectedSubTab,
+          onSubTabChanged: (val) => setState(() => _selectedSubTab = val),
+          onRefresh: _refreshAllDataQuietly,
+          toggleKey: _keyCourseToggle,
+        ),
+        QuotidienTab(
+          defiHeroKey: _keyDefiHero,
+          tachesSectionKey: _keyTachesSection,
+          planningSectionKey: _keyPlanningSection,
+        ),
+      ],
+    );
+
+    final aiFab = FloatingActionButton.extended(
+      key: _keyFab,
+      heroTag: 'ngenou_ai_fab',
+      onPressed: () => context.push('/ngenou-chat'),
+      backgroundColor: isDark ? const Color(0xFF1E1E28) : Colors.white,
+      elevation: 3,
+      highlightElevation: 5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(
+          color: isDark ? Colors.white12 : Colors.black12,
+          width: 1,
+        ),
+      ),
+      icon: Image.asset(
+        'assets/images/launcher_icon.png',
+        height: 28,
+        width: 28,
+      ),
+      label: ShaderMask(
+        shaderCallback: (bounds) => const LinearGradient(
+          colors: [Color(0xFF3498DB), Color(0xFFF1C40F)],
+        ).createShader(bounds),
+        child: const Text(
+          'Ngenou IA',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 13.5,
+            letterSpacing: 0.3,
           ),
         ),
+      ),
+    );
+
+    return Focus(
+      autofocus: false,
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.keyN &&
+            _navIndex == 0 &&
+            FocusManager.instance.primaryFocus?.context?.widget
+                is! EditableText) {
+          _composerSignal.value++;
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Stack(
+        children: [
+          Scaffold(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            appBar: isDesktop
+                ? null
+                : AppBar(
+                    title: Row(
+                      children: [
+                        Image.asset(
+                          'assets/images/logo.png',
+                          height: 38,
+                          width: 38,
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Ngenou',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                            fontSize: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                    elevation: 0,
+                    backgroundColor: Colors.transparent,
+                    actions: actionButtons,
+                  ),
+            floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+            floatingActionButton: hideFab ? null : aiFab,
+            body: isDesktop
+                ? Row(
+                    children: [
+                      AppSidebarNav(
+                        key: _keyBottomBar,
+                        compact: isCompactSidebar,
+                        selectedIndex: _navIndex,
+                        onDestinationSelected: _onTabChanged,
+                        items: _navItems,
+                        username: _username,
+                        publishKey: _keyDecouvrirPublish,
+                        onPublish: () {
+                          if (_navIndex != 0) _onTabChanged(0);
+                          _composerSignal.value++;
+                        },
+                        onOpenProfile: () {
+                          final uid = AuthService.currentUser?.id;
+                          if (uid == null) return;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PublicProfilePage(
+                                userId: uid,
+                                initialName: _username,
+                              ),
+                            ),
+                          );
+                        },
+                        onOpenSettings: () => context
+                            .push('/parametres')
+                            .then((_) => _loadUsername()),
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            // Barre d'en-tête desktop fine sans doublon de logo
+                            Container(
+                              height: 56,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).scaffoldBackgroundColor,
+                                border: Border(
+                                  bottom: BorderSide(color: tokens.cardBorder),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Spacer(),
+                                  ...actionButtons,
+                                ],
+                              ),
+                            ),
+                            Expanded(child: tabsBody),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : tabsBody,
+            bottomNavigationBar: isDesktop
+                ? null
+                : AppBottomNav(
+                    key: _keyBottomBar,
+                    selectedIndex: _navIndex,
+                    onDestinationSelected: _onTabChanged,
+                    items: _navItems,
+                  ),
+          ),
 
         // ── Overlay tutoriel Découvrir ────────────────────────────────────
         if (_showDecouvrirTutorial && _navIndex == 0)
@@ -567,6 +667,7 @@ class _AccueilPageState extends State<AccueilPage> {
             onDone: () => setState(() => _showQuotidienTutorial = false),
           ),
       ],
+    ),
     );
   }
 }

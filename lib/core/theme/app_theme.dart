@@ -15,7 +15,15 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       primaryColor: accent,
+      focusColor: accent.withValues(alpha: 0.16),
       scaffoldBackgroundColor: AppColors.backgroundLight,
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: const WidgetStatePropertyAll(6),
+        radius: const Radius.circular(999),
+        thumbColor: WidgetStatePropertyAll(
+          AppColors.textLight.withValues(alpha: 0.18),
+        ),
+      ),
       colorScheme: ColorScheme.light(
         primary: accent,
         primaryContainer: accent.withValues(alpha: 0.14),
@@ -93,7 +101,15 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       primaryColor: accent,
+      focusColor: accent.withValues(alpha: 0.22),
       scaffoldBackgroundColor: AppColors.backgroundDark,
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: const WidgetStatePropertyAll(6),
+        radius: const Radius.circular(999),
+        thumbColor: WidgetStatePropertyAll(
+          Colors.white.withValues(alpha: 0.18),
+        ),
+      ),
       colorScheme: ColorScheme.dark(
         primary: accent,
         primaryContainer: accent.withValues(alpha: 0.22),

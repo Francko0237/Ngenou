@@ -30,6 +30,8 @@ class AppTabBar extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(tokens.chipRadius),
+            mouseCursor: SystemMouseCursors.click,
+            hoverColor: scheme.primary.withValues(alpha: 0.08),
             onTap: () => onChanged(idx),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
