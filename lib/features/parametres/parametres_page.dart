@@ -53,24 +53,18 @@ class _ParametresPageState extends State<ParametresPage>
     final user = AuthService.currentUser;
     if (user?.userMetadata != null) {
       final meta = user!.userMetadata!;
-
-      // Nom
       final name =
           (meta['username'] ?? meta['full_name'] ?? meta['name']) as String?;
       _username = (name != null && name.trim().isNotEmpty)
           ? name.trim().split(' ').first
           : 'Ami';
-
-      // Avatar
-      final url = (meta['avatar_url'] ?? meta['picture']) as String?;
-      if (url != null && url.trim().isNotEmpty) _avatarUrl = url.trim();
     } else {
       _username = 'Ami';
     }
-
-    // Rôle et niveau — getters synchrones alimentés par le cache warmUpCache()
+    // Rôle, niveau et avatar — getters synchrones alimentés par warmUpCache()
     _userRole = AuthService.cachedRole;
     _schoolLevel = AuthService.cachedSchoolLevel;
+    _avatarUrl = AuthService.cachedAvatarUrl;
   }
 
   // ── Clés pour le tutoriel interactif des paramètres ─────────────────────────

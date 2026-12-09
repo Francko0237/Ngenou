@@ -53,6 +53,29 @@ class AuthService {
     return (local == 'college' || local == 'lycee') ? 'secondaire' : local;
   }
 
+  /// URL de l'avatar disponible immédiatement (sans await), depuis le cache.
+  /// Priorité : userMetadata (Google) → cache local SharedPrefs (profil Supabase).
+  static String? get cachedAvatarUrl {
+    final meta = currentUser?.userMetadata;
+    if (meta != null) {
+      final url = (meta['avatar_url'] ?? meta['picture']) as String?;
+      if (url != null && url.trim().isNotEmpty) return url.trim();
+    }
+    final local = _prefs?.getString(_localAvatarUrlKey);
+    if (local != null && local.trim().isNotEmpty) return local.trim();
+    return null;
+  }
+
+  /// Persiste l'URL d'avatar dans le cache local (appelé après upload Supabase).
+  static Future<void> cacheAvatarUrl(String? url) async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    if (url != null && url.trim().isNotEmpty) {
+      await prefs.setString(_localAvatarUrlKey, url.trim());
+    } else {
+      await prefs.remove(_localAvatarUrlKey);
+    }
+  }
+
   // Domaine interne utilisé pour transformer un numéro de téléphone en email
   // virtuel afin d'éviter d'avoir besoin du fournisseur SMS de Supabase.
   static const String _phoneDomain = 'ngenou.app';
