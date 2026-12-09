@@ -200,7 +200,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('Invitation envoyée à ${f.username}.'),
+                                content: Text(
+                                  'Invitation envoyée à ${f.username}.',
+                                ),
                               ),
                             );
                           }
@@ -276,8 +278,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
 
     final tabLabels = [
-      'Tchat',
       'Publications',
+      'Tchat',
       if (_isProject) 'Projet',
       'Membres (${_members.length})',
       'Gouvernance',
@@ -346,8 +348,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                 : TabBarView(
                     controller: _tabController,
                     children: [
-                      _buildChatTab(),
                       _buildPostsTab(),
+                      _buildChatTab(),
                       if (_isProject) _buildProjectTab(),
                       _buildMembersTab(),
                       _buildGovernanceTab(),
@@ -464,9 +466,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       children: [
         Expanded(
           child: _messages.isEmpty
-              ? const Center(
-                  child: Text('Démarre la conversation du groupe !'),
-                )
+              ? const Center(child: Text('Démarre la conversation du groupe !'))
               : ListView.builder(
                   controller: _chatScrollCtrl,
                   padding: const EdgeInsets.all(14),
@@ -491,11 +491,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                           showSenderName: true,
                           onReply: () => setState(() => _replyTo = model),
                           onToggleReaction: (emoji) async {
-                            await SocialGroupsService
-                                .toggleGroupMessageReaction(
-                                  messageId: m.id,
-                                  emoji: emoji,
-                                );
+                            await SocialGroupsService.toggleGroupMessageReaction(
+                              messageId: m.id,
+                              emoji: emoji,
+                            );
                             _reloadChatOnly();
                           },
                         ),
@@ -662,14 +661,19 @@ class _GroupDetailPageState extends State<GroupDetailPage>
             children: [
               TextField(
                 controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Titre de la tâche'),
+                decoration: const InputDecoration(
+                  labelText: 'Titre de la tâche',
+                ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String?>(
                 initialValue: assignedTo,
                 decoration: const InputDecoration(labelText: 'Assigner à'),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Non assignée')),
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('Non assignée'),
+                  ),
                   ..._members.map(
                     (m) => DropdownMenuItem(
                       value: m.userId,
@@ -826,8 +830,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   icon: const Icon(Icons.download_rounded),
                   onPressed: () async {
                     if (r.filePath != null) {
-                      final url = await SocialGroupsService
-                          .getGroupResourceSignedUrl(r.filePath!);
+                      final url =
+                          await SocialGroupsService.getGroupResourceSignedUrl(
+                            r.filePath!,
+                          );
                       await launchUrl(
                         Uri.parse(url),
                         mode: LaunchMode.externalApplication,
@@ -867,7 +873,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.redAccent),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.redAccent,
+                      ),
                       onPressed: () async {
                         await SocialGroupsService.reviewJoinRequest(
                           requestId: r.id,
@@ -877,7 +886,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                       },
                     ),
                     IconButton(
-                      icon: const Icon(Icons.check_rounded, color: Color(0xFF2ECC71)),
+                      icon: const Icon(
+                        Icons.check_rounded,
+                        color: Color(0xFF2ECC71),
+                      ),
                       onPressed: () async {
                         await SocialGroupsService.reviewJoinRequest(
                           requestId: r.id,
@@ -997,14 +1009,15 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Widget _buildGovernanceTab() {
-    final ownerInactive = DateTime.now()
-            .difference(_group.ownerLastActiveAt)
-            .inDays >=
-        30;
+    final ownerInactive =
+        DateTime.now().difference(_group.ownerLastActiveAt).inDays >= 30;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Règles du groupe', style: TextStyle(fontWeight: FontWeight.w800)),
+        const Text(
+          'Règles du groupe',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 6),
         Text(
           _group.rules.isNotEmpty

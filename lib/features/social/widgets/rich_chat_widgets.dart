@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -11,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/services/chat_media_service.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/ngenou_ui.dart';
+import 'in_app_pdf_viewer_page.dart';
 
 const List<String> kDefaultChatEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -472,10 +474,22 @@ class ChatMessageBubble extends StatelessWidget {
         );
 
       case 'document':
+        final docName = message.mediaName ?? 'Document';
+        final isPdf =
+            docName.toLowerCase().endsWith('.pdf') ||
+            (message.mediaUrl?.toLowerCase().contains('.pdf') ?? false);
         return InkWell(
           onTap: () async {
             final url = message.mediaUrl;
-            if (url != null) {
+            if (url == null) return;
+            if (isPdf) {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => InAppPdfViewerPage(url: url, title: docName),
+                ),
+              );
+            } else {
               await launchUrl(
                 Uri.parse(url),
                 mode: LaunchMode.externalApplication,
@@ -496,11 +510,15 @@ class ChatMessageBubble extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.insert_drive_file_rounded,
+                  isPdf
+                      ? Icons.picture_as_pdf_rounded
+                      : Icons.insert_drive_file_rounded,
                   color: _isMine
                       ? Colors.white
-                      : Theme.of(context).primaryColor,
-                  size: 24,
+                      : (isPdf
+                            ? const Color(0xFFE11D48)
+                            : Theme.of(context).primaryColor),
+                  size: 26,
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -508,7 +526,7 @@ class ChatMessageBubble extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        message.mediaName ?? 'Document',
+                        docName,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -518,7 +536,9 @@ class ChatMessageBubble extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Appuyer pour ouvrir',
+                        isPdf
+                            ? 'Appuyer pour lire dans l\'app'
+                            : 'Appuyer pour ouvrir',
                         style: TextStyle(
                           fontSize: 11,
                           color: _isMine ? Colors.white70 : Colors.grey,
@@ -528,7 +548,11 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(Icons.download_rounded, size: 18, color: textColor),
+                Icon(
+                  isPdf ? Icons.visibility_rounded : Icons.download_rounded,
+                  size: 18,
+                  color: textColor,
+                ),
               ],
             ),
           ),
@@ -580,6 +604,7 @@ class _ChatAudioPlayerTile extends StatefulWidget {
 class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
   final AudioPlayer _player = AudioPlayer();
   bool _playing = false;
+  double _speed = 1.0;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   StreamSubscription<PlayerState>? _stateSub;
@@ -619,7 +644,26 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
       await _player.pause();
     } else {
       await _player.play(UrlSource(widget.url));
+      await _player.setPlaybackRate(_speed);
     }
+  }
+
+  Future<void> _cycleSpeed() async {
+    final next = _speed == 1.0 ? 1.5 : (_speed == 1.5 ? 2.0 : 1.0);
+    setState(() => _speed = next);
+    try {
+      await _player.setPlaybackRate(next);
+    } catch (_) {}
+  }
+
+  Future<void> _seekToRatio(double ratio) async {
+    final totalMs = _duration.inMilliseconds;
+    if (totalMs <= 0) return;
+    final target = Duration(
+      milliseconds: (ratio.clamp(0.0, 1.0) * totalMs).round(),
+    );
+    await _player.seek(target);
+    if (mounted) setState(() => _position = target);
   }
 
   String _fmt(Duration d) {
@@ -627,6 +671,8 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     final s = d.inSeconds % 60;
     return '$m:${s.toString().padLeft(2, '0')}';
   }
+
+  String get _speedLabel => _speed == 1.5 ? '1.5x' : '${_speed.toInt()}x';
 
   @override
   Widget build(BuildContext context) {
@@ -639,7 +685,7 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     final progress = (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
 
     return SizedBox(
-      width: 220,
+      width: 248,
       child: Row(
         children: [
           IconButton.filled(
@@ -673,23 +719,71 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                LinearProgressIndicator(
-                  value: _playing || _position.inMilliseconds > 0
-                      ? progress
-                      : 0.0,
-                  minHeight: 3,
-                  backgroundColor: fg.withValues(alpha: 0.2),
-                  valueColor: AlwaysStoppedAnimation<Color>(fg),
+                LayoutBuilder(
+                  builder: (ctx, constraints) {
+                    final w = constraints.maxWidth.clamp(1.0, 400.0);
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (d) =>
+                          _seekToRatio(d.localPosition.dx / w),
+                      onHorizontalDragUpdate: (d) =>
+                          _seekToRatio(d.localPosition.dx / w),
+                      child: SizedBox(
+                        height: 24,
+                        width: w,
+                        child: CustomPaint(
+                          painter: _AudioSinusoidPainter(
+                            progress: progress,
+                            seed: widget.url.hashCode,
+                            activeColor: fg,
+                            inactiveColor: fg.withValues(alpha: 0.28),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  _playing || _position.inSeconds > 0
-                      ? '${_fmt(_position)} / ${_fmt(_duration)}'
-                      : _fmt(_duration),
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: fg.withValues(alpha: 0.75),
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      _playing || _position.inSeconds > 0
+                          ? '${_fmt(_position)} / ${_fmt(_duration)}'
+                          : _fmt(_duration),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: fg.withValues(alpha: 0.78),
+                      ),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: _cycleSpeed,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: widget.isMine
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : Theme.of(
+                                  context,
+                                ).primaryColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          _speedLabel,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: widget.isMine
+                                ? Colors.white
+                                : Theme.of(context).primaryColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -698,6 +792,89 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
       ),
     );
   }
+}
+
+class _AudioSinusoidPainter extends CustomPainter {
+  final double progress;
+  final int seed;
+  final Color activeColor;
+  final Color inactiveColor;
+
+  _AudioSinusoidPainter({
+    required this.progress,
+    required this.seed,
+    required this.activeColor,
+    required this.inactiveColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final midY = size.height / 2;
+    const steps = 42;
+    final stepX = size.width / (steps - 1);
+    final splitX = size.width * progress;
+
+    final activePaint = Paint()
+      ..color = activeColor
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final inactivePaint = Paint()
+      ..color = inactiveColor
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final activePath = Path();
+    final inactivePath = Path();
+    bool startedActive = false;
+    bool startedInactive = false;
+
+    for (int i = 0; i < steps; i++) {
+      final x = i * stepX;
+      // Enveloppe pseudo-aléatoire déterministe + oscillation sinusoïdale
+      final env =
+          0.35 +
+          0.65 *
+              ((math.sin(i * 0.7 + (seed % 17)) *
+                      math.cos(i * 0.35 + (seed % 7)))
+                  .abs());
+      final y = midY + math.sin(i * 0.95) * (size.height * 0.42 * env);
+
+      if (x <= splitX) {
+        if (!startedActive) {
+          activePath.moveTo(x, y);
+          startedActive = true;
+        } else {
+          activePath.lineTo(x, y);
+        }
+      } else {
+        if (!startedInactive) {
+          inactivePath.moveTo(x, y);
+          startedInactive = true;
+        } else {
+          inactivePath.lineTo(x, y);
+        }
+      }
+    }
+
+    if (startedInactive) canvas.drawPath(inactivePath, inactivePaint);
+    if (startedActive) canvas.drawPath(activePath, activePaint);
+
+    // Curseur de position actuel
+    if (progress > 0 && progress < 1) {
+      canvas.drawCircle(
+        Offset(splitX, midY),
+        4.0,
+        Paint()..color = activeColor,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AudioSinusoidPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.seed != seed;
 }
 
 class ChatComposerBar extends StatefulWidget {
@@ -733,22 +910,42 @@ class ChatComposerBar extends StatefulWidget {
 
 class _ChatComposerBarState extends State<ChatComposerBar> {
   final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _previewPlayer = AudioPlayer();
+
   bool _recording = false;
   bool _hasText = false;
   int _recordSeconds = 0;
   Timer? _recordTimer;
+  StreamSubscription<Amplitude>? _ampSub;
+  double _wavePhase = 0.0;
+  final List<double> _waveBars = List<double>.filled(24, 0.16, growable: true);
+
+  // Confirmation visuelle pour fichier ou vocal avant envoi
+  PickedChatMedia? _pendingMedia;
+  Uint8List? _pendingVoiceBytes;
+  int _pendingVoiceDurationMs = 0;
+  bool _playingPreview = false;
+  StreamSubscription<PlayerState>? _previewStateSub;
 
   @override
   void initState() {
     super.initState();
     _hasText = widget.controller.text.trim().isNotEmpty;
     widget.controller.addListener(_onTextChanged);
+    _previewStateSub = _previewPlayer.onPlayerStateChanged.listen((s) {
+      if (mounted) {
+        setState(() => _playingPreview = s == PlayerState.playing);
+      }
+    });
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_onTextChanged);
     _recordTimer?.cancel();
+    _ampSub?.cancel();
+    _previewStateSub?.cancel();
+    _previewPlayer.dispose();
     _recorder.dispose();
     super.dispose();
   }
@@ -787,11 +984,34 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
       );
 
       _recordTimer?.cancel();
+      _ampSub?.cancel();
       _recordSeconds = 0;
+      _waveBars.fillRange(0, _waveBars.length, 0.16);
+
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _recordSeconds++);
       });
-      if (mounted) setState(() => _recording = true);
+
+      _ampSub = _recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 90))
+          .listen((amp) {
+            if (!mounted) return;
+            final db = amp.current.isFinite ? amp.current : -45.0;
+            final norm = ((db + 50.0) / 50.0).clamp(0.12, 1.0);
+            setState(() {
+              _wavePhase += 0.45;
+              _waveBars.removeAt(0);
+              _waveBars.add(norm);
+            });
+          });
+
+      if (mounted) {
+        setState(() {
+          _recording = true;
+          _pendingVoiceBytes = null;
+          _pendingMedia = null;
+        });
+      }
     } catch (e) {
       if (mounted) showUserErrorSnackBar(context, e);
     }
@@ -799,6 +1019,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
 
   Future<void> _cancelRecording() async {
     _recordTimer?.cancel();
+    _ampSub?.cancel();
     try {
       await _recorder.cancel();
     } catch (_) {}
@@ -810,8 +1031,11 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     }
   }
 
-  Future<void> _stopAndSendRecording() async {
+  /// Termine l'enregistrement et affiche une confirmation visuelle (aperçu + écoute)
+  /// avant l'envoi définitif.
+  Future<void> _finishToPreview() async {
     _recordTimer?.cancel();
+    _ampSub?.cancel();
     final durationMs = (_recordSeconds.clamp(1, 600)) * 1000;
     try {
       final path = await _recorder.stop();
@@ -826,13 +1050,12 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
       final bytes = await XFile(path).readAsBytes();
       if (bytes.isEmpty) return;
 
-      await widget.onSendMedia(
-        bytes: bytes,
-        fileName: 'vocal_${DateTime.now().millisecondsSinceEpoch}.m4a',
-        messageType: 'voice',
-        contentType: 'audio/mp4',
-        durationMs: durationMs,
-      );
+      if (mounted) {
+        setState(() {
+          _pendingVoiceBytes = bytes;
+          _pendingVoiceDurationMs = durationMs;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _recording = false);
@@ -841,23 +1064,83 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     }
   }
 
-  Future<void> _pickAndSend(String kind) async {
+  Future<void> _togglePreviewPlayback() async {
+    if (_pendingVoiceBytes == null) return;
+    if (_playingPreview) {
+      await _previewPlayer.pause();
+    } else {
+      await _previewPlayer.play(BytesSource(_pendingVoiceBytes!));
+    }
+  }
+
+  Future<void> _confirmSendVoice() async {
+    final bytes = _pendingVoiceBytes;
+    if (bytes == null || widget.sending) return;
+    await _previewPlayer.stop();
+    final durationMs = _pendingVoiceDurationMs;
+    await widget.onSendMedia(
+      bytes: bytes,
+      fileName: 'vocal_${DateTime.now().millisecondsSinceEpoch}.m4a',
+      messageType: 'voice',
+      contentType: 'audio/mp4',
+      durationMs: durationMs,
+    );
+    if (mounted) {
+      setState(() {
+        _pendingVoiceBytes = null;
+        _pendingVoiceDurationMs = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Message vocal envoyé ✓'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickAndStage(String kind) async {
     try {
       PickedChatMedia? picked;
       if (kind == 'image') picked = await ChatMediaService.pickImage();
       if (kind == 'document') picked = await ChatMediaService.pickDocument();
       if (kind == 'audio') picked = await ChatMediaService.pickAudio();
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
 
-      await widget.onSendMedia(
-        bytes: picked.bytes,
-        fileName: picked.fileName,
-        messageType: picked.messageType,
-        contentType: picked.contentType,
-      );
+      setState(() {
+        _pendingMedia = picked;
+        _pendingVoiceBytes = null;
+      });
     } catch (e) {
       if (mounted) showUserErrorSnackBar(context, e);
     }
+  }
+
+  Future<void> _confirmSendMedia() async {
+    final media = _pendingMedia;
+    if (media == null || widget.sending) return;
+    await widget.onSendMedia(
+      bytes: media.bytes,
+      fileName: media.fileName,
+      messageType: media.messageType,
+      contentType: media.contentType,
+    );
+    if (mounted) {
+      setState(() => _pendingMedia = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${media.fileName} envoyé ✓'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes o';
+    final kb = bytes / 1024;
+    if (kb < 1024) return '${kb.round()} Ko';
+    return '${(kb / 1024).toStringAsFixed(1)} Mo';
   }
 
   void _openAttachmentSheet() {
@@ -876,7 +1159,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
               title: const Text('Envoyer une image'),
               onTap: () {
                 Navigator.pop(ctx);
-                _pickAndSend('image');
+                _pickAndStage('image');
               },
             ),
             ListTile(
@@ -887,7 +1170,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
               title: const Text('Envoyer un document (PDF, Word, ZIP...)'),
               onTap: () {
                 Navigator.pop(ctx);
-                _pickAndSend('document');
+                _pickAndStage('document');
               },
             ),
             ListTile(
@@ -898,7 +1181,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
               title: const Text('Envoyer un fichier audio'),
               onTap: () {
                 Navigator.pop(ctx);
-                _pickAndSend('audio');
+                _pickAndStage('audio');
               },
             ),
           ],
@@ -913,6 +1196,9 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     final primary = Theme.of(context).primaryColor;
     final minStr = (_recordSeconds ~/ 60).toString().padLeft(2, '0');
     final secStr = (_recordSeconds % 60).toString().padLeft(2, '0');
+    final voiceSecs = (_pendingVoiceDurationMs / 1000).round();
+    final voiceStr =
+        '${voiceSecs ~/ 60}:${(voiceSecs % 60).toString().padLeft(2, '0')}';
 
     return SafeArea(
       top: false,
@@ -925,6 +1211,25 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.sending)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const LinearProgressIndicator(minHeight: 3),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Envoi en cours...',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (widget.replyTo != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -968,35 +1273,211 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                   ],
                 ),
               ),
+            if (_pendingMedia != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: isDark ? 0.14 : 0.07),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: primary.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  children: [
+                    if (_pendingMedia!.messageType == 'image')
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(
+                          _pendingMedia!.bytes,
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    else
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          _pendingMedia!.messageType == 'audio'
+                              ? Icons.audiotrack_rounded
+                              : (_pendingMedia!.fileName
+                                        .toLowerCase()
+                                        .endsWith('.pdf')
+                                    ? Icons.picture_as_pdf_rounded
+                                    : Icons.insert_drive_file_rounded),
+                          color: primary,
+                        ),
+                      ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _pendingMedia!.fileName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${_formatBytes(_pendingMedia!.bytes.lengthInBytes)} • Prêt à envoyer',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Retirer',
+                      onPressed: widget.sending
+                          ? null
+                          : () => setState(() => _pendingMedia = null),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                    FilledButton.icon(
+                      onPressed: widget.sending ? null : _confirmSendMedia,
+                      icon: const Icon(Icons.send_rounded, size: 16),
+                      label: const Text('Envoyer'),
+                    ),
+                  ],
+                ),
+              ),
+            if (_pendingVoiceBytes != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2ECC71).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF2ECC71).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF2ECC71),
+                        foregroundColor: Colors.white,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: _togglePreviewPlayback,
+                      icon: Icon(
+                        _playingPreview
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Vocal prêt ($voiceStr)',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const Text(
+                            'Écoutez ou confirmez l\'envoi',
+                            style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Supprimer le vocal',
+                      onPressed: widget.sending
+                          ? null
+                          : () async {
+                              await _previewPlayer.stop();
+                              if (mounted) {
+                                setState(() {
+                                  _pendingVoiceBytes = null;
+                                  _pendingVoiceDurationMs = 0;
+                                });
+                              }
+                            },
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: widget.sending ? null : _confirmSendVoice,
+                      icon: const Icon(Icons.send_rounded, size: 16),
+                      label: const Text('Envoyer'),
+                    ),
+                  ],
+                ),
+              ),
             if (_recording)
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Annuler',
-                    onPressed: _cancelRecording,
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Annuler',
+                      onPressed: _cancelRecording,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                    const Icon(
+                      Icons.fiber_manual_record_rounded,
                       color: Colors.redAccent,
+                      size: 14,
                     ),
-                  ),
-                  const Icon(
-                    Icons.fiber_manual_record_rounded,
-                    color: Colors.redAccent,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Enregistrement vocal... $minStr:$secStr',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$minStr:$secStr',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
                     ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: widget.sending ? null : _stopAndSendRecording,
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: const Text('Envoyer'),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 28,
+                        child: CustomPaint(
+                          painter: _SinusoidWavePainter(
+                            bars: List<double>.from(_waveBars),
+                            phase: _wavePhase,
+                            color: primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: widget.sending ? null : _finishToPreview,
+                      icon: const Icon(Icons.stop_circle_rounded, size: 18),
+                      label: const Text('Terminer'),
+                    ),
+                  ],
+                ),
               )
             else
               Row(
@@ -1062,4 +1543,46 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
       ),
     );
   }
+}
+
+class _SinusoidWavePainter extends CustomPainter {
+  final List<double> bars;
+  final double phase;
+  final Color color;
+
+  _SinusoidWavePainter({
+    required this.bars,
+    required this.phase,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final midY = size.height / 2;
+    final count = bars.length;
+    final stepX = size.width / math.max(1, count - 1);
+
+    // Dessiner une courbe sinusoïdale modulée par l'amplitude micro
+    final path = Path();
+    for (int i = 0; i < count; i++) {
+      final x = i * stepX;
+      final amp = bars[i] * (size.height * 0.44);
+      final y = midY + math.sin(phase + i * 0.65) * amp;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SinusoidWavePainter oldDelegate) => true;
 }
