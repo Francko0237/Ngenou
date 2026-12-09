@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/services/direct_messages_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
@@ -288,28 +289,106 @@ class _FriendsPageState extends State<FriendsPage>
                     ],
                   ),
                 ),
-                if (c.unreadCount > 0)
-                  Container(
-                    margin: const EdgeInsets.only(left: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '${c.unreadCount}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  )
-                else
-                  const Icon(Icons.chevron_right_rounded, size: 20),
+                Builder(
+                  builder: (context) {
+                    final myUid = AuthService.currentUser?.id;
+                    final m = c.lastMessage;
+                    final local = m.createdAt.toLocal();
+                    final timeStr =
+                        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+
+                    if (c.unreadCount > 0) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            timeStr,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).primaryColor,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${c.unreadCount}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    final isMine = m.senderId == myUid;
+                    final (statusIcon, statusText, statusColor) = isMine
+                        ? (m.isRead
+                              ? (
+                                  Icons.done_all_rounded,
+                                  'Lu',
+                                  const Color(0xFF38BDF8),
+                                )
+                              : (m.isDelivered
+                                    ? (
+                                        Icons.done_all_rounded,
+                                        'Reçu',
+                                        Colors.grey,
+                                      )
+                                    : (
+                                        Icons.done_rounded,
+                                        'Envoyé',
+                                        Colors.grey,
+                                      )))
+                        : (
+                            Icons.done_all_rounded,
+                            'Lu',
+                            const Color(0xFF38BDF8),
+                          );
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          timeStr,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(statusIcon, size: 15, color: statusColor),
+                            const SizedBox(width: 3),
+                            Text(
+                              statusText,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: statusColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           );
