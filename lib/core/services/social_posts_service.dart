@@ -654,4 +654,42 @@ class SocialPostsService {
       'blocked_id': blockedUserId,
     });
   }
+
+  /// Récupère une publication précise par son ID (pour la navigation depuis une notification).
+  static Future<SocialPost?> fetchPostById(String postId) async {
+    try {
+      final row = await _client
+          .from('posts')
+          .select('*')
+          .eq('id', postId)
+          .eq('is_deleted', false)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 6));
+      if (row == null) return null;
+
+      final authorId = row['author_id'].toString();
+      final prof = await SocialProfileService.fetchPublicProfile(authorId);
+      return SocialPost.fromJson(
+        row,
+        authorName: prof?.username ?? 'Apprenant',
+        authorAvatarUrl: prof?.avatarUrl,
+        authorVerified: prof?.isVerified ?? false,
+      );
+    } catch (_) {
+      // Fallback depuis le cache du fil public si hors-ligne
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString(_feedCacheKey);
+        if (raw == null || raw.isEmpty) return null;
+        final list = jsonDecode(raw) as List;
+        for (final item in list) {
+          final m = item as Map<String, dynamic>;
+          if (m['id']?.toString() == postId) {
+            return SocialPost.fromJson(m);
+          }
+        }
+      } catch (_) {}
+      return null;
+    }
+  }
 }

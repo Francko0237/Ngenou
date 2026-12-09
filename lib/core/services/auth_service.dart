@@ -17,6 +17,7 @@ class AuthService {
   static const String _localPhoneKey = 'local_phone';
   static const String _localRoleKey = 'local_user_role';
   static const String _localLevelKey = 'local_school_level';
+  static const String _localAvatarUrlKey = 'local_avatar_url';
 
   /// Cache synchrone des SharedPreferences — rempli dès le premier appel async.
   /// Permet aux getters synchrones de lire le rôle/niveau sans await.
