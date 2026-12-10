@@ -1081,8 +1081,9 @@ class _ParametresPageState extends State<ParametresPage>
                                 await SocialNotificationsService.setInteractionNotifEnabled(
                                   v,
                                 );
-                                if (mounted)
+                                if (mounted) {
                                   setState(() => _notifInteractions = v);
+                                }
                               },
                             ),
                           ),

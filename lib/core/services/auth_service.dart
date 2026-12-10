@@ -340,8 +340,9 @@ class AuthService {
       if (!email.endsWith('@ngenou.internal')) return email;
     }
     final metaPhone = currentUser?.userMetadata?['phone'] as String?;
-    if (metaPhone != null && metaPhone.trim().isNotEmpty)
+    if (metaPhone != null && metaPhone.trim().isNotEmpty) {
       return metaPhone.trim();
+    }
     return null;
   }
 
