@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/providers/theme_provider.dart';
@@ -194,7 +195,7 @@ class _LoginPageState extends State<LoginPage> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : AppColors.textLight,
+                      color: isDark ? Colors.white : context.colors.textPrimary,
                     ),
                   ),
                 ],
@@ -209,7 +210,7 @@ class _LoginPageState extends State<LoginPage> {
                       fontSize: 13,
                       color: isDark
                           ? Colors.white70
-                          : AppColors.textSecondaryLight,
+                          : context.colors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -251,7 +252,7 @@ class _LoginPageState extends State<LoginPage> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.15),
+                        color: context.colors.success.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Row(
@@ -300,7 +301,7 @@ class _LoginPageState extends State<LoginPage> {
                                   content: Text(
                                     _friendlyAuthError(e.toString()),
                                   ),
-                                  backgroundColor: AppColors.error,
+                                  backgroundColor: context.colors.error,
                                 ),
                               );
                             }
@@ -463,7 +464,7 @@ class _LoginPageState extends State<LoginPage> {
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(
                     Icons.arrow_back_ios_new_rounded,
-                    color: isDark ? Colors.white70 : AppColors.textLight,
+                    color: isDark ? Colors.white70 : context.colors.textPrimary,
                     size: 20,
                   ),
                   style: IconButton.styleFrom(
@@ -553,7 +554,7 @@ class _LoginPageState extends State<LoginPage> {
                         height: 1.6,
                         color: isDark
                             ? Colors.white.withValues(alpha: 0.45)
-                            : AppColors.textSecondaryLight,
+                            : context.colors.textSecondary,
                       ),
                     ),
                   ],
@@ -749,7 +750,7 @@ class _LoginPageState extends State<LoginPage> {
                     fontSize: 12,
                     color: isDark
                         ? Colors.white54
-                        : AppColors.textSecondaryLight,
+                        : context.colors.textSecondary,
                   ),
                 ),
               ),
@@ -788,9 +789,11 @@ class _LoginPageState extends State<LoginPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.1),
+              color: context.colors.error.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: context.colors.error.withValues(alpha: 0.3),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -823,7 +826,10 @@ class _LoginPageState extends State<LoginPage> {
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -976,7 +982,7 @@ class _LoginPageState extends State<LoginPage> {
           style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : AppColors.textLight,
+            color: isDark ? Colors.white : context.colors.textPrimary,
             letterSpacing: 0.3,
           ),
         ),
@@ -991,7 +997,7 @@ class _LoginPageState extends State<LoginPage> {
             height: 1.5,
             color: isDark
                 ? Colors.white.withValues(alpha: 0.5)
-                : AppColors.textSecondaryLight,
+                : context.colors.textSecondary,
           ),
         ),
       ],
@@ -1007,7 +1013,7 @@ class _LoginPageState extends State<LoginPage> {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white70 : AppColors.textSecondaryLight,
+            color: isDark ? Colors.white70 : context.colors.textSecondary,
           ),
         ),
         const SizedBox(height: 10),
@@ -1111,7 +1117,7 @@ class _LoginPageState extends State<LoginPage> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white70 : AppColors.textSecondaryLight,
+            color: isDark ? Colors.white70 : context.colors.textSecondary,
           ),
         ),
         const SizedBox(width: 10),
@@ -1233,7 +1239,7 @@ class _LoginPageState extends State<LoginPage> {
               fontSize: 13,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               color: selected
-                  ? (isDark ? Colors.white : AppColors.textLight)
+                  ? (isDark ? Colors.white : context.colors.textPrimary)
                   : (isDark ? Colors.white38 : Colors.black38),
             ),
           ),
@@ -1256,7 +1262,7 @@ class _LoginPageState extends State<LoginPage> {
   }) {
     final hintColor = isDark ? Colors.white38 : Colors.black26;
     final iconColor = isDark ? Colors.white54 : Colors.black38;
-    final textColor = isDark ? Colors.white : AppColors.textLight;
+    final textColor = isDark ? Colors.white : context.colors.textPrimary;
     final fillColor = isDark
         ? Colors.white.withValues(alpha: 0.06)
         : Colors.black.withValues(alpha: 0.03);
@@ -1282,23 +1288,25 @@ class _LoginPageState extends State<LoginPage> {
         filled: true,
         fillColor: fillColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.input),
           borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.input),
           borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.input),
           borderSide: BorderSide(color: primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: AppColors.error.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(AppRadius.input),
+          borderSide: BorderSide(
+            color: context.colors.error.withValues(alpha: 0.6),
+          ),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.input),
           borderSide: const BorderSide(color: AppColors.error, width: 1.5),
         ),
         errorStyle: const TextStyle(fontSize: 11),
@@ -1322,7 +1330,7 @@ class _LoginPageState extends State<LoginPage> {
         duration: const Duration(milliseconds: 150),
         height: 56,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.input),
           gradient: LinearGradient(
             colors: _isLoading
                 ? [Colors.grey.shade400, Colors.grey.shade500]
@@ -1418,7 +1426,7 @@ class _LoginPageState extends State<LoginPage> {
         backgroundColor: isDark
             ? Colors.white.withValues(alpha: 0.03)
             : Colors.white,
-        foregroundColor: isDark ? Colors.white : AppColors.textLight,
+        foregroundColor: isDark ? Colors.white : context.colors.textPrimary,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1440,7 +1448,7 @@ class _LoginPageState extends State<LoginPage> {
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : AppColors.textLight,
+              color: isDark ? Colors.white : context.colors.textPrimary,
             ),
           ),
         ],
@@ -1693,8 +1701,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       } else if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage =
-              "Erreur lors de la réinitialisation du mot de passe.";
+          _errorMessage = "Erreur lors de la réinitialisation du mot de passe.";
         });
       }
     } catch (e) {
@@ -1767,8 +1774,8 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               _currentStep == 0
                   ? Icons.lock_reset_rounded
                   : _currentStep == 1
-                      ? Icons.mark_email_read_rounded
-                      : Icons.password_rounded,
+                  ? Icons.mark_email_read_rounded
+                  : Icons.password_rounded,
               color: primary,
               size: 32,
             ),
@@ -1778,13 +1785,13 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             _currentStep == 0
                 ? "Mot de passe oublié ?"
                 : _currentStep == 1
-                    ? "Code de sécurité 🔑"
-                    : "Nouveau mot de passe",
+                ? "Code de sécurité 🔑"
+                : "Nouveau mot de passe",
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : AppColors.textLight,
+              color: isDark ? Colors.white : context.colors.textPrimary,
             ),
           ),
         ],
@@ -1801,22 +1808,27 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.12),
+                    color: context.colors.error.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline_rounded,
-                          color: AppColors.error, size: 18),
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: context.colors.error,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(
-                            color: AppColors.error,
+                          style: TextStyle(
+                            color: context.colors.error,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -1868,10 +1880,13 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 color: isDark ? Colors.white54 : Colors.black45,
               ),
               filled: true,
-              fillColor:
-                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              fillColor: isDark
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
@@ -1893,8 +1908,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               if (v == null || v.trim().isEmpty) {
                 return "L'adresse e-mail est requise.";
               }
-              if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-                  .hasMatch(v.trim())) {
+              if (!RegExp(
+                r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+              ).hasMatch(v.trim())) {
                 return "Format d'adresse e-mail invalide.";
               }
               return null;
@@ -1905,8 +1921,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                color: isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -1967,8 +1984,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               _errorMessage = null;
             }),
             icon: const Icon(Icons.edit_outlined, size: 14),
-            label: const Text("Changer d'e-mail",
-                style: TextStyle(fontSize: 12)),
+            label: const Text(
+              "Changer d'e-mail",
+              style: TextStyle(fontSize: 12),
+            ),
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               foregroundColor: primary,
@@ -1995,14 +2014,20 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 fontSize: 18,
               ),
               filled: true,
-              fillColor:
-                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              fillColor: isDark
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 14,
+              ),
               suffixIcon: IconButton(
                 tooltip: "Coller le code",
-                icon: Icon(Icons.content_paste_rounded,
-                    color: primary, size: 20),
+                icon: Icon(
+                  Icons.content_paste_rounded,
+                  color: primary,
+                  size: 20,
+                ),
                 onPressed: _pasteFromClipboard,
               ),
               border: OutlineInputBorder(
@@ -2089,8 +2114,11 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 color: isDark ? Colors.white38 : Colors.black38,
                 fontSize: 14,
               ),
-              prefixIcon: Icon(Icons.lock_outline_rounded,
-                  size: 20, color: isDark ? Colors.white54 : Colors.black45),
+              prefixIcon: Icon(
+                Icons.lock_outline_rounded,
+                size: 20,
+                color: isDark ? Colors.white54 : Colors.black45,
+              ),
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword
@@ -2103,10 +2131,13 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
               filled: true,
-              fillColor:
-                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              fillColor: isDark
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
@@ -2148,8 +2179,11 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 color: isDark ? Colors.white38 : Colors.black38,
                 fontSize: 14,
               ),
-              prefixIcon: Icon(Icons.lock_reset_rounded,
-                  size: 20, color: isDark ? Colors.white54 : Colors.black45),
+              prefixIcon: Icon(
+                Icons.lock_reset_rounded,
+                size: 20,
+                color: isDark ? Colors.white54 : Colors.black45,
+              ),
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscureConfirm
@@ -2162,10 +2196,13 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                     setState(() => _obscureConfirm = !_obscureConfirm),
               ),
               filled: true,
-              fillColor:
-                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              fillColor: isDark
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
@@ -2212,7 +2249,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           backgroundColor: primary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
         onPressed: _isLoading
             ? null
@@ -2238,11 +2277,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 _currentStep == 0
                     ? "Envoyer le code"
                     : _currentStep == 1
-                        ? "Vérifier le code"
-                        : "Enregistrer & Se connecter",
+                    ? "Vérifier le code"
+                    : "Enregistrer & Se connecter",
               ),
       ),
     ];
   }
 }
-

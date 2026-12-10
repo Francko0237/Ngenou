@@ -85,9 +85,7 @@ class AppDesignTheme {
         shadowColor: Colors.black.withValues(alpha: 0.06),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: isDark
-              ? BorderSide(color: tokens.border)
-              : BorderSide.none,
+          side: isDark ? BorderSide(color: tokens.border) : BorderSide.none,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -227,6 +225,14 @@ class AppDesignTheme {
         radius: const Radius.circular(AppRadius.pill),
         thumbColor: WidgetStatePropertyAll(
           tokens.textSecondary.withValues(alpha: 0.25),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: tokens.primary,
+        foregroundColor: tokens.onPrimary,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
         ),
       ),
     );

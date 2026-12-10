@@ -9,9 +9,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/design/design_system.dart';
 import '../../../core/services/chat_media_service.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
-import '../../../core/widgets/ngenou_ui.dart';
 import 'in_app_pdf_viewer_page.dart';
 
 const List<String> kDefaultChatEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -101,26 +101,18 @@ class ChatDateDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Center(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: isDark
+            color: Theme.of(context).brightness == Brightness.dark
                 ? Colors.white.withValues(alpha: 0.08)
                 : Colors.black.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
-          child: Text(
-            _label(),
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white70 : Colors.black54,
-            ),
-          ),
+          child: Text(_label(), style: context.text.labelSmall),
         ),
       ),
     );
@@ -148,7 +140,6 @@ class ChatMessageBubble extends StatelessWidget {
   bool get _isMine => message.senderId == myUid;
 
   void _showActionsSheet(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog<void>(
       context: context,
       barrierColor: Colors.black38,
@@ -159,16 +150,12 @@ class ChatMessageBubble extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 24),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: ngenouCardColor(isDark),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: ngenouBorderColor(isDark)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+              color: context.colors.cardSurface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: context.colors.border),
+              boxShadow: AppShadows.desktopDialog(
+                isDark: Theme.of(context).brightness == Brightness.dark,
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -256,7 +243,9 @@ class ChatMessageBubble extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: _isMine
                       ? primary
-                      : (isDark ? const Color(0xFF1F2330) : Colors.white),
+                      : (isDark
+                            ? const Color(0xFF1F2330)
+                            : context.colors.cardSurface),
                   borderRadius: BorderRadius.only(
                     topLeft: const Radius.circular(16),
                     topRight: const Radius.circular(16),
@@ -265,7 +254,7 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                   border: _isMine
                       ? null
-                      : Border.all(color: ngenouBorderColor(isDark)),
+                      : Border.all(color: context.colors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,12 +398,12 @@ class ChatMessageBubble extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: mine
                                   ? primary.withValues(alpha: 0.16)
-                                  : ngenouCardColor(isDark),
-                              borderRadius: BorderRadius.circular(999),
+                                  : context.colors.cardSurface,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                               border: Border.all(
-                                color: mine
-                                    ? primary
-                                    : ngenouBorderColor(isDark),
+                                color: mine ? primary : context.colors.border,
                               ),
                             ),
                             child: Text(
@@ -751,8 +740,7 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
                     final w = constraints.maxWidth.clamp(1.0, 400.0);
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTapDown: (d) =>
-                          _seekToRatio(d.localPosition.dx / w),
+                      onTapDown: (d) => _seekToRatio(d.localPosition.dx / w),
                       onHorizontalDragUpdate: (d) =>
                           _seekToRatio(d.localPosition.dx / w),
                       child: SizedBox(
@@ -1001,8 +989,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
       String path = '';
       if (!kIsWeb) {
         final dir = await getTemporaryDirectory();
-        path =
-            '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        path = '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
       }
 
       await _recorder.start(
@@ -1232,8 +1219,8 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
         decoration: BoxDecoration(
-          color: ngenouCardColor(isDark),
-          border: Border(top: BorderSide(color: ngenouBorderColor(isDark))),
+          color: context.colors.cardSurface,
+          border: Border(top: BorderSide(color: context.colors.border)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1332,9 +1319,9 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                         child: Icon(
                           _pendingMedia!.messageType == 'audio'
                               ? Icons.audiotrack_rounded
-                              : (_pendingMedia!.fileName
-                                        .toLowerCase()
-                                        .endsWith('.pdf')
+                              : (_pendingMedia!.fileName.toLowerCase().endsWith(
+                                      '.pdf',
+                                    )
                                     ? Icons.picture_as_pdf_rounded
                                     : Icons.insert_drive_file_rounded),
                           color: primary,
@@ -1423,7 +1410,10 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                           ),
                           const Text(
                             'Écoutez ou confirmez l\'envoi',
-                            style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.grey,
+                            ),
                           ),
                         ],
                       ),
@@ -1525,9 +1515,29 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                           widget.onSendText(v.trim());
                         }
                       },
-                      decoration: ngenouInputDecoration(
-                        context,
+                      decoration: InputDecoration(
                         hintText: widget.hintText,
+                        filled: true,
+                        fillColor: context.colors.subtleSurface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          borderSide: BorderSide(
+                            color: context.colors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),

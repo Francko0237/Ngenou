@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/social_group.dart';
 import '../../core/services/social_groups_service.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
-import '../../core/widgets/ngenou_ui.dart';
+import '../../core/widgets/user_avatar.dart';
 import 'group_detail_page.dart';
 import 'widgets/group_form_dialog.dart';
 
@@ -71,14 +75,20 @@ class _GroupsPageState extends State<GroupsPage>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final myGroups = _groups.where((g) => g.isMember).toList();
     final discoverGroups = _groups.where((g) => !g.isMember).toList();
 
     final bodyContent = Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: NgenouPillTabs(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
+          child: AppTabBar(
             labels: [
               'Mes groupes (${myGroups.length})',
               'Découvrir (${discoverGroups.length})',
@@ -117,11 +127,13 @@ class _GroupsPageState extends State<GroupsPage>
         children: [
           bodyContent,
           Positioned(
-            left: 16,
-            bottom: 16,
+            left: AppSpacing.md,
+            bottom: AppSpacing.md,
             child: FloatingActionButton.extended(
               heroTag: 'create_group_embedded_fab',
               onPressed: _showCreateGroupDialog,
+              backgroundColor: context.colors.primary,
+              foregroundColor: context.colors.onPrimary,
               icon: const Icon(Icons.group_add_rounded),
               label: const Text('Créer un groupe'),
             ),
@@ -131,19 +143,19 @@ class _GroupsPageState extends State<GroupsPage>
     }
 
     return Scaffold(
-      backgroundColor: ngenouBgColor(
-        Theme.of(context).brightness == Brightness.dark,
-      ),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Groupes & Communautés',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: context.text.titleLarge?.copyWith(fontSize: 19),
         ),
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showCreateGroupDialog,
+        backgroundColor: c.primary,
+        foregroundColor: c.onPrimary,
         icon: const Icon(Icons.group_add_rounded),
         label: const Text('Créer'),
       ),
@@ -152,13 +164,14 @@ class _GroupsPageState extends State<GroupsPage>
   }
 
   Widget _buildGroupList(List<SocialGroup> list, {required String empty}) {
+    final c = context.colors;
     if (list.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           children: [
             const SizedBox(height: 36),
-            NgenouEmptyState(
+            AppEmptyState(
               icon: Icons.groups_outlined,
               title: 'Aucun groupe ici',
               subtitle: empty,
@@ -173,38 +186,29 @@ class _GroupsPageState extends State<GroupsPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          90,
+        ),
         itemCount: list.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm + 2),
         itemBuilder: (_, idx) {
           final g = list[idx];
-          final primary = Theme.of(context).primaryColor;
-          return NgenouCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          return AppCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.cardPadding - 4,
+              vertical: AppSpacing.sm + 2,
+            ),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => GroupDetailPage(group: g)),
             ).then((_) => _load()),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: primary.withValues(alpha: 0.14),
-                  backgroundImage:
-                      (g.coverUrl != null && g.coverUrl!.isNotEmpty)
-                          ? NetworkImage(g.coverUrl!)
-                          : null,
-                  child: (g.coverUrl == null || g.coverUrl!.isEmpty)
-                      ? Icon(
-                          groupIconFromKey(
-                            g.iconKey,
-                            isProject: g.category == GroupCategory.project,
-                          ),
-                          color: primary,
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 14),
+                UserAvatar(name: g.name, avatarUrl: g.coverUrl, radius: 22),
+                const SizedBox(width: AppSpacing.sm + 6),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,17 +218,22 @@ class _GroupsPageState extends State<GroupsPage>
                           Expanded(
                             child: Text(
                               g.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                              style: context.text.titleSmall?.copyWith(
                                 fontSize: 15,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (g.visibility == GroupVisibility.private)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 6),
-                              child: Icon(Icons.lock_outline_rounded, size: 15),
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                left: AppSpacing.xs + 2,
+                              ),
+                              child: Icon(
+                                Icons.lock_outline_rounded,
+                                size: 15,
+                                color: c.textSecondary,
+                              ),
                             ),
                         ],
                       ),
@@ -234,18 +243,17 @@ class _GroupsPageState extends State<GroupsPage>
                         '${g.description.isNotEmpty ? ' — ${g.description}' : ''}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white60
-                              : Colors.black54,
-                        ),
+                        style: context.text.bodySmall,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                const Icon(Icons.chevron_right_rounded, size: 20),
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: c.textSecondary,
+                ),
               ],
             ),
           );
@@ -255,58 +263,60 @@ class _GroupsPageState extends State<GroupsPage>
   }
 
   Widget _buildInvitationsList() {
+    final c = context.colors;
     if (_invitations.isEmpty) {
-      return const NgenouEmptyState(
+      return const AppEmptyState(
         icon: Icons.mail_outline_rounded,
         title: 'Aucune invitation',
-        subtitle:
-            'Les invitations envoyées par vos amis apparaîtront ici.',
+        subtitle: 'Les invitations envoyées par vos amis apparaîtront ici.',
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       itemCount: _invitations.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
       itemBuilder: (_, idx) {
         final inv = _invitations[idx];
-        return Card(
-          child: ListTile(
-            title: Text(
-              inv.groupName,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text('Invité(e) par ${inv.inviterName}'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Refuser',
-                  icon: const Icon(Icons.close_rounded, color: Colors.redAccent),
-                  onPressed: () async {
-                    await SocialGroupsService.respondInvitation(
-                      invitationId: inv.id,
-                      accept: false,
-                    );
-                    _load();
-                  },
+        return AppCard(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(inv.groupName, style: context.text.titleSmall),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Invité(e) par ${inv.inviterName}',
+                      style: context.text.bodySmall,
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Accepter',
-                  icon: const Icon(
-                    Icons.check_rounded,
-                    color: Color(0xFF2ECC71),
-                  ),
-                  onPressed: () async {
-                    await SocialGroupsService.respondInvitation(
-                      invitationId: inv.id,
-                      accept: true,
-                    );
-                    _load();
-                  },
-                ),
-              ],
-            ),
+              ),
+              IconButton(
+                tooltip: 'Refuser',
+                icon: Icon(Icons.close_rounded, color: c.error),
+                onPressed: () async {
+                  await SocialGroupsService.respondInvitation(
+                    invitationId: inv.id,
+                    accept: false,
+                  );
+                  _load();
+                },
+              ),
+              IconButton(
+                tooltip: 'Accepter',
+                icon: Icon(Icons.check_rounded, color: c.success),
+                onPressed: () async {
+                  await SocialGroupsService.respondInvitation(
+                    invitationId: inv.id,
+                    accept: true,
+                  );
+                  _load();
+                },
+              ),
+            ],
           ),
         );
       },

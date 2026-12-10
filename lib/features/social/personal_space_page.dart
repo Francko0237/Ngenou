@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/social_post.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/services/social_profile_service.dart';
-import '../../core/widgets/ngenou_feedback.dart';
-import '../../core/widgets/ngenou_ui.dart';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/app_tab_bar.dart';
 import '../enseignant/enseignant_dashboard_page.dart';
 import 'post_composer_page.dart';
 import 'widgets/social_post_card.dart';
@@ -83,11 +84,18 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     final content = Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: NgenouPillTabs(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
+          child: AppTabBar(
             labels: [
               'Publications (${_myPosts.length})',
               'Enregistrés (${_savedPosts.length})',
@@ -128,11 +136,13 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
         children: [
           content,
           Positioned(
-            left: 16,
-            bottom: 16,
+            left: AppSpacing.md,
+            bottom: AppSpacing.md,
             child: FloatingActionButton.extended(
               heroTag: 'personal_post_embedded_fab',
               onPressed: _openComposer,
+              backgroundColor: context.colors.primary,
+              foregroundColor: context.colors.onPrimary,
               icon: const Icon(Icons.edit_rounded),
               label: const Text('Publier'),
             ),
@@ -142,19 +152,19 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
     }
 
     return Scaffold(
-      backgroundColor: ngenouBgColor(
-        Theme.of(context).brightness == Brightness.dark,
-      ),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Mon Jardin & Contenus',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: context.text.titleLarge?.copyWith(fontSize: 19),
         ),
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openComposer,
+        backgroundColor: c.primary,
+        foregroundColor: c.onPrimary,
         icon: const Icon(Icons.edit_rounded),
         label: const Text('Publier'),
       ),
@@ -169,7 +179,7 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
         child: ListView(
           children: [
             const SizedBox(height: 36),
-            NgenouEmptyState(
+            AppEmptyState(
               icon: Icons.bookmarks_outlined,
               title: 'Rien ici pour l\'instant',
               subtitle: emptyText,
@@ -185,11 +195,19 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
       onRefresh: _loadAll,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.feedMaxWidth + 40,
+          ),
           child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              90,
+            ),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, __) =>
+                const SizedBox(height: AppSpacing.sm + 4),
             itemBuilder: (_, idx) {
               final post = items[idx];
               return SocialPostCard(
@@ -205,25 +223,45 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
   }
 
   Widget _buildCreationsTab() {
+    final c = context.colors;
     final isTeacher = _role == 'teacher' || _role == 'admin';
+
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.feedMaxWidth + 40,
+        ),
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             if (isTeacher)
               Card(
                 child: ListTile(
-                  leading: const Icon(
-                    Icons.co_present_rounded,
-                    color: Color(0xFF9B59B6),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF9B59B6).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: const Icon(
+                      Icons.co_present_rounded,
+                      color: Color(0xFF9B59B6),
+                      size: 20,
+                    ),
                   ),
-                  title: const Text('Espace Enseignant'),
-                  subtitle: const Text(
+                  title: Text(
+                    'Espace Enseignant',
+                    style: context.text.titleSmall,
+                  ),
+                  subtitle: Text(
                     'Gérer mes cours publiés et annoncer de nouveaux contenus',
+                    style: context.text.bodySmall,
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: c.textSecondary,
+                  ),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -232,35 +270,39 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm + 4),
             if (_myCourses.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Text(
                   'Tes cours publiés et créations apparaîtront ici.',
                   textAlign: TextAlign.center,
+                  style: context.text.bodyMedium,
                 ),
               )
             else
               ..._myCourses.map(
-                (c) => Card(
+                (course) => Card(
                   child: ListTile(
                     title: Text(
-                      c.titre,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      course.titre,
+                      style: context.text.titleSmall?.copyWith(fontSize: 14),
                     ),
-                    subtitle: Text('${c.matiereNom} • ${c.schoolLevel}'),
+                    subtitle: Text(
+                      '${course.matiereNom} • ${course.schoolLevel}',
+                      style: context.text.bodySmall,
+                    ),
                     trailing: TextButton.icon(
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => PostComposerPage(
                             initialType: PostType.discovery,
-                            initialTitle: 'Nouveau cours : ${c.titre}',
-                            initialBody: c.description.isNotEmpty
-                                ? c.description
-                                : 'Je viens de publier le cours « ${c.titre} » dans le catalogue NGENOU !',
-                            linkedCourseId: c.id,
+                            initialTitle: 'Nouveau cours : ${course.titre}',
+                            initialBody: course.description.isNotEmpty
+                                ? course.description
+                                : 'Je viens de publier le cours « ${course.titre} » dans le catalogue NGENOU !',
+                            linkedCourseId: course.id,
                           ),
                         ),
                       ),

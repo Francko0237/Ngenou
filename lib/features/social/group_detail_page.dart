@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/social_group.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/auth_service.dart';
@@ -10,8 +11,9 @@ import '../../core/services/chat_media_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
+import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
-import '../../core/widgets/ngenou_ui.dart';
+import '../../core/widgets/user_avatar.dart';
 import 'post_composer_page.dart';
 import 'public_profile_page.dart';
 import 'widgets/group_form_dialog.dart';
@@ -301,30 +303,25 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     ];
 
     return Scaffold(
-      backgroundColor: ngenouBgColor(
-        Theme.of(context).brightness == Brightness.dark,
-      ),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.transparent,
         title: Row(
           children: [
-            if (_group.coverUrl != null && _group.coverUrl!.isNotEmpty)
-              CircleAvatar(
-                radius: 14,
-                backgroundImage: NetworkImage(_group.coverUrl!),
-              )
-            else
-              Icon(
-                groupIconFromKey(_group.iconKey, isProject: _isProject),
-                size: 20,
-              ),
-            const SizedBox(width: 8),
+            UserAvatar(
+              name: _group.name,
+              avatarUrl: _group.coverUrl,
+              radius: 14,
+            ),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 _group.name,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: context.text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
@@ -346,8 +343,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: NgenouPillTabs(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: AppTabBar(
               labels: tabLabels,
               selectedIndex: _tabIndex,
               scrollable: true,
@@ -528,11 +530,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                 ),
         ),
         if (_group.myStatus == 'muted')
-          const Padding(
-            padding: EdgeInsets.all(12),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm + 4),
             child: Text(
               'Tu es temporairement en sourdine dans ce groupe.',
-              style: TextStyle(color: Colors.orange),
+              style: context.text.bodyMedium?.copyWith(
+                color: context.colors.warning,
+              ),
             ),
           )
         else
@@ -761,28 +765,25 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.cardPadding - 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Avancement : $doneCount / ${_tasks.length} tâche(s) terminée(s)',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: context.text.titleSmall,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 LinearProgressIndicator(value: progress),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.sm + 6),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Tâches collaboratives',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-            ),
+            Text('Tâches collaboratives', style: context.text.titleSmall),
             TextButton.icon(
               onPressed: _addTaskDialog,
               icon: const Icon(Icons.add_task_rounded, size: 18),
@@ -791,7 +792,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           ],
         ),
         if (_tasks.isEmpty)
-          const Text('Aucune tâche définie pour ce projet.')
+          Text(
+            'Aucune tâche définie pour ce projet.',
+            style: context.text.bodyMedium,
+          )
         else
           ..._tasks.map(
             (t) => Card(
@@ -816,9 +820,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                     if (t.completionNote.isNotEmpty)
                       Text(
                         'Note : ${t.completionNote}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontStyle: FontStyle.italic,
-                          color: Color(0xFF2ECC71),
+                          color: context.colors.success,
                         ),
                       ),
                   ],
@@ -826,13 +830,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               ),
             ),
           ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
+            Text(
               'Ressources & Fichiers privés',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              style: context.text.titleSmall,
             ),
             TextButton.icon(
               onPressed: _uploadProjectFile,
@@ -842,7 +846,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           ],
         ),
         if (_resources.isEmpty)
-          const Text('Aucun fichier partagé pour l\'instant.')
+          Text(
+            'Aucun fichier partagé pour l\'instant.',
+            style: context.text.bodyMedium,
+          )
         else
           ..._resources.map(
             (r) => Card(
@@ -883,11 +890,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       padding: const EdgeInsets.all(16),
       children: [
         if (_group.canModerate && _joinRequests.isNotEmpty) ...[
-          const Text(
+          Text(
             'Demandes d\'adhésion en attente',
-            style: TextStyle(fontWeight: FontWeight.w800),
+            style: context.text.titleSmall,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           ..._joinRequests.map(
             (r) => Card(
               child: ListTile(
@@ -897,9 +904,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
-                        color: Colors.redAccent,
+                        color: context.colors.error,
                       ),
                       onPressed: () async {
                         await SocialGroupsService.reviewJoinRequest(
@@ -910,9 +917,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                       },
                     ),
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.check_rounded,
-                        color: Color(0xFF2ECC71),
+                        color: context.colors.success,
                       ),
                       onPressed: () async {
                         await SocialGroupsService.reviewJoinRequest(
@@ -927,14 +934,16 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
         ],
         ..._members.map((m) {
           final isMe = m.userId == myUid;
           return Card(
             child: ListTile(
-              leading: CircleAvatar(
-                child: Text(m.username.characters.first.toUpperCase()),
+              leading: UserAvatar(
+                name: m.username,
+                avatarUrl: null,
+                radius: 20,
               ),
               title: Text(
                 m.username,
@@ -1038,11 +1047,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Règles du groupe',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 6),
+        Text('Règles du groupe', style: context.text.titleSmall),
+        const SizedBox(height: AppSpacing.xs + 2),
         Text(
           _group.rules.isNotEmpty
               ? _group.rules
@@ -1080,10 +1086,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         ],
         if (_group.canModerate) ...[
           const SizedBox(height: 20),
-          const Text(
-            'Journal de modération',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
+          Text('Journal de modération', style: context.text.titleSmall),
           const SizedBox(height: 8),
           if (_auditLogs.isEmpty)
             const Text('Aucune action enregistrée.')

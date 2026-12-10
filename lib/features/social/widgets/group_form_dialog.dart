@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/models/social_group.dart';
 import '../../../core/services/social_groups_service.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
-import '../../../core/widgets/ngenou_ui.dart';
 
-/// Dialogue responsive et épuré pour créer ou modifier un groupe.
+/// Dialogue responsive pour créer ou modifier un groupe.
 class GroupFormDialog extends StatefulWidget {
   final SocialGroup? existing;
 
@@ -136,72 +136,104 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
     }
   }
 
+  InputDecoration _fieldDecor(String label, {String? hint}) {
+    final c = context.colors;
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: c.subtleSurface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        borderSide: BorderSide(color: c.primary, width: 1.5),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     final existingCover = widget.existing?.coverUrl;
     final hasRemoteLogo =
         !_clearLogo && existingCover != null && existingCover.isNotEmpty;
 
     return Dialog(
-      backgroundColor: ngenouBgColor(isDark),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      backgroundColor: c.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sheet),
+      ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(AppSpacing.lg - 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ── En-tête ────────────────────────────────────────────────
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      _isEdit
-                          ? 'Paramètres du groupe'
-                          : 'Créer un groupe',
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      _isEdit ? 'Paramètres du groupe' : 'Créer un groupe',
+                      style: context.text.titleLarge?.copyWith(fontSize: 19),
                     ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
-                    onPressed:
-                        _saving ? null : () => Navigator.pop(context, false),
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.pop(context, false),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.sm + 6),
 
-              // ── Logo & Icône compact ─────────────────────────────────────
+              // ── Logo + sélecteur d'icône ───────────────────────────────
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 26,
-                    backgroundColor: primary.withValues(alpha: 0.14),
-                    backgroundImage: _logoBytes != null
-                        ? MemoryImage(_logoBytes!)
-                        : hasRemoteLogo
-                            ? NetworkImage(existingCover) as ImageProvider
-                            : null,
-                    child: (_logoBytes == null && !hasRemoteLogo)
-                        ? Icon(
-                            groupIconFromKey(_iconKey),
-                            color: primary,
-                            size: 26,
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: c.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _logoBytes != null
+                        ? Image.memory(
+                            _logoBytes!,
+                            fit: BoxFit.cover,
+                            width: 52,
+                            height: 52,
                           )
-                        : null,
+                        : hasRemoteLogo
+                        ? Image.network(
+                            existingCover,
+                            fit: BoxFit.cover,
+                            width: 52,
+                            height: 52,
+                          )
+                        : Icon(
+                            groupIconFromKey(_iconKey),
+                            color: c.primary,
+                            size: 26,
+                          ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.sm + 4),
                   Expanded(
                     child: Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs + 2,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         OutlinedButton.icon(
@@ -217,10 +249,10 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                             onPressed: _saving
                                 ? null
                                 : () => setState(() {
-                                      _logoBytes = null;
-                                      _logoName = null;
-                                      _clearLogo = true;
-                                    }),
+                                    _logoBytes = null;
+                                    _logoName = null;
+                                    _clearLogo = true;
+                                  }),
                             child: const Text('Retirer'),
                           ),
                       ],
@@ -228,38 +260,39 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.sm + 2),
+
+              // ── Icônes ─────────────────────────────────────────────────
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: kGroupIconOptions.map((opt) {
                     final selected = _iconKey == opt.key;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.only(right: AppSpacing.xs + 2),
                       child: Tooltip(
                         message: opt.label,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
                           onTap: () => setState(() => _iconKey = opt.key),
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: AppDurations.normal,
                             padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? primary.withValues(alpha: 0.18)
-                                  : ngenouCardColor(isDark),
-                              borderRadius: BorderRadius.circular(12),
+                                  ? c.primaryContainer
+                                  : c.subtleSurface,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.chip,
+                              ),
                               border: Border.all(
-                                color: selected
-                                    ? primary
-                                    : ngenouBorderColor(isDark),
+                                color: selected ? c.primary : c.border,
                               ),
                             ),
                             child: Icon(
                               opt.icon,
                               size: 18,
-                              color: selected
-                                  ? primary
-                                  : (isDark ? Colors.white70 : Colors.black54),
+                              color: selected ? c.primary : c.textSecondary,
                             ),
                           ),
                         ),
@@ -268,63 +301,64 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                   }).toList(),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
 
-              // ── Champs principaux ────────────────────────────────────────
+              // ── Champs ─────────────────────────────────────────────────
               TextField(
                 controller: _nameCtrl,
-                decoration: ngenouInputDecoration(
-                  context,
-                  labelText: 'Nom du groupe',
-                  hintText: 'Ex: Club Algorithme, Projet L3...',
+                decoration: _fieldDecor(
+                  'Nom du groupe',
+                  hint: 'Ex: Club Algorithme, Projet L3...',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm + 4),
               TextField(
                 controller: _descCtrl,
                 maxLines: 2,
-                decoration: ngenouInputDecoration(
-                  context,
-                  labelText: 'Description',
-                  hintText: 'Objectif du groupe en quelques mots',
+                decoration: _fieldDecor(
+                  'Description',
+                  hint: 'Objectif du groupe en quelques mots',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm + 4),
 
               if (!_isEdit) ...[
                 DropdownButtonFormField<GroupCategory>(
                   initialValue: _category,
-                  decoration: ngenouInputDecoration(
-                    context,
-                    labelText: 'Catégorie',
-                  ),
+                  decoration: _fieldDecor('Catégorie'),
                   items: GroupCategory.values
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
+                      .map(
+                        (cat) => DropdownMenuItem(
+                          value: cat,
+                          child: Text(cat.label),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
                       setState(() {
                         _category = v;
-                        if (v == GroupCategory.project && _iconKey == 'groups') {
+                        if (v == GroupCategory.project &&
+                            _iconKey == 'groups') {
                           _iconKey = 'rocket';
                         }
                       });
                     }
                   },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.sm + 4),
               ],
 
               LayoutBuilder(
-                builder: (ctx, c) {
+                builder: (ctx, constraints) {
                   final visField = DropdownButtonFormField<GroupVisibility>(
                     initialValue: _visibility,
-                    decoration: ngenouInputDecoration(
-                      context,
-                      labelText: 'Confidentialité',
-                    ),
+                    decoration: _fieldDecor('Confidentialité'),
                     items: GroupVisibility.values
-                        .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
+                        .map(
+                          (v) =>
+                              DropdownMenuItem(value: v, child: Text(v.label)),
+                        )
                         .toList(),
                     onChanged: (v) {
                       if (v != null) {
@@ -340,28 +374,28 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                   );
                   final joinField = DropdownButtonFormField<GroupJoinPolicy>(
                     initialValue: _joinPolicy,
-                    decoration: ngenouInputDecoration(
-                      context,
-                      labelText: 'Adhésion',
-                    ),
+                    decoration: _fieldDecor('Adhésion'),
                     items: GroupJoinPolicy.values
                         .where(
                           (j) =>
                               _visibility == GroupVisibility.public ||
                               j != GroupJoinPolicy.open,
                         )
-                        .map((j) => DropdownMenuItem(value: j, child: Text(j.label)))
+                        .map(
+                          (j) =>
+                              DropdownMenuItem(value: j, child: Text(j.label)),
+                        )
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _joinPolicy = v);
                     },
                   );
 
-                  if (c.maxWidth < 380) {
+                  if (constraints.maxWidth < 380) {
                     return Column(
                       children: [
                         visField,
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.sm + 4),
                         joinField,
                       ],
                     );
@@ -369,32 +403,31 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                   return Row(
                     children: [
                       Expanded(child: visField),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpacing.sm + 2),
                       Expanded(child: joinField),
                     ],
                   );
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm + 4),
               TextField(
                 controller: _rulesCtrl,
                 maxLines: 2,
-                decoration: ngenouInputDecoration(
-                  context,
-                  labelText: 'Règles du groupe (optionnel)',
-                ),
+                decoration: _fieldDecor('Règles du groupe (optionnel)'),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
 
+              // ── Actions ────────────────────────────────────────────────
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed:
-                        _saving ? null : () => Navigator.pop(context, false),
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.pop(context, false),
                     child: const Text('Annuler'),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.sm + 2),
                   FilledButton(
                     onPressed: _saving ? null : _submit,
                     child: _saving
