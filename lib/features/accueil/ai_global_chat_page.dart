@@ -109,8 +109,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     if (rawMap != null && rawMap.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawMap) as Map<String, dynamic>;
-        _savedAttachmentPaths =
-            decoded.map((k, v) => MapEntry(k, v.toString()));
+        _savedAttachmentPaths = decoded.map(
+          (k, v) => MapEntry(k, v.toString()),
+        );
       } catch (_) {}
     }
 
@@ -396,7 +397,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       final effectiveQuestion = rawQuestion.isNotEmpty
           ? rawQuestion
           : 'Explique-moi cette publication simplement.';
-      final quoteHeader = _quotedTitle != null && _quotedTitle!.trim().isNotEmpty
+      final quoteHeader =
+          _quotedTitle != null && _quotedTitle!.trim().isNotEmpty
           ? '${_quotedTitle!.trim()} (par ${_quotedAuthor ?? 'Membre'})'
           : 'Publication de ${_quotedAuthor ?? 'Membre'}';
       displayContent = '[$quoteHeader]\n$effectiveQuestion';
@@ -648,13 +650,16 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       final src = File(sourcePath);
       if (!await src.exists()) return sourcePath;
       final supportDir = await getApplicationSupportDirectory();
-      final attDir = Directory('${supportDir.path}${Platform.pathSeparator}chat_attachments');
+      final attDir = Directory(
+        '${supportDir.path}${Platform.pathSeparator}chat_attachments',
+      );
       if (!await attDir.exists()) {
         await attDir.create(recursive: true);
       }
       final tsKey = timestamp.millisecondsSinceEpoch.toString();
       final safeName = fileName.replaceAll(RegExp(r'[^\w.\- ]'), '_');
-      final destPath = '${attDir.path}${Platform.pathSeparator}${tsKey}_$safeName';
+      final destPath =
+          '${attDir.path}${Platform.pathSeparator}${tsKey}_$safeName';
       await src.copy(destPath);
 
       _savedAttachmentPaths[tsKey] = destPath;
@@ -686,10 +691,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: Colors.white),
-              ),
+              child: Text(message, style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -859,7 +861,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               ListTile(
                 leading: Icon(Icons.image_rounded, color: primary),
                 title: const Text('Photo / Image de cours'),
-                subtitle: const Text('Extraction locale du texte en arrière-plan'),
+                subtitle: const Text(
+                  'Extraction locale du texte en arrière-plan',
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageAttachment();
@@ -942,10 +946,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                     decoration: BoxDecoration(
                       color: const Color(0xFF2DD4BF),
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: headerBg,
-                        width: 2,
-                      ),
+                      border: Border.all(color: headerBg, width: 2),
                     ),
                   ),
                 ),
@@ -1026,9 +1027,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         decoration: BoxDecoration(
           color: isPro
               ? const Color(0xFF6C3FE8).withValues(alpha: 0.16)
-              : (isDark
-                    ? const Color(0xFF1E2638)
-                    : const Color(0xFFEDF2F7)),
+              : (isDark ? const Color(0xFF1E2638) : const Color(0xFFEDF2F7)),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isPro
@@ -1191,7 +1190,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             color: isDark ? const Color(0xFF131929) : Colors.white,
             border: Border(
               top: BorderSide(
-                color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                color: isDark
+                    ? const Color(0xFF1F293D)
+                    : const Color(0xFFE2E8F0),
                 width: 1,
               ),
             ),
@@ -1248,9 +1249,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                       hintText: _pendingAttachment != null
                           ? 'Pose ta question sur ce document…'
                           : (_quotedBody != null &&
-                                  _quotedBody!.trim().isNotEmpty)
-                              ? 'Pose ta question sur cette publication…'
-                              : 'Demande quelque chose à Ngenou…',
+                                _quotedBody!.trim().isNotEmpty)
+                          ? 'Pose ta question sur cette publication…'
+                          : 'Demande quelque chose à Ngenou…',
                       maxLines: null,
                     ),
                   ),
@@ -1273,9 +1274,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1A2234) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(12),
-        border: Border(
-          left: BorderSide(color: primary, width: 3.5),
-        ),
+        border: Border(left: BorderSide(color: primary, width: 3.5)),
       ),
       child: Row(
         children: [
@@ -1620,11 +1619,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             alignment: Alignment.centerLeft,
             child: Row(
               children: [
-                Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 15,
-                  color: primary,
-                ),
+                Icon(Icons.auto_awesome_rounded, size: 15, color: primary),
                 const SizedBox(width: 6),
                 Text(
                   'Suggestions rapides',
@@ -1735,7 +1730,11 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                           gradient: LinearGradient(
                             colors: [
                               primary,
-                              Color.lerp(primary, const Color(0xFF0F1A33), 0.18) ??
+                              Color.lerp(
+                                    primary,
+                                    const Color(0xFF0F1A33),
+                                    0.18,
+                                  ) ??
                                   primary,
                             ],
                             begin: Alignment.topLeft,
@@ -1859,7 +1858,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
@@ -2077,17 +2079,17 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             GestureDetector(
               onTap: att.status == _AttachmentStatus.ready
                   ? () => _showAttachmentPreviewDialog(
-                        TutorAttachmentPreview(
-                          fileName: att.fileName,
-                          extensionLabel: att.extensionLabel,
-                          metaLabel: subtitleText,
-                          isImage: att.kind == _AttachmentKind.image,
-                          filePath: att.filePath,
-                          extractedText: att.extractedText,
-                        ),
-                        isDark,
-                        primary,
-                      )
+                      TutorAttachmentPreview(
+                        fileName: att.fileName,
+                        extensionLabel: att.extensionLabel,
+                        metaLabel: subtitleText,
+                        isImage: att.kind == _AttachmentKind.image,
+                        filePath: att.filePath,
+                        extractedText: att.extractedText,
+                      ),
+                      isDark,
+                      primary,
+                    )
                   : null,
               child: Container(
                 width: cardWidth,
@@ -2099,7 +2101,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                   border: Border.all(color: borderColor, width: 1.2),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.25 : 0.05,
+                      ),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -2109,10 +2113,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                     ? Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.file(
-                            File(att.filePath),
-                            fit: BoxFit.cover,
-                          ),
+                          Image.file(File(att.filePath), fit: BoxFit.cover),
                           Container(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
@@ -2186,8 +2187,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                                   ),
                                   decoration: BoxDecoration(
                                     color: isPdf
-                                        ? const Color(0xFFE53935)
-                                            .withValues(alpha: 0.14)
+                                        ? const Color(
+                                            0xFFE53935,
+                                          ).withValues(alpha: 0.14)
                                         : primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
@@ -2204,23 +2206,23 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                                 ),
                                 switch (att.status) {
                                   _AttachmentStatus.extracting => SizedBox(
-                                      width: 13,
-                                      height: 13,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 1.8,
-                                        color: primary,
-                                      ),
+                                    width: 13,
+                                    height: 13,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 1.8,
+                                      color: primary,
                                     ),
+                                  ),
                                   _AttachmentStatus.ready => const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 15,
-                                      color: Color(0xFF22C55E),
-                                    ),
+                                    Icons.check_circle_rounded,
+                                    size: 15,
+                                    color: Color(0xFF22C55E),
+                                  ),
                                   _AttachmentStatus.error => const Icon(
-                                      Icons.error_outline_rounded,
-                                      size: 15,
-                                      color: AppColors.error,
-                                    ),
+                                    Icons.error_outline_rounded,
+                                    size: 15,
+                                    color: AppColors.error,
+                                  ),
                                 },
                               ],
                             ),
@@ -2230,8 +2232,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                               height: isDesktop ? 52 : 46,
                               decoration: BoxDecoration(
                                 color: isPdf
-                                    ? const Color(0xFFE53935)
-                                        .withValues(alpha: 0.12)
+                                    ? const Color(
+                                        0xFFE53935,
+                                      ).withValues(alpha: 0.12)
                                     : primary.withValues(alpha: 0.10),
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -2320,7 +2323,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
   /// Extrait l'aperçu de pièce jointe et le texte propre d'un message utilisateur.
   ({TutorAttachmentPreview? preview, String bodyText})
-      _extractAttachmentFromMessage(TutorMessage msg) {
+  _extractAttachmentFromMessage(TutorMessage msg) {
     final regex = RegExp(r'^\[Pièce jointe : (.+?) \(([^)]+)\)\]\n?');
     final match = regex.firstMatch(msg.content);
     final tsKey = msg.timestamp.millisecondsSinceEpoch.toString();
@@ -2380,7 +2383,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     final isDesktop = MediaQuery.of(context).size.width >= 700;
     final cardWidth = isDesktop ? 148.0 : 132.0;
     final cardHeight = isDesktop ? 154.0 : 138.0;
-    final hasImageFile = preview.isImage &&
+    final hasImageFile =
+        preview.isImage &&
         preview.filePath != null &&
         File(preview.filePath!).existsSync();
     final isPdf = preview.extensionLabel.toUpperCase() == 'PDF';
@@ -2460,8 +2464,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     }
 
     final cardBg = isDark ? const Color(0xFF1A2235) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF2B3D5C) : const Color(0xFFE2E8F0);
+    final borderColor = isDark
+        ? const Color(0xFF2B3D5C)
+        : const Color(0xFFE2E8F0);
 
     return GestureDetector(
       onTap: () => _showAttachmentPreviewDialog(preview, isDark, primary),
@@ -2528,8 +2533,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                 isPdf
                     ? Icons.picture_as_pdf_rounded
                     : (preview.isImage
-                        ? Icons.image_rounded
-                        : Icons.description_rounded),
+                          ? Icons.image_rounded
+                          : Icons.description_rounded),
                 size: isDesktop ? 32 : 28,
                 color: isPdf ? const Color(0xFFE53935) : primary,
               ),
@@ -2582,7 +2587,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
     if (!fileExists &&
         (preview.extractedText == null || preview.extractedText!.isEmpty)) {
-      _showAttachmentErrorSnack('Le fichier local n\'est plus disponible sur cet appareil.');
+      _showAttachmentErrorSnack(
+        'Le fichier local n\'est plus disponible sur cet appareil.',
+      );
       return;
     }
 
@@ -2704,24 +2711,21 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                         ),
                       )
                     : (isPdf && fileExists)
-                        ? _PdfRawPagesViewer(
-                            file: File(filePath),
-                            isDark: isDark,
-                          )
-                        : SingleChildScrollView(
-                            padding: const EdgeInsets.all(16),
-                            child: SelectableText(
-                              rawTextContent ?? preview.extractedText ?? '',
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12.5,
-                                height: 1.5,
-                                color: isDark
-                                    ? const Color(0xFFE2E8F0)
-                                    : const Color(0xFF1E293B),
-                              ),
-                            ),
+                    ? _PdfRawPagesViewer(file: File(filePath), isDark: isDark)
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: SelectableText(
+                          rawTextContent ?? preview.extractedText ?? '',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12.5,
+                            height: 1.5,
+                            color: isDark
+                                ? const Color(0xFFE2E8F0)
+                                : const Color(0xFF1E293B),
                           ),
+                        ),
+                      ),
               ),
             ],
           ),
@@ -2871,10 +2875,7 @@ class _PdfRawPagesViewerState extends State<_PdfRawPagesViewer> {
                 ),
               ),
               clipBehavior: Clip.antiAlias,
-              child: Image(
-                image: PdfRasterImage(raster),
-                fit: BoxFit.contain,
-              ),
+              child: Image(image: PdfRasterImage(raster), fit: BoxFit.contain),
             ),
             const SizedBox(height: 4),
             Text(
@@ -2898,8 +2899,10 @@ class _PdfRawPagesViewerState extends State<_PdfRawPagesViewer> {
 enum _AttachmentStatus {
   /// OCR / extraction en arrière-plan — pas encore disponible.
   extracting,
+
   /// Texte extrait et prêt à être envoyé dans le prompt.
   ready,
+
   /// Erreur d'extraction — la pièce jointe ne peut pas être envoyée.
   error,
 }
@@ -2908,8 +2911,10 @@ enum _AttachmentStatus {
 enum _AttachmentKind {
   /// Fichier image (JPEG, PNG, etc.) → OCR ML Kit / WinRT / Tesseract.
   image,
+
   /// Fichier PDF → Syncfusion + limite de pages.
   pdf,
+
   /// Fichier texte/code (txt, algo, py…) → lecture directe.
   text,
 }

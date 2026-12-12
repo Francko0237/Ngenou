@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/models/study_schedule.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/utils/error_formatter.dart';
@@ -30,7 +31,7 @@ class _PlanningPageState extends State<PlanningPage> {
     final primary = Theme.of(context).primaryColor;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
+      backgroundColor: context.colors.background,
       body: CustomScrollView(
         slivers: [
           _buildAppBar(context, provider, isDark, primary),
@@ -46,21 +47,18 @@ class _PlanningPageState extends State<PlanningPage> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
               sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final s = provider.schedules[index];
-                    return _ScheduleCard(
-                      schedule: s,
-                      primary: primary,
-                      isDark: isDark,
-                      onTap: () => _openScheduleDetail(context, s),
-                      onEdit: () => _openEditWizard(context, s),
-                      onRegenerate: () => _regenerate(context, s.id),
-                      onDelete: () => _delete(context, s.id),
-                    );
-                  },
-                  childCount: provider.schedules.length,
-                ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final s = provider.schedules[index];
+                  return _ScheduleCard(
+                    schedule: s,
+                    primary: primary,
+                    isDark: isDark,
+                    onTap: () => _openScheduleDetail(context, s),
+                    onEdit: () => _openEditWizard(context, s),
+                    onRegenerate: () => _regenerate(context, s.id),
+                    onDelete: () => _delete(context, s.id),
+                  );
+                }, childCount: provider.schedules.length),
               ),
             ),
         ],
@@ -89,7 +87,9 @@ class _PlanningPageState extends State<PlanningPage> {
       expandedHeight: 130,
       floating: false,
       pinned: true,
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark
+          ? const Color(0xFF121212)
+          : const Color(0xFFF5F7FA),
       elevation: 0,
       scrolledUnderElevation: 0,
       flexibleSpace: FlexibleSpaceBar(
@@ -100,23 +100,14 @@ class _PlanningPageState extends State<PlanningPage> {
           children: [
             Text(
               'Emploi du temps',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-                letterSpacing: -0.3,
-              ),
+              style: context.text.headlineMedium?.copyWith(fontSize: 22),
             ),
             if (!provider.isLoading)
               Text(
                 provider.schedules.isEmpty
                     ? 'Aucun planning'
                     : '${provider.schedules.length} planning${provider.schedules.length > 1 ? 's' : ''}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? Colors.white38 : Colors.black38,
-                ),
+                style: context.text.bodySmall,
               ),
           ],
         ),
@@ -159,7 +150,10 @@ class _PlanningPageState extends State<PlanningPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Régénérer ?', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Régénérer ?',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         content: Text(
           'L\'IA va recréer un nouvel emploi du temps pour ${StudySchedule.dateRangeLabel(schedule.periodStart, schedule.periodEnd)}. '
           'Les tâches actuelles seront remplacées.',
@@ -190,7 +184,9 @@ class _PlanningPageState extends State<PlanningPage> {
               content: const Text('Planning régénéré avec succès !'),
               backgroundColor: Theme.of(context).primaryColor,
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           );
         }
@@ -200,7 +196,9 @@ class _PlanningPageState extends State<PlanningPage> {
             SnackBar(
               content: Text(formatUserError(e)),
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           );
         }
@@ -215,7 +213,10 @@ class _PlanningPageState extends State<PlanningPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Supprimer ?', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Supprimer ?',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         content: const Text(
           'Cet emploi du temps et toutes ses tâches seront supprimés définitivement.',
         ),
@@ -294,22 +295,14 @@ class _ScheduleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = _progress;
-    final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final c = context.colors;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.25)
-                : Colors.black.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: isDark ? c.cardSurface : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        boxShadow: isDark ? null : AppShadows.cardLight(),
       ),
       child: Material(
         color: Colors.transparent,
@@ -349,10 +342,8 @@ class _ScheduleCard extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   schedule.titre,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
+                                  style: context.text.titleSmall?.copyWith(
                                     fontSize: 16,
-                                    color: isDark ? Colors.white : const Color(0xFF1A1A2E),
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -361,7 +352,10 @@ class _ScheduleCard extends StatelessWidget {
                               const SizedBox(width: 8),
                               // Badge statut
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: _statusColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(20),
@@ -383,9 +377,8 @@ class _ScheduleCard extends StatelessWidget {
                               schedule.periodStart,
                               schedule.periodEnd,
                             ),
-                            style: TextStyle(
+                            style: context.text.bodySmall?.copyWith(
                               fontSize: 12.5,
-                              color: isDark ? Colors.white54 : Colors.black45,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -454,8 +447,8 @@ class _ScheduleCard extends StatelessWidget {
                         value: progress,
                         minHeight: 5,
                         backgroundColor: isDark
-                            ? Colors.white.withValues(alpha: 0.07)
-                            : Colors.black.withValues(alpha: 0.06),
+                            ? context.colors.border
+                            : context.colors.subtleSurface,
                         valueColor: AlwaysStoppedAnimation<Color>(primary),
                       ),
                     ),
@@ -470,29 +463,23 @@ class _ScheduleCard extends StatelessWidget {
   }
 
   Widget _chip(String label, IconData icon, bool isDark) {
+    final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(8),
+        color: c.subtleSurface,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 11,
-            color: isDark ? Colors.white54 : Colors.black45,
-          ),
+          Icon(icon, size: 11, color: c.textSecondary),
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(
+            style: context.text.bodySmall?.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white54 : Colors.black45,
             ),
           ),
         ],
@@ -535,9 +522,21 @@ class _CardMenu extends StatelessWidget {
       ),
       itemBuilder: (_) => [
         _menuItem('edit', Icons.edit_outlined, 'Modifier', isDark),
-        _menuItem('regen', Icons.auto_awesome_rounded, 'Régénérer avec l\'IA', isDark, color: primary),
+        _menuItem(
+          'regen',
+          Icons.auto_awesome_rounded,
+          'Régénérer avec l\'IA',
+          isDark,
+          color: primary,
+        ),
         const PopupMenuDivider(),
-        _menuItem('delete', Icons.delete_outline_rounded, 'Supprimer', isDark, color: Colors.red),
+        _menuItem(
+          'delete',
+          Icons.delete_outline_rounded,
+          'Supprimer',
+          isDark,
+          color: Colors.red,
+        ),
       ],
     );
   }
@@ -556,7 +555,14 @@ class _CardMenu extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: c),
           const SizedBox(width: 10),
-          Text(label, style: TextStyle(fontSize: 14, color: c, fontWeight: FontWeight.w500)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              color: c,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );
@@ -596,21 +602,13 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             'Aucun emploi du temps',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-            ),
+            style: context.text.titleLarge?.copyWith(fontSize: 20),
           ),
           const SizedBox(height: 10),
           Text(
             'Créez un planning personnalisé avec l\'IA pour organiser vos révisions efficacement.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.6,
-              color: isDark ? Colors.white38 : Colors.black45,
-            ),
+            style: context.text.bodyMedium?.copyWith(fontSize: 14, height: 1.6),
           ),
           const SizedBox(height: 32),
           FilledButton.icon(
@@ -619,7 +617,9 @@ class _EmptyState extends StatelessWidget {
               backgroundColor: primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
             icon: const Icon(Icons.auto_awesome_rounded, size: 18),
             label: const Text(
