@@ -153,6 +153,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
     final matieres = ModulesRegistry.matieres;
     return AppBottomSheet(
       title: isNew ? 'Nouvelle tâche' : 'Modifier la tâche',
+      heightFactor: 0.9,
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(

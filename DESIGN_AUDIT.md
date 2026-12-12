@@ -12,9 +12,9 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 | Accueil (Shell mobile/desktop) | `lib/features/accueil/accueil_page.dart` | 8 | 2 | 16 | Déjà migré (Phase 1) |
 | Onglet Découvrir | `lib/features/accueil/tabs/decouvrir_tab.dart` | 9 | 10 | 13 | Déjà migré (Phase 1) |
 | Onglet Communauté | `lib/features/accueil/tabs/communaute_tab.dart` | 4 | 2 | 2 | Faible |
-| Onglet Cours | `lib/features/accueil/tabs/cours_tab.dart` | 61 | 16 | 32 | Moyen |
+| Onglet Cours | `lib/features/accueil/tabs/cours_tab.dart` | 0 | 0 | 0 | Déjà migré (Lot 4) |
 | Onglet Explorer | `lib/features/accueil/tabs/explorer_tab.dart` | 27 | 6 | 8 | Moyen |
-| Onglet Quotidien | `lib/features/accueil/tabs/quotidien_tab.dart` | 54 | 16 | 22 | Moyen |
+| Onglet Quotidien | `lib/features/accueil/tabs/quotidien_tab.dart` | 0 | 0 | 0 | Déjà migré (Lot 4) |
 | Tuteur IA global | `lib/features/accueil/ai_global_chat_page.dart` | 202 | 41 | 71 | Élevé |
 
 ### Social & Messagerie
@@ -55,7 +55,7 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 | Liste des cours d'une matière | `lib/features/cours/cours_list_page.dart` | 32 | 9 | 17 | Moyen |
 | Page Leçon | `lib/features/cours/lecon_page.dart` | 72 | 20 | 34 | Élevé |
 | Feuille Tuteur IA (cours) | `lib/features/cours/widgets/ai_tutor_chat_sheet.dart` | 109 | 18 | 46 | Élevé |
-| Catalogue public | `lib/features/catalogue/catalogue_courses_page.dart` | 68 | 17 | 29 | Moyen |
+| Catalogue public | `lib/features/catalogue/catalogue_courses_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 4) |
 | Exercices | `lib/features/exercice/exercice_page.dart` | 9 | 1 | 2 | Faible |
 | Résultat d'exercice | `lib/features/exercice/resultat_page.dart` | 5 | 4 | 3 | Faible |
 | Studio de création de cours | `lib/features/course_builder/course_studio_page.dart` | 59 | 23 | 49 | Moyen |
@@ -71,8 +71,8 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 | Résolution défi algo | `lib/features/defis/daily_defi_algo_solve_page.dart` | 38 | 8 | 17 | Moyen |
 | Liste des défis | `lib/features/defis/defis_list_page.dart` | 9 | 3 | 6 | Faible |
 | Résolution défi | `lib/features/defis/defi_solve_page.dart` | 11 | 5 | 8 | Faible |
-| Hub des tâches | `lib/features/tasks/tasks_hub_page.dart` | 24 | 13 | 22 | Moyen |
-| Feuille ajout tâche | `lib/features/tasks/widgets/add_task_sheet.dart` | 39 | 12 | 23 | Moyen |
+| Hub des tâches | `lib/features/tasks/tasks_hub_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 4) |
+| Feuille ajout tâche | `lib/features/tasks/widgets/add_task_sheet.dart` | 0 | 0 | 0 | Déjà migré (Lot 4) |
 | Feuille action tâche | `lib/features/tasks/widgets/task_action_sheet.dart` | 6 | 2 | 8 | Faible |
 | Planning | `lib/features/planning/planning_page.dart` | 50 | 17 | 24 | Moyen |
 | Détail planning | `lib/features/planning/schedule_detail_page.dart` | 116 | 40 | 47 | Élevé |
@@ -150,6 +150,21 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 
 ---
 
+## 3 ter. Lot 4 — Onglets principaux : corrections apportées ✅
+
+`cours_tab.dart`, `quotidien_tab.dart`, `catalogue_courses_page.dart`, `tasks_hub_page.dart` et `add_task_sheet.dart` sont désormais alignés sur le système :
+
+- **0 couleur / 0 `TextStyle` codés en dur** : surfaces (`background`, `cardSurface`, `subtleSurface`, `elevatedSurface`), textes (`textPrimary`, `textSecondary`, `textDisabled`), bordures (`border`, `divider`) et tons sémantiques (`primary`, `success`, `error`, `warning`, `info`) via `context.colors` / `context.text`.
+- **Cartes** : stats, résumé « reprendre », tâches et planning utilisent `AppCard` (rayon 20, hover desktop, dégradé sombre) ; les cartes de cours du catalogue passent sur `AppCard` + `ClipRRect`.
+- **États vides** : `AppEmptyState` remplace les blocs locaux (aucun projet, aucun cours, connexion impossible, aucune tâche, historique vide).
+- **Boutons & chips** : `AppButton` (primaire, tonal, outlined, texte, `loading`, `color` sémantique) et `AppChip` remplacent les `FilledButton`/`OutlinedButton`/pilules stylés localement ; `AppBadge` pour la pastille « EN COURS ».
+- **Champs** : recherche du catalogue et de l'historique via `AppTextField` ; le formulaire de tâche utilise `AppTextFormField`.
+- **Feuilles** : le menu « Outils & Bilan » et l'ajout/édition de tâche passent sur `showAppModalBottomSheet` + `AppBottomSheet` (tiroir mobile, dialogue centré desktop, poignée et en-tête standardisés).
+- **Dégradés** : le héros du défi quotidien s'appuie sur `info`/`primary` ; la carte « Nouveau projet » sur `AppBrandPalette.coursGradient` ; les voiles de couverture utilisent `AppBrandPalette.shadow`.
+- **Responsive** : `AppBreakpoints.largeDesktop`/`feedMaxWidth` et `context.screenWidth` remplacent les seuils locaux ; plus de `MediaQuery.sizeOf(...).width >= X`.
+
+---
+
 ## 4. Ordre de migration proposé (de la plus visible à la moins visible)
 
 1. **Lot 1 — Cœur Social & Navigation** *(déjà très proche de Découvrir)* :
@@ -159,7 +174,7 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 3. **Lot 3 — Paramètres & Authentification** :
    - ✅ `parametres_page.dart`, ✅ `edit_profile_page.dart`, ✅ `login_page.dart`, ✅ `onboarding_page.dart`, ✅ `privacy_policy_page.dart` — **terminés**
 4. **Lot 4 — Onglets principaux Cours & Quotidien** :
-   - `cours_tab.dart`, `quotidien_tab.dart`, `catalogue_courses_page.dart`, `tasks_hub_page.dart`, `add_task_sheet.dart`.
+   - ✅ `cours_tab.dart`, ✅ `quotidien_tab.dart`, ✅ `catalogue_courses_page.dart`, ✅ `tasks_hub_page.dart`, ✅ `add_task_sheet.dart` — **terminés**
 5. **Lot 5 — Écrans d'apprentissage & Productivité** :
    - `cours_list_page.dart`, `lecon_page.dart`, `ai_global_chat_page.dart`, `ai_tutor_chat_sheet.dart`, `daily_defis_page.dart`, `progression_page.dart`, `planning_page.dart`.
 6. **Lot 6 — Outils avancés, Création de cours & Admin** :

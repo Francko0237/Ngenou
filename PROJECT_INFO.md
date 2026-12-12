@@ -49,6 +49,15 @@ Le projet utilise une architecture orientée "Features" (Fonctionnalités) coupl
 
 Veuillez ajouter ci-dessous chaque modification architecturale ou ajout de fonctionnalité important.
 
+### [12 Déc 2026] - Design System : Lot 4 terminé (Onglets principaux)
+- **Onglet Cours** : `cours_tab.dart` migré — stats et résumé « reprendre » sur `AppCard`, `AppBadge`/`AppButton`, menu Outils via `showAppModalBottomSheet` + `AppBottomSheet`, état vide de projets sur `AppEmptyState`, dégradé « Nouveau projet » via `AppBrandPalette`.
+- **Onglet Quotidien** : `quotidien_tab.dart` migré — héros du défi tokenisé (`info`/`primary`), cartes tâches/planning sur `AppCard`, en-têtes et boutons via `context.text`/`AppButton`.
+- **Catalogue public** : `catalogue_courses_page.dart` migré — recherche `AppTextField`, filtres `AppChip`, cartes `AppCard`, boutons `AppButton`, états chargement/erreur/vide via `AppEmptyState`, voiles et badges sur tokens.
+- **Hub des tâches** : `tasks_hub_page.dart` migré — recherche `AppTextField`, filtres tokenisés, états vides `AppEmptyState`, navigation et FAB alignés sur `context.colors`.
+- **Feuille de tâche** : `add_task_sheet.dart` migré — `showAppModalBottomSheet` + `AppBottomSheet`, `AppTextFormField`, `AppButton` (loading), sections durée/priorité/matière tokenisées.
+- **Responsive** : `AppBreakpoints` et `context.screenWidth` remplacent les seuils `MediaQuery.sizeOf` locaux.
+- **Tooling** : `flutter analyze lib` → 0 erreur (3 warnings préexistants hors périmètre), `flutter test` → 36/36.
+
 ### [12 Déc 2026] - Design System : Lot 3 terminé (Authentification & Onboarding)
 - **Connexion / Inscription** : `login_page.dart` migré sur `context.colors` / `context.text` / `AppSpacing` / `AppRadius` — `AppCard`, `AppTextFormField` (téléphone, e-mail, mot de passe, OTP), `AppButton` (spinner intégré), `AppChip` (niveau scolaire). Dialogues de confirmation e-mail et de réinitialisation tokenisés.
 - **Onboarding** : `onboarding_page.dart` migré ; les dégradés de marque sont centralisés dans `AppBrandPalette` (`lib/core/design/app_brand_tokens.dart`), typographie via `context.text`, contenu centré à 720 px sur desktop.

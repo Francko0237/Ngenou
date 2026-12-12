@@ -278,7 +278,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 Text('Mes tâches', style: context.text.titleLarge),
               ],
             ),
-            backgroundColor: Colors.transparent,
+            backgroundColor: c.background,
             elevation: 0,
           ),
           floatingActionButton: _navIndex == 1

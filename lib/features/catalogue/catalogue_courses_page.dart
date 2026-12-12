@@ -151,7 +151,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         elevation: 0,
-        backgroundColor: Colors.transparent,
+        backgroundColor: c.background,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
