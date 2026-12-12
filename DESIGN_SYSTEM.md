@@ -45,12 +45,14 @@ Ce document décrit les tokens et composants partagés à utiliser pour toutes l
 
 - `AppCard` : carte standard (hover desktop, ombre douce en clair, bordure + dégradé en sombre).
 - `AppBottomSheet` / `showAppModalBottomSheet` : feuille mobile / dialogue centré desktop.
-- `AppButton` : bouton (`AppButtonVariant.primary`, `tonal`, `text`, option `pill`, `fullWidth`, `loading`).
+- `AppButton` : bouton (`AppButtonVariant.primary`, `tonal`, `text`, `outlined`, option `pill`, `fullWidth`, `loading`, `color` pour une teinte sémantique).
 - `AppChip` & `AppBadge` : chips sélectionnables et badges sémantiques (`AppSemanticTone`).
-- `UserAvatar` : avatar circulaire sans double contour avec repli initiale coloré.
+- `UserAvatar` : avatar circulaire sans double contour avec repli initiale coloré (URL réseau ou `imageBytes` local).
 - `AppTabBar` : onglets en pilules animés.
-- `AppTextField` : champ texte unifié (`subtleSurface`, rayon `14 px`).
+- `AppTextField` / `AppTextFormField` : champ texte unifié (`subtleSurface`, rayon `14 px`), avec variante validable pour les `Form`.
 - `AppSwitchTile` : ligne d'option avec icône teintée et `Switch`.
+- `AppSettingsTile` : ligne de paramètre (pastille d'icône teintée, titre, sous-titre, chevron / action à droite).
+- `AppSectionLabel` : intitulé de section uppercase lettré avec barre d'accent.
 - `AppEmptyState` : état vide avec icône, titre, sous-titre et action optionnelle.
 - `AppSkeleton` : shimmer de chargement léger.
 - `AppSectionHeader` : titre de section + sous-titre + action.

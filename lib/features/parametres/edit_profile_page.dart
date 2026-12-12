@@ -1,9 +1,15 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/ngenou_feedback.dart';
+import '../../core/widgets/user_avatar.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -148,7 +154,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(successMessage),
-            backgroundColor: const Color(0xFF2ECC71),
+            backgroundColor: context.colors.success,
           ),
         );
         Navigator.pop(context, true);
@@ -162,32 +168,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF121216)
-          : const Color(0xFFF7F8FA),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
-          'Éditer mon profil',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-        ),
+        title: Text('Éditer mon profil', style: context.text.titleLarge),
         elevation: 0,
-        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: c.background,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator(color: c.primary))
           : Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
+                constraints: const BoxConstraints(
+                  maxWidth: AppBreakpoints.feedMaxWidth,
+                ),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   padding: EdgeInsets.symmetric(
-                    horizontal: MediaQuery.of(context).size.width > 600
-                        ? 32
-                        : 20,
+                    horizontal: context.isDesktop
+                        ? AppSpacing.lg
+                        : AppSpacing.md,
                     vertical: 20,
                   ),
                   child: Form(
@@ -200,73 +204,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           child: GestureDetector(
                             onTap: _pickAvatar,
                             child: Stack(
+                              clipBehavior: Clip.none,
                               children: [
-                                Container(
-                                  width: 88,
-                                  height: 88,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        primary,
-                                        primary.withValues(alpha: 0.75),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: primary.withValues(alpha: 0.3),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  alignment: Alignment.center,
-                                  child: _avatarBytes != null
-                                      ? Image.memory(
-                                          _avatarBytes!,
-                                          width: 88,
-                                          height: 88,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : (_currentAvatarUrl != null &&
-                                            _currentAvatarUrl!.isNotEmpty)
-                                      ? Image.network(
-                                          _currentAvatarUrl!,
-                                          width: 88,
-                                          height: 88,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Text(
-                                            _nameController.text.isNotEmpty
-                                                ? _nameController
-                                                      .text
-                                                      .characters
-                                                      .first
-                                                      .toUpperCase()
-                                                : 'N',
-                                            style: const TextStyle(
-                                              fontSize: 36,
-                                              fontWeight: FontWeight.w900,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        )
-                                      : Text(
-                                          _nameController.text.isNotEmpty
-                                              ? _nameController
-                                                    .text
-                                                    .characters
-                                                    .first
-                                                    .toUpperCase()
-                                              : 'N',
-                                          style: const TextStyle(
-                                            fontSize: 36,
-                                            fontWeight: FontWeight.w900,
-                                            color: Colors.white,
-                                          ),
-                                        ),
+                                UserAvatar(
+                                  name: _nameController.text,
+                                  avatarUrl: _currentAvatarUrl,
+                                  imageBytes: _avatarBytes,
+                                  radius: 44,
                                 ),
                                 Positioned(
                                   bottom: 0,
@@ -274,21 +218,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
                                   child: Container(
                                     padding: const EdgeInsets.all(6),
                                     decoration: BoxDecoration(
-                                      color: isDark
-                                          ? const Color(0xFF1E1E26)
-                                          : Colors.white,
+                                      color: c.cardSurface,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: isDark
-                                            ? Colors.white24
-                                            : Colors.black12,
+                                        color: c.border,
                                         width: 1.5,
                                       ),
                                     ),
                                     child: Icon(
                                       Icons.camera_alt_rounded,
                                       size: 16,
-                                      color: primary,
+                                      color: c.primary,
                                     ),
                                   ),
                                 ),
@@ -296,169 +236,78 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         Center(
                           child: Text(
                             'Appuie sur l\'avatar pour changer de photo (max 2 Mo)',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: isDark ? Colors.white54 : Colors.black54,
-                            ),
+                            style: context.text.bodySmall,
+                            textAlign: TextAlign.center,
                           ),
                         ),
                         const SizedBox(height: 22),
 
                         // ─── 1. Nom d'utilisateur ──────────────────────────────
-                        _fieldLabel('Nom d\'utilisateur', isDark),
-                        TextFormField(
+                        _fieldLabel(context, 'Nom d\'utilisateur'),
+                        AppTextFormField(
                           controller: _nameController,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Entrez votre nom ou pseudo',
-                            prefixIcon: Icon(
-                              Icons.person_outline_rounded,
-                              color: primary,
-                            ),
-                            filled: true,
-                            fillColor: isDark
-                                ? const Color(0xFF1E1E26)
-                                : Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.06)
-                                    : Colors.black.withValues(alpha: 0.05),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: primary,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
+                          hintText: 'Entrez votre nom ou pseudo',
+                          prefixIcon: Icons.person_outline_rounded,
+                          textCapitalization: TextCapitalization.words,
+                          onChanged: (_) => setState(() {}),
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) {
                               return 'Veuillez saisir votre nom';
                             }
                             return null;
                           },
-                          onChanged: (_) => setState(() {}),
                         ),
                         const SizedBox(height: 20),
 
                         // ─── 2. Numéro de téléphone ou Email ────────────────────
-                        _fieldLabel('Numéro de téléphone ou E-mail', isDark),
-                        TextFormField(
+                        _fieldLabel(
+                          context,
+                          'Numéro de téléphone ou E-mail',
+                        ),
+                        AppTextFormField(
                           controller: _contactController,
                           keyboardType: TextInputType.emailAddress,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: '+237 6XX XX XX XX ou email@exemple.com',
-                            prefixIcon: Icon(
-                              Icons.contact_phone_outlined,
-                              color: primary,
-                            ),
-                            filled: true,
-                            fillColor: isDark
-                                ? const Color(0xFF1E1E26)
-                                : Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.06)
-                                    : Colors.black.withValues(alpha: 0.05),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: primary,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
+                          hintText:
+                              '+237 6XX XX XX XX ou email@exemple.com',
+                          prefixIcon: Icons.contact_phone_outlined,
                         ),
                         const SizedBox(height: 20),
 
                         // ─── Bio publique ──────────────────────────────────────
-                        _fieldLabel('Bio publique', isDark),
-                        TextFormField(
+                        _fieldLabel(context, 'Bio publique'),
+                        AppTextFormField(
                           controller: _bioController,
                           maxLines: 3,
                           maxLength: 240,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
-                          decoration: InputDecoration(
-                            hintText:
-                                'Présente-toi en quelques mots (objectifs, domaines...) ',
-                            filled: true,
-                            fillColor: isDark
-                                ? const Color(0xFF1E1E26)
-                                : Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.06)
-                                    : Colors.black.withValues(alpha: 0.05),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: primary,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
+                          textCapitalization: TextCapitalization.sentences,
+                          hintText:
+                              'Présente-toi en quelques mots (objectifs, domaines...) ',
                         ),
                         const SizedBox(height: 16),
 
                         // ─── Centres d'intérêt ─────────────────────────────────
-                        _fieldLabel('Centres d\'intérêt', isDark),
-                        const SizedBox(height: 4),
+                        _fieldLabel(context, 'Centres d\'intérêt'),
+                        const SizedBox(height: AppSpacing.xs),
                         Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
                           children: SocialProfileService.suggestedInterests.map((
                             topic,
                           ) {
                             final selected = _selectedInterests.contains(topic);
-                            return FilterChip(
-                              label: Text(topic),
+                            return AppChip(
+                              label: topic,
                               selected: selected,
-                              onSelected: (val) {
+                              onTap: () {
                                 setState(() {
-                                  if (val) {
-                                    _selectedInterests.add(topic);
-                                  } else {
+                                  if (selected) {
                                     _selectedInterests.remove(topic);
+                                  } else {
+                                    _selectedInterests.add(topic);
                                   }
                                 });
                               },
@@ -468,31 +317,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         const SizedBox(height: 24),
 
                         // ─── 3. Choix du profil ────────────────────────────────
-                        _fieldLabel('Statut & Profil', isDark),
-                        const SizedBox(height: 4),
+                        _fieldLabel(context, 'Statut & Profil'),
+                        const SizedBox(height: AppSpacing.xs),
                         _profileOptionTile(
+                          context,
                           category: ProfileCategory.eleve,
                           title: 'Élève',
                           subtitle:
                               'Collège, Lycée ou Primaire (6e à Terminale)',
                           icon: Icons.backpack_rounded,
-                          color: const Color(0xFF3498DB),
-                          isDark: isDark,
-                          primary: primary,
+                          color: c.info,
                         ),
                         const SizedBox(height: 10),
                         _profileOptionTile(
+                          context,
                           category: ProfileCategory.etudiant,
                           title: 'Étudiant',
                           subtitle:
                               'Études supérieures, Université ou Grandes écoles',
                           icon: Icons.school_rounded,
-                          color: const Color(0xFF2ECC71),
-                          isDark: isDark,
-                          primary: primary,
+                          color: c.success,
                         ),
                         const SizedBox(height: 10),
                         _profileOptionTile(
+                          context,
                           category: ProfileCategory.enseignant,
                           title: _isVerifiedTeacher
                               ? 'Enseignant (Vérifié)'
@@ -501,54 +349,45 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               ? 'Statut enseignant actif'
                               : 'Créateur de cours (validation administrateur requise)',
                           icon: Icons.co_present_rounded,
-                          color: const Color(0xFF9B59B6),
-                          isDark: isDark,
-                          primary: primary,
+                          color: c.warning,
                         ),
 
                         // ─── Demande de statut enseignant ──────────────────────
                         if (_category == ProfileCategory.enseignant &&
                             !_isVerifiedTeacher) ...[
                           const SizedBox(height: 16),
-                          _buildTeacherRequestBox(isDark, primary),
+                          _buildTeacherRequestBox(context),
                         ],
 
                         // ─── Sous-niveau pour l'élève ──────────────────────────
                         if (_category == ProfileCategory.eleve) ...[
                           const SizedBox(height: 16),
                           Padding(
-                            padding: const EdgeInsets.only(left: 4, bottom: 8),
+                            padding: const EdgeInsets.only(
+                              left: AppSpacing.xs,
+                              bottom: AppSpacing.sm,
+                            ),
                             child: Text(
                               'Niveau de l\'élève :',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
+                              style: context.text.bodyMedium,
                             ),
                           ),
-                          Row(
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
                             children: [
-                              Expanded(
-                                child: _levelChip(
-                                  label: 'Primaire',
-                                  selected: _eleveLevel == 'primaire',
-                                  onTap: () =>
-                                      setState(() => _eleveLevel = 'primaire'),
-                                  primary: primary,
-                                  isDark: isDark,
+                              AppChip(
+                                label: 'Primaire',
+                                selected: _eleveLevel == 'primaire',
+                                onTap: () => setState(
+                                  () => _eleveLevel = 'primaire',
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _levelChip(
-                                  label: 'Secondaire (6e - Tle)',
-                                  selected: _eleveLevel == 'secondaire',
-                                  onTap: () => setState(
-                                    () => _eleveLevel = 'secondaire',
-                                  ),
-                                  primary: primary,
-                                  isDark: isDark,
+                              AppChip(
+                                label: 'Secondaire (6e - Tle)',
+                                selected: _eleveLevel == 'secondaire',
+                                onTap: () => setState(
+                                  () => _eleveLevel = 'secondaire',
                                 ),
                               ),
                             ],
@@ -558,38 +397,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         const SizedBox(height: 36),
 
                         // ─── Bouton Enregistrer ────────────────────────────────
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton.icon(
-                            onPressed: _isSaving ? null : _saveProfile,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: primary,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              elevation: 2,
-                            ),
-                            icon: _isSaving
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.check_rounded, size: 20),
-                            label: Text(
-                              _isSaving
-                                  ? 'Enregistrement...'
-                                  : 'Enregistrer les modifications',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                        AppButton(
+                          label: _isSaving
+                              ? 'Enregistrement...'
+                              : 'Enregistrer les modifications',
+                          icon: Icons.check_rounded,
+                          loading: _isSaving,
+                          fullWidth: true,
+                          onPressed: _isSaving ? null : _saveProfile,
                         ),
                         const SizedBox(height: 40),
                       ],
@@ -601,112 +416,69 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  Widget _fieldLabel(String label, bool isDark) {
+  Widget _fieldLabel(BuildContext context, String label) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-          color: isDark ? Colors.white70 : Colors.black87,
-        ),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.xs,
+        bottom: AppSpacing.sm,
       ),
+      child: Text(label, style: context.text.titleSmall),
     );
   }
 
-  Widget _profileOptionTile({
+  Widget _profileOptionTile(
+    BuildContext context, {
     required ProfileCategory category,
     required String title,
     required String subtitle,
     required IconData icon,
     required Color color,
-    required bool isDark,
-    required Color primary,
   }) {
+    final c = context.colors;
     final isSelected = _category == category;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isSelected
-              ? primary
-              : (isDark
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : Colors.black.withValues(alpha: 0.05)),
-          width: isSelected ? 2 : 1,
-        ),
-        boxShadow: isSelected
-            ? [
-                BoxShadow(
-                  color: primary.withValues(alpha: 0.2),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : [],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => setState(() => _category = category),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: isDark ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 22),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? Colors.white
-                              : const Color(0xFF15151C),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: isDark ? Colors.white60 : Colors.black54,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  isSelected
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_off_rounded,
-                  color: isSelected ? primary : Colors.grey,
-                  size: 22,
-                ),
-              ],
+    return AppCard(
+      padding: EdgeInsets.zero,
+      highlightColor: isSelected ? c.primary : null,
+      onTap: () => setState(() => _category = category),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+              ),
+              child: Icon(icon, color: color, size: 22),
             ),
-          ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.text.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: context.text.bodySmall),
+                ],
+              ),
+            ),
+            Icon(
+              isSelected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              color: isSelected ? c.primary : c.textDisabled,
+              size: 22,
+            ),
+          ],
         ),
       ),
     );
   }
 
   Future<void> _pickAvatar() async {
+    final c = context.colors;
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -721,9 +493,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (bytes.lengthInBytes > 2 * 1024 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('L\'avatar ne doit pas dépasser 2 Mo.'),
-              backgroundColor: Colors.redAccent,
+            SnackBar(
+              content: const Text('L\'avatar ne doit pas dépasser 2 Mo.'),
+              backgroundColor: c.error,
             ),
           );
         }
@@ -742,6 +514,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _pickTeacherDocument() async {
+    final c = context.colors;
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -755,9 +528,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (bytes == null || bytes.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Impossible de lire le fichier sélectionné.'),
-              backgroundColor: Colors.redAccent,
+            SnackBar(
+              content: const Text('Impossible de lire le fichier sélectionné.'),
+              backgroundColor: c.error,
             ),
           );
         }
@@ -767,9 +540,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (bytes.lengthInBytes > 5 * 1024 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Le fichier dépasse la limite de 5 Mo.'),
-              backgroundColor: Colors.redAccent,
+            SnackBar(
+              content: const Text('Le fichier dépasse la limite de 5 Mo.'),
+              backgroundColor: c.error,
             ),
           );
         }
@@ -787,28 +560,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
-  Widget _buildTeacherRequestBox(bool isDark, Color primary) {
+  Widget _buildTeacherRequestBox(BuildContext context) {
+    final c = context.colors;
     final status = _latestTeacherRequest?['status'] as String?;
+
     if (status == 'pending') {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF9B59B6).withValues(alpha: isDark ? 0.16 : 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: const Color(0xFF9B59B6).withValues(alpha: 0.35),
-          ),
+          color: c.warning.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppRadius.bubble),
+          border: Border.all(color: c.warning.withValues(alpha: 0.35)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.hourglass_top_rounded, color: Color(0xFF9B59B6)),
+            Icon(Icons.hourglass_top_rounded, color: c.warning),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 'Votre demande de statut enseignant est en cours de validation par un administrateur.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: isDark ? Colors.white : Colors.black87,
+                style: context.text.bodyMedium?.copyWith(
+                  color: c.textPrimary,
                 ),
               ),
             ),
@@ -817,15 +589,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
     }
 
-    return Container(
+    return AppCard(
+      highlightColor: c.warning,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFF9B59B6).withValues(alpha: 0.35),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -833,32 +599,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
             status == 'rejected'
                 ? 'Demande précédente refusée — vous pouvez soumettre une nouvelle demande :'
                 : 'Demande de validation enseignant',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : const Color(0xFF15151C),
-            ),
+            style: context.text.titleSmall,
           ),
           const SizedBox(height: 10),
-          TextFormField(
+          AppTextFormField(
             controller: _subjectsController,
-            decoration: const InputDecoration(
-              labelText: 'Matières enseignées (optionnel)',
-              hintText: 'Ex: Mathématiques, Physique, Algorithmique',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
+            labelText: 'Matières enseignées (optionnel)',
+            hintText: 'Ex: Mathématiques, Physique, Algorithmique',
           ),
           const SizedBox(height: 10),
-          TextFormField(
+          AppTextFormField(
             controller: _motivationController,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Présentation / justificatif',
-              hintText: 'Établissement, expérience ou cours souhaités...',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
+            labelText: 'Présentation / justificatif',
+            hintText: 'Établissement, expérience ou cours souhaités...',
             validator: (val) {
               if (_category == ProfileCategory.enseignant &&
                   !_isVerifiedTeacher &&
@@ -872,15 +626,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
+                child: AppButton(
+                  label: _docName == null
+                      ? 'Joindre un diplôme / justificatif (Image ou PDF)'
+                      : _docName!,
+                  icon: Icons.upload_file_rounded,
+                  variant: AppButtonVariant.outlined,
                   onPressed: _pickTeacherDocument,
-                  icon: const Icon(Icons.upload_file_rounded, size: 18),
-                  label: Text(
-                    _docName == null
-                        ? 'Joindre un diplôme / justificatif (Image ou PDF)'
-                        : _docName!,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                 ),
               ),
               if (_docName != null) ...[
@@ -891,7 +643,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     _docBytes = null;
                     _docName = null;
                   }),
-                  icon: const Icon(Icons.close_rounded, size: 18),
+                  icon: Icon(Icons.close_rounded, size: 18, color: c.error),
                 ),
               ],
             ],
@@ -899,51 +651,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
           const SizedBox(height: 4),
           Text(
             'Optionnel mais recommandé pour accélérer la vérification (max 5 Mo, JPG/PNG/PDF).',
-            style: TextStyle(
-              fontSize: 11,
-              color: isDark ? Colors.white54 : Colors.black54,
-            ),
+            style: context.text.bodySmall,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _levelChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-    required Color primary,
-    required bool isDark,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          color: selected
-              ? primary.withValues(alpha: isDark ? 0.25 : 0.12)
-              : (isDark ? const Color(0xFF1E1E26) : Colors.white),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected
-                ? primary
-                : (isDark ? Colors.white12 : Colors.black12),
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-            color: selected
-                ? (isDark ? Colors.white : primary)
-                : (isDark ? Colors.white60 : Colors.black87),
-          ),
-        ),
       ),
     );
   }

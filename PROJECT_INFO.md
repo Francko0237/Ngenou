@@ -49,6 +49,13 @@ Le projet utilise une architecture orientée "Features" (Fonctionnalités) coupl
 
 Veuillez ajouter ci-dessous chaque modification architecturale ou ajout de fonctionnalité important.
 
+### [12 Déc 2026] - Design System : Lot 3 (Paramètres & Profil)
+- **Migration** : `parametres_page.dart` et `edit_profile_page.dart` passent intégralement sur les tokens (`context.colors`, `context.text`, `AppSpacing`, `AppRadius`) — plus aucune couleur ni `TextStyle` codés en dur.
+- **Composants partagés ajoutés** : `AppSettingsTile` (ligne de paramètre), `AppSectionLabel` (intitulé de section), `AppTextFormField` (champ validable), variante `AppButtonVariant.outlined` et option `color` sur `AppButton`.
+- **Composants enrichis** : `UserAvatar` accepte désormais des `imageBytes` pour l'aperçu local d'un avatar.
+- **Modales** : sélecteur de sonnerie et feuille d'avis basculés sur `showAppModalBottomSheet` + `AppBottomSheet` (tiroir mobile / dialogue centré desktop) ; options de sonnerie modernisées avec `RadioGroup`.
+- **Responsive/Desktop** : contenu centré sur `AppBreakpoints.feedMaxWidth` (720 px) et suppression des `MediaQuery.sizeOf` locaux.
+
 ### [03 Mai 2026] - Refonte Multi-Matières & Ajout de "Micro-ordinateur"
 - **Architecture** : Création de `ModulesRegistry` pour centraliser les matières. L'application ne dépend plus uniquement de l'algorithmique.
 - **Routage** : Modification de `go_router` pour accepter des paramètres dynamiques `/cours/:matiereId`. Correction d'un bug de navigation (stack réinitialisé par `context.go`) en utilisant `context.pop()` depuis les pages de résultats.

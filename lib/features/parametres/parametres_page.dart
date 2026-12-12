@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as path_helper;
 import 'package:path_provider/path_provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/providers/theme_provider.dart';
 import '../../core/providers/schedule_provider.dart';
 import '../../core/services/focus_mode_service.dart';
@@ -28,7 +29,15 @@ import 'edit_profile_page.dart';
 import 'privacy_policy_page.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/tutorial_service.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_section_label.dart';
+import '../../core/widgets/app_settings_tile.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/tutorial_overlay.dart';
+import '../../core/widgets/user_avatar.dart';
 
 class ParametresPage extends StatefulWidget {
   const ParametresPage({super.key});
@@ -251,29 +260,25 @@ class _ParametresPageState extends State<ParametresPage>
   }
 
   Future<void> _handleLogout() async {
+    final c = context.colors;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text(
-          'Se déconnecter ?',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-        ),
+        title: const Text('Se déconnecter ?'),
         content: const Text(
           'Vos données locales seront effacées. Elles seront restaurées à la prochaine connexion.',
-          style: TextStyle(height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Annuler'),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE74C3C),
-              foregroundColor: Colors.white,
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: c.error,
+              foregroundColor: c.onPrimary,
             ),
+            onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Déconnecter'),
           ),
         ],
@@ -287,35 +292,31 @@ class _ParametresPageState extends State<ParametresPage>
   }
 
   Future<void> _handleDeleteAccount() async {
+    final c = context.colors;
     final confirmFirst = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              color: Color(0xFFE74C3C),
-              size: 28,
-            ),
-            SizedBox(width: 10),
-            Expanded(child: Text('Supprimer définitivement le compte ?')),
+            Icon(Icons.warning_amber_rounded, color: c.error, size: 28),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Supprimer définitivement le compte ?')),
           ],
         ),
         content: const Text(
           'Attention : Cette action effacera immédiatement et définitivement toutes vos données d\'apprentissage (historique du tuteur IA, progression, cours et codes) de votre appareil et de nos serveurs.\n\nCette opération est IRRÉVERSIBLE.',
-          style: TextStyle(height: 1.45),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Annuler'),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE74C3C),
-              foregroundColor: Colors.white,
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: c.error,
+              foregroundColor: c.onPrimary,
             ),
+            onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Oui, continuer'),
           ),
         ],
@@ -330,19 +331,18 @@ class _ParametresPageState extends State<ParametresPage>
         title: const Text('Dernière confirmation'),
         content: const Text(
           'Êtes-vous absolument certain ? Toutes vos données seront perdues et ne pourront jamais être récupérées.',
-          style: TextStyle(height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Abandonner'),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFC0392B),
-              foregroundColor: Colors.white,
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: c.error,
+              foregroundColor: c.onPrimary,
             ),
+            onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Supprimer pour toujours'),
           ),
         ],
@@ -353,7 +353,8 @@ class _ParametresPageState extends State<ParametresPage>
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
+        builder: (_) =>
+            Center(child: CircularProgressIndicator(color: c.primary)),
       );
 
       try {
@@ -367,7 +368,6 @@ class _ParametresPageState extends State<ParametresPage>
               content: Text(
                 'Votre compte et toutes vos données ont été définitivement supprimés.',
               ),
-              behavior: SnackBarBehavior.floating,
               duration: Duration(seconds: 4),
             ),
           );
@@ -378,7 +378,7 @@ class _ParametresPageState extends State<ParametresPage>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Erreur lors de la suppression : $e'),
-              backgroundColor: Colors.red,
+              backgroundColor: c.error,
             ),
           );
         }
@@ -532,13 +532,15 @@ class _ParametresPageState extends State<ParametresPage>
         if (mounted) {
           final scheduleProvider = context.read<ScheduleProvider>();
           await scheduleProvider.rescheduleAllTasks();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Sonnerie définie : ${path_helper.basename(savedFile.path)}',
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Sonnerie définie : ${path_helper.basename(savedFile.path)}',
+                ),
               ),
-            ),
-          );
+            );
+          }
         }
 
         await _togglePreview(savedFile.path);
@@ -566,85 +568,92 @@ class _ParametresPageState extends State<ParametresPage>
     return soundPath;
   }
 
-  void _showSoundSelectorDialog(
+  Future<void> _showSoundSelectorDialog(
     BuildContext context,
     ThemeProvider themeProvider,
   ) {
-    showDialog<void>(
+    final c = context.colors;
+    void closeSheet(BuildContext ctx) {
+      _audioPlayer.stop();
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+          _playingSound = null;
+        });
+      }
+      Navigator.pop(ctx);
+    }
+
+    return showAppModalBottomSheet<void>(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
+          builder: (ctx, setSheetState) {
             final currentSound = themeProvider.alarmSound;
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              title: const Text(
-                'Choisir une sonnerie',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildSoundOption(
-                      ctx,
-                      themeProvider,
-                      'alarm_classic',
-                      '🔔 Classique (Bip bip)',
-                      currentSound,
-                      setDialogState,
-                    ),
-                    _buildSoundOption(
-                      ctx,
-                      themeProvider,
-                      'alarm_digital',
-                      '⚡ Numérique (Rapide)',
-                      currentSound,
-                      setDialogState,
-                    ),
-                    _buildSoundOption(
-                      ctx,
-                      themeProvider,
-                      'alarm_gentle',
-                      '🍃 Doux (Mélodie)',
-                      currentSound,
-                      setDialogState,
-                    ),
-                    _buildSoundOption(
-                      ctx,
-                      themeProvider,
-                      'system',
-                      '🎵 Par défaut du système',
-                      currentSound,
-                      setDialogState,
-                    ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.file_open_rounded),
-                      title: const Text('Choisir un fichier (.mp3, .wav)...'),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _pickCustomSound(themeProvider);
-                      },
-                    ),
-                  ],
+            return AppBottomSheet(
+              title: 'Choisir une sonnerie',
+              onClose: () => closeSheet(ctx),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.lg,
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    _audioPlayer.stop();
-                    setState(() {
-                      _isPlaying = false;
-                      _playingSound = null;
-                    });
+                child: RadioGroup<String>(
+                  groupValue: currentSound,
+                  onChanged: (val) async {
+                    if (val == null) return;
+                    await themeProvider.setAlarmSound(val);
+                    if (!ctx.mounted) return;
+                    final scheduleProvider = ctx.read<ScheduleProvider>();
+                    await scheduleProvider.rescheduleAllTasks();
+                    if (!ctx.mounted) return;
                     Navigator.pop(ctx);
                   },
-                  child: const Text('Fermer'),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildSoundOption(
+                        ctx,
+                        'alarm_classic',
+                        '🔔 Classique (Bip bip)',
+                        setSheetState,
+                      ),
+                      _buildSoundOption(
+                        ctx,
+                        'alarm_digital',
+                        '⚡ Numérique (Rapide)',
+                        setSheetState,
+                      ),
+                      _buildSoundOption(
+                        ctx,
+                        'alarm_gentle',
+                        '🍃 Doux (Mélodie)',
+                        setSheetState,
+                      ),
+                      _buildSoundOption(
+                        ctx,
+                        'system',
+                        '🎵 Par défaut du système',
+                        setSheetState,
+                      ),
+                      Divider(height: 1, color: c.divider),
+                      ListTile(
+                        leading: Icon(
+                          Icons.file_open_rounded,
+                          color: c.primary,
+                        ),
+                        title: const Text('Choisir un fichier (.mp3, .wav)...'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _pickCustomSound(themeProvider);
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             );
           },
         );
@@ -654,23 +663,22 @@ class _ParametresPageState extends State<ParametresPage>
 
   Widget _buildSoundOption(
     BuildContext dialogContext,
-    ThemeProvider themeProvider,
     String value,
     String label,
-    String currentValue,
     StateSetter setDialogState,
   ) {
+    final c = dialogContext.colors;
     final isOptionPlaying = _isPlaying && _playingSound == value;
     return RadioListTile<String>(
       title: Text(label),
       value: value,
-      groupValue: currentValue,
+      activeColor: c.primary,
       secondary: IconButton(
         icon: Icon(
           isOptionPlaying
               ? Icons.stop_circle_outlined
               : Icons.play_circle_outline,
-          color: Theme.of(dialogContext).primaryColor,
+          color: c.primary,
         ),
         onPressed: () async {
           if (isOptionPlaying) {
@@ -686,16 +694,6 @@ class _ParametresPageState extends State<ParametresPage>
           }
         },
       ),
-      onChanged: (val) async {
-        if (val != null) {
-          await themeProvider.setAlarmSound(val);
-          if (dialogContext.mounted) {
-            final scheduleProvider = dialogContext.read<ScheduleProvider>();
-            await scheduleProvider.rescheduleAllTasks();
-          }
-          Navigator.pop(dialogContext);
-        }
-      },
     );
   }
 
@@ -706,113 +704,70 @@ class _ParametresPageState extends State<ParametresPage>
     final connectivity = context.watch<ConnectivityService>();
     final user = AuthService.currentUser;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-
-    final bgColor = isDark ? const Color(0xFF0E0E12) : const Color(0xFFF4F5F7);
-    final cardColor = isDark ? const Color(0xFF1A1A20) : Colors.white;
-    final dividerColor = isDark
-        ? Colors.white.withValues(alpha: 0.07)
-        : Colors.black.withValues(alpha: 0.06);
-    final textSecondary = isDark
-        ? Colors.white.withValues(alpha: 0.5)
-        : Colors.black.withValues(alpha: 0.45);
+    final c = context.colors;
 
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: bgColor,
+          backgroundColor: c.background,
           appBar: AppBar(
-            backgroundColor: bgColor,
+            backgroundColor: c.background,
             elevation: 0,
             scrolledUnderElevation: 0,
             surfaceTintColor: Colors.transparent,
             titleSpacing: 20,
-            title: Text(
-              'Paramètres',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 22,
-                letterSpacing: -0.3,
-                color: isDark ? Colors.white : const Color(0xFF15151C),
-              ),
-            ),
+            title: Text('Paramètres', style: context.text.headlineMedium),
             centerTitle: false,
             actions: [
               IconButton(
                 key: _keyGuideBtn,
                 tooltip: 'Visite guidée des paramètres',
-                icon: const Icon(Icons.lightbulb_outline_rounded, size: 22),
+                icon: Icon(
+                  Icons.lightbulb_outline_rounded,
+                  size: 22,
+                  color: c.primary,
+                ),
                 onPressed: _startTutorial,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
             ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(1),
-              child: Container(height: 1, color: dividerColor),
+              child: Divider(height: 1, color: c.divider),
             ),
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.feedMaxWidth,
+              ),
               child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: MediaQuery.of(context).size.width > 600 ? 24 : 16,
-                  vertical: 16,
+                padding: EdgeInsets.fromLTRB(
+                  context.isDesktop ? AppSpacing.lg : AppSpacing.md,
+                  AppSpacing.md,
+                  context.isDesktop ? AppSpacing.lg : AppSpacing.md,
+                  48,
                 ),
                 children: [
-                  _sectionLabel('Compte', isDark),
-                  _card(
+                  const AppSectionLabel('Compte'),
+                  AppCard(
                     key: _keyAccountCard,
-                    isDark: isDark,
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
                         Padding(
-                          padding: const EdgeInsets.all(18),
+                          padding: const EdgeInsets.all(
+                            AppSpacing.cardPadding,
+                          ),
                           child: Row(
                             children: [
                               Stack(
                                 clipBehavior: Clip.none,
                                 children: [
-                                  Container(
-                                    width: 56,
-                                    height: 56,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: _avatarUrl == null
-                                          ? LinearGradient(
-                                              colors: [
-                                                primary,
-                                                primary.withValues(alpha: 0.65),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            )
-                                          : null,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: primary.withValues(
-                                            alpha: 0.35,
-                                          ),
-                                          blurRadius: 14,
-                                          offset: const Offset(0, 6),
-                                        ),
-                                      ],
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: _avatarUrl != null
-                                        ? ClipOval(
-                                            child: Image.network(
-                                              _avatarUrl!,
-                                              width: 56,
-                                              height: 56,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) =>
-                                                  _avatarFallback(primary),
-                                            ),
-                                          )
-                                        : _avatarFallback(primary),
+                                  UserAvatar(
+                                    name: _username,
+                                    avatarUrl: _avatarUrl,
+                                    radius: 28,
                                   ),
                                   if (user != null)
                                     Positioned(
@@ -822,10 +777,10 @@ class _ParametresPageState extends State<ParametresPage>
                                         width: 15,
                                         height: 15,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF2ECC71),
+                                          color: c.success,
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: cardColor,
+                                            color: c.cardSurface,
                                             width: 2.5,
                                           ),
                                         ),
@@ -833,21 +788,14 @@ class _ParametresPageState extends State<ParametresPage>
                                     ),
                                 ],
                               ),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: AppSpacing.md),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       _username,
-                                      style: TextStyle(
-                                        fontSize: 16.5,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.2,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF15151C),
-                                      ),
+                                      style: context.text.titleMedium,
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
@@ -856,82 +804,17 @@ class _ParametresPageState extends State<ParametresPage>
                                                 user.email ??
                                                 'Connecté')
                                           : 'Non connecté',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: textSecondary,
-                                      ),
+                                      style: context.text.bodySmall,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            (_userRole == 'admin'
-                                                    ? const Color(0xFFE67E22)
-                                                    : _userRole == 'teacher'
-                                                    ? const Color(0xFF9B59B6)
-                                                    : primary)
-                                                .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(
-                                          color:
-                                              (_userRole == 'admin'
-                                                      ? const Color(0xFFE67E22)
-                                                      : _userRole == 'teacher'
-                                                      ? const Color(0xFF9B59B6)
-                                                      : primary)
-                                                  .withValues(alpha: 0.25),
-                                          width: 0.8,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            _userRole == 'admin'
-                                                ? Icons
-                                                      .admin_panel_settings_rounded
-                                                : _userRole == 'teacher'
-                                                ? Icons
-                                                      .cast_for_education_rounded
-                                                : Icons.school_rounded,
-                                            size: 12,
-                                            color: _userRole == 'admin'
-                                                ? const Color(0xFFE67E22)
-                                                : _userRole == 'teacher'
-                                                ? const Color(0xFF9B59B6)
-                                                : primary,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            _userRole == 'admin'
-                                                ? 'Admin'
-                                                : _userRole == 'teacher'
-                                                ? 'Enseignant'
-                                                : 'Élève • $_schoolLevelLabel',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: _userRole == 'admin'
-                                                  ? const Color(0xFFE67E22)
-                                                  : _userRole == 'teacher'
-                                                  ? const Color(0xFF9B59B6)
-                                                  : primary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                                    _buildRoleBadge(),
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: AppSpacing.sm),
                               Material(
-                                color: primary.withValues(alpha: 0.1),
+                                color: c.primaryContainer,
                                 shape: const CircleBorder(),
                                 child: InkWell(
                                   onTap: _openEditProfile,
@@ -941,7 +824,7 @@ class _ParametresPageState extends State<ParametresPage>
                                     child: Icon(
                                       Icons.edit_outlined,
                                       size: 18,
-                                      color: primary,
+                                      color: c.primary,
                                     ),
                                   ),
                                 ),
@@ -949,92 +832,66 @@ class _ParametresPageState extends State<ParametresPage>
                             ],
                           ),
                         ),
-
                         if (user != null) ...[
+                          Divider(height: 1, color: c.divider),
                           Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
+                              horizontal: AppSpacing.md,
                               vertical: 12,
                             ),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: _actionButton(
-                                label: syncService.isSyncing
-                                    ? 'Synchronisation en cours...'
-                                    : 'Synchroniser mes données',
-                                icon: syncService.isSyncing
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : const Icon(
-                                        Icons.sync_rounded,
-                                        size: 18,
-                                        color: Colors.white,
-                                      ),
-                                color: const Color(0xFF2ECC71),
-                                onPressed:
-                                    syncService.isSyncing ||
-                                        !connectivity.hasConnection
-                                    ? null
-                                    : () async {
-                                        await SyncService.instance.syncAll();
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                'Synchronisation terminée !',
-                                              ),
-                                              backgroundColor: Color(
-                                                0xFF2ECC71,
-                                              ),
+                            child: AppButton(
+                              label: syncService.isSyncing
+                                  ? 'Synchronisation en cours...'
+                                  : 'Synchroniser mes données',
+                              icon: Icons.sync_rounded,
+                              loading: syncService.isSyncing,
+                              color: c.success,
+                              fullWidth: true,
+                              onPressed:
+                                  syncService.isSyncing ||
+                                      !connectivity.hasConnection
+                                  ? null
+                                  : () async {
+                                      await SyncService.instance.syncAll();
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: const Text(
+                                              'Synchronisation terminée !',
                                             ),
-                                          );
-                                        }
-                                      },
-                              ),
+                                            backgroundColor: c.success,
+                                          ),
+                                        );
+                                      }
+                                    },
                             ),
                           ),
                         ] else ...[
-                          Divider(height: 1, color: dividerColor),
+                          Divider(height: 1, color: c.divider),
                           Padding(
-                            padding: const EdgeInsets.all(18),
+                            padding: const EdgeInsets.all(
+                              AppSpacing.cardPadding,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   'Créez un compte pour synchroniser vos cours et votre progression.',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: textSecondary,
-                                    height: 1.5,
-                                  ),
+                                  style: context.text.bodyMedium,
                                 ),
                                 const SizedBox(height: 14),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: _actionButton(
-                                    label: 'Se connecter / Créer un compte',
-                                    icon: const Icon(
-                                      Icons.login_rounded,
-                                      size: 18,
-                                      color: Colors.white,
+                                AppButton(
+                                  label: 'Se connecter / Créer un compte',
+                                  icon: Icons.login_rounded,
+                                  fullWidth: true,
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginPage(),
                                     ),
-                                    color: primary,
-                                    onPressed: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => const LoginPage(),
-                                      ),
-                                    ).then((_) => _loadUsername()),
-                                  ),
+                                  ).then((_) => _loadUsername()),
                                 ),
                               ],
                             ),
@@ -1045,19 +902,16 @@ class _ParametresPageState extends State<ParametresPage>
                   ),
                   if (user != null) ...[
                     const SizedBox(height: 20),
-                    _sectionLabel('Préférences sociales & Focus', isDark),
-                    _card(
-                      isDark: isDark,
-                      cardColor: cardColor,
-                      dividerColor: dividerColor,
+                    const AppSectionLabel('Préférences sociales & Focus'),
+                    AppCard(
+                      padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          _settingsTile(
+                          AppSettingsTile(
                             icon: Icons.person_add_outlined,
-                            iconColor: const Color(0xFF9B59B6),
+                            iconColor: c.info,
                             title: 'Alertes demandes d\'amitié',
                             subtitle: 'Être notifié des nouvelles demandes',
-                            isDark: isDark,
                             trailing: Switch(
                               value: _notifFriends,
                               onChanged: (v) async {
@@ -1068,13 +922,12 @@ class _ParametresPageState extends State<ParametresPage>
                               },
                             ),
                           ),
-                          Divider(height: 1, color: dividerColor),
-                          _settingsTile(
+                          Divider(height: 1, color: c.divider),
+                          AppSettingsTile(
                             icon: Icons.chat_bubble_outline_rounded,
-                            iconColor: const Color(0xFFE67E22),
+                            iconColor: c.warning,
                             title: 'Alertes commentaires & réactions',
                             subtitle: 'Être notifié des échanges sur vos posts',
-                            isDark: isDark,
                             trailing: Switch(
                               value: _notifInteractions,
                               onChanged: (v) async {
@@ -1087,14 +940,13 @@ class _ParametresPageState extends State<ParametresPage>
                               },
                             ),
                           ),
-                          Divider(height: 1, color: dividerColor),
-                          _settingsTile(
+                          Divider(height: 1, color: c.divider),
+                          AppSettingsTile(
                             icon: Icons.tune_rounded,
-                            iconColor: const Color(0xFF3498DB),
+                            iconColor: c.primary,
                             title: 'Réinitialiser mes suggestions',
                             subtitle:
                                 'Remettre à zéro les thèmes masqués et affinités',
-                            isDark: isDark,
                             onTap: () async {
                               await AdaptiveFeedService.resetAdaptivePreferences();
                               if (context.mounted) {
@@ -1114,24 +966,16 @@ class _ParametresPageState extends State<ParametresPage>
                   ],
                   if (_userRole == 'admin') ...[
                     const SizedBox(height: 20),
-                    _sectionLabel('Administration', isDark),
-                    _card(
-                      isDark: isDark,
-                      cardColor: cardColor,
-                      dividerColor: dividerColor,
+                    const AppSectionLabel('Administration'),
+                    AppCard(
+                      padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          _settingsTile(
+                          AppSettingsTile(
                             icon: Icons.admin_panel_settings_rounded,
-                            iconColor: const Color(0xFFE67E22),
+                            iconColor: c.warning,
                             title: 'Validation des enseignants',
                             subtitle: 'Examiner les demandes et justificatifs',
-                            trailing: Icon(
-                              Icons.chevron_right_rounded,
-                              color: textSecondary,
-                              size: 20,
-                            ),
-                            isDark: isDark,
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -1142,18 +986,12 @@ class _ParametresPageState extends State<ParametresPage>
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor),
-                          _settingsTile(
+                          Divider(height: 1, color: c.divider),
+                          AppSettingsTile(
                             icon: Icons.newspaper_rounded,
-                            iconColor: const Color(0xFF0D9488),
+                            iconColor: c.success,
                             title: 'Sources Médias & Curation',
                             subtitle: 'Gérer les médias partenaires et fiches',
-                            trailing: Icon(
-                              Icons.chevron_right_rounded,
-                              color: textSecondary,
-                              size: 20,
-                            ),
-                            isDark: isDark,
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -1164,18 +1002,12 @@ class _ParametresPageState extends State<ParametresPage>
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor),
-                          _settingsTile(
+                          Divider(height: 1, color: c.divider),
+                          AppSettingsTile(
                             icon: Icons.star_rate_rounded,
-                            iconColor: const Color(0xFFF59E0B),
+                            iconColor: c.warning,
                             title: 'Avis & Satisfaction utilisateurs',
                             subtitle: 'Consulter les notes et suggestions reçues',
-                            trailing: Icon(
-                              Icons.chevron_right_rounded,
-                              color: textSecondary,
-                              size: 20,
-                            ),
-                            isDark: isDark,
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -1191,42 +1023,19 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ],
                   const SizedBox(height: 20),
-                  _sectionLabel('Apparence', isDark),
-                  _card(
+                  const AppSectionLabel('Apparence'),
+                  AppCard(
                     key: _keyAppearanceCard,
-                    isDark: isDark,
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
-                    child: _settingsTile(
+                    padding: EdgeInsets.zero,
+                    child: AppSettingsTile(
                       icon: isDark
                           ? Icons.dark_mode_rounded
                           : Icons.light_mode_rounded,
-                      iconColor: isDark
-                          ? const Color(0xFF6C63FF)
-                          : const Color(0xFFF39C12),
+                      iconColor: isDark ? c.primary : c.warning,
                       title: 'Thème',
                       subtitle: isDark ? 'Mode sombre' : 'Mode clair',
-                      isDark: isDark,
                       trailing: Switch(
                         value: isDark,
-                        activeThumbColor: Colors.white,
-                        activeTrackColor: primary,
-                        inactiveThumbColor: isDark
-                            ? Colors.grey[400]
-                            : Colors.grey[600],
-                        inactiveTrackColor: isDark
-                            ? const Color(0xFF2C2C35)
-                            : const Color(0xFFE2E8F0),
-                        trackOutlineColor:
-                            WidgetStateProperty.resolveWith<Color?>((states) {
-                              if (states.contains(WidgetState.selected)) {
-                                return Colors.transparent;
-                              }
-                              return isDark
-                                  ? Colors.grey[700]
-                                  : Colors.grey[400];
-                            }),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         onChanged: (val) => themeProvider.toggleTheme(
                           val ? ThemeMode.dark : ThemeMode.light,
                         ),
@@ -1234,47 +1043,23 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _sectionLabel('Concentration', isDark),
-                  _card(
+                  const AppSectionLabel('Concentration'),
+                  AppCard(
                     key: _keyFocusCard,
-                    isDark: isDark,
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
-                        _settingsTile(
+                        AppSettingsTile(
                           icon: Icons.center_focus_strong_rounded,
-                          iconColor: const Color(0xFF3498DB),
+                          iconColor: c.info,
                           title: 'Mode Focus',
                           subtitle: themeProvider.isFocusMode
                               ? (themeProvider.notificationsSilenced
                                     ? 'Actif — notifications silencieuses et fil en pause'
                                     : 'Actif — fil en pause (accordez "Ne pas déranger")')
                               : 'Plein écran, silence des distractions et pause du fil social',
-                          isDark: isDark,
                           trailing: Switch(
                             value: themeProvider.isFocusMode,
-                            activeThumbColor: Colors.white,
-                            activeTrackColor: primary,
-                            inactiveThumbColor: isDark
-                                ? Colors.grey[400]
-                                : Colors.grey[600],
-                            inactiveTrackColor: isDark
-                                ? const Color(0xFF2C2C35)
-                                : const Color(0xFFE2E8F0),
-                            trackOutlineColor:
-                                WidgetStateProperty.resolveWith<Color?>((
-                                  states,
-                                ) {
-                                  if (states.contains(WidgetState.selected)) {
-                                    return Colors.transparent;
-                                  }
-                                  return isDark
-                                      ? Colors.grey[700]
-                                      : Colors.grey[400];
-                                }),
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
                             onChanged: (val) => _onFocusModeChanged(
                               context,
                               themeProvider,
@@ -1285,13 +1070,12 @@ class _ParametresPageState extends State<ParametresPage>
                         if (Platform.isAndroid &&
                             themeProvider.isFocusMode &&
                             !themeProvider.notificationsSilenced) ...[
-                          Divider(height: 1, color: dividerColor),
-                          _settingsTile(
+                          Divider(height: 1, color: c.divider),
+                          AppSettingsTile(
                             icon: Icons.notifications_off_outlined,
-                            iconColor: const Color(0xFFE67E22),
+                            iconColor: c.warning,
                             title: 'Autoriser le silence',
                             subtitle: 'Accès "Ne pas déranger" requis',
-                            isDark: isDark,
                             onTap: () =>
                                 _openNotificationPermissionSettings(context),
                           ),
@@ -1300,50 +1084,49 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _sectionLabel('Alarmes', isDark),
-                  _card(
+                  const AppSectionLabel('Alarmes'),
+                  AppCard(
                     key: _keyAlarmsCard,
-                    isDark: isDark,
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
-                        _settingsTile(
+                        AppSettingsTile(
                           icon: Icons.alarm_rounded,
-                          iconColor: const Color(0xFF9B59B6),
+                          iconColor: c.info,
                           title: 'Sonnerie',
                           subtitle: _getSoundDisplayName(
                             themeProvider.alarmSound,
                           ),
-                          isDark: isDark,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              GestureDetector(
-                                onTap: () =>
-                                    _togglePreview(themeProvider.alarmSound),
-                                child: Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: primary.withValues(alpha: 0.1),
-                                    shape: BoxShape.circle,
+                              Material(
+                                color: c.primaryContainer,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => _togglePreview(
+                                    themeProvider.alarmSound,
                                   ),
-                                  child: Icon(
-                                    _isPlaying &&
-                                            _playingSound ==
-                                                themeProvider.alarmSound
-                                        ? Icons.stop_rounded
-                                        : Icons.play_arrow_rounded,
-                                    size: 20,
-                                    color: primary,
+                                  child: SizedBox(
+                                    width: 34,
+                                    height: 34,
+                                    child: Icon(
+                                      _isPlaying &&
+                                              _playingSound ==
+                                                  themeProvider.alarmSound
+                                          ? Icons.stop_rounded
+                                          : Icons.play_arrow_rounded,
+                                      size: 20,
+                                      color: c.primary,
+                                    ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpacing.sm),
                               Icon(
                                 Icons.chevron_right_rounded,
-                                color: textSecondary,
+                                color: c.textSecondary,
                                 size: 20,
                               ),
                             ],
@@ -1352,57 +1135,34 @@ class _ParametresPageState extends State<ParametresPage>
                               _showSoundSelectorDialog(context, themeProvider),
                         ),
                         if (Platform.isAndroid) ...[
-                          Divider(height: 1, color: dividerColor),
-                          _settingsTile(
+                          Divider(height: 1, color: c.divider),
+                          AppSettingsTile(
                             icon: _batteryExempted
                                 ? Icons.battery_charging_full_rounded
                                 : Icons.battery_alert_rounded,
-                            iconColor: _batteryExempted
-                                ? const Color(0xFF2ECC71)
-                                : const Color(0xFFE74C3C),
+                            iconColor: _batteryExempted ? c.success : c.error,
                             title: 'Optimisation batterie',
                             subtitle: _batteryExempted
                                 ? 'Non bloquée par la batterie ✓'
                                 : 'Désactiver pour que les alarmes sonnent',
-                            isDark: isDark,
                             trailing: _batteryExempted
                                 ? Container(
                                     padding: const EdgeInsets.all(4),
                                     decoration: BoxDecoration(
-                                      color: const Color(
-                                        0xFF2ECC71,
-                                      ).withValues(alpha: 0.12),
+                                      color: c.success.withValues(alpha: 0.12),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.check_circle_rounded,
-                                      color: Color(0xFF2ECC71),
+                                      color: c.success,
                                       size: 18,
                                     ),
                                   )
-                                : TextButton(
+                                : AppButton(
+                                    label: 'Configurer',
+                                    variant: AppButtonVariant.tonal,
                                     onPressed: () =>
                                         _showBatteryOptimizationDialog(context),
-                                    style: TextButton.styleFrom(
-                                      backgroundColor: primary.withValues(
-                                        alpha: 0.1,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      'Configurer',
-                                      style: TextStyle(
-                                        color: primary,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12.5,
-                                      ),
-                                    ),
                                   ),
                             onTap: _batteryExempted
                                 ? null
@@ -1413,50 +1173,35 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _sectionLabel('À propos & Légal', isDark),
-                  _card(
-                    isDark: isDark,
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                  const AppSectionLabel('À propos & Légal'),
+                  AppCard(
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
-                        _settingsTile(
+                        AppSettingsTile(
                           icon: Icons.info_outline_rounded,
-                          iconColor: const Color(0xFF4A90D9),
+                          iconColor: c.info,
                           title: 'Ngenou',
                           subtitle:
                               'Version ${AppUpdateService.currentVersionName} • Par Yamga Mokube Franck Daniel',
-                          isDark: isDark,
                         ),
-                        Divider(height: 1, color: dividerColor),
-                        _settingsTile(
+                        Divider(height: 1, color: c.divider),
+                        AppSettingsTile(
                           icon: Icons.system_update_rounded,
-                          iconColor: const Color(0xFF38BDF8),
+                          iconColor: c.info,
                           title: 'Mise à jour de l\'application',
                           subtitle: 'Vérifier les nouvelles versions',
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: textSecondary,
-                            size: 20,
-                          ),
-                          isDark: isDark,
                           onTap: () => AppUpdateService.checkForUpdate(
                             context,
                             isManual: true,
                           ),
                         ),
-                        Divider(height: 1, color: dividerColor),
-                        _settingsTile(
+                        Divider(height: 1, color: c.divider),
+                        AppSettingsTile(
                           icon: Icons.privacy_tip_outlined,
-                          iconColor: const Color(0xFF10B981),
+                          iconColor: c.success,
                           title: 'Politique de Confidentialité',
                           subtitle: 'Traitement des données, IA, RGPD & Stores',
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: textSecondary,
-                            size: 20,
-                          ),
-                          isDark: isDark,
                           onTap: () {
                             Navigator.push(
                               context,
@@ -1467,19 +1212,13 @@ class _ParametresPageState extends State<ParametresPage>
                             );
                           },
                         ),
-                        Divider(height: 1, color: dividerColor),
-                        _settingsTile(
+                        Divider(height: 1, color: c.divider),
+                        AppSettingsTile(
                           icon: Icons.gavel_rounded,
-                          iconColor: const Color(0xFF6C63FF),
+                          iconColor: c.primary,
                           title: "Conditions Générales d'Utilisation (CGU)",
                           subtitle:
                               "Règles d'utilisation du tuteur et services Ngenou",
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: textSecondary,
-                            size: 20,
-                          ),
-                          isDark: isDark,
                           onTap: () {
                             Navigator.push(
                               context,
@@ -1494,26 +1233,18 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _sectionLabel('Aide & Découverte', isDark),
-                  _card(
+                  const AppSectionLabel('Aide & Découverte'),
+                  AppCard(
                     key: _keyHelpCard,
-                    isDark: isDark,
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
-                        _settingsTile(
+                        AppSettingsTile(
                           icon: Icons.rocket_launch_rounded,
-                          iconColor: const Color(0xFF6C63FF),
+                          iconColor: c.primary,
                           title: "Revoir l'introduction",
                           subtitle:
                               "Relancer la visite guidée et les conseils Ngenou",
-                          isDark: isDark,
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: textSecondary,
-                            size: 20,
-                          ),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -1525,14 +1256,13 @@ class _ParametresPageState extends State<ParametresPage>
                             );
                           },
                         ),
-                        Divider(height: 1, color: dividerColor),
-                        _settingsTile(
+                        Divider(height: 1, color: c.divider),
+                        AppSettingsTile(
                           icon: Icons.checklist_rounded,
-                          iconColor: const Color(0xFF10B981),
+                          iconColor: c.success,
                           title: "Réinitialiser la checklist 'Premiers pas'",
                           subtitle:
                               "Réafficher la carte des objectifs sur le tableau de bord",
-                          isDark: isDark,
                           onTap: () async {
                             final prefs = await SharedPreferences.getInstance();
                             await prefs.remove(
@@ -1550,26 +1280,19 @@ class _ParametresPageState extends State<ParametresPage>
                                   content: Text(
                                     "Checklist 'Premiers pas' réinitialisée sur votre tableau de bord !",
                                   ),
-                                  behavior: SnackBarBehavior.floating,
                                   duration: Duration(seconds: 3),
                                 ),
                               );
                             }
                           },
                         ),
-                        Divider(height: 1, color: dividerColor),
-                        _settingsTile(
+                        Divider(height: 1, color: c.divider),
+                        AppSettingsTile(
                           icon: Icons.school_rounded,
-                          iconColor: const Color(0xFFE67E22),
+                          iconColor: c.warning,
                           title: "Relancer toutes les visites guidées",
                           subtitle:
                               "Réactiver les bulles d'aide interactives sur tous les écrans",
-                          isDark: isDark,
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: textSecondary,
-                            size: 20,
-                          ),
                           onTap: () async {
                             await TutorialService.resetAll();
                             if (context.mounted) {
@@ -1578,7 +1301,6 @@ class _ParametresPageState extends State<ParametresPage>
                                   content: Text(
                                     "Toutes les visites guidées ont été réinitialisées !",
                                   ),
-                                  behavior: SnackBarBehavior.floating,
                                   duration: Duration(seconds: 3),
                                 ),
                               );
@@ -1586,19 +1308,13 @@ class _ParametresPageState extends State<ParametresPage>
                             }
                           },
                         ),
-                        Divider(height: 1, color: dividerColor),
-                        _settingsTile(
+                        Divider(height: 1, color: c.divider),
+                        AppSettingsTile(
                           icon: Icons.rate_review_rounded,
-                          iconColor: const Color(0xFFF59E0B),
+                          iconColor: c.warning,
                           title: "Donner mon avis sur l'application",
                           subtitle:
                               "Notez Ngenou et partagez vos idées d'amélioration",
-                          isDark: isDark,
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: textSecondary,
-                            size: 20,
-                          ),
                           onTap: _openAppFeedbackSheet,
                         ),
                       ],
@@ -1606,71 +1322,23 @@ class _ParametresPageState extends State<ParametresPage>
                   ),
                   if (user != null) ...[
                     const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: ElevatedButton.icon(
-                        onPressed: _handleLogout,
-                        icon: const Icon(
-                          Icons.logout_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        label: const Text(
-                          'Se déconnecter',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: Colors.white,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFE74C3C),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shadowColor: const Color(
-                            0xFFE74C3C,
-                          ).withValues(alpha: 0.35),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                      ),
+                    AppButton(
+                      label: 'Se déconnecter',
+                      icon: Icons.logout_rounded,
+                      color: c.error,
+                      fullWidth: true,
+                      onPressed: _handleLogout,
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: OutlinedButton.icon(
-                        onPressed: _handleDeleteAccount,
-                        icon: const Icon(
-                          Icons.delete_forever_rounded,
-                          color: Color(0xFFE74C3C),
-                          size: 20,
-                        ),
-                        label: const Text(
-                          'Supprimer définitivement mon compte',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: Color(0xFFE74C3C),
-                          ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(
-                            color: Color(0xFFE74C3C),
-                            width: 1.2,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                      ),
+                    AppButton(
+                      label: 'Supprimer définitivement mon compte',
+                      icon: Icons.delete_forever_rounded,
+                      variant: AppButtonVariant.outlined,
+                      color: c.error,
+                      fullWidth: true,
+                      onPressed: _handleDeleteAccount,
                     ),
                   ],
-                  const SizedBox(height: 48),
                 ],
               ),
             ),
@@ -1686,199 +1354,25 @@ class _ParametresPageState extends State<ParametresPage>
     );
   }
 
-  Widget _sectionLabel(String label, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 10, top: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 3,
-            height: 12,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.28)
-                  : Colors.black.withValues(alpha: 0.22),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.3,
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.42)
-                  : Colors.black.withValues(alpha: 0.38),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _card({
-    Key? key,
-    required bool isDark,
-    required Color cardColor,
-    required Color dividerColor,
-    required Widget child,
-  }) {
-    return Container(
-      key: key,
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : Colors.black.withValues(alpha: 0.05),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.28)
-                : Colors.black.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 4),
-          ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 2,
-              offset: const Offset(0, 1),
-            ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-  }
-
-  Widget _avatarFallback(Color primary) {
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [primary, primary.withValues(alpha: 0.65)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        _username.isNotEmpty ? _username[0].toUpperCase() : 'A',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 23,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  Widget _settingsTile({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required bool isDark,
-    Widget? trailing,
-    VoidCallback? onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: iconColor.withValues(alpha: 0.16)),
-                ),
-                child: Icon(icon, size: 20, color: iconColor),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.1,
-                        color: isDark ? Colors.white : const Color(0xFF15151C),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.45)
-                            : Colors.black.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _actionButton({
-    required String label,
-    required Widget icon,
-    required Color color,
-    VoidCallback? onPressed,
-  }) {
-    final disabled = onPressed == null;
-    return ElevatedButton.icon(
-      onPressed: onPressed,
-      icon: icon,
-      label: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.1,
-          color: Colors.white,
-        ),
-      ),
-      style:
-          ElevatedButton.styleFrom(
-            backgroundColor: disabled ? color.withValues(alpha: 0.35) : color,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shadowColor: color.withValues(alpha: 0.4),
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
-            ),
-          ).copyWith(
-            elevation: WidgetStateProperty.resolveWith(
-              (states) =>
-                  disabled ? 0 : (states.contains(WidgetState.pressed) ? 0 : 2),
-            ),
-          ),
-    );
+  Widget _buildRoleBadge() {
+    final isAdmin = _userRole == 'admin';
+    final isTeacher = _userRole == 'teacher';
+    final tone = isAdmin
+        ? AppSemanticTone.warning
+        : isTeacher
+        ? AppSemanticTone.info
+        : AppSemanticTone.primary;
+    final icon = isAdmin
+        ? Icons.admin_panel_settings_rounded
+        : isTeacher
+        ? Icons.cast_for_education_rounded
+        : Icons.school_rounded;
+    final label = isAdmin
+        ? 'Admin'
+        : isTeacher
+        ? 'Enseignant'
+        : 'Élève • $_schoolLevelLabel';
+    return AppBadge(label: label, icon: icon, tone: tone);
   }
 
   Future<void> _onFocusModeChanged(
@@ -1894,25 +1388,18 @@ class _ParametresPageState extends State<ParametresPage>
       final grant = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: const Text(
-            'Silence des notifications',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-          ),
+          title: const Text('Silence des notifications'),
           content: const Text(
             'Pour bloquer WhatsApp, Facebook et les autres distractions, '
             'autorisez Ngenou à gérer le mode « Ne pas déranger ».\n\n'
             'Votre réglage précédent sera restauré à la désactivation du mode Focus.',
-            style: TextStyle(height: 1.4),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Plus tard'),
             ),
-            ElevatedButton(
+            FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Autoriser'),
             ),
@@ -1960,21 +1447,22 @@ class _ParametresPageState extends State<ParametresPage>
 
     if (!context.mounted) return;
 
+    final c = context.colors;
+
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Theme.of(ctx).colorScheme.error.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
+                color: c.error.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
               ),
               child: Icon(
                 Icons.battery_alert_rounded,
-                color: Theme.of(ctx).colorScheme.error,
+                color: c.error,
                 size: 20,
               ),
             ),
@@ -1983,7 +1471,6 @@ class _ParametresPageState extends State<ParametresPage>
               child: Text(
                 'Alarmes bloquées ?',
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
               ),
             ),
           ],
@@ -1995,23 +1482,25 @@ class _ParametresPageState extends State<ParametresPage>
             children: [
               Text(
                 'Ton téléphone ($brand) peut bloquer les alarmes pour économiser la batterie.',
-                style: const TextStyle(fontSize: 13.5),
+                style: Theme.of(ctx).textTheme.bodyMedium,
               ),
               const SizedBox(height: 14),
               // Étape 1 : exemption Android standard
               _guideStep(
+                ctx,
                 '1',
                 'Exemption Android',
                 'Appuie sur "Désactiver l\'optimisation" ci-dessous pour que Android autorise les alarmes en veille.',
-                Theme.of(ctx).primaryColor,
+                c.primary,
               ),
               if (guide != null) ...[
                 const SizedBox(height: 8),
                 _guideStep(
+                  ctx,
                   '2',
                   guide['title']!,
                   guide['steps']!,
-                  Theme.of(ctx).colorScheme.error,
+                  c.error,
                 ),
               ],
             ],
@@ -2022,7 +1511,7 @@ class _ParametresPageState extends State<ParametresPage>
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Plus tard'),
           ),
-          ElevatedButton.icon(
+          FilledButton.icon(
             icon: const Icon(Icons.battery_charging_full_rounded, size: 18),
             label: const Text('Désactiver l\'optimisation'),
             onPressed: () async {
@@ -2037,12 +1526,18 @@ class _ParametresPageState extends State<ParametresPage>
     );
   }
 
-  Widget _guideStep(String num, String title, String content, Color color) {
+  Widget _guideStep(
+    BuildContext context,
+    String num,
+    String title,
+    String content,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.chip),
         border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
@@ -2053,9 +1548,8 @@ class _ParametresPageState extends State<ParametresPage>
             backgroundColor: color,
             child: Text(
               num,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
+              style: context.text.labelSmall?.copyWith(
+                color: context.colors.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -2067,17 +1561,10 @@ class _ParametresPageState extends State<ParametresPage>
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: color,
-                  ),
+                  style: context.text.titleSmall?.copyWith(color: color),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  content,
-                  style: const TextStyle(fontSize: 12.5, height: 1.45),
-                ),
+                Text(content, style: context.text.bodySmall),
               ],
             ),
           ),
@@ -2178,40 +1665,27 @@ class _ParametresPageState extends State<ParametresPage>
       _ => 'Excellent !',
     };
 
-    await showModalBottomSheet<void>(
+    await showAppModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+          final c = ctx.colors;
+          return AppBottomSheet(
+            title: 'Votre avis compte !',
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.lg,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Votre avis compte !',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  const Text(
+                  Text(
                     'Notez votre expérience et proposez des améliorations pour Ngenou.',
-                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                    style: ctx.text.bodyMedium,
                   ),
                   const SizedBox(height: 14),
                   Center(
@@ -2229,99 +1703,78 @@ class _ParametresPageState extends State<ParametresPage>
                                     ? Icons.star_rounded
                                     : Icons.star_outline_rounded,
                                 size: 38,
-                                color: const Color(0xFFF59E0B),
+                                color: c.warning,
                               ),
                             );
                           }),
                         ),
                         Text(
                           ratingLabel(rating),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFF59E0B),
+                          style: ctx.text.titleSmall?.copyWith(
+                            color: c.warning,
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Catégorie',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                  const SizedBox(height: 8),
+                  Text('Catégorie', style: ctx.text.titleSmall),
+                  const SizedBox(height: AppSpacing.sm),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: categories.entries.map((e) {
-                      final selected = category == e.key;
-                      return ChoiceChip(
-                        label: Text(e.value),
-                        selected: selected,
-                        onSelected: (_) =>
-                            setSheetState(() => category = e.key),
+                      return AppChip(
+                        label: e.value,
+                        selected: category == e.key,
+                        onTap: () => setSheetState(() => category = e.key),
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 14),
-                  TextField(
+                  AppTextField(
                     controller: commentCtrl,
                     minLines: 3,
                     maxLines: 5,
-                    decoration: const InputDecoration(
-                      labelText: 'Votre commentaire ou suggestion',
-                      hintText:
-                          'Dites-nous ce que vous aimez ou ce que nous pouvons améliorer...',
-                      border: OutlineInputBorder(),
-                    ),
+                    labelText: 'Votre commentaire ou suggestion',
+                    hintText:
+                        'Dites-nous ce que vous aimez ou ce que nous pouvons améliorer...',
                   ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: submitting
-                          ? null
-                          : () async {
-                              setSheetState(() => submitting = true);
-                              try {
-                                await AppFeedbackService.submitFeedback(
-                                  rating: rating,
-                                  category: category,
-                                  comment: commentCtrl.text,
-                                );
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Merci pour votre avis ! Il a bien été transmis à l\'équipe.',
-                                      ),
+                  AppButton(
+                    label: submitting ? 'Envoi en cours...' : 'Envoyer mon avis',
+                    icon: Icons.send_rounded,
+                    loading: submitting,
+                    fullWidth: true,
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            setSheetState(() => submitting = true);
+                            try {
+                              await AppFeedbackService.submitFeedback(
+                                rating: rating,
+                                category: category,
+                                comment: commentCtrl.text,
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Merci pour votre avis ! Il a bien été transmis à l\'équipe.',
                                     ),
-                                  );
-                                }
-                              } catch (e) {
-                                setSheetState(() => submitting = false);
-                                if (ctx.mounted) {
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    SnackBar(content: Text('$e')),
-                                  );
-                                }
+                                  ),
+                                );
                               }
-                            },
-                      icon: submitting
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.send_rounded, size: 18),
-                      label: Text(
-                        submitting ? 'Envoi en cours...' : 'Envoyer mon avis',
-                      ),
-                    ),
+                            } catch (e) {
+                              setSheetState(() => submitting = false);
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(
+                                  ctx,
+                                ).showSnackBar(SnackBar(content: Text('$e')));
+                              }
+                            }
+                          },
                   ),
                 ],
               ),

@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../core/design/design_system.dart';
 
 const _kOnboardingDone = 'ngenou_onboarding_done_v1';
+
+/// Largeur maximale du contenu sur tablette / desktop.
+const double _kOnboardingMaxWidth = AppBreakpoints.feedMaxWidth;
 
 Future<bool> shouldShowOnboarding() async {
   final prefs = await SharedPreferences.getInstance();
@@ -46,8 +49,8 @@ class _OnboardingPageState extends State<OnboardingPage>
       subtitle: 'Ton assistant d\'apprentissage intelligent',
       body:
           'Une méthode moderne, stimulante et sans stress pour apprendre, pratiquer et exceller dans toutes tes matières.',
-      gradient: [Color(0xFF4F46E5), Color(0xFF06B6D4)],
-      accentColor: Color(0xFF4F46E5),
+      gradient: AppBrandPalette.welcomeGradient,
+      accentColor: AppBrandPalette.welcomeAccent,
       illustrationKey: 'welcome',
     ),
     _OnboardingStep(
@@ -56,8 +59,8 @@ class _OnboardingPageState extends State<OnboardingPage>
       subtitle: 'Apprends à ton propre rythme',
       body:
           'Chaque cours est découpé en notions claires. Lis la leçon, pratique quand tu le souhaites (les exercices sont facultatifs) et valide ta progression.',
-      gradient: [Color(0xFF0EA5E9), Color(0xFF2563EB)],
-      accentColor: Color(0xFF0EA5E9),
+      gradient: AppBrandPalette.coursGradient,
+      accentColor: AppBrandPalette.coursAccent,
       illustrationKey: 'cours',
     ),
     _OnboardingStep(
@@ -66,8 +69,8 @@ class _OnboardingPageState extends State<OnboardingPage>
       subtitle: 'Une réponse claire 24h/24',
       body:
           'Un doute sur un théorème, un code ou une méthode ? Pose ta question à ton tuteur IA pour des explications simples, avec des exemples concrets.',
-      gradient: [Color(0xFF7C3AED), Color(0xFFEC4899)],
-      accentColor: Color(0xFF7C3AED),
+      gradient: AppBrandPalette.aiGradient,
+      accentColor: AppBrandPalette.aiAccent,
       illustrationKey: 'ai',
     ),
     _OnboardingStep(
@@ -76,8 +79,8 @@ class _OnboardingPageState extends State<OnboardingPage>
       subtitle: 'Reste motivé au quotidien',
       body:
           'Suis tes séries de jours actifs, le pourcentage de notions maîtrisées et synchronise tes révisions avec ton planning intelligent.',
-      gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-      accentColor: Color(0xFFF59E0B),
+      gradient: AppBrandPalette.progressionGradient,
+      accentColor: AppBrandPalette.progressionAccent,
       illustrationKey: 'progression',
     ),
     _OnboardingStep(
@@ -86,8 +89,8 @@ class _OnboardingPageState extends State<OnboardingPage>
       subtitle: '3 missions simples pour démarrer',
       body:
           'Ton tableau de bord t\'attend avec une checklist guidée : ouvre un cours, teste l\'IA et découvre ton bilan.',
-      gradient: [Color(0xFF10B981), Color(0xFF0284C7)],
-      accentColor: Color(0xFF10B981),
+      gradient: AppBrandPalette.launchGradient,
+      accentColor: AppBrandPalette.launchAccent,
       illustrationKey: 'launch',
     ),
   ];
@@ -157,13 +160,12 @@ class _OnboardingPageState extends State<OnboardingPage>
         animation: _particleController,
         builder: (context, _) {
           final t = (_particleController.value + i * 0.125) % 1.0;
-          final size = MediaQuery.of(context).size;
+          final size = MediaQuery.sizeOf(context);
           final x =
               (i * 0.13 + 0.05 + math.sin(t * 2 * math.pi + i) * 0.08)
                   .clamp(0.0, 1.0);
           final y = 1.0 - t;
-          final opacity =
-              (math.sin(t * math.pi)).clamp(0.0, 1.0) * 0.22;
+          final opacity = (math.sin(t * math.pi)).clamp(0.0, 1.0) * 0.22;
           final particleSize = 5.0 + (i % 3) * 4.0;
 
           return Positioned(
@@ -175,9 +177,11 @@ class _OnboardingPageState extends State<OnboardingPage>
                 width: particleSize,
                 height: particleSize,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppBrandPalette.onGradient,
                   shape: i % 2 == 0 ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: i % 2 == 0 ? null : BorderRadius.circular(2),
+                  borderRadius: i % 2 == 0
+                      ? null
+                      : BorderRadius.circular(AppSpacing.xs / 2),
                 ),
               ),
             ),
@@ -210,102 +214,123 @@ class _OnboardingPageState extends State<OnboardingPage>
               ..._buildFloatingParticles(),
 
               // Contenu principal
-              Column(
-                children: [
-                  // Barre du haut : Bouton passer
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 20, top: 10),
-                      child: TextButton.icon(
-                        onPressed: _finish,
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white.withValues(alpha: 0.85),
-                          backgroundColor: Colors.white.withValues(alpha: 0.12),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 6),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: _kOnboardingMaxWidth,
+                  ),
+                  child: Column(
+                    children: [
+                      // Barre du haut : Bouton passer
+                      Align(
+                        alignment: Alignment.topRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            right: AppSpacing.lg,
+                            top: AppSpacing.sm,
                           ),
-                        ),
-                        icon: const Icon(Icons.close_rounded, size: 16),
-                        label: Text(
-                          'Passer',
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Carousel de pages
-                  Expanded(
-                    child: PageView.builder(
-                      controller: _pageController,
-                      onPageChanged: _onPageChanged,
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: _steps.length,
-                      itemBuilder: (context, index) {
-                        return _OnboardingStepView(
-                          step: _steps[index],
-                          slideController: _slideController,
-                          pulseController: _pulseController,
-                        );
-                      },
-                    ),
-                  ),
-
-                  // Indicateurs de pagination
-                  _PageIndicators(
-                    count: _steps.length,
-                    current: _currentPage,
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  // Barre d'actions du bas
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Row(
-                      children: [
-                        AnimatedOpacity(
-                          opacity: _currentPage > 0 ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 200),
-                          child: IgnorePointer(
-                            ignoring: _currentPage == 0,
-                            child: Container(
-                              width: 50,
-                              height: 50,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.35),
+                          child: TextButton.icon(
+                            onPressed: _finish,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppBrandPalette.onGradient
+                                  .withValues(alpha: 0.85),
+                              backgroundColor: AppBrandPalette.onGradient
+                                  .withValues(alpha: 0.12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
                                 ),
                               ),
-                              child: IconButton(
-                                onPressed: _prevPage,
-                                icon: const Icon(
-                                  Icons.arrow_back_rounded,
-                                  color: Colors.white,
-                                ),
+                            ),
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            label: Text(
+                              'Passer',
+                              style: context.text.labelLarge?.copyWith(
+                                color: AppBrandPalette.onGradient,
                               ),
                             ),
                           ),
                         ),
-                        const Spacer(),
-                        _NextButton(
-                          isLast: isLast,
-                          pulseController: _pulseController,
-                          onTap: _nextPage,
+                      ),
+
+                      // Carousel de pages
+                      Expanded(
+                        child: PageView.builder(
+                          controller: _pageController,
+                          onPageChanged: _onPageChanged,
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: _steps.length,
+                          itemBuilder: (context, index) {
+                            return _OnboardingStepView(
+                              step: _steps[index],
+                              slideController: _slideController,
+                              pulseController: _pulseController,
+                            );
+                          },
                         ),
-                      ],
-                    ),
+                      ),
+
+                      // Indicateurs de pagination
+                      _PageIndicators(
+                        count: _steps.length,
+                        current: _currentPage,
+                      ),
+
+                      const SizedBox(height: 28),
+
+                      // Barre d'actions du bas
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                        ),
+                        child: Row(
+                          children: [
+                            AnimatedOpacity(
+                              opacity: _currentPage > 0 ? 1.0 : 0.0,
+                              duration: const Duration(milliseconds: 200),
+                              child: IgnorePointer(
+                                ignoring: _currentPage == 0,
+                                child: Container(
+                                  width: 50,
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: AppBrandPalette.onGradient
+                                        .withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.bubble,
+                                    ),
+                                    border: Border.all(
+                                      color: AppBrandPalette.onGradient
+                                          .withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: IconButton(
+                                    onPressed: _prevPage,
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: AppBrandPalette.onGradient,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            _NextButton(
+                              isLast: isLast,
+                              pulseController: _pulseController,
+                              onTap: _nextPage,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
             ],
           ),
@@ -334,7 +359,8 @@ class _OnboardingStepView extends StatelessWidget {
       begin: const Offset(0, 0.08),
       end: Offset.zero,
     ).animate(
-        CurvedAnimation(parent: slideController, curve: Curves.easeOutCubic));
+      CurvedAnimation(parent: slideController, curve: Curves.easeOutCubic),
+    );
 
     final fadeIn = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: slideController, curve: Curves.easeOut),
@@ -346,7 +372,7 @@ class _OnboardingStepView extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           // Illustration visuelle stylisée
           AnimatedBuilder(
             animation: pulseController,
@@ -369,39 +395,46 @@ class _OnboardingStepView extends StatelessWidget {
                   // Badge sous-titre
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 6),
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(20),
+                      color: AppBrandPalette.onGradient.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                       border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.35)),
+                        color: AppBrandPalette.onGradient.withValues(
+                          alpha: 0.35,
+                        ),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(step.emoji, style: const TextStyle(fontSize: 14)),
+                        Text(
+                          step.emoji,
+                          style: context.text.labelLarge?.copyWith(
+                            color: AppBrandPalette.onGradient,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           step.subtitle,
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.95),
+                          style: context.text.labelSmall?.copyWith(
+                            color: AppBrandPalette.onGradient.withValues(
+                              alpha: 0.95,
+                            ),
                             letterSpacing: 0.3,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
                   Text(
                     step.title,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.poppins(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 1.22,
+                    style: context.text.headlineMedium?.copyWith(
+                      color: AppBrandPalette.onGradient,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -410,11 +443,11 @@ class _OnboardingStepView extends StatelessWidget {
                     child: Text(
                       step.body,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
-                        fontSize: 14.5,
+                      style: context.text.bodyLarge?.copyWith(
+                        color: AppBrandPalette.onGradient.withValues(
+                          alpha: 0.9,
+                        ),
                         height: 1.6,
-                        color: Colors.white.withValues(alpha: 0.9),
-                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ),
@@ -422,7 +455,7 @@ class _OnboardingStepView extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
         ],
       ),
     );
@@ -442,15 +475,15 @@ class _VisualIllustration extends StatelessWidget {
       width: 250,
       height: 210,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(28),
+        color: AppBrandPalette.onGradient.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadius.sheet),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.3),
+          color: AppBrandPalette.onGradient.withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
+            color: AppBrandPalette.shadow.withValues(alpha: 0.18),
             blurRadius: 30,
             offset: const Offset(0, 12),
           ),
@@ -458,28 +491,28 @@ class _VisualIllustration extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(18),
       child: Center(
-        child: _buildMockupContent(step.illustrationKey),
+        child: _buildMockupContent(context, step.illustrationKey),
       ),
     );
   }
 
-  Widget _buildMockupContent(String key) {
+  Widget _buildMockupContent(BuildContext context, String key) {
     switch (key) {
       case 'cours':
-        return _buildCourseMockup();
+        return _buildCourseMockup(context);
       case 'ai':
-        return _buildAiMockup();
+        return _buildAiMockup(context);
       case 'progression':
-        return _buildProgressionMockup();
+        return _buildProgressionMockup(context);
       case 'launch':
-        return _buildLaunchMockup();
+        return _buildLaunchMockup(context);
       case 'welcome':
       default:
-        return _buildWelcomeMockup();
+        return _buildWelcomeMockup(context);
     }
   }
 
-  Widget _buildWelcomeMockup() {
+  Widget _buildWelcomeMockup(BuildContext context) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -487,26 +520,33 @@ class _VisualIllustration extends StatelessWidget {
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.25),
+            color: AppBrandPalette.onGradient.withValues(alpha: 0.25),
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
+            border: Border.all(
+              color: AppBrandPalette.onGradient.withValues(alpha: 0.5),
+              width: 2,
+            ),
           ),
           alignment: Alignment.center,
-          child: const Text('🎓', style: TextStyle(fontSize: 38)),
+          child: Text(
+            '🎓',
+            style: context.text.headlineMedium?.copyWith(
+              fontSize: 38,
+              color: AppBrandPalette.onGradient,
+            ),
+          ),
         ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            color: AppBrandPalette.onGradient,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(
             'Ngenou Study v2.0',
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF4F46E5),
+            style: context.text.labelSmall?.copyWith(
+              color: AppBrandPalette.welcomeAccent,
             ),
           ),
         ),
@@ -514,7 +554,7 @@ class _VisualIllustration extends StatelessWidget {
     );
   }
 
-  Widget _buildCourseMockup() {
+  Widget _buildCourseMockup(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -524,19 +564,22 @@ class _VisualIllustration extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(8),
+                color: AppBrandPalette.onGradient.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 18),
+              child: const Icon(
+                Icons.menu_book_rounded,
+                color: AppBrandPalette.onGradient,
+                size: 18,
+              ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 'Algorithmique & Code',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
+                style: context.text.bodyMedium?.copyWith(
+                  color: AppBrandPalette.onGradient,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -548,20 +591,22 @@ class _VisualIllustration extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(12),
+            color: AppBrandPalette.onGradient.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(AppRadius.chip),
           ),
           child: Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: Color(0xFF4ADE80), size: 18),
-              const SizedBox(width: 8),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppBrandPalette.illustrationSuccess,
+                size: 18,
+              ),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Notion : Les Variables',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                  style: context.text.labelSmall?.copyWith(
+                    color: AppBrandPalette.onGradient,
                   ),
                 ),
               ),
@@ -571,23 +616,27 @@ class _VisualIllustration extends StatelessWidget {
         const SizedBox(height: 10),
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: const LinearProgressIndicator(
+          child: LinearProgressIndicator(
             value: 0.85,
             minHeight: 6,
-            backgroundColor: Colors.white24,
-            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4ADE80)),
+            backgroundColor: AppBrandPalette.onGradient.withValues(alpha: 0.24),
+            valueColor: const AlwaysStoppedAnimation<Color>(
+              AppBrandPalette.illustrationSuccess,
+            ),
           ),
         ),
         const SizedBox(height: 6),
         Text(
           'Exercices facultatifs • Maîtrise 85%',
-          style: GoogleFonts.poppins(fontSize: 10, color: Colors.white70),
+          style: context.text.labelSmall?.copyWith(
+            color: AppBrandPalette.onGradientMuted,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildAiMockup() {
+  Widget _buildAiMockup(BuildContext context) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -597,12 +646,14 @@ class _VisualIllustration extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(12),
+              color: AppBrandPalette.onGradient.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Text(
               'Un conseil pour l\'examen ?',
-              style: GoogleFonts.poppins(fontSize: 11, color: Colors.white),
+              style: context.text.labelSmall?.copyWith(
+                color: AppBrandPalette.onGradient,
+              ),
             ),
           ),
         ),
@@ -614,25 +665,32 @@ class _VisualIllustration extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(5),
               decoration: const BoxDecoration(
-                color: Colors.white,
+                color: AppBrandPalette.onGradient,
                 shape: BoxShape.circle,
               ),
-              child: const Text('🤖', style: TextStyle(fontSize: 12)),
+              child: Text(
+                '🤖',
+                style: context.text.labelSmall?.copyWith(
+                  fontSize: 12,
+                  color: AppBrandPalette.onLightSurface,
+                ),
+              ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppBrandPalette.onGradient.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                 ),
                 child: Text(
                   'Fais 2 notions par jour et garde ta série active ! ✨',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E293B),
+                  style: context.text.labelSmall?.copyWith(
+                    color: AppBrandPalette.onLightSurface,
                   ),
                 ),
               ),
@@ -643,7 +701,7 @@ class _VisualIllustration extends StatelessWidget {
     );
   }
 
-  Widget _buildProgressionMockup() {
+  Widget _buildProgressionMockup(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
@@ -655,29 +713,43 @@ class _VisualIllustration extends StatelessWidget {
               width: 54,
               height: 54,
               decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withValues(alpha: 0.3),
+                color: AppBrandPalette.illustrationStreak.withValues(
+                  alpha: 0.3,
+                ),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: AppBrandPalette.onGradient.withValues(alpha: 0.4),
+                ),
               ),
               alignment: Alignment.center,
-              child: const Text('🔥', style: TextStyle(fontSize: 28)),
+              child: Text(
+                '🔥',
+                style: context.text.headlineMedium?.copyWith(
+                  fontSize: 28,
+                  color: AppBrandPalette.onGradient,
+                ),
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               '3 Jours',
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
+              style: context.text.labelSmall?.copyWith(
+                color: AppBrandPalette.onGradient,
               ),
             ),
             Text(
               'Série active',
-              style: GoogleFonts.poppins(fontSize: 9.5, color: Colors.white70),
+              style: context.text.labelSmall?.copyWith(
+                color: AppBrandPalette.onGradientMuted,
+              ),
             ),
           ],
         ),
-        Container(width: 1, height: 60, color: Colors.white24),
+        Container(
+          width: 1,
+          height: 60,
+          color: AppBrandPalette.onGradient.withValues(alpha: 0.24),
+        ),
         // Score Maîtrise
         Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -686,25 +758,35 @@ class _VisualIllustration extends StatelessWidget {
               width: 54,
               height: 54,
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                color: AppBrandPalette.illustrationMastery.withValues(
+                  alpha: 0.3,
+                ),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: AppBrandPalette.onGradient.withValues(alpha: 0.4),
+                ),
               ),
               alignment: Alignment.center,
-              child: const Text('🏆', style: TextStyle(fontSize: 26)),
+              child: Text(
+                '🏆',
+                style: context.text.headlineMedium?.copyWith(
+                  fontSize: 26,
+                  color: AppBrandPalette.onGradient,
+                ),
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               'Niveau 2',
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
+              style: context.text.labelSmall?.copyWith(
+                color: AppBrandPalette.onGradient,
               ),
             ),
             Text(
               'Apprenant',
-              style: GoogleFonts.poppins(fontSize: 9.5, color: Colors.white70),
+              style: context.text.labelSmall?.copyWith(
+                color: AppBrandPalette.onGradientMuted,
+              ),
             ),
           ],
         ),
@@ -712,52 +794,53 @@ class _VisualIllustration extends StatelessWidget {
     );
   }
 
-  Widget _buildLaunchMockup() {
+  Widget _buildLaunchMockup(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           'Missions de départ :',
-          style: GoogleFonts.poppins(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
+          style: context.text.labelLarge?.copyWith(
+            color: AppBrandPalette.onGradient,
           ),
         ),
-        const SizedBox(height: 8),
-        _miniMissionRow('1. Ouvrir un 1er cours', true),
+        const SizedBox(height: AppSpacing.sm),
+        _miniMissionRow(context, '1. Ouvrir un 1er cours', true),
         const SizedBox(height: 6),
-        _miniMissionRow('2. Poser une question à l\'IA', false),
+        _miniMissionRow(context, '2. Poser une question à l\'IA', false),
         const SizedBox(height: 6),
-        _miniMissionRow('3. Consulter mon bilan', false),
+        _miniMissionRow(context, '3. Consulter mon bilan', false),
       ],
     );
   }
 
-  Widget _miniMissionRow(String title, bool done) {
+  Widget _miniMissionRow(BuildContext context, String title, bool done) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: done
-            ? Colors.white.withValues(alpha: 0.28)
-            : Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
+        color: AppBrandPalette.onGradient.withValues(
+          alpha: done ? 0.28 : 0.12,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         children: [
           Icon(
-            done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            done
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
             size: 14,
-            color: done ? const Color(0xFF4ADE80) : Colors.white70,
+            color: done
+                ? AppBrandPalette.illustrationSuccess
+                : AppBrandPalette.onGradientMuted,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               title,
-              style: GoogleFonts.poppins(
-                fontSize: 11,
-                color: Colors.white,
+              style: context.text.labelSmall?.copyWith(
+                color: AppBrandPalette.onGradient,
                 fontWeight: done ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
@@ -785,14 +868,14 @@ class _PageIndicators extends StatelessWidget {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeInOut,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
+          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           width: isActive ? 26 : 7,
           height: 7,
           decoration: BoxDecoration(
             color: isActive
-                ? Colors.white
-                : Colors.white.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(4),
+                ? AppBrandPalette.onGradient
+                : AppBrandPalette.onGradient.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(AppSpacing.xs),
           ),
         );
       }),
@@ -827,11 +910,11 @@ class _NextButton extends StatelessWidget {
               vertical: 14,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              color: AppBrandPalette.onGradient,
+              borderRadius: BorderRadius.circular(AppRadius.button),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: glow),
+                  color: AppBrandPalette.shadow.withValues(alpha: glow),
                   blurRadius: 16 + pulseController.value * 6,
                   offset: const Offset(0, 4),
                 ),
@@ -842,17 +925,15 @@ class _NextButton extends StatelessWidget {
               children: [
                 Text(
                   isLast ? 'C\'est parti ! 🚀' : 'Suivant',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1E293B),
+                  style: context.text.labelLarge?.copyWith(
+                    color: AppBrandPalette.onLightSurface,
                   ),
                 ),
                 if (!isLast) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   const Icon(
                     Icons.arrow_forward_rounded,
-                    color: Color(0xFF1E293B),
+                    color: AppBrandPalette.onLightSurface,
                     size: 16,
                   ),
                 ],

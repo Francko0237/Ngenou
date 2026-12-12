@@ -45,8 +45,8 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 | Onboarding | `lib/features/splash/onboarding_page.dart` | 68 | 5 | 29 | Moyen |
 | Configuration marque | `lib/features/splash/brand_setup_page.dart` | 19 | 5 | 8 | Faible |
 | Overlay synchro initiale | `lib/features/splash/initial_sync_overlay.dart` | 26 | 5 | 6 | Faible |
-| Paramètres du compte | `lib/features/parametres/parametres_page.dart` | 101 | 29 | 33 | Moyen-Élevé |
-| Modifier le profil | `lib/features/parametres/edit_profile_page.dart` | 70 | 16 | 25 | Moyen |
+| Paramètres du compte | `lib/features/parametres/parametres_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
+| Modifier le profil | `lib/features/parametres/edit_profile_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
 | Politique de confidentialité | `lib/features/parametres/privacy_policy_page.dart` | 24 | 0 | 11 | Faible |
 
 ### Cours, Catalogue, Exercices & Création de cours
@@ -119,14 +119,21 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 
 ---
 
-## 3. Écarts de `parametres_page.dart` par rapport au nouveau système
+## 3. Lot 3 — Paramètres & Profil : corrections apportées ✅
 
-Bien que `parametres_page.dart` soit déjà structuré en cartes et sections :
-- **101 couleurs codées en dur** : utilise encore `Colors.white`, `Color(0xFF1E1E26)`, `Color(0xFF121216)` et des couleurs d'icônes fixes (`0xFF3498DB`, `0xFFE67E22`, `0xFF9B59B6`) au lieu de `context.colors.background`, `context.colors.cardSurface` et `context.colors.primary`.
-- **Conteneur `_card` local** : duplique le comportement de `AppCard` avec un rayon `16 px` au lieu de `AppRadius.card` (`20 px`).
-- **Interrupteurs (`Switch`) personnalisés localement** : définissent manuellement `activeThumbColor` / `inactiveTrackColor` au lieu de s'appuyer sur `SwitchThemeData` ou `AppSwitchTile`.
-- **Feuille d'avis (`_openAppFeedbackSheet`)** : utilise `showModalBottomSheet` brut au lieu de `showAppModalBottomSheet` + `AppBottomSheet` (ce qui l'empêche de s'ouvrir en boîte de dialogue centrée sur desktop).
-- **Mise en page desktop** : pas de largeur max centrée (`AppBreakpoints.feedMaxWidth` = 720 px) pour éviter l'étirement sur grand écran.
+`parametres_page.dart` et `edit_profile_page.dart` sont désormais entièrement alignés sur le système :
+
+- **0 couleur codée en dur** : surfaces (`background`, `cardSurface`, `subtleSurface`), textes (`textPrimary`, `textSecondary`), bordures (`border`, `divider`) et couleurs sémantiques (`primary`, `success`, `error`, `warning`, `info`) viennent de `context.colors`.
+- **0 `TextStyle` codé en dur** : titres, sous-titres, corps et libellés utilisent `context.text`.
+- **Cartes** : l'ancien `_card` local (rayon 16 px + ombres manuelles) est remplacé par `AppCard` (rayon `AppRadius.card` = 20 px, hover desktop, dégradé sombre).
+- **Lignes d'option** : `_settingsTile` est remplacé par `AppSettingsTile` (composant partagé) ; les interrupteurs s'appuient sur `SwitchThemeData` du thème au lieu de couleurs locales.
+- **Libellés de section** : `_sectionLabel` remplacé par `AppSectionLabel`.
+- **Avatars** : `UserAvatar` gère l'image réseau, l'aperçu `imageBytes` et le repli initiale.
+- **Formulaires** : `AppTextFormField` fournit les champs validables (nom, contact, bio, justificatif enseignant).
+- **Feuilles & dialogues** : le sélecteur de sonnerie et la feuille d'avis utilisent `showAppModalBottomSheet` + `AppBottomSheet` (tiroir mobile / dialogue centré desktop). Les `AlertDialog` s'appuient sur le thème global.
+- **Boutons** : `AppButton` (`primary`, `tonal`, `outlined`, `loading`, `color` sémantique) remplace les boutons stylés localement.
+- **Desktop** : contenu centré sur `AppBreakpoints.feedMaxWidth` (720 px) via `context.isDesktop`, plus de `MediaQuery.sizeOf`.
+- **Modernisation** : les options de sonnerie utilisent `RadioGroup` (RadioListTile `groupValue`/`onChanged` étant dépréciés).
 
 ---
 
@@ -137,7 +144,8 @@ Bien que `parametres_page.dart` soit déjà structuré en cartes et sections :
 2. **Lot 2 — Groupes & Tchat riche** :
    - `groups_page.dart`, `group_detail_page.dart`, `group_form_dialog.dart`, `rich_chat_widgets.dart`.
 3. **Lot 3 — Paramètres & Authentification** :
-   - `parametres_page.dart`, `edit_profile_page.dart`, `login_page.dart`, `onboarding_page.dart`.
+   - ✅ `parametres_page.dart`, ✅ `edit_profile_page.dart` — **terminés**
+   - ⬜ `login_page.dart`, ⬜ `onboarding_page.dart` — restants
 4. **Lot 4 — Onglets principaux Cours & Quotidien** :
    - `cours_tab.dart`, `quotidien_tab.dart`, `catalogue_courses_page.dart`, `tasks_hub_page.dart`, `add_task_sheet.dart`.
 5. **Lot 5 — Écrans d'apprentissage & Productivité** :

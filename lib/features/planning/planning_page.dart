@@ -388,15 +388,15 @@ class _ScheduleCard extends StatelessWidget {
                             runSpacing: 4,
                             children: [
                               _chip(
+                                context,
                                 '${schedule.subjects.length} matière${schedule.subjects.length > 1 ? 's' : ''}',
                                 Icons.book_rounded,
-                                isDark,
                               ),
                               if (_daysLeft > 0)
                                 _chip(
+                                  context,
                                   '$_daysLeft j. restant${_daysLeft > 1 ? 's' : ''}',
                                   Icons.timer_outlined,
-                                  isDark,
                                 ),
                             ],
                           ),
@@ -462,7 +462,7 @@ class _ScheduleCard extends StatelessWidget {
     );
   }
 
-  Widget _chip(String label, IconData icon, bool isDark) {
+  Widget _chip(BuildContext context, String label, IconData icon) {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -577,7 +577,6 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).primaryColor;
 
     return Padding(

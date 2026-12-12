@@ -1,17 +1,24 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 /// Avatar utilisateur réutilisable sans double contour :
 /// image circulaire pleine (ClipOval + BoxFit.cover) ou initiale centrée
 /// sur un fond coloré harmonieux dérivé du nom.
+///
+/// Accepte une URL réseau (`avatarUrl`) ou des octets locaux (`imageBytes`,
+/// utile pour un aperçu avant upload).
 class UserAvatar extends StatelessWidget {
   final String name;
   final String? avatarUrl;
+  final Uint8List? imageBytes;
   final double radius;
 
   const UserAvatar({
     super.key,
     required this.name,
     this.avatarUrl,
+    this.imageBytes,
     this.radius = 22,
   });
 
@@ -48,28 +55,34 @@ class UserAvatar extends StatelessWidget {
     final hasUrl = avatarUrl != null && avatarUrl!.trim().isNotEmpty;
     final size = radius * 2;
 
-    return ClipOval(
-      child: SizedBox(
+    Widget fallback() => _InitialFallback(
+      initial: _initial(name),
+      bgColor: bgColor,
+      radius: radius,
+    );
+
+    final Widget content;
+    if (imageBytes != null) {
+      content = Image.memory(
+        imageBytes!,
         width: size,
         height: size,
-        child: hasUrl
-            ? Image.network(
-                avatarUrl!,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _InitialFallback(
-                  initial: _initial(name),
-                  bgColor: bgColor,
-                  radius: radius,
-                ),
-              )
-            : _InitialFallback(
-                initial: _initial(name),
-                bgColor: bgColor,
-                radius: radius,
-              ),
-      ),
+        fit: BoxFit.cover,
+      );
+    } else if (hasUrl) {
+      content = Image.network(
+        avatarUrl!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else {
+      content = fallback();
+    }
+
+    return ClipOval(
+      child: SizedBox(width: size, height: size, child: content),
     );
   }
 }
