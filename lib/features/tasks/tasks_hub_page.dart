@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/providers/schedule_provider.dart';
@@ -107,7 +108,11 @@ class _TasksHubPageState extends State<TasksHubPage> {
         title: 'Tes tâches du jour',
         description:
             'Retrouve ici toutes tes tâches planifiées. Coche une tâche pour la marquer comme terminée, ou appuie dessus pour voir les options (reporter, modifier, supprimer).',
-        highlights: const ['Cocher = terminé', 'Appuyer = options', 'Reporter possible'],
+        highlights: const [
+          'Cocher = terminé',
+          'Appuyer = options',
+          'Reporter possible',
+        ],
       ),
       TutorialStep(
         targetKey: _fabKey,
@@ -130,7 +135,11 @@ class _TasksHubPageState extends State<TasksHubPage> {
         title: 'Consulte ton historique',
         description:
             'Dans l\'onglet Historique, retrouve toutes tes tâches passées. Tu peux les filtrer par statut ou les rechercher par nom.',
-        highlights: const ['Filtre par statut', 'Recherche par nom', 'Tâches antérieures'],
+        highlights: const [
+          'Filtre par statut',
+          'Recherche par nom',
+          'Tâches antérieures',
+        ],
       ),
     ];
   }
@@ -247,91 +256,91 @@ class _TasksHubPageState extends State<TasksHubPage> {
 
     return Stack(
       children: [
-    Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF121212)
-          : const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: primary,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.calendar_today,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'Mes tâches',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ],
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      floatingActionButton: _navIndex == 1
-          ? FloatingActionButton(
-              key: _fabKey,
-              onPressed: () async {
-                final newDate = await showAddTaskSheet(
-                  context,
-                  initialDate: _selectedDay,
-                );
-                if (newDate != null) await _afterTaskSaved(newDate);
-              },
-              child: const Icon(Icons.add),
-            )
-          : null,
-      // Remplace IndexedStack par un vrai Offstage pour éviter de builder les deux onglets
-      body: Column(
-        children: [
-          Expanded(
-            child: IndexedStack(
-              index: _navIndex,
+        Scaffold(
+          backgroundColor: context.colors.background,
+          appBar: AppBar(
+            title: Row(
               children: [
-                _buildHistoryTab(isDark),
-                _buildTodayTab(isDark, primary),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.calendar_today,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Text(
+                  'Mes tâches',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
               ],
             ),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
           ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        key: _bottomNavKey,
-        selectedIndex: _navIndex,
-        onDestinationSelected: (i) {
-          setState(() => _navIndex = i);
-          // Charge l'historique à la demande si pas encore fait
-          if (i == 0 && _historyTasks.isEmpty && !_loadingHistory) {
-            _reloadHistory();
-          }
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.history_rounded),
-            label: 'Historique',
+          floatingActionButton: _navIndex == 1
+              ? FloatingActionButton(
+                  key: _fabKey,
+                  backgroundColor: context.colors.primary,
+                  foregroundColor: context.colors.onPrimary,
+                  onPressed: () async {
+                    final newDate = await showAddTaskSheet(
+                      context,
+                      initialDate: _selectedDay,
+                    );
+                    if (newDate != null) await _afterTaskSaved(newDate);
+                  },
+                  child: const Icon(Icons.add),
+                )
+              : null,
+          // Remplace IndexedStack par un vrai Offstage pour éviter de builder les deux onglets
+          body: Column(
+            children: [
+              Expanded(
+                child: IndexedStack(
+                  index: _navIndex,
+                  children: [
+                    _buildHistoryTab(isDark),
+                    _buildTodayTab(isDark, primary),
+                  ],
+                ),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.today_rounded),
-            label: 'Recent',
+          bottomNavigationBar: NavigationBar(
+            key: _bottomNavKey,
+            selectedIndex: _navIndex,
+            onDestinationSelected: (i) {
+              setState(() => _navIndex = i);
+              // Charge l'historique à la demande si pas encore fait
+              if (i == 0 && _historyTasks.isEmpty && !_loadingHistory) {
+                _reloadHistory();
+              }
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.history_rounded),
+                label: 'Historique',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.today_rounded),
+                label: 'Recent',
+              ),
+            ],
           ),
-        ],
-      ),
-    ),
-    // ── Tutoriel interactif ────────────────────────────────────────────────
-    if (_showTutorial)
-      TutorialOverlay(
-        tutorialId: 'tasks_hub',
-        steps: _buildTutorialSteps(),
-        onDone: _dismissTutorial,
-      ),
+        ),
+        // ── Tutoriel interactif ────────────────────────────────────────────────
+        if (_showTutorial)
+          TutorialOverlay(
+            tutorialId: 'tasks_hub',
+            steps: _buildTutorialSteps(),
+            onDone: _dismissTutorial,
+          ),
       ],
     );
   }
@@ -479,7 +488,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 'Toutes les tâches du jour sont terminées 🎉',
-                style: TextStyle(color: Colors.grey[600]),
+                style: context.text.bodyMedium,
               ),
             );
           }
@@ -516,9 +525,9 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   hintText: 'Rechercher…',
                   prefixIcon: const Icon(Icons.search_rounded),
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                  fillColor: context.colors.cardSurface,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadius.input),
                     borderSide: BorderSide.none,
                   ),
                 ),
@@ -624,8 +633,7 @@ class _HistoryGroup extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 10, top: 8),
           child: Text(
             dateLabel,
-            style: TextStyle(
-              color: Colors.grey[600],
+            style: context.text.bodySmall?.copyWith(
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
@@ -665,10 +673,10 @@ class _DateChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Ink(
           decoration: BoxDecoration(
-            color: selected ? primary : Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            color: selected ? primary : context.colors.cardSurface,
+            borderRadius: BorderRadius.circular(AppRadius.button),
             border: Border.all(
-              color: selected ? primary : Colors.grey.shade300,
+              color: selected ? primary : context.colors.border,
             ),
             boxShadow: selected
                 ? [
@@ -685,17 +693,18 @@ class _DateChip extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: selected ? Colors.white : Colors.black87,
+                style: context.text.titleSmall?.copyWith(
+                  color: selected ? Colors.white : context.colors.textPrimary,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 sub,
-                style: TextStyle(
+                style: context.text.bodySmall?.copyWith(
                   fontSize: 12,
-                  color: selected ? Colors.white70 : Colors.grey[600],
+                  color: selected
+                      ? Colors.white70
+                      : context.colors.textSecondary,
                 ),
               ),
             ],

@@ -3,16 +3,12 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../social/public_profile_page.dart';
-
-// ── Constantes visuelles ──────────────────────────────────────────────────────
-const _kBgDark = Color(0xFF121216);
-const _kBgLight = Color(0xFFF7F8FA);
-const _kSurfaceDark = Color(0xFF1E1E26);
 
 class CatalogueCoursesPage extends StatefulWidget {
   const CatalogueCoursesPage({super.key});
@@ -142,7 +138,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     final provider = context.watch<CustomCoursesProvider>();
 
     return Scaffold(
-      backgroundColor: isDark ? _kBgDark : _kBgLight,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: const Text(
           'Cours publics',
@@ -175,22 +171,10 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                   // Champ de recherche
                   Container(
                     decoration: BoxDecoration(
-                      color: isDark ? _kSurfaceDark : Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.06),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: isDark ? 0.2 : 0.04,
-                          ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      color: context.colors.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      border: Border.all(color: context.colors.border),
+                      boxShadow: isDark ? null : AppShadows.cardLight(),
                     ),
                     child: TextField(
                       controller: _searchController,
@@ -259,18 +243,12 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                             decoration: BoxDecoration(
                               color: sel
                                   ? primary
-                                  : (isDark
-                                        ? Colors.white.withValues(alpha: 0.07)
-                                        : Colors.black.withValues(alpha: 0.05)),
-                              borderRadius: BorderRadius.circular(20),
+                                  : context.colors.subtleSurface,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                               border: Border.all(
-                                color: sel
-                                    ? primary
-                                    : (isDark
-                                          ? Colors.white.withValues(alpha: 0.1)
-                                          : Colors.black.withValues(
-                                              alpha: 0.08,
-                                            )),
+                                color: sel ? primary : context.colors.border,
                               ),
                             ),
                             child: Text(
@@ -301,94 +279,97 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _errorMessage != null
-                      ? _ErrorState(
-                          message: _errorMessage!,
-                          primary: primary,
-                          isDark: isDark,
-                          onRetry: _loadCatalog,
-                        )
-                      : _courses.isEmpty
-                          ? _EmptyState(isDark: isDark)
-                          : LayoutBuilder(
-                              builder: (context, constraints) {
-                                final w = constraints.maxWidth;
-                                final cols = w > 1400
-                                    ? 4
-                                    : w > 1050
-                                    ? 3
-                                    : w > 650
-                                    ? 2
-                                    : 1;
-                                final hPad = w > 1200
-                                    ? w * 0.08
-                                    : w > 800
-                                    ? w * 0.05
-                                    : 16.0;
+                  ? _ErrorState(
+                      message: _errorMessage!,
+                      primary: primary,
+                      isDark: isDark,
+                      onRetry: _loadCatalog,
+                    )
+                  : _courses.isEmpty
+                  ? _EmptyState(isDark: isDark)
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final w = constraints.maxWidth;
+                        final cols = w > 1400
+                            ? 4
+                            : w > 1050
+                            ? 3
+                            : w > 650
+                            ? 2
+                            : 1;
+                        final hPad = w > 1200
+                            ? w * 0.08
+                            : w > 800
+                            ? w * 0.05
+                            : 16.0;
 
-                                if (cols == 1) {
-                                  return ListView.builder(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: hPad,
-                                      vertical: 6,
-                                    ),
-                                    itemCount: _courses.length,
-                                    itemBuilder: (context, i) {
-                                      final c = _courses[i];
-                                      final isInstalled = provider.modules.any(
-                                        (m) => m.matiere.id == c.matiereId,
-                                      );
-                                      final isDownloading =
-                                          _downloadingCourseIds.contains(c.id);
-                                      return _CourseCard(
-                                        course: c,
-                                        isDark: isDark,
-                                        primary: primary,
-                                        isInstalled: isInstalled,
-                                        isDownloading: isDownloading,
-                                        isGrid: false,
-                                        onDownload: () => _downloadCourse(c),
-                                        onOpen: () => context.push('/cours/${c.matiereId}'),
-                                      );
-                                    },
-                                  );
-                                }
-
-                                final colW = (w - 2 * hPad - (cols - 1) * 14.0) / cols;
-                                final ratio = (colW / 365.0).clamp(0.60, 2.0);
-
-                                return GridView.builder(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: hPad,
-                                    vertical: 6,
-                                  ),
-                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: cols,
-                                    mainAxisSpacing: 14,
-                                    crossAxisSpacing: 14,
-                                    childAspectRatio: ratio,
-                                  ),
-                                  itemCount: _courses.length,
-                                  itemBuilder: (context, i) {
-                                    final c = _courses[i];
-                                    final isInstalled = provider.modules.any(
-                                      (m) => m.matiere.id == c.matiereId,
-                                    );
-                                    final isDownloading =
-                                        _downloadingCourseIds.contains(c.id);
-                                    return _CourseCard(
-                                      course: c,
-                                      isDark: isDark,
-                                      primary: primary,
-                                      isInstalled: isInstalled,
-                                      isDownloading: isDownloading,
-                                      isGrid: true,
-                                      onDownload: () => _downloadCourse(c),
-                                      onOpen: () => context.push('/cours/${c.matiereId}'),
-                                    );
-                                  },
-                                );
-                              },
+                        if (cols == 1) {
+                          return ListView.builder(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: hPad,
+                              vertical: 6,
                             ),
+                            itemCount: _courses.length,
+                            itemBuilder: (context, i) {
+                              final c = _courses[i];
+                              final isInstalled = provider.modules.any(
+                                (m) => m.matiere.id == c.matiereId,
+                              );
+                              final isDownloading = _downloadingCourseIds
+                                  .contains(c.id);
+                              return _CourseCard(
+                                course: c,
+                                isDark: isDark,
+                                primary: primary,
+                                isInstalled: isInstalled,
+                                isDownloading: isDownloading,
+                                isGrid: false,
+                                onDownload: () => _downloadCourse(c),
+                                onOpen: () =>
+                                    context.push('/cours/${c.matiereId}'),
+                              );
+                            },
+                          );
+                        }
+
+                        final colW = (w - 2 * hPad - (cols - 1) * 14.0) / cols;
+                        final ratio = (colW / 365.0).clamp(0.60, 2.0);
+
+                        return GridView.builder(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: hPad,
+                            vertical: 6,
+                          ),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: cols,
+                                mainAxisSpacing: 14,
+                                crossAxisSpacing: 14,
+                                childAspectRatio: ratio,
+                              ),
+                          itemCount: _courses.length,
+                          itemBuilder: (context, i) {
+                            final c = _courses[i];
+                            final isInstalled = provider.modules.any(
+                              (m) => m.matiere.id == c.matiereId,
+                            );
+                            final isDownloading = _downloadingCourseIds
+                                .contains(c.id);
+                            return _CourseCard(
+                              course: c,
+                              isDark: isDark,
+                              primary: primary,
+                              isInstalled: isInstalled,
+                              isDownloading: isDownloading,
+                              isGrid: true,
+                              onDownload: () => _downloadCourse(c),
+                              onOpen: () =>
+                                  context.push('/cours/${c.matiereId}'),
+                            );
+                          },
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -575,20 +556,10 @@ class _CourseCard extends StatelessWidget {
       child: Container(
         margin: isGrid ? EdgeInsets.zero : const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: isDark ? _kSurfaceDark : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.black.withValues(alpha: 0.05),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: isDark ? context.colors.cardSurface : Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: context.colors.border),
+          boxShadow: isDark ? null : AppShadows.cardLight(),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(

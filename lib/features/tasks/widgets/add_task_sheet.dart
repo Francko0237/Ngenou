@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/providers/schedule_provider.dart';
@@ -146,25 +147,24 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final matieres = ModulesRegistry.matieres;
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).primaryColor;
     final isNew = widget.existing == null;
     final screenW = MediaQuery.of(context).size.width;
     final hPad = screenW < 360 ? 12.0 : 20.0;
 
-    final sheetBg = isDark ? const Color(0xFF1A1A1A) : Colors.white;
-    final sectionBg = isDark
-        ? Colors.white.withValues(alpha: 0.04)
-        : Colors.black.withValues(alpha: 0.025);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.07);
+    final sheetBg = c.cardSurface;
+    final sectionBg = c.subtleSurface;
+    final borderColor = c.border;
 
+    final matieres = ModulesRegistry.matieres;
     return Container(
       decoration: BoxDecoration(
         color: sheetBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -213,11 +213,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                       const SizedBox(width: 12),
                       Text(
                         isNew ? 'Nouvelle tâche' : 'Modifier la tâche',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-                        ),
+                        style: context.text.titleLarge?.copyWith(fontSize: 20),
                       ),
                     ],
                   ),
@@ -261,13 +257,16 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                       ),
                       focusedErrorBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Colors.red, width: 2),
+                        borderSide: const BorderSide(
+                          color: Colors.red,
+                          width: 2,
+                        ),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 16),
-                      errorStyle:
-                          const TextStyle(height: 1.2, fontSize: 11),
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
+                      errorStyle: const TextStyle(height: 1.2, fontSize: 11),
                     ),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) {
@@ -323,8 +322,11 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.timelapse_rounded,
-                                    size: 16, color: primary),
+                                Icon(
+                                  Icons.timelapse_rounded,
+                                  size: 16,
+                                  color: primary,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   'Durée estimée',
@@ -340,7 +342,9 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 3),
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: primary.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(20),
@@ -379,18 +383,20 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                     children: TaskPriority.values.map((p) {
                       final selected = _priority == p;
                       final isUrgent = p == TaskPriority.urgent;
-                      final chipColor =
-                          isUrgent ? Colors.red : Colors.green;
+                      final chipColor = isUrgent ? Colors.red : Colors.green;
                       return Expanded(
                         child: Padding(
                           padding: EdgeInsets.only(
-                              right: p != TaskPriority.values.last ? 10 : 0),
+                            right: p != TaskPriority.values.last ? 10 : 0,
+                          ),
                           child: GestureDetector(
                             onTap: () => setState(() => _priority = p),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
                               padding: const EdgeInsets.symmetric(
-                                  vertical: 12, horizontal: 8),
+                                vertical: 12,
+                                horizontal: 8,
+                              ),
                               decoration: BoxDecoration(
                                 color: selected
                                     ? chipColor.withValues(alpha: 0.12)
@@ -414,8 +420,8 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                                     color: selected
                                         ? chipColor
                                         : (isDark
-                                            ? Colors.white38
-                                            : Colors.black38),
+                                              ? Colors.white38
+                                              : Colors.black38),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
@@ -428,8 +434,8 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                                       color: selected
                                           ? chipColor
                                           : (isDark
-                                              ? Colors.white54
-                                              : Colors.black54),
+                                                ? Colors.white54
+                                                : Colors.black54),
                                     ),
                                   ),
                                 ],
@@ -457,14 +463,21 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                       dropdownColor: isDark
                           ? const Color(0xFF2A2A2A)
                           : Colors.white,
-                      icon: Icon(Icons.expand_more_rounded,
-                          color: isDark ? Colors.white38 : Colors.black38),
+                      icon: Icon(
+                        Icons.expand_more_rounded,
+                        color: isDark ? Colors.white38 : Colors.black38,
+                      ),
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 14),
-                        prefixIcon: Icon(Icons.menu_book_outlined,
-                            color: primary, size: 20),
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.menu_book_outlined,
+                          color: primary,
+                          size: 20,
+                        ),
                       ),
                       style: TextStyle(
                         fontSize: 14,
@@ -480,12 +493,13 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                       ),
                       items: [
                         const DropdownMenuItem(
-                            value: null, child: Text('Aucune')),
+                          value: null,
+                          child: Text('Aucune'),
+                        ),
                         ...matieres.map(
                           (m) => DropdownMenuItem(
                             value: m.id,
-                            child: Text(m.nom,
-                                overflow: TextOverflow.ellipsis),
+                            child: Text(m.nom, overflow: TextOverflow.ellipsis),
                           ),
                         ),
                       ],
@@ -500,8 +514,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                     style: FilledButton.styleFrom(
                       backgroundColor: primary,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor:
-                          primary.withValues(alpha: 0.4),
+                      disabledBackgroundColor: primary.withValues(alpha: 0.4),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -547,23 +560,16 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
 
 // ── Widgets utilitaires ───────────────────────────────────────────────────────
 
-
 class _SectionLabel extends StatelessWidget {
   final String label;
   final bool isDark;
-
   const _SectionLabel({required this.label, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
-        color: isDark ? Colors.white38 : Colors.black38,
-      ),
+      style: context.text.labelSmall?.copyWith(letterSpacing: 0.8),
     );
   }
 }
@@ -603,10 +609,9 @@ class _PickerButton extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
+                style: context.text.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+                  color: context.colors.textPrimary,
                 ),
               ),
             ),

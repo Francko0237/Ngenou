@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/notion.dart';
 import '../../core/models/lecon.dart';
 import '../../core/models/progression.dart';
@@ -120,9 +121,7 @@ class _CoursListPageState extends State<CoursListPage> {
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: isDark
-              ? const Color(0xFF121212)
-              : const Color(0xFFF5F7FA),
+          backgroundColor: context.colors.background,
           appBar: AppBar(
             title: Text(
               matiere.nom,
@@ -250,9 +249,7 @@ class _CoursListPageState extends State<CoursListPage> {
                             : Colors.redAccent);
 
                   IconData statusIcon = Icons.lock_outline;
-                  Color statusBoxColor = isDark
-                      ? Colors.grey[800]!
-                      : Colors.grey[300]!;
+                  Color statusBoxColor = context.colors.subtleSurface;
                   bool isUnlocked = false;
 
                   if (prog?.statut == 'termine') {
@@ -261,9 +258,7 @@ class _CoursListPageState extends State<CoursListPage> {
                     isUnlocked = true;
                   } else if (prog?.statut == 'en_cours') {
                     statusIcon = Icons.play_arrow_rounded;
-                    statusBoxColor = Theme.of(
-                      context,
-                    ).primaryColor.withValues(alpha: 0.2);
+                    statusBoxColor = context.colors.primaryContainer;
                     isUnlocked = true;
                   } else if (index == 0 ||
                       _isPreviousTermine(
@@ -272,9 +267,7 @@ class _CoursListPageState extends State<CoursListPage> {
                         progProvider.getProgressions(widget.matiereId),
                       )) {
                     statusIcon = Icons.play_arrow_rounded;
-                    statusBoxColor = Theme.of(
-                      context,
-                    ).primaryColor.withValues(alpha: 0.1);
+                    statusBoxColor = context.colors.primaryContainer;
                     isUnlocked = true;
                   }
 
@@ -305,37 +298,31 @@ class _CoursListPageState extends State<CoursListPage> {
                       key: isFirst ? _keyFirstChapter : null,
                       margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
+                        color: isDark
+                            ? context.colors.cardSurface
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(AppRadius.button),
                         border: Border.all(
                           color: isEnCours
-                              ? Theme.of(
-                                  context,
-                                ).primaryColor.withValues(alpha: 0.85)
+                              ? context.colors.primary.withValues(alpha: 0.85)
                               : (isTermine
-                                    ? const Color(
-                                        0xFF2ECC71,
-                                      ).withValues(alpha: 0.45)
-                                    : (isDark
-                                          ? Colors.white.withValues(alpha: 0.06)
-                                          : Colors.black.withValues(
-                                              alpha: 0.05,
-                                            ))),
+                                    ? context.colors.success.withValues(
+                                        alpha: 0.45,
+                                      )
+                                    : context.colors.border),
                           width: isEnCours ? 1.6 : 1,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: isEnCours
-                                ? Theme.of(context).primaryColor.withValues(
+                        boxShadow: isEnCours
+                            ? [
+                                BoxShadow(
+                                  color: context.colors.primary.withValues(
                                     alpha: isDark ? 0.22 : 0.12,
-                                  )
-                                : Colors.black.withValues(
-                                    alpha: isDark ? 0.25 : 0.04,
                                   ),
-                            blurRadius: isEnCours ? 12 : 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : (isDark ? null : AppShadows.cardLight()),
                       ),
                       child: Material(
                         color: Colors.transparent,
@@ -417,17 +404,13 @@ class _CoursListPageState extends State<CoursListPage> {
                                     children: [
                                       Text(
                                         notion.titre,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14.5,
-                                          color: isUnlocked
-                                              ? (isDark
-                                                    ? Colors.white
-                                                    : Colors.black87)
-                                              : (isDark
-                                                    ? Colors.white38
-                                                    : Colors.black38),
-                                        ),
+                                        style: context.text.titleSmall
+                                            ?.copyWith(
+                                              fontSize: 14.5,
+                                              color: isUnlocked
+                                                  ? context.colors.textPrimary
+                                                  : context.colors.textDisabled,
+                                            ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -436,12 +419,7 @@ class _CoursListPageState extends State<CoursListPage> {
                                         notion.description,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark
-                                              ? Colors.white54
-                                              : Colors.black45,
-                                        ),
+                                        style: context.text.bodySmall,
                                       ),
                                       const SizedBox(height: 6),
                                       Row(
@@ -476,25 +454,29 @@ class _CoursListPageState extends State<CoursListPage> {
                                                     vertical: 3,
                                                   ),
                                               decoration: BoxDecoration(
-                                                color: const Color(
-                                                  0xFF2ECC71,
-                                                ).withValues(alpha: 0.15),
+                                                color: context.colors.success
+                                                    .withValues(alpha: 0.15),
                                                 borderRadius:
-                                                    BorderRadius.circular(6),
+                                                    BorderRadius.circular(
+                                                      AppRadius.sm,
+                                                    ),
                                               ),
-                                              child: const Row(
+                                              child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   Icon(
                                                     Icons.check_circle_rounded,
                                                     size: 11,
-                                                    color: Color(0xFF2ECC71),
+                                                    color:
+                                                        context.colors.success,
                                                   ),
-                                                  SizedBox(width: 3),
+                                                  const SizedBox(width: 3),
                                                   Text(
                                                     'Terminé',
                                                     style: TextStyle(
-                                                      color: Color(0xFF2ECC71),
+                                                      color: context
+                                                          .colors
+                                                          .success,
                                                       fontSize: 10,
                                                       fontWeight:
                                                           FontWeight.w700,
@@ -583,12 +565,10 @@ class _CoursListPageState extends State<CoursListPage> {
                                                   style: TextStyle(
                                                     fontSize: 11,
                                                     color: isTermine
-                                                        ? const Color(
-                                                            0xFF2ECC71,
-                                                          )
-                                                        : Theme.of(
-                                                            context,
-                                                          ).primaryColor,
+                                                        ? context.colors.success
+                                                        : context
+                                                              .colors
+                                                              .primary,
                                                     fontWeight: FontWeight.w700,
                                                   ),
                                                 ),
@@ -598,9 +578,8 @@ class _CoursListPageState extends State<CoursListPage> {
                                             Icon(
                                               Icons.lock_outline_rounded,
                                               size: 14,
-                                              color: isDark
-                                                  ? Colors.white30
-                                                  : Colors.black26,
+                                              color:
+                                                  context.colors.textDisabled,
                                             ),
                                         ],
                                       ),
