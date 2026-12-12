@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/providers/theme_provider.dart';
-import '../../core/theme/app_colors.dart';
 
 /// Overlay de splash posé AU-DESSUS du [MaterialApp].
 /// Une seule exécution par session : 5 s puis fondu de sortie.
+///
+/// Ce widget vit au-dessus du `MaterialApp` : il ne peut pas lire le thème
+/// directement via `context.text`/`context.colors`. On construit donc les
+/// tokens et la typographie à partir du thème courant.
 class SplashOverlay extends StatefulWidget {
   final Widget child;
   final VoidCallback? onComplete;
@@ -99,11 +103,12 @@ class _SplashOverlayState extends State<SplashOverlay>
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final isDark = themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system && platformDark);
-    final bg = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
-    final accent = isDark ? AppColors.primaryDark : AppColors.primaryLight;
-    final textColor = isDark ? AppColors.textDark : AppColors.textLight;
-    final subColor =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+
+    final tokens = isDark ? AppColorTokens.dark() : AppColorTokens.light();
+    final textTheme = AppTypography.buildTextTheme(
+      Theme.of(context).textTheme,
+      tokens,
+    );
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -118,95 +123,96 @@ class _SplashOverlayState extends State<SplashOverlay>
               return Opacity(
                 opacity: _fadeOut!.value,
                 child: Material(
-                  color: bg,
+                  color: tokens.background,
                   child: Stack(
                     alignment: Alignment.topLeft,
                     children: [
-                    Positioned(
-                      top: -60,
-                      right: -60,
-                      child: Opacity(
-                        opacity: _fadeIn!.value * (isDark ? 0.18 : 0.07),
-                        child: Container(
-                          width: 260,
-                          height: 260,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent,
+                      Positioned(
+                        top: -60,
+                        right: -60,
+                        child: Opacity(
+                          opacity: _fadeIn!.value * (isDark ? 0.18 : 0.07),
+                          child: Container(
+                            width: 260,
+                            height: 260,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: tokens.primary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      bottom: -80,
-                      left: -40,
-                      child: Opacity(
-                        opacity: _fadeIn!.value * (isDark ? 0.12 : 0.05),
-                        child: Container(
-                          width: 220,
-                          height: 220,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent,
+                      Positioned(
+                        bottom: -80,
+                        left: -40,
+                        child: Opacity(
+                          opacity: _fadeIn!.value * (isDark ? 0.12 : 0.05),
+                          child: Container(
+                            width: 220,
+                            height: 220,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: tokens.primary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Center(
-                      child: FadeTransition(
-                        opacity: _fadeIn!,
-                        child: Transform.scale(
-                          scale: _scale!.value,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SizedBox(
-                                width: 320,
-                                height: 320,
-                                child: Image.asset(
-                                  'assets/images/logo.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                              const SizedBox(height: 36),
-                              Text(
-                                'Ngenou',
-                                style: TextStyle(
-                                  fontSize: 52,
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
-                                  letterSpacing: 2.0,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                'Apprends. Progresse. Maîtrise.',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: subColor,
-                                  letterSpacing: 1.1,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                              const SizedBox(height: 64),
-                              SizedBox(
-                                width: 130,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: LinearProgressIndicator(
-                                    backgroundColor: accent.withValues(alpha: 0.15),
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      accent.withValues(alpha: 0.75),
-                                    ),
-                                    minHeight: 3,
+                      Center(
+                        child: FadeTransition(
+                          opacity: _fadeIn!,
+                          child: Transform.scale(
+                            scale: _scale!.value,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 320,
+                                  height: 320,
+                                  child: Image.asset(
+                                    'assets/images/logo.png',
+                                    fit: BoxFit.contain,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 36),
+                                Text(
+                                  'Ngenou',
+                                  style: textTheme.headlineMedium?.copyWith(
+                                    fontSize: 52,
+                                    letterSpacing: 2.0,
+                                    color: tokens.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Apprends. Progresse. Maîtrise.',
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    letterSpacing: 1.1,
+                                    color: tokens.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 64),
+                                SizedBox(
+                                  width: 130,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.sm,
+                                    ),
+                                    child: LinearProgressIndicator(
+                                      backgroundColor: tokens.primary
+                                          .withValues(alpha: 0.15),
+                                      valueColor:
+                                          AlwaysStoppedAnimation<Color>(
+                                        tokens.primary.withValues(alpha: 0.75),
+                                      ),
+                                      minHeight: 3,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     ],
                   ),
                 ),

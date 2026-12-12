@@ -5,6 +5,8 @@ import '../../../core/design/design_system.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/providers/defis_provider.dart';
 import '../../../core/providers/schedule_provider.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
 
 class QuotidienTab extends StatelessWidget {
   const QuotidienTab({
@@ -20,17 +22,15 @@ class QuotidienTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
     final scheduleProvider = context.watch<ScheduleProvider>();
     final defisProvider = context.watch<DefisProvider>();
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final hPad = w > 1200
+        final hPad = w > AppBreakpoints.largeDesktop
             ? w * 0.08
-            : w > 700
+            : w > AppBreakpoints.feedMaxWidth
             ? w * 0.05
             : 18.0;
 
@@ -50,7 +50,7 @@ class QuotidienTab extends StatelessWidget {
               const SizedBox(height: 18),
 
               // ─── 1. Le Défi du Jour (Hero Card valorisante) ──────────────────
-              _buildDefiDuJourHero(context, defisProvider, isDark, defiHeroKey),
+              _buildDefiDuJourHero(context, defisProvider, defiHeroKey),
               const SizedBox(height: 20),
 
               // ─── 2. Tâches d'aujourd'hui ─────────────────────────────────────
@@ -62,26 +62,16 @@ class QuotidienTab extends StatelessWidget {
                     "Tâches d'aujourd'hui",
                     style: context.text.titleLarge?.copyWith(fontSize: 18),
                   ),
-                  TextButton.icon(
+                  AppButton(
+                    label: 'Tout voir',
+                    icon: Icons.arrow_forward_rounded,
+                    variant: AppButtonVariant.text,
                     onPressed: () => context.push('/taches'),
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                    label: const Text(
-                      'Tout voir',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              _buildTodayTasksSummary(
-                context,
-                scheduleProvider,
-                isDark,
-                primary,
-              ),
+              _buildTodayTasksSummary(context, scheduleProvider),
               const SizedBox(height: 20),
 
               // ─── 3. Emploi du temps & Planning ──────────────────────────────
@@ -93,21 +83,16 @@ class QuotidienTab extends StatelessWidget {
                     'Emploi du temps & Planning',
                     style: context.text.titleLarge?.copyWith(fontSize: 18),
                   ),
-                  TextButton.icon(
+                  AppButton(
+                    label: 'Gérer',
+                    icon: Icons.tune_rounded,
+                    variant: AppButtonVariant.text,
                     onPressed: () => context.push('/planning'),
-                    icon: const Icon(Icons.tune_rounded, size: 16),
-                    label: const Text(
-                      'Gérer',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              _buildPlanningCard(context, scheduleProvider, isDark),
+              _buildPlanningCard(context, scheduleProvider),
               const SizedBox(height: 80),
             ],
           ),
@@ -118,10 +103,10 @@ class QuotidienTab extends StatelessWidget {
 
   Widget _buildDefiDuJourHero(
     BuildContext context,
-    DefisProvider defisProvider,
-    bool isDark, [
+    DefisProvider defisProvider, [
     GlobalKey? heroKey,
   ]) {
+    final c = context.colors;
     final session = defisProvider.todaySession;
     final hasSession = session != null;
     final isComplete = hasSession && session.completed;
@@ -133,36 +118,32 @@ class QuotidienTab extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-              : [const Color(0xFF3498DB), const Color(0xFF1B6FA8)],
+          colors: [c.info, c.primary],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         boxShadow: [
           BoxShadow(
-            color: const Color(
-              0xFF3498DB,
-            ).withValues(alpha: isDark ? 0.25 : 0.3),
+            color: c.info.withValues(alpha: 0.28),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Material(
-        color: Colors.transparent,
+        type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           onTap: () => context.push('/defis'),
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppSpacing.cardPadding),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: AppBrandPalette.onGradient.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -170,7 +151,7 @@ class QuotidienTab extends StatelessWidget {
                         ? Icons.emoji_events_rounded
                         : Icons.local_fire_department_rounded,
                     size: 30,
-                    color: isComplete ? const Color(0xFFFFD700) : Colors.white,
+                    color: isComplete ? c.warning : AppBrandPalette.onGradient,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -180,12 +161,12 @@ class QuotidienTab extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const Text(
+                          Text(
                             'Défi Quotidien',
-                            style: TextStyle(
+                            style: context.text.titleSmall?.copyWith(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: AppBrandPalette.onGradient,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -196,16 +177,17 @@ class QuotidienTab extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: isComplete
-                                  ? const Color(0xFF2ECC71)
-                                  : Colors.white.withValues(alpha: 0.25),
+                                  ? c.success
+                                  : AppBrandPalette.onGradient.withValues(
+                                      alpha: 0.25,
+                                    ),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               isComplete ? 'Validé 🎉' : '+20 XP',
-                              style: const TextStyle(
+                              style: context.text.labelSmall?.copyWith(
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                                color: AppBrandPalette.onGradient,
                               ),
                             ),
                           ),
@@ -218,9 +200,9 @@ class QuotidienTab extends StatelessWidget {
                             : hasSession
                             ? '$score/$total réussis · Cliquez pour terminer'
                             : '3 minutes • 5 questions rapides générées par IA',
-                        style: TextStyle(
+                        style: context.text.bodySmall?.copyWith(
                           fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.85),
+                          color: AppBrandPalette.onGradientMuted,
                         ),
                       ),
                     ],
@@ -232,17 +214,14 @@ class QuotidienTab extends StatelessWidget {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppBrandPalette.onGradient,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                   child: Text(
                     isComplete ? 'Revoir' : 'Lancer ▶',
-                    style: TextStyle(
+                    style: context.text.labelSmall?.copyWith(
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: isDark
-                          ? const Color(0xFF0F172A)
-                          : const Color(0xFF1B6FA8),
+                      color: c.primary,
                     ),
                   ),
                 ),
@@ -257,21 +236,13 @@ class QuotidienTab extends StatelessWidget {
   Widget _buildTodayTasksSummary(
     BuildContext context,
     ScheduleProvider scheduleProvider,
-    bool isDark,
-    Color primary,
   ) {
+    final c = context.colors;
     final tasks = scheduleProvider.upcomingTasks;
     final count = scheduleProvider.todayStudyTaskCount;
 
-    return Container(
-      width: double.infinity,
+    return AppCard(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: isDark ? context.colors.cardSurface : Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: context.colors.border),
-        boxShadow: isDark ? null : AppShadows.cardLight(),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -280,13 +251,13 @@ class QuotidienTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.12),
+                  color: c.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.checklist_rounded,
                   size: 20,
-                  color: Color(0xFF6C63FF),
+                  color: c.primary,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm + 2),
@@ -309,26 +280,17 @@ class QuotidienTab extends StatelessWidget {
                   ],
                 ),
               ),
-              OutlinedButton.icon(
+              AppButton(
+                label: 'Ajouter',
+                icon: Icons.add_rounded,
+                variant: AppButtonVariant.outlined,
                 onPressed: () => context.push('/taches', extra: 'add'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  side: BorderSide(color: primary.withValues(alpha: 0.4)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Ajouter', style: TextStyle(fontSize: 12)),
               ),
             ],
           ),
           if (tasks.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Divider(height: 1),
+            Divider(height: 1, color: c.divider),
             const SizedBox(height: 10),
             ListView.separated(
               shrinkWrap: true,
@@ -353,9 +315,7 @@ class QuotidienTab extends StatelessWidget {
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
                           size: 18,
-                          color: isCompleted
-                              ? context.colors.success
-                              : context.colors.textDisabled,
+                          color: isCompleted ? c.success : c.textDisabled,
                         ),
                         const SizedBox(width: AppSpacing.sm + 2),
                         Expanded(
@@ -367,7 +327,7 @@ class QuotidienTab extends StatelessWidget {
                               decoration: isCompleted
                                   ? TextDecoration.lineThrough
                                   : null,
-                              color: context.colors.textPrimary,
+                              color: c.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -388,67 +348,52 @@ class QuotidienTab extends StatelessWidget {
   Widget _buildPlanningCard(
     BuildContext context,
     ScheduleProvider scheduleProvider,
-    bool isDark,
   ) {
+    final c = context.colors;
     final schedulesCount = scheduleProvider.schedules.length;
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDark ? context.colors.cardSurface : Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: context.colors.border),
-        boxShadow: isDark ? null : AppShadows.cardLight(),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          onTap: () => context.push('/planning'),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            child: Row(
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      onTap: () => context.push('/planning'),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppBrandPalette.aiAccent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+            ),
+            child: const Icon(
+              Icons.calendar_month_rounded,
+              size: 24,
+              color: AppBrandPalette.aiAccent,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm + 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF8E24AA).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.chip),
-                  ),
-                  child: const Icon(
-                    Icons.calendar_month_rounded,
-                    size: 24,
-                    color: Color(0xFF8E24AA),
-                  ),
+                Text(
+                  schedulesCount > 0
+                      ? '$schedulesCount créneau${schedulesCount > 1 ? 'x' : ''} configuré${schedulesCount > 1 ? 's' : ''}'
+                      : 'Générer un emploi du temps IA',
+                  style: context.text.titleSmall?.copyWith(fontSize: 14),
                 ),
-                const SizedBox(width: AppSpacing.sm + 6),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        schedulesCount > 0
-                            ? '$schedulesCount créneau${schedulesCount > 1 ? 'x' : ''} configuré${schedulesCount > 1 ? 's' : ''}'
-                            : 'Générer un emploi du temps IA',
-                        style: context.text.titleSmall?.copyWith(fontSize: 14),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Rappels automatiques et calendrier hebdomadaire',
-                        style: context.text.bodySmall?.copyWith(fontSize: 11.5),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 14,
-                  color: context.colors.textSecondary,
+                const SizedBox(height: 2),
+                Text(
+                  'Rappels automatiques et calendrier hebdomadaire',
+                  style: context.text.bodySmall?.copyWith(fontSize: 11.5),
                 ),
               ],
             ),
           ),
-        ),
+          Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 14,
+            color: c.textSecondary,
+          ),
+        ],
       ),
     );
   }

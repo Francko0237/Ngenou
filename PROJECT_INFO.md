@@ -49,6 +49,14 @@ Le projet utilise une architecture orientée "Features" (Fonctionnalités) coupl
 
 Veuillez ajouter ci-dessous chaque modification architecturale ou ajout de fonctionnalité important.
 
+### [12 Déc 2026] - Design System : Lot 3 terminé (Authentification & Onboarding)
+- **Connexion / Inscription** : `login_page.dart` migré sur `context.colors` / `context.text` / `AppSpacing` / `AppRadius` — `AppCard`, `AppTextFormField` (téléphone, e-mail, mot de passe, OTP), `AppButton` (spinner intégré), `AppChip` (niveau scolaire). Dialogues de confirmation e-mail et de réinitialisation tokenisés.
+- **Onboarding** : `onboarding_page.dart` migré ; les dégradés de marque sont centralisés dans `AppBrandPalette` (`lib/core/design/app_brand_tokens.dart`), typographie via `context.text`, contenu centré à 720 px sur desktop.
+- **Politique de confidentialité / CGU** : `privacy_policy_page.dart` migré (`AppCard`, `AppBadge`, tons sémantiques, `TabBar` tokenisée, contenu centré 720 px).
+- **Démarrage** : `splash_screen.dart`, `brand_setup_page.dart` et `initial_sync_overlay.dart` migrés (tokens + typographie du design system, `AppCard`, `AppButton`).
+- **Composants** : `AppTextFormField` accepte `inputFormatters`, `textAlign`, `style` et `showCounter` ; `appInputDecoration` expose `counterText`.
+- **Tooling** : `flutter analyze lib` → 0 erreur (3 warnings préexistants hors périmètre), tests unitaires inchangés.
+
 ### [12 Déc 2026] - Design System : Lot 3 (Paramètres & Profil)
 - **Migration** : `parametres_page.dart` et `edit_profile_page.dart` passent intégralement sur les tokens (`context.colors`, `context.text`, `AppSpacing`, `AppRadius`) — plus aucune couleur ni `TextStyle` codés en dur.
 - **Composants partagés ajoutés** : `AppSettingsTile` (ligne de paramètre), `AppSectionLabel` (intitulé de section), `AppTextFormField` (champ validable), variante `AppButtonVariant.outlined` et option `color` sur `AppButton`.

@@ -1,7 +1,10 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/schedule_notification_service.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
 
 const _kBrandSetupDone = 'battery_brand_setup_done';
 
@@ -97,18 +100,16 @@ class _BrandSetupPageState extends State<BrandSetupPage>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-    final bg = isDark ? const Color(0xFF111111) : const Color(0xFFF4F6FA);
+    final c = context.colors;
 
     return AnimatedOpacity(
       opacity: _fadeOut ? 0.0 : 1.0,
       duration: const Duration(milliseconds: 250),
       child: Scaffold(
-        backgroundColor: bg,
+        backgroundColor: c.background,
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: Column(
               children: [
                 const Spacer(),
@@ -119,28 +120,24 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                   height: 90,
                   decoration: BoxDecoration(
                     color: _allOk
-                        ? Colors.green.withValues(alpha: 0.12)
-                        : primary.withValues(alpha: 0.1),
+                        ? c.success.withValues(alpha: 0.12)
+                        : c.primary.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     _allOk
                         ? Icons.check_circle_rounded
                         : Icons.notifications_active_rounded,
-                    color: _allOk ? Colors.green : primary,
+                    color: _allOk ? c.success : c.primary,
                     size: 48,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.lg),
 
                 // Titre
                 Text(
                   _allOk ? 'Tout est prêt !' : 'Autorisations nécessaires',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
+                  style: context.text.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 10),
@@ -150,11 +147,7 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                   _allOk
                       ? 'Ngenou peut maintenant vous envoyer des alarmes correctement.'
                       : 'Activez les options ci-dessous pour que vos alarmes sonnent bien.',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    height: 1.6,
-                    color: isDark ? Colors.grey[400] : Colors.grey[600],
-                  ),
+                  style: context.text.bodyLarge?.copyWith(height: 1.6),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 28),
@@ -167,8 +160,6 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                     description:
                         'Permet à Ngenou de sonner même quand votre écran est éteint.',
                     buttonLabel: 'Appuyer ici puis "Autoriser"',
-                    isDark: isDark,
-                    primary: primary,
                     onTap: _requestBattery,
                   ),
                   const SizedBox(height: 12),
@@ -182,8 +173,6 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                     description:
                         'Nécessaire pour recevoir les alarmes et rappels de révision.',
                     buttonLabel: 'Activer les notifications',
-                    isDark: isDark,
-                    primary: primary,
                     onTap: _requestNotif,
                   ),
                   const SizedBox(height: 12),
@@ -192,36 +181,19 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                 const Spacer(),
 
                 // Bouton terminer
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    icon: Icon(
-                      _allOk
-                          ? Icons.rocket_launch_rounded
-                          : Icons.arrow_forward_rounded,
-                      size: 18,
-                    ),
-                    label: Text(
-                      _allOk ? 'C\'est parti !' : 'Continuer quand même',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _allOk
-                          ? Colors.green.shade600
-                          : Colors.grey[600],
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: _done,
-                  ),
+                AppButton(
+                  label: _allOk ? 'C\'est parti !' : 'Continuer quand même',
+                  icon: _allOk
+                      ? Icons.rocket_launch_rounded
+                      : Icons.arrow_forward_rounded,
+                  fullWidth: true,
+                  variant: _allOk
+                      ? AppButtonVariant.primary
+                      : AppButtonVariant.tonal,
+                  color: _allOk ? c.success : null,
+                  onPressed: _done,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.lg),
               ],
             ),
           ),
@@ -238,8 +210,6 @@ class _PermissionCard extends StatelessWidget {
   final String title;
   final String description;
   final String buttonLabel;
-  final bool isDark;
-  final Color primary;
   final VoidCallback onTap;
 
   const _PermissionCard({
@@ -247,27 +217,15 @@ class _PermissionCard extends StatelessWidget {
     required this.title,
     required this.description,
     required this.buttonLabel,
-    required this.isDark,
-    required this.primary,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: primary.withValues(alpha: 0.2)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    final c = context.colors;
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -277,49 +235,25 @@ class _PermissionCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  color: c.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                 ),
-                child: Icon(icon, color: primary, size: 22),
+                child: Icon(icon, color: c.primary, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
+                child: Text(title, style: context.text.titleSmall),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            description,
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.5,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
-            ),
-          ),
+          Text(description, style: context.text.bodyMedium),
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: Text(buttonLabel),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: onTap,
-            ),
+          AppButton(
+            label: buttonLabel,
+            icon: Icons.open_in_new_rounded,
+            fullWidth: true,
+            onPressed: onTap,
           ),
         ],
       ),

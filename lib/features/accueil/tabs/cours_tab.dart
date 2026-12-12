@@ -7,6 +7,11 @@ import '../../../core/providers/custom_courses_provider.dart';
 import '../../../core/providers/progression_provider.dart';
 import '../../../core/providers/projets_provider.dart';
 import '../../../core/providers/defis_provider.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_chip.dart';
+import '../../../core/widgets/app_empty_state.dart';
 import '../../../modules/modules_registry.dart';
 import '../widgets/matiere_card.dart';
 import '../../projets/widgets/projet_card.dart';
@@ -53,7 +58,7 @@ class _CoursTabState extends State<CoursTab> {
     if (old.selectedSubTab != widget.selectedSubTab) {
       _pageController.animateToPage(
         widget.selectedSubTab,
-        duration: const Duration(milliseconds: 280),
+        duration: AppDurations.slow,
         curve: Curves.easeInOut,
       );
     }
@@ -67,8 +72,8 @@ class _CoursTabState extends State<CoursTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
+    final primary = c.primary;
     final progProvider = context.watch<ProgressionProvider>();
     final projetsProvider = context.watch<ProjetsProvider>();
     final customProvider = context.watch<CustomCoursesProvider>();
@@ -108,9 +113,9 @@ class _CoursTabState extends State<CoursTab> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final hPad = w > 1200
+        final hPad = w > AppBreakpoints.largeDesktop
             ? w * 0.08
-            : w > 700
+            : w > AppBreakpoints.feedMaxWidth
             ? w * 0.05
             : 18.0;
         final cols = w > 1100
@@ -164,10 +169,10 @@ class _CoursTabState extends State<CoursTab> {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: primary.withValues(
-                                  alpha: isDark ? 0.2 : 0.1,
+                                color: primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.chip,
                                 ),
-                                borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: primary.withValues(alpha: 0.3),
                                   width: 1,
@@ -184,9 +189,7 @@ class _CoursTabState extends State<CoursTab> {
                                   const SizedBox(width: 6),
                                   Text(
                                     'Espace Prof',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.bold,
+                                    style: context.text.labelSmall?.copyWith(
                                       color: primary,
                                     ),
                                   ),
@@ -205,10 +208,9 @@ class _CoursTabState extends State<CoursTab> {
                           child: _buildMiniStatCard(
                             context: context,
                             icon: Icons.menu_book_rounded,
-                            iconColor: const Color(0xFF3498DB),
+                            iconColor: c.info,
                             value: '${matieres.length}',
                             label: 'Matières',
-                            isDark: isDark,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -216,10 +218,9 @@ class _CoursTabState extends State<CoursTab> {
                           child: _buildMiniStatCard(
                             context: context,
                             icon: Icons.check_circle_rounded,
-                            iconColor: const Color(0xFF2ECC71),
+                            iconColor: c.success,
                             value: '${avgProg.toStringAsFixed(0)}%',
                             label: 'Maîtrisé',
-                            isDark: isDark,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -227,10 +228,9 @@ class _CoursTabState extends State<CoursTab> {
                           child: _buildMiniStatCard(
                             context: context,
                             icon: Icons.local_fire_department_rounded,
-                            iconColor: const Color(0xFFE67E22),
+                            iconColor: c.warning,
                             value: streak > 0 ? '$streak j' : 'Actif',
                             label: 'Série',
-                            isDark: isDark,
                           ),
                         ),
                       ],
@@ -246,8 +246,7 @@ class _CoursTabState extends State<CoursTab> {
                             context: context,
                             icon: Icons.public_rounded,
                             label: 'Catalogue public',
-                            color: const Color(0xFF0D9488),
-                            isDark: isDark,
+                            color: c.info,
                             onTap: () => context.push('/catalogue'),
                           ),
                         ),
@@ -258,8 +257,7 @@ class _CoursTabState extends State<CoursTab> {
                             icon: Icons.apps_rounded,
                             label: 'Outils & Bilan',
                             color: primary,
-                            isDark: isDark,
-                            onTap: () => _openToolsSheet(context, isDark),
+                            onTap: () => _openToolsSheet(context),
                           ),
                         ),
                       ],
@@ -274,12 +272,12 @@ class _CoursTabState extends State<CoursTab> {
                           width: double.infinity,
                           constraints: const BoxConstraints(maxWidth: 440),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.05)
-                                : Colors.black.withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(16),
+                            color: c.subtleSurface,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.bubble,
+                            ),
                           ),
-                          padding: const EdgeInsets.all(3.5),
+                          padding: const EdgeInsets.all(AppSpacing.xs),
                           child: LayoutBuilder(
                             builder: (context, boxConstraints) {
                               final indicatorWidth =
@@ -287,7 +285,7 @@ class _CoursTabState extends State<CoursTab> {
                               return Stack(
                                 children: [
                                   AnimatedPositioned(
-                                    duration: const Duration(milliseconds: 220),
+                                    duration: AppDurations.slow,
                                     curve: Curves.easeOutCubic,
                                     left: widget.selectedSubTab == 0
                                         ? 0
@@ -297,19 +295,11 @@ class _CoursTabState extends State<CoursTab> {
                                     width: indicatorWidth,
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
-                                        color: isDark
-                                            ? const Color(0xFF262630)
-                                            : Colors.white,
-                                        borderRadius: BorderRadius.circular(13),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black.withValues(
-                                              alpha: isDark ? 0.3 : 0.06,
-                                            ),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ],
+                                        color: c.elevatedSurface,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.chip,
+                                        ),
+                                        boxShadow: AppShadows.cardLight(),
                                       ),
                                     ),
                                   ),
@@ -320,8 +310,6 @@ class _CoursTabState extends State<CoursTab> {
                                           label: 'Mes cours',
                                           icon: Icons.auto_stories_rounded,
                                           selected: widget.selectedSubTab == 0,
-                                          primary: primary,
-                                          isDark: isDark,
                                           onTap: () =>
                                               widget.onSubTabChanged(0),
                                         ),
@@ -331,8 +319,6 @@ class _CoursTabState extends State<CoursTab> {
                                           label: 'Projets',
                                           icon: Icons.folder_special_rounded,
                                           selected: widget.selectedSubTab == 1,
-                                          primary: primary,
-                                          isDark: isDark,
                                           onTap: () =>
                                               widget.onSubTabChanged(1),
                                         ),
@@ -368,13 +354,11 @@ class _CoursTabState extends State<CoursTab> {
                           hPad: hPad,
                           cols: cols,
                           ratio: ratio,
-                          isDark: isDark,
                         ),
                         _ProjetsPage(
                           projetsProvider: projetsProvider,
                           progProvider: progProvider,
                           hPad: hPad,
-                          isDark: isDark,
                           onRefresh: widget.onRefresh,
                         ),
                       ],
@@ -385,7 +369,6 @@ class _CoursTabState extends State<CoursTab> {
                       hPad: hPad,
                       cols: cols,
                       ratio: ratio,
-                      isDark: isDark,
                     ),
             ),
           ],
@@ -394,87 +377,105 @@ class _CoursTabState extends State<CoursTab> {
     );
   }
 
-  void _openToolsSheet(BuildContext context, bool isDark) {
+  void _openToolsSheet(BuildContext context) {
     final c = context.colors;
-    showModalBottomSheet<void>(
+    showAppModalBottomSheet<void>(
       context: context,
-      useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.cardPadding,
-          AppSpacing.lg,
-          AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Outils & Ressources', style: context.text.titleLarge),
-            const SizedBox(height: AppSpacing.sm + 4),
-            ListTile(
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: c.warning.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
+      builder: (ctx) => AppBottomSheet(
+        title: 'Outils & Ressources',
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: c.warning.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                  ),
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    color: c.warning,
+                    size: 20,
+                  ),
                 ),
-                child: Icon(
-                  Icons.auto_awesome_rounded,
-                  color: c.warning,
-                  size: 20,
+                title: Text(
+                  'Créateur de cours IA',
+                  style: context.text.titleSmall,
                 ),
+                subtitle: Text(
+                  'Générer un programme complet sur mesure',
+                  style: context.text.bodySmall,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/course-builder');
+                },
               ),
-              title: const Text('Créateur de cours IA'),
-              subtitle: const Text('Générer un programme complet sur mesure'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push('/course-builder');
-              },
-            ),
-            ListTile(
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
+              ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppBrandPalette.aiAccent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                  ),
+                  child: const Icon(
+                    Icons.extension_rounded,
+                    color: AppBrandPalette.aiAccent,
+                    size: 20,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.extension_rounded,
-                  color: Color(0xFF8B5CF6),
-                  size: 20,
+                title: Text(
+                  'Extensions interactives',
+                  style: context.text.titleSmall,
                 ),
+                subtitle: Text(
+                  'Fractions, conversions, droite graduée...',
+                  style: context.text.bodySmall,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/extensions');
+                },
               ),
-              title: const Text('Extensions interactives'),
-              subtitle: const Text('Fractions, conversions, droite graduée...'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push('/extensions');
-              },
-            ),
-            ListTile(
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: c.info.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
+              ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: c.info.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                  ),
+                  child: Icon(Icons.bar_chart_rounded, color: c.info, size: 20),
                 ),
-                child: Icon(Icons.bar_chart_rounded, color: c.info, size: 20),
+                title: Text(
+                  'Bilan & Progression',
+                  style: context.text.titleSmall,
+                ),
+                subtitle: Text(
+                  'Courbes de progression, scores et badges',
+                  style: context.text.bodySmall,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/progression');
+                },
               ),
-              title: const Text('Bilan & Progression'),
-              subtitle: const Text('Courbes de progression, scores et badges'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push('/progression');
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -485,7 +486,6 @@ class _CoursTabState extends State<CoursTab> {
     required IconData icon,
     required String label,
     required Color color,
-    required bool isDark,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -497,7 +497,7 @@ class _CoursTabState extends State<CoursTab> {
           vertical: AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: isDark ? 0.16 : 0.1),
+          color: color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(AppRadius.chip),
           border: Border.all(color: color.withValues(alpha: 0.25)),
         ),
@@ -525,23 +525,15 @@ class _CoursTabState extends State<CoursTab> {
     required Color iconColor,
     required String value,
     required String label,
-    required bool isDark,
   }) {
-    final c = context.colors;
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: c.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.button),
-        border: Border.all(color: c.border),
-        boxShadow: isDark ? null : AppShadows.cardLight(),
-      ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: isDark ? 0.15 : 0.1),
+              color: iconColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Icon(icon, size: 16, color: iconColor),
@@ -581,7 +573,6 @@ class _CoursPage extends StatelessWidget {
   final double hPad;
   final int cols;
   final double ratio;
-  final bool isDark;
 
   const _CoursPage({
     required this.matieres,
@@ -589,13 +580,11 @@ class _CoursPage extends StatelessWidget {
     required this.hPad,
     required this.cols,
     required this.ratio,
-    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
     final recent = progProvider.getMostRecentInProgressNotion();
-    final primary = Theme.of(context).primaryColor;
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
@@ -604,7 +593,7 @@ class _CoursPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 14),
-              child: _buildResumeCard(context, recent, primary, isDark),
+              child: _buildResumeCard(context, recent),
             ),
           ),
         SliverPadding(
@@ -640,143 +629,85 @@ class _CoursPage extends StatelessWidget {
     );
   }
 
-  Widget _buildResumeCard(
-    BuildContext context,
-    Map<String, dynamic> recent,
-    Color primary,
-    bool isDark,
-  ) {
+  Widget _buildResumeCard(BuildContext context, Map<String, dynamic> recent) {
+    final c = context.colors;
     final matiere = recent['matiere'];
     final notion = recent['notion'];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? context.colors.cardSurface : Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card - 2),
-        border: Border.all(color: primary.withValues(alpha: 0.35), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: isDark ? 0.15 : 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => context.push('/cours/${matiere.id}/${notion.id}'),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.play_circle_filled_rounded,
-                    color: primary,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: primary.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'EN COURS',
-                              style: TextStyle(
-                                color: primary,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              matiere.nom,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark ? Colors.white60 : Colors.black54,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        notion.titre,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? Colors.white
-                              : const Color(0xFF15151C),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
-                  onPressed: () =>
-                      context.push('/cours/${matiere.id}/${notion.id}'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: primary.withValues(alpha: 0.14),
-                    foregroundColor: primary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Reprendre',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 13),
-                    ],
-                  ),
-                ),
-              ],
+    return AppCard(
+      padding: EdgeInsets.zero,
+      highlightColor: c.primary,
+      onTap: () => context.push('/cours/${matiere.id}/${notion.id}'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 12,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: c.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+              ),
+              child: Icon(
+                Icons.play_circle_filled_rounded,
+                color: c.primary,
+                size: 24,
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const AppBadge(
+                        label: 'EN COURS',
+                        tone: AppSemanticTone.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          matiere.nom,
+                          style: context.text.bodySmall?.copyWith(
+                            fontSize: 11,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    notion.titre,
+                    style: context.text.titleSmall?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AppButton(
+              label: 'Reprendre',
+              icon: Icons.arrow_forward_rounded,
+              variant: AppButtonVariant.tonal,
+              onPressed: () =>
+                  context.push('/cours/${matiere.id}/${notion.id}'),
+            ),
+          ],
         ),
       ),
     );
@@ -789,14 +720,12 @@ class _ProjetsPage extends StatelessWidget {
   final ProjetsProvider projetsProvider;
   final ProgressionProvider progProvider;
   final double hPad;
-  final bool isDark;
   final VoidCallback onRefresh;
 
   const _ProjetsPage({
     required this.projetsProvider,
     required this.progProvider,
     required this.hPad,
-    required this.isDark,
     required this.onRefresh,
   });
 
@@ -861,14 +790,14 @@ class _ProjetsPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF6C63FF), Color(0xFF3D9EFF)],
+            colors: AppBrandPalette.coursGradient,
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.bubble),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF6C63FF).withValues(alpha: 0.25),
+              color: AppBrandPalette.coursAccent.withValues(alpha: 0.25),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -879,32 +808,33 @@ class _ProjetsPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: AppBrandPalette.onGradient.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.create_new_folder_rounded,
                 size: 22,
-                color: Colors.white,
+                color: AppBrandPalette.onGradient,
               ),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Nouveau projet',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                    style: context.text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppBrandPalette.onGradient,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
                     "L'IA génère un programme de cours personnalisé",
-                    style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                    style: context.text.bodySmall?.copyWith(
+                      color: AppBrandPalette.onGradientMuted,
+                    ),
                   ),
                 ],
               ),
@@ -912,7 +842,7 @@ class _ProjetsPage extends StatelessWidget {
             const Icon(
               Icons.arrow_forward_ios_rounded,
               size: 14,
-              color: Colors.white,
+              color: AppBrandPalette.onGradient,
             ),
           ],
         ),
@@ -921,33 +851,12 @@ class _ProjetsPage extends StatelessWidget {
   }
 
   Widget _buildEmptyProjetState(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: isDark ? context.colors.cardSurface : Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: context.colors.border),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.folder_open_rounded,
-            size: 48,
-            color: isDark ? Colors.white24 : Colors.black26,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Aucun projet pour le moment',
-            style: context.text.titleMedium?.copyWith(fontSize: 15),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Créez un projet pour organiser vos matières par objectif.',
-            style: context.text.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
-        ],
+    return const AppCard(
+      padding: EdgeInsets.zero,
+      child: AppEmptyState(
+        icon: Icons.folder_open_rounded,
+        title: 'Aucun projet pour le moment',
+        subtitle: 'Créez un projet pour organiser vos matières par objectif.',
       ),
     );
   }
@@ -964,21 +873,19 @@ class _SubTabButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool selected;
-  final Color primary;
-  final bool isDark;
   final VoidCallback onTap;
 
   const _SubTabButton({
     required this.label,
     required this.icon,
     required this.selected,
-    required this.primary,
-    required this.isDark,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = selected ? c.primary : c.textSecondary;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -987,22 +894,13 @@ class _SubTabButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 17,
-              color: selected
-                  ? (isDark ? Colors.white : primary)
-                  : (isDark ? Colors.white38 : Colors.black38),
-            ),
+            Icon(icon, size: 17, color: color),
             const SizedBox(width: 7),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
+              style: context.text.bodyMedium?.copyWith(
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected
-                    ? (isDark ? Colors.white : primary)
-                    : (isDark ? Colors.white54 : Colors.black54),
+                color: color,
               ),
             ),
           ],

@@ -38,6 +38,7 @@ Ce document décrit les tokens et composants partagés à utiliser pour toutes l
 - `AppRadius` : `sm (8)`, `chip (12)`, `button (14)`, `input (14)`, `bubble (16)`, `card (20)`, `sheet (24)`, `pill (999)`
 - `AppDurations` : `fast (120 ms)`, `normal (180 ms)`, `slow (240 ms)`
 - `AppShadows` : `cardLight`, `cardDarkHover`, `desktopDialog`, `bottomNav`
+- `AppBrandPalette` : couleurs de marque des surfaces illustratives (dégradés d'onboarding `welcomeGradient`…`launchGradient`, `onGradient`/`onGradientMuted` pour le contenu sur dégradé, `onLightSurface`, accents d'illustration, `shadow`). À utiliser uniquement quand le fond n'est pas une surface du thème.
 
 ---
 
@@ -49,7 +50,7 @@ Ce document décrit les tokens et composants partagés à utiliser pour toutes l
 - `AppChip` & `AppBadge` : chips sélectionnables et badges sémantiques (`AppSemanticTone`).
 - `UserAvatar` : avatar circulaire sans double contour avec repli initiale coloré (URL réseau ou `imageBytes` local).
 - `AppTabBar` : onglets en pilules animés.
-- `AppTextField` / `AppTextFormField` : champ texte unifié (`subtleSurface`, rayon `14 px`), avec variante validable pour les `Form`.
+- `AppTextField` / `AppTextFormField` : champ texte unifié (`subtleSurface`, rayon `14 px`). `AppTextFormField` gère les `Form` : `validator`, `inputFormatters`, `textAlign`, `maxLength` (+ `showCounter`), `style` d'appoint et `obscureText`.
 - `AppSwitchTile` : ligne d'option avec icône teintée et `Switch`.
 - `AppSettingsTile` : ligne de paramètre (pastille d'icône teintée, titre, sous-titre, chevron / action à droite).
 - `AppSectionLabel` : intitulé de section uppercase lettré avec barre d'accent.

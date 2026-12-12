@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../design/design_system.dart';
 
@@ -67,6 +68,10 @@ class AppTextFormField extends StatelessWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final TextCapitalization textCapitalization;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextAlign textAlign;
+  final TextStyle? style;
+  final bool showCounter;
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
   final bool obscureText;
@@ -87,6 +92,10 @@ class AppTextFormField extends StatelessWidget {
     this.keyboardType,
     this.textInputAction,
     this.textCapitalization = TextCapitalization.none,
+    this.inputFormatters,
+    this.textAlign = TextAlign.start,
+    this.style,
+    this.showCounter = true,
     this.onChanged,
     this.validator,
     this.obscureText = false,
@@ -106,12 +115,14 @@ class AppTextFormField extends StatelessWidget {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       textCapitalization: textCapitalization,
+      inputFormatters: inputFormatters,
+      textAlign: textAlign,
       onChanged: onChanged,
       validator: validator,
       obscureText: obscureText,
       enabled: enabled,
       autofocus: autofocus,
-      style: context.text.bodyLarge?.copyWith(color: c.textPrimary),
+      style: style ?? context.text.bodyLarge?.copyWith(color: c.textPrimary),
       cursorColor: c.primary,
       decoration: appInputDecoration(
         context,
@@ -119,6 +130,7 @@ class AppTextFormField extends StatelessWidget {
         labelText: labelText,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
+        counterText: showCounter ? null : '',
       ),
     );
   }
@@ -132,6 +144,7 @@ InputDecoration appInputDecoration(
   String? labelText,
   IconData? prefixIcon,
   Widget? suffixIcon,
+  String? counterText,
 }) {
   final c = context.colors;
   final radius = BorderRadius.circular(AppRadius.input);
@@ -151,6 +164,7 @@ InputDecoration appInputDecoration(
         ? Icon(prefixIcon, size: 20, color: c.primary)
         : null,
     suffixIcon: suffixIcon,
+    counterText: counterText,
     counterStyle: context.text.bodySmall,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     border: border(c.border),

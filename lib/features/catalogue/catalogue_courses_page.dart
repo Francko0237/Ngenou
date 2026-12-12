@@ -8,6 +8,11 @@ import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/services/teacher_courses_service.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../social/public_profile_page.dart';
 
 class CatalogueCoursesPage extends StatefulWidget {
@@ -75,6 +80,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   }
 
   Future<void> _downloadCourse(TeacherCourseItem course) async {
+    final c = context.colors;
     final customProvider = context.read<CustomCoursesProvider>();
     if (customProvider.modules.any((m) => m.matiere.id == course.matiereId)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -98,17 +104,17 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
         messenger.clearSnackBars();
         final ctrl = messenger.showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFF2ECC71),
+            backgroundColor: c.success,
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 4),
             dismissDirection: DismissDirection.horizontal,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             content: Text('Cours "${course.titre}" téléchargé avec succès !'),
             action: SnackBarAction(
               label: 'Ouvrir',
-              textColor: Colors.white,
+              textColor: c.onPrimary,
               onPressed: () => context.push('/cours/${course.matiereId}'),
             ),
           ),
@@ -119,7 +125,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: Colors.redAccent,
+            backgroundColor: c.error,
             content: Text('Erreur lors du téléchargement : $e'),
           ),
         );
@@ -133,17 +139,13 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     final provider = context.watch<CustomCoursesProvider>();
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
-          'Cours publics',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: Text('Cours publics', style: context.text.titleLarge),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).maybePop(),
@@ -169,103 +171,45 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
               child: Column(
                 children: [
                   // Champ de recherche
-                  Container(
-                    decoration: BoxDecoration(
-                      color: context.colors.cardSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.input),
-                      border: Border.all(color: context.colors.border),
-                      boxShadow: isDark ? null : AppShadows.cardLight(),
-                    ),
-                    child: TextField(
-                      controller: _searchController,
-                      onSubmitted: (_) => _loadCatalog(),
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-                        fontSize: 14,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Rechercher un cours…',
-                        hintStyle: TextStyle(
-                          color: isDark ? Colors.white30 : Colors.black26,
-                          fontSize: 14,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          color: isDark ? Colors.white38 : Colors.black38,
-                          size: 20,
-                        ),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(
-                                  Icons.close_rounded,
-                                  color: isDark
-                                      ? Colors.white38
-                                      : Colors.black38,
-                                  size: 18,
-                                ),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _loadCatalog();
-                                },
-                              )
-                            : null,
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                      ),
-                    ),
+                  AppTextField(
+                    controller: _searchController,
+                    hintText: 'Rechercher un cours…',
+                    prefixIcon: Icons.search_rounded,
+                    onSubmitted: (_) => _loadCatalog(),
+                    onChanged: (_) => setState(() {}),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.close_rounded,
+                              color: c.textSecondary,
+                              size: 18,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              _loadCatalog();
+                            },
+                          )
+                        : null,
                   ),
                   const SizedBox(height: 10),
 
                   // Filtres de niveau
                   SizedBox(
-                    height: 36,
+                    height: 38,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: _levels.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 8),
                       itemBuilder: (_, i) {
                         final lvl = _levels[i];
-                        final sel = _selectedLevel == lvl.key;
-                        return GestureDetector(
+                        return AppChip(
+                          label: lvl.label,
+                          selected: _selectedLevel == lvl.key,
+                          showCheck: false,
                           onTap: () {
                             setState(() => _selectedLevel = lvl.key);
                             _loadCatalog();
                           },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: sel
-                                  ? primary
-                                  : context.colors.subtleSurface,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                              border: Border.all(
-                                color: sel ? primary : context.colors.border,
-                              ),
-                            ),
-                            child: Text(
-                              lvl.label,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: sel
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: sel
-                                    ? Colors.white
-                                    : (isDark
-                                          ? Colors.white70
-                                          : Colors.black87),
-                              ),
-                            ),
-                          ),
                         );
                       },
                     ),
@@ -279,14 +223,20 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _errorMessage != null
-                  ? _ErrorState(
-                      message: _errorMessage!,
-                      primary: primary,
-                      isDark: isDark,
-                      onRetry: _loadCatalog,
+                  ? AppEmptyState(
+                      icon: Icons.wifi_off_rounded,
+                      title: 'Connexion impossible',
+                      subtitle: _errorMessage!,
+                      actionLabel: 'Réessayer',
+                      onAction: _loadCatalog,
                     )
                   : _courses.isEmpty
-                  ? _EmptyState(isDark: isDark)
+                  ? const AppEmptyState(
+                      icon: Icons.menu_book_rounded,
+                      title: 'Aucun cours trouvé',
+                      subtitle:
+                          'Les cours publiés par les enseignants apparaîtront ici.',
+                    )
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         final w = constraints.maxWidth;
@@ -297,7 +247,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                             : w > 650
                             ? 2
                             : 1;
-                        final hPad = w > 1200
+                        final hPad = w > AppBreakpoints.largeDesktop
                             ? w * 0.08
                             : w > 800
                             ? w * 0.05
@@ -311,22 +261,20 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                             ),
                             itemCount: _courses.length,
                             itemBuilder: (context, i) {
-                              final c = _courses[i];
+                              final course = _courses[i];
                               final isInstalled = provider.modules.any(
-                                (m) => m.matiere.id == c.matiereId,
+                                (m) => m.matiere.id == course.matiereId,
                               );
                               final isDownloading = _downloadingCourseIds
-                                  .contains(c.id);
+                                  .contains(course.id);
                               return _CourseCard(
-                                course: c,
-                                isDark: isDark,
-                                primary: primary,
+                                course: course,
                                 isInstalled: isInstalled,
                                 isDownloading: isDownloading,
                                 isGrid: false,
-                                onDownload: () => _downloadCourse(c),
+                                onDownload: () => _downloadCourse(course),
                                 onOpen: () =>
-                                    context.push('/cours/${c.matiereId}'),
+                                    context.push('/cours/${course.matiereId}'),
                               );
                             },
                           );
@@ -349,22 +297,20 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                               ),
                           itemCount: _courses.length,
                           itemBuilder: (context, i) {
-                            final c = _courses[i];
+                            final course = _courses[i];
                             final isInstalled = provider.modules.any(
-                              (m) => m.matiere.id == c.matiereId,
+                              (m) => m.matiere.id == course.matiereId,
                             );
                             final isDownloading = _downloadingCourseIds
-                                .contains(c.id);
+                                .contains(course.id);
                             return _CourseCard(
-                              course: c,
-                              isDark: isDark,
-                              primary: primary,
+                              course: course,
                               isInstalled: isInstalled,
                               isDownloading: isDownloading,
                               isGrid: true,
-                              onDownload: () => _downloadCourse(c),
+                              onDownload: () => _downloadCourse(course),
                               onOpen: () =>
-                                  context.push('/cours/${c.matiereId}'),
+                                  context.push('/cours/${course.matiereId}'),
                             );
                           },
                         );
@@ -382,14 +328,11 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
 
 class _CourseCard extends StatelessWidget {
   final TeacherCourseItem course;
-  final bool isDark, isInstalled, isDownloading, isGrid;
-  final Color primary;
+  final bool isInstalled, isDownloading, isGrid;
   final VoidCallback onDownload, onOpen;
 
   const _CourseCard({
     required this.course,
-    required this.isDark,
-    required this.primary,
     required this.isInstalled,
     required this.isDownloading,
     required this.isGrid,
@@ -399,6 +342,7 @@ class _CourseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final couleur = CustomCoursePackage.colorFromHex(course.couleur);
     final icone = CustomCoursePackage.iconFromKey(course.icone);
 
@@ -410,17 +354,17 @@ class _CourseCard extends StatelessWidget {
           course.titre,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
+          style: context.text.titleMedium?.copyWith(
             fontSize: 14,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.1,
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: c.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
         // Enseignant (cliquable → profil public)
         InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: () {
             Navigator.push(
               context,
@@ -438,27 +382,23 @@ class _CourseCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 8,
-                  backgroundColor: primary.withValues(alpha: 0.2),
-                  child: Icon(Icons.person, size: 10, color: primary),
+                  backgroundColor: c.primary.withValues(alpha: 0.2),
+                  child: Icon(Icons.person, size: 10, color: c.primary),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     'Par ${course.teacherName}',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: context.text.bodySmall?.copyWith(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: primary,
+                      color: c.primary,
                       decoration: TextDecoration.underline,
                     ),
                   ),
                 ),
-                const Icon(
-                  Icons.verified_rounded,
-                  size: 12,
-                  color: Color(0xFF3498DB),
-                ),
+                Icon(Icons.verified_rounded, size: 12, color: c.info),
               ],
             ),
           ),
@@ -470,10 +410,10 @@ class _CourseCard extends StatelessWidget {
             course.description,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: context.text.bodySmall?.copyWith(
               fontSize: 12,
               height: 1.35,
-              color: isDark ? Colors.white54 : Colors.black45,
+              color: c.textSecondary,
             ),
           ),
           const SizedBox(height: 5),
@@ -485,214 +425,186 @@ class _CourseCard extends StatelessWidget {
             _Pill(
               icon: Icons.schedule_rounded,
               label: '${course.durationMinutes} min',
-              isDark: isDark,
             ),
             const SizedBox(width: 7),
             _Pill(
               icon: Icons.download_done_rounded,
               label: '${course.downloadsCount}',
-              isDark: isDark,
             ),
           ],
         ),
         const SizedBox(height: 10),
         // Bouton
-        SizedBox(
-          width: double.infinity,
-          height: 42,
-          child: isInstalled
-              ? OutlinedButton.icon(
-                  onPressed: onOpen,
-                  icon: const Icon(Icons.check_circle_rounded, size: 16),
-                  label: const Text(
-                    'Installé — Ouvrir',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2ECC71),
-                    side: const BorderSide(
-                      color: Color(0xFF2ECC71),
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                )
-              : FilledButton.icon(
-                  onPressed: isDownloading ? null : onDownload,
-                  icon: isDownloading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.download_rounded, size: 16),
-                  label: Text(
-                    isDownloading ? 'En cours…' : 'Télécharger',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: primary,
-                    disabledBackgroundColor: primary.withValues(alpha: 0.4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-        ),
+        if (isInstalled)
+          AppButton(
+            label: 'Installé — Ouvrir',
+            icon: Icons.check_circle_rounded,
+            variant: AppButtonVariant.outlined,
+            color: c.success,
+            fullWidth: true,
+            onPressed: onOpen,
+          )
+        else
+          AppButton(
+            label: isDownloading ? 'En cours…' : 'Télécharger',
+            icon: Icons.download_rounded,
+            loading: isDownloading,
+            fullWidth: true,
+            onPressed: isDownloading ? null : onDownload,
+          ),
       ],
     );
 
-    return InkWell(
-      onTap: isInstalled ? onOpen : (isDownloading ? null : onDownload),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        margin: isGrid ? EdgeInsets.zero : const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: isDark ? context.colors.cardSurface : Colors.white,
+    return Padding(
+      padding: EdgeInsets.only(bottom: isGrid ? 0 : 12),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        onTap: isInstalled ? onOpen : (isDownloading ? null : onDownload),
+        child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: context.colors.border),
-          boxShadow: isDark ? null : AppShadows.cardLight(),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cover 120px
-            SizedBox(
-              height: 120,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _Cover(course: course, couleur: couleur, icone: icone),
-                  // Gradient overlay
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: 0.25),
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Cover 120px
+              SizedBox(
+                height: 120,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _Cover(course: course, couleur: couleur, icone: icone),
+                    // Gradient overlay
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              AppBrandPalette.shadow.withValues(alpha: 0.25),
+                              AppBrandPalette.shadow.withValues(alpha: 0),
+                              AppBrandPalette.shadow.withValues(alpha: 0.6),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Badges niveau + classe
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: Row(
+                        children: [
+                          _Tag(
+                            label: course.schoolLevel.toUpperCase(),
+                            color: c.warning,
+                          ),
+                          if (course.classe != null &&
+                              course.classe!.trim().isNotEmpty) ...[
+                            const SizedBox(width: 5),
+                            _Tag(label: course.classe!.trim(), color: c.info),
+                          ],
+                        ],
+                      ),
+                    ),
+                    // Badge Public
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.success,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.public,
+                              size: 10,
+                              color: AppBrandPalette.onGradient,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Public',
+                              style: context.text.labelSmall?.copyWith(
+                                fontSize: 9.5,
+                                color: AppBrandPalette.onGradient,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                  // Badges niveau + classe
-                  Positioned(
-                    top: 10,
-                    left: 10,
-                    child: Row(
-                      children: [
-                        _Tag(
-                          label: course.schoolLevel.toUpperCase(),
-                          color: const Color(0xFFE67E22),
-                        ),
-                        if (course.classe != null &&
-                            course.classe!.trim().isNotEmpty) ...[
-                          const SizedBox(width: 5),
-                          _Tag(
-                            label: course.classe!.trim(),
-                            color: const Color(0xFF2980B9),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  // Badge Public
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2ECC71),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
+                    // Matière en bas
+                    Positioned(
+                      bottom: 8,
+                      left: 10,
+                      right: 10,
+                      child: Row(
                         children: [
-                          Icon(Icons.public, size: 10, color: Colors.white),
-                          SizedBox(width: 3),
-                          Text(
-                            'Public',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                          Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: AppBrandPalette.onGradient.withValues(
+                                alpha: 0.2,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              icone,
+                              size: 13,
+                              color: AppBrandPalette.onGradient,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              course.matiereNom.isNotEmpty
+                                  ? course.matiereNom
+                                  : course.titre,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.bodySmall?.copyWith(
+                                color: AppBrandPalette.onGradient,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                shadows: [
+                                  Shadow(
+                                    color: AppBrandPalette.shadow.withValues(
+                                      alpha: 0.54,
+                                    ),
+                                    blurRadius: 3,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  // Matière en bas
-                  Positioned(
-                    bottom: 8,
-                    left: 10,
-                    right: 10,
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(icone, size: 13, color: Colors.white),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            course.matiereNom.isNotEmpty
-                                ? course.matiereNom
-                                : course.titre,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              shadows: [
-                                Shadow(color: Colors.black54, blurRadius: 3),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            // Corps
-            if (isGrid)
-              Expanded(
-                child: Padding(
+              // Corps
+              if (isGrid)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    child: body,
+                  ),
+                )
+              else
+                Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                   child: body,
                 ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: body,
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -751,12 +663,16 @@ class _Cover extends StatelessWidget {
         colors: [
           couleur,
           couleur.withValues(alpha: 0.6),
-          const Color(0xFF1E1E2E),
+          AppBrandPalette.onLightSurface,
         ],
       ),
     ),
     child: Center(
-      child: Icon(icone, size: 52, color: Colors.white.withValues(alpha: 0.22)),
+      child: Icon(
+        icone,
+        size: 52,
+        color: AppBrandPalette.onGradient.withValues(alpha: 0.22),
+      ),
     ),
   );
 }
@@ -780,15 +696,17 @@ class _Tag extends StatelessWidget {
       color: color.withValues(alpha: 0.88),
       borderRadius: BorderRadius.circular(7),
       boxShadow: [
-        BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 3),
+        BoxShadow(
+          color: AppBrandPalette.shadow.withValues(alpha: 0.18),
+          blurRadius: 3,
+        ),
       ],
     ),
     child: Text(
       label,
-      style: const TextStyle(
-        color: Colors.white,
+      style: context.text.labelSmall?.copyWith(
+        color: AppBrandPalette.onGradient,
         fontSize: 9.5,
-        fontWeight: FontWeight.w700,
         letterSpacing: 0.2,
       ),
     ),
@@ -798,138 +716,32 @@ class _Tag extends StatelessWidget {
 class _Pill extends StatelessWidget {
   final IconData icon;
   final String label;
-  final bool isDark;
-  const _Pill({required this.icon, required this.label, required this.isDark});
+  const _Pill({required this.icon, required this.label});
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(
-      color: isDark
-          ? Colors.white.withValues(alpha: 0.06)
-          : Colors.black.withValues(alpha: 0.04),
-      borderRadius: BorderRadius.circular(7),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 11, color: isDark ? Colors.white38 : Colors.black38),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: isDark ? Colors.white54 : Colors.black45,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final Color primary;
-  final bool isDark;
-  final VoidCallback onRetry;
-
-  const _ErrorState({
-    required this.message,
-    required this.primary,
-    required this.isDark,
-    required this.onRetry,
-  });
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(32),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.red.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.wifi_off_rounded,
-            size: 44,
-            color: Colors.redAccent,
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white70 : Colors.black87,
-          ),
-        ),
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: onRetry,
-          style: FilledButton.styleFrom(
-            backgroundColor: primary,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: c.subtleSurface,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: c.textSecondary),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: context.text.bodySmall?.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: c.textSecondary,
             ),
           ),
-          icon: const Icon(Icons.refresh_rounded, size: 18),
-          label: const Text(
-            'Réessayer',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _EmptyState extends StatelessWidget {
-  final bool isDark;
-  const _EmptyState({required this.isDark});
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Container(
-        width: 80,
-        height: 80,
-        decoration: BoxDecoration(
-          color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.menu_book_rounded,
-          size: 38,
-          color: Theme.of(context).primaryColor.withValues(alpha: 0.55),
-        ),
+        ],
       ),
-      const SizedBox(height: 18),
-      Text(
-        'Aucun cours trouvé',
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-        ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        'Les cours publiés par les enseignants apparaîtront ici.',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 13,
-          height: 1.5,
-          color: isDark ? Colors.white38 : Colors.black38,
-        ),
-      ),
-    ],
-  );
+    );
+  }
 }

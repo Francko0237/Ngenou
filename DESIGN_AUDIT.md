@@ -40,14 +40,14 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 ### Authentification, Onboarding & Paramètres
 | Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
 |---|---|---:|---:|---:|---|
-| Connexion / Inscription | `lib/features/auth/login_page.dart` | 211 | 47 | 64 | Élevé |
-| Splash Screen | `lib/features/splash/splash_screen.dart` | 8 | 2 | 1 | Faible |
-| Onboarding | `lib/features/splash/onboarding_page.dart` | 68 | 5 | 29 | Moyen |
-| Configuration marque | `lib/features/splash/brand_setup_page.dart` | 19 | 5 | 8 | Faible |
-| Overlay synchro initiale | `lib/features/splash/initial_sync_overlay.dart` | 26 | 5 | 6 | Faible |
+| Connexion / Inscription | `lib/features/auth/login_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
+| Splash Screen | `lib/features/splash/splash_screen.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
+| Onboarding | `lib/features/splash/onboarding_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
+| Configuration marque | `lib/features/splash/brand_setup_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
+| Overlay synchro initiale | `lib/features/splash/initial_sync_overlay.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
 | Paramètres du compte | `lib/features/parametres/parametres_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
 | Modifier le profil | `lib/features/parametres/edit_profile_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
-| Politique de confidentialité | `lib/features/parametres/privacy_policy_page.dart` | 24 | 0 | 11 | Faible |
+| Politique de confidentialité | `lib/features/parametres/privacy_policy_page.dart` | 0 | 0 | 0 | Déjà migré (Lot 3) |
 
 ### Cours, Catalogue, Exercices & Création de cours
 | Écran / Composant | Fichier | Couleurs en dur | TextStyle en dur | Rayons/Espacements en dur | Difficulté |
@@ -137,6 +137,19 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 
 ---
 
+## 3 bis. Lot 3 — Authentification & Onboarding : corrections apportées ✅
+
+`login_page.dart`, `onboarding_page.dart` et `privacy_policy_page.dart` rejoignent le système :
+
+- **Connexion / Inscription** : `AppCard` pour le bloc formulaire, `AppTextFormField` pour tous les champs (téléphone, e-mail, mot de passe, OTP), `AppButton` pour « Se connecter » (spinner intégré) et « J'ai compris », `AppChip` pour le niveau scolaire. Tous les libellés viennent de `context.text`, toutes les surfaces de `context.colors` (plus de `AppColors.*` ni de `Colors.white/black`).
+- **Dialogues** : confirmation d'e-mail et réinitialisation en 3 étapes utilisent le thème (`cardSurface`, `subtleSurface`, erreurs en `error`), rayons `AppRadius.card`/`AppRadius.sm`.
+- **Onboarding** : les dégradés de marque sont désormais centralisés dans `AppBrandPalette` (`app_brand_tokens.dart`) ; le contenu posé sur le dégradé utilise `AppBrandPalette.onGradient` / `onGradientMuted`. Toute la typographie passe par `context.text` (plus de `GoogleFonts.poppins` local). Contenu centré à `AppBreakpoints.feedMaxWidth` sur tablette/desktop.
+- **Politique de confidentialité / CGU** : `AppCard` pour l'en-tête et les clauses, `AppBadge` pour le badge « conforme RGPD », tons sémantiques (`info`, `success`, `warning`, `error`, `primary`) pour les icônes, `TabBar` tokenisée, contenu centré à 720 px.
+- **Responsive** : `context.isDesktop` / `context.screenWidth` remplacent les seuils `MediaQuery.sizeOf(...).width` locaux.
+- **Splash & démarrage** : `splash_screen.dart` construit ses tokens/typographie via `AppColorTokens` + `AppTypography` (le widget vit au-dessus du `MaterialApp`) ; `brand_setup_page.dart` et `initial_sync_overlay.dart` passent sur `AppCard`, `AppButton` et `context.colors`/`context.text`.
+
+---
+
 ## 4. Ordre de migration proposé (de la plus visible à la moins visible)
 
 1. **Lot 1 — Cœur Social & Navigation** *(déjà très proche de Découvrir)* :
@@ -144,8 +157,7 @@ Cet audit recense l'ensemble des écrans, feuilles et dialogues de `lib/features
 2. **Lot 2 — Groupes & Tchat riche** :
    - `groups_page.dart`, `group_detail_page.dart`, `group_form_dialog.dart`, `rich_chat_widgets.dart`.
 3. **Lot 3 — Paramètres & Authentification** :
-   - ✅ `parametres_page.dart`, ✅ `edit_profile_page.dart` — **terminés**
-   - ⬜ `login_page.dart`, ⬜ `onboarding_page.dart` — restants
+   - ✅ `parametres_page.dart`, ✅ `edit_profile_page.dart`, ✅ `login_page.dart`, ✅ `onboarding_page.dart`, ✅ `privacy_policy_page.dart` — **terminés**
 4. **Lot 4 — Onglets principaux Cours & Quotidien** :
    - `cours_tab.dart`, `quotidien_tab.dart`, `catalogue_courses_page.dart`, `tasks_hub_page.dart`, `add_task_sheet.dart`.
 5. **Lot 5 — Écrans d'apprentissage & Productivité** :

@@ -7,7 +7,13 @@ import '../../core/design/design_system.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/providers/theme_provider.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_text_field.dart';
+
+/// Largeur maximale du formulaire sur desktop.
+const double _kFormMaxWidth = 440.0;
 
 /// Formatter qui limite le nombre de chiffres saisis (ignore les non-chiffres
 /// déjà présents comme le + ou les espaces du préfixe).
@@ -62,19 +68,21 @@ class _LoginPageState extends State<LoginPage> {
     String successMsg,
   ) async {
     if (mounted) setState(() => _isLoading = false);
-    if (context.mounted) {
-      context.go('/');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(successMsg),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+    if (!context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final successColor = context.colors.success;
+    context.go('/');
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(successMsg),
+        backgroundColor: successColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.chip),
         ),
-      );
-    }
+      ),
+    );
   }
 
   Future<void> _submit() async {
@@ -156,9 +164,6 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _showEmailConfirmationDialog(String email) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -168,10 +173,11 @@ class _LoginPageState extends State<LoginPage> {
 
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            final dialogColors = context.colors;
             return AlertDialog(
-              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              backgroundColor: dialogColors.cardSurface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadius.card),
               ),
               title: Column(
                 children: [
@@ -179,24 +185,20 @@ class _LoginPageState extends State<LoginPage> {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: primary.withValues(alpha: 0.15),
+                      color: dialogColors.primaryContainer,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.mark_email_unread_outlined,
-                      color: primary,
+                      color: dialogColors.primary,
                       size: 34,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
                   Text(
                     "Vérifiez votre boîte e-mail",
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : context.colors.textPrimary,
-                    ),
+                    style: context.text.titleMedium,
                   ),
                 ],
               ),
@@ -206,31 +208,22 @@ class _LoginPageState extends State<LoginPage> {
                   Text(
                     "Un e-mail de confirmation a été envoyé à :",
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark
-                          ? Colors.white70
-                          : context.colors.textSecondary,
-                    ),
+                    style: context.text.bodyMedium,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 8,
+                      vertical: AppSpacing.sm,
                     ),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF0F172A)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
+                      color: dialogColors.subtleSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Text(
                       email,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: primary,
+                      style: context.text.labelLarge?.copyWith(
+                        color: dialogColors.primary,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -239,10 +232,7 @@ class _LoginPageState extends State<LoginPage> {
                   Text(
                     "Cliquez sur le lien reçu pour activer votre compte Ngenou, puis revenez vous connecter.",
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? Colors.white60 : Colors.black54,
-                    ),
+                    style: context.text.bodySmall,
                   ),
                   if (resent) ...[
                     const SizedBox(height: 12),
@@ -252,24 +242,22 @@ class _LoginPageState extends State<LoginPage> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: context.colors.success.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
+                        color: dialogColors.success.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             Icons.check_circle_outline_rounded,
-                            color: AppColors.success,
+                            color: dialogColors.success,
                             size: 16,
                           ),
-                          SizedBox(width: 6),
+                          const SizedBox(width: 6),
                           Text(
                             "E-mail renvoyé avec succès !",
-                            style: TextStyle(
-                              color: AppColors.success,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                            style: context.text.bodySmall?.copyWith(
+                              color: dialogColors.success,
                             ),
                           ),
                         ],
@@ -313,21 +301,14 @@ class _LoginPageState extends State<LoginPage> {
                           height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text(
+                      : Text(
                           "Renvoyer l'e-mail",
-                          style: TextStyle(fontSize: 13),
+                          style: context.text.labelSmall,
                         ),
                 ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                AppButton(
+                  label: "J'ai compris",
                   onPressed: () => Navigator.of(dialogCtx).pop(),
-                  child: const Text("J'ai compris"),
                 ),
               ],
             );
@@ -442,37 +423,35 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-    final size = MediaQuery.of(context).size;
-    final isTablet = size.width >= 600;
-    final isDesktop = size.width >= 900;
+    final isDesktop = context.isDesktop;
+    final isTablet = context.screenWidth >= 600;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? AppColors.backgroundDark
-          : AppColors.backgroundLight,
+      backgroundColor: c.background,
       body: Stack(
         children: [
-          _buildBackground(isDark, primary),
+          _buildBackground(isDark),
 
           if (Navigator.of(context).canPop())
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.only(left: 12, top: 8),
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.sm,
+                  top: AppSpacing.sm,
+                ),
                 child: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(
                     Icons.arrow_back_ios_new_rounded,
-                    color: isDark ? Colors.white70 : context.colors.textPrimary,
+                    color: c.textPrimary,
                     size: 20,
                   ),
                   style: IconButton.styleFrom(
-                    backgroundColor: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.05),
+                    backgroundColor: c.subtleSurface,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                     ),
                   ),
                 ),
@@ -480,16 +459,19 @@ class _LoginPageState extends State<LoginPage> {
             ),
 
           if (isDesktop)
-            _buildDesktopLayout(isDark, primary)
+            _buildDesktopLayout(isDark)
           else
-            _buildMobileTabletLayout(isDark, primary, isTablet),
+            _buildMobileTabletLayout(isDark, isTablet),
 
           // ── Toggle thème en haut à droite ──
           SafeArea(
             child: Align(
               alignment: Alignment.topRight,
               child: Padding(
-                padding: const EdgeInsets.only(right: 12, top: 8),
+                padding: const EdgeInsets.only(
+                  right: AppSpacing.sm,
+                  top: AppSpacing.sm,
+                ),
                 child: _buildDarkModeToggle(isDark),
               ),
             ),
@@ -500,7 +482,10 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ── Layout PC : deux colonnes ──────────────────────────────────────────────
-  Widget _buildDesktopLayout(bool isDark, Color primary) {
+  Widget _buildDesktopLayout(bool isDark) {
+    final c = context.colors;
+    final media = MediaQuery.of(context);
+
     return SafeArea(
       child: Row(
         children: [
@@ -508,13 +493,13 @@ class _LoginPageState extends State<LoginPage> {
           Expanded(
             flex: 5,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(40),
+              padding: const EdgeInsets.all(AppSpacing.xl),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight:
-                      MediaQuery.of(context).size.height -
-                      MediaQuery.of(context).padding.top -
-                      MediaQuery.of(context).padding.bottom,
+                  minHeight: media.size.height -
+                      media.padding.top -
+                      media.padding.bottom -
+                      AppSpacing.xl * 2,
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -524,9 +509,11 @@ class _LoginPageState extends State<LoginPage> {
                       height: 140,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: primary.withValues(alpha: isDark ? 0.12 : 0.08),
+                        color: c.primary.withValues(alpha: isDark ? 0.12 : 0.08),
                         border: Border.all(
-                          color: primary.withValues(alpha: isDark ? 0.2 : 0.15),
+                          color: c.primary.withValues(
+                            alpha: isDark ? 0.2 : 0.15,
+                          ),
                           width: 1.5,
                         ),
                       ),
@@ -535,13 +522,11 @@ class _LoginPageState extends State<LoginPage> {
                         fit: BoxFit.contain,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.lg),
                     Text(
                       "Ngenou",
-                      style: TextStyle(
+                      style: context.text.headlineMedium?.copyWith(
                         fontSize: 36,
-                        fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : AppColors.textLight,
                         letterSpacing: 1,
                       ),
                     ),
@@ -549,13 +534,7 @@ class _LoginPageState extends State<LoginPage> {
                     Text(
                       "Apprenez. Progressez. Réussissez.",
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.6,
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.45)
-                            : context.colors.textSecondary,
-                      ),
+                      style: context.text.bodyMedium,
                     ),
                   ],
                 ),
@@ -565,10 +544,8 @@ class _LoginPageState extends State<LoginPage> {
           // Divider vertical
           Container(
             width: 1,
-            margin: const EdgeInsets.symmetric(vertical: 40),
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.07)
-                : Colors.black.withValues(alpha: 0.06),
+            margin: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            color: c.divider,
           ),
           // Colonne droite — formulaire (sans header, déjà dans la colonne gauche)
           Expanded(
@@ -576,12 +553,12 @@ class _LoginPageState extends State<LoginPage> {
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 48,
-                  vertical: 32,
+                  horizontal: AppSpacing.xl,
+                  vertical: AppSpacing.lg,
                 ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: _buildFormContent(isDark, primary, showHeader: false),
+                  constraints: const BoxConstraints(maxWidth: _kFormMaxWidth),
+                  child: _buildFormContent(isDark, showHeader: false),
                 ),
               ),
             ),
@@ -592,19 +569,19 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ── Layout Mobile / Tablette ───────────────────────────────────────────────
-  Widget _buildMobileTabletLayout(bool isDark, Color primary, bool isTablet) {
+  Widget _buildMobileTabletLayout(bool isDark, bool isTablet) {
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
-            horizontal: isTablet ? 48 : 20,
-            vertical: 24,
+            horizontal: isTablet ? AppSpacing.xl : AppSpacing.md,
+            vertical: AppSpacing.lg,
           ),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: isTablet ? 480 : double.infinity,
             ),
-            child: _buildFormContent(isDark, primary),
+            child: _buildFormContent(isDark),
           ),
         ),
       ),
@@ -612,83 +589,60 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ── Contenu du formulaire (partagé) ───────────────────────────────────────
-  Widget _buildFormContent(
-    bool isDark,
-    Color primary, {
-    bool showHeader = true,
-  }) {
+  Widget _buildFormContent(bool isDark, {bool showHeader = true}) {
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (showHeader) ...[
-            _buildHeader(isDark, primary),
+            _buildHeader(isDark),
             const SizedBox(height: 28),
           ],
           // Card principale qui regroupe tout
-          Container(
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : Colors.black.withValues(alpha: 0.06),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.35)
-                      : Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 28,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.all(24),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_isSignUp) ...[
-                  _buildRoleSelector(isDark, primary),
+                  _buildRoleSelector(),
                   const SizedBox(height: 20),
                 ],
-                _buildModeSelector(isDark, primary),
+                _buildModeSelector(isDark),
                 const SizedBox(height: 20),
-                _buildFormFields(isDark, primary),
+                _buildFormFields(),
                 const SizedBox(height: 20),
-                _buildSubmitButton(isDark, primary),
+                _buildSubmitButton(),
                 const SizedBox(height: 20),
-                _buildDivider(isDark),
+                _buildDivider(),
                 const SizedBox(height: 20),
-                _buildGoogleButton(isDark, primary),
+                _buildGoogleButton(),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          _buildToggleLink(isDark, primary),
-          const SizedBox(height: 8),
-          _buildFooterText(isDark),
+          _buildToggleLink(),
+          const SizedBox(height: AppSpacing.sm),
+          _buildFooterText(),
         ],
       ),
     );
   }
 
   // ── Champs du formulaire ───────────────────────────────────────────────────
-  Widget _buildFormFields(bool isDark, Color primary) {
+  Widget _buildFormFields() {
+    final c = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_isSignUp) ...[
-          _buildFieldLabel("NOM D'UTILISATEUR", isDark),
+          _buildFieldLabel("NOM D'UTILISATEUR"),
           const SizedBox(height: 6),
-          _buildInput(
+          AppTextFormField(
             controller: _usernameController,
-            hint: "Votre nom d'utilisateur",
-            icon: Icons.person_rounded,
-            isDark: isDark,
-            primary: primary,
+            hintText: "Votre nom d'utilisateur",
+            prefixIcon: Icons.person_rounded,
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? "Champ requis." : null,
           ),
@@ -696,18 +650,15 @@ class _LoginPageState extends State<LoginPage> {
         ],
         _buildFieldLabel(
           _isPhoneMode ? "NUMÉRO DE TÉLÉPHONE" : "ADRESSE E-MAIL",
-          isDark,
         ),
         const SizedBox(height: 6),
         if (_isPhoneMode)
-          _buildInput(
+          AppTextFormField(
             controller: _phoneController,
-            hint: "6XX XX XX XX",
-            icon: Icons.phone_rounded,
-            isDark: isDark,
-            primary: primary,
+            hintText: "6XX XX XX XX",
+            prefixIcon: Icons.phone_rounded,
             keyboardType: TextInputType.phone,
-            inputFormatters: [const _PhoneDigitsFormatter(maxDigits: 9)],
+            inputFormatters: const [_PhoneDigitsFormatter(maxDigits: 9)],
             validator: (v) {
               if (v == null || v.trim().isEmpty) return "Champ requis.";
               final digits = v.trim().replaceAll(RegExp(r'\D'), '');
@@ -716,12 +667,10 @@ class _LoginPageState extends State<LoginPage> {
             },
           )
         else
-          _buildInput(
+          AppTextFormField(
             controller: _emailController,
-            hint: "exemple@email.com",
-            icon: Icons.email_outlined,
-            isDark: isDark,
-            primary: primary,
+            hintText: "exemple@email.com",
+            prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: (v) {
               if (v == null || v.trim().isEmpty) return "Champ requis.";
@@ -735,7 +684,7 @@ class _LoginPageState extends State<LoginPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildFieldLabel("MOT DE PASSE", isDark),
+            _buildFieldLabel("MOT DE PASSE"),
             if (!_isSignUp)
               TextButton(
                 onPressed: _showForgotPasswordDialog,
@@ -743,34 +692,28 @@ class _LoginPageState extends State<LoginPage> {
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  foregroundColor: c.textSecondary,
                 ),
                 child: Text(
                   "Mot de passe oublié ?",
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? Colors.white54
-                        : context.colors.textSecondary,
-                  ),
+                  style: context.text.labelSmall,
                 ),
               ),
           ],
         ),
         const SizedBox(height: 6),
-        _buildInput(
+        AppTextFormField(
           controller: _passwordController,
-          hint: "••••••••••",
-          icon: Icons.lock_outline_rounded,
-          isDark: isDark,
-          primary: primary,
-          obscure: !_showPassword,
-          suffix: IconButton(
+          hintText: "••••••••••",
+          prefixIcon: Icons.lock_outline_rounded,
+          obscureText: !_showPassword,
+          suffixIcon: IconButton(
             icon: Icon(
               _showPassword
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
               size: 20,
-              color: isDark ? Colors.white38 : Colors.black38,
+              color: c.textSecondary,
             ),
             onPressed: () => setState(() => _showPassword = !_showPassword),
           ),
@@ -782,37 +725,36 @@ class _LoginPageState extends State<LoginPage> {
         ),
         if (_isSignUp && _selectedRole == 'student') ...[
           const SizedBox(height: 18),
-          _buildSchoolLevelSelector(isDark, primary),
+          _buildSchoolLevelSelector(),
         ],
         if (_errorMessage != null) ...[
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
             decoration: BoxDecoration(
-              color: context.colors.error.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: context.colors.error.withValues(alpha: 0.3),
-              ),
+              color: c.error.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: c.error.withValues(alpha: 0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
-                      color: AppColors.error,
+                      color: c.error,
                       size: 18,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(
-                          color: AppColors.error,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+                        style: context.text.bodySmall?.copyWith(
+                          color: c.error,
                         ),
                       ),
                     ),
@@ -827,26 +769,25 @@ class _LoginPageState extends State<LoginPage> {
                     child: TextButton.icon(
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: c.error,
                       ),
                       onPressed: () => _showEmailConfirmationDialog(
                         _emailController.text.trim(),
                       ),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.mark_email_unread_outlined,
                         size: 14,
-                        color: AppColors.error,
+                        color: c.error,
                       ),
-                      label: const Text(
+                      label: Text(
                         "Renvoyer le lien de confirmation",
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.error,
+                        style: context.text.labelSmall?.copyWith(
+                          color: c.error,
                           decoration: TextDecoration.underline,
                         ),
                       ),
@@ -861,40 +802,31 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildFieldLabel(String label, bool isDark) {
+  Widget _buildFieldLabel(String label) {
     return Text(
       label,
-      style: TextStyle(
-        fontSize: 11.5,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.45)
-            : Colors.black.withValues(alpha: 0.4),
-      ),
+      style: context.text.labelSmall?.copyWith(letterSpacing: 0.8),
     );
   }
 
-  Widget _buildFooterText(bool isDark) {
+  Widget _buildFooterText() {
     return Text(
       "En continuant, vous acceptez les Conditions et la Confidentialité de NGENOU",
       textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 11,
-        height: 1.5,
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.25)
-            : Colors.black.withValues(alpha: 0.3),
+      style: context.text.bodySmall?.copyWith(
+        color: context.colors.textDisabled,
       ),
     );
   }
 
-  Widget _buildBackground(bool isDark, Color primary) {
+  Widget _buildBackground(bool isDark) {
+    final c = context.colors;
+
     if (isDark) {
       return Stack(
         children: [
-          Container(color: AppColors.backgroundDark),
-          // Aura violet en haut à droite
+          Container(color: c.background),
+          // Aura en haut à droite
           Positioned(
             top: -80,
             right: -60,
@@ -905,14 +837,14 @@ class _LoginPageState extends State<LoginPage> {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.primaryDark.withValues(alpha: 0.18),
+                    c.primary.withValues(alpha: 0.18),
                     Colors.transparent,
                   ],
                 ),
               ),
             ),
           ),
-          // Aura bleu en bas à gauche
+          // Aura en bas à gauche
           Positioned(
             bottom: -60,
             left: -40,
@@ -923,7 +855,7 @@ class _LoginPageState extends State<LoginPage> {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.primaryLight.withValues(alpha: 0.12),
+                    c.info.withValues(alpha: 0.12),
                     Colors.transparent,
                   ],
                 ),
@@ -938,26 +870,28 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
       );
-    } else {
-      // Mode clair : dégradé doux en haut
-      return Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              primary.withValues(alpha: 0.06),
-              AppColors.backgroundLight,
-              AppColors.backgroundLight,
-            ],
-            stops: const [0.0, 0.35, 1.0],
-          ),
-        ),
-      );
     }
+
+    // Mode clair : dégradé doux en haut
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            c.primary.withValues(alpha: 0.06),
+            c.background,
+            c.background,
+          ],
+          stops: const [0.0, 0.35, 1.0],
+        ),
+      ),
+    );
   }
 
-  Widget _buildHeader(bool isDark, Color primary) {
+  Widget _buildHeader(bool isDark) {
+    final c = context.colors;
+
     return Column(
       children: [
         // Logo avec halo coloré
@@ -966,25 +900,19 @@ class _LoginPageState extends State<LoginPage> {
           height: 170,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: primary.withValues(alpha: isDark ? 0.12 : 0.08),
+            color: c.primary.withValues(alpha: isDark ? 0.12 : 0.08),
             border: Border.all(
-              color: primary.withValues(alpha: isDark ? 0.2 : 0.15),
+              color: c.primary.withValues(alpha: isDark ? 0.2 : 0.15),
               width: 1.5,
             ),
           ),
-          padding: const EdgeInsets.all(0),
           child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
         ),
         const SizedBox(height: 20),
         Text(
           _isSignUp ? "Créer un compte" : "Bon retour !",
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : context.colors.textPrimary,
-            letterSpacing: 0.3,
-          ),
+          style: context.text.headlineMedium,
         ),
         const SizedBox(height: 6),
         Text(
@@ -992,29 +920,25 @@ class _LoginPageState extends State<LoginPage> {
               ? "Rejoignez Ngenou pour sauvegarder votre progression."
               : "Connectez-vous pour retrouver vos cours.",
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
-            height: 1.5,
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.5)
-                : context.colors.textSecondary,
-          ),
+          style: context.text.bodyMedium,
         ),
       ],
     );
   }
 
-  Widget _buildRoleSelector(bool isDark, Color primary) {
+  Widget _buildRoleSelector() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          "Vous êtes :",
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white70 : context.colors.textSecondary,
-          ),
+        Row(
+          children: [
+            Text(
+              "Vous êtes :",
+              style: context.text.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Row(
@@ -1024,8 +948,6 @@ class _LoginPageState extends State<LoginPage> {
                 label: "Élève / Étudiant",
                 icon: Icons.school_rounded,
                 selected: _selectedRole == 'student',
-                isDark: isDark,
-                primary: primary,
                 onTap: () => setState(() => _selectedRole = 'student'),
               ),
             ),
@@ -1035,8 +957,6 @@ class _LoginPageState extends State<LoginPage> {
                 label: "Enseignant",
                 icon: Icons.person_pin_rounded,
                 selected: _selectedRole == 'teacher',
-                isDark: isDark,
-                primary: primary,
                 onTap: () => setState(() => _selectedRole = 'teacher'),
               ),
             ),
@@ -1050,28 +970,23 @@ class _LoginPageState extends State<LoginPage> {
     required String label,
     required IconData icon,
     required bool selected,
-    required bool isDark,
-    required Color primary,
     required VoidCallback onTap,
   }) {
+    final c = context.colors;
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        duration: AppDurations.normal,
+        padding: const EdgeInsets.symmetric(
+          vertical: 14,
+          horizontal: AppSpacing.sm,
+        ),
         decoration: BoxDecoration(
-          color: selected
-              ? primary.withValues(alpha: isDark ? 0.2 : 0.1)
-              : (isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.03)),
-          borderRadius: BorderRadius.circular(16),
+          color: selected ? c.primaryContainer : c.subtleSurface,
+          borderRadius: BorderRadius.circular(AppRadius.bubble),
           border: Border.all(
-            color: selected
-                ? primary
-                : (isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.black.withValues(alpha: 0.06)),
+            color: selected ? c.primary : c.border,
             width: selected ? 2 : 1,
           ),
         ),
@@ -1079,21 +994,16 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Icon(
               icon,
-              color: selected
-                  ? primary
-                  : (isDark ? Colors.white54 : Colors.black54),
+              color: selected ? c.primary : c.textSecondary,
               size: 26,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                color: selected
-                    ? (isDark ? Colors.white : primary)
-                    : (isDark ? Colors.white70 : Colors.black87),
+              style: context.text.labelLarge?.copyWith(
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? c.primary : c.textSecondary,
               ),
             ),
           ],
@@ -1102,8 +1012,8 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildSchoolLevelSelector(bool isDark, Color primary) {
-    final levels = [
+  Widget _buildSchoolLevelSelector() {
+    const levels = [
       {'key': 'primaire', 'label': 'Primaire'},
       {'key': 'secondaire', 'label': 'Secondaire'},
       {'key': 'superieur', 'label': 'Supérieur'},
@@ -1112,57 +1022,17 @@ class _LoginPageState extends State<LoginPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(
-          "Niveau :",
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white70 : context.colors.textSecondary,
-          ),
-        ),
+        Text("Niveau :", style: context.text.bodyMedium),
         const SizedBox(width: 10),
         Expanded(
           child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: levels.map((lvl) {
-              final isSelected = _selectedLevel == lvl['key'];
-              return GestureDetector(
+              return AppChip(
+                label: lvl['label']!,
+                selected: _selectedLevel == lvl['key'],
                 onTap: () => setState(() => _selectedLevel = lvl['key']!),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? primary
-                        : (isDark
-                              ? Colors.white.withValues(alpha: 0.06)
-                              : Colors.black.withValues(alpha: 0.04)),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isSelected
-                          ? primary
-                          : (isDark
-                                ? Colors.white.withValues(alpha: 0.1)
-                                : Colors.black.withValues(alpha: 0.08)),
-                    ),
-                  ),
-                  child: Text(
-                    lvl['label']!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.w500,
-                      color: isSelected
-                          ? Colors.white
-                          : (isDark ? Colors.white70 : Colors.black87),
-                    ),
-                  ),
-                ),
               );
             }).toList(),
           ),
@@ -1171,31 +1041,29 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildModeSelector(bool isDark, Color primary) {
+  Widget _buildModeSelector(bool isDark) {
+    final c = context.colors;
+
     // Style pill sans bordure bleue — indicateur discret sous le texte actif
     return Container(
       height: 50,
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.black.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(14),
+        color: c.subtleSurface,
+        borderRadius: BorderRadius.circular(AppRadius.button),
       ),
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       child: Row(
         children: [
           _modeTab(
             "Téléphone",
             _isPhoneMode,
             isDark,
-            primary,
             () => setState(() => _isPhoneMode = true),
           ),
           _modeTab(
             "E-mail",
             !_isPhoneMode,
             isDark,
-            primary,
             () => setState(() => _isPhoneMode = false),
           ),
         ],
@@ -1207,40 +1075,27 @@ class _LoginPageState extends State<LoginPage> {
     String label,
     bool selected,
     bool isDark,
-    Color primary,
     VoidCallback onTap,
   ) {
+    final c = context.colors;
+
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppDurations.normal,
           decoration: BoxDecoration(
-            // Fond blanc en mode clair, blanc très transparent en sombre
-            color: selected
-                ? (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.white)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            color: selected ? c.cardSurface : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             // Ombre légère uniquement en mode clair pour l'effet "pill soulevé"
-            boxShadow: selected && !isDark
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            boxShadow: selected && !isDark ? AppShadows.cardLight() : null,
           ),
           alignment: Alignment.center,
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 13,
+            style: context.text.labelLarge?.copyWith(
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected
-                  ? (isDark ? Colors.white : context.colors.textPrimary)
-                  : (isDark ? Colors.white38 : Colors.black38),
+              color: selected ? c.textPrimary : c.textDisabled,
             ),
           ),
         ),
@@ -1248,185 +1103,47 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildInput({
-    required TextEditingController controller,
-    required String hint,
-    required IconData icon,
-    required bool isDark,
-    required Color primary,
-    TextInputType? keyboardType,
-    bool obscure = false,
-    Widget? suffix,
-    List<TextInputFormatter>? inputFormatters,
-    String? Function(String?)? validator,
-  }) {
-    final hintColor = isDark ? Colors.white38 : Colors.black26;
-    final iconColor = isDark ? Colors.white54 : Colors.black38;
-    final textColor = isDark ? Colors.white : context.colors.textPrimary;
-    final fillColor = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.03);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.1);
-
-    return TextFormField(
-      controller: controller,
-      obscureText: obscure,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      style: TextStyle(
-        color: textColor,
-        fontSize: 16,
-        fontWeight: FontWeight.w500,
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: hintColor, fontSize: 15),
-        prefixIcon: Icon(icon, size: 22, color: iconColor),
-        suffixIcon: suffix,
-        filled: true,
-        fillColor: fillColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: BorderSide(color: borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: BorderSide(color: borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: BorderSide(color: primary, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: BorderSide(
-            color: context.colors.error.withValues(alpha: 0.6),
-          ),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
-        ),
-        errorStyle: const TextStyle(fontSize: 11),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 18,
-        ),
-      ),
-      validator: validator,
+  Widget _buildSubmitButton() {
+    return AppButton(
+      label: _isSignUp ? "Créer mon compte" : "Se connecter",
+      icon: Icons.arrow_forward_rounded,
+      loading: _isLoading,
+      fullWidth: true,
+      onPressed: _isLoading ? null : _submit,
     );
   }
 
-  Widget _buildSubmitButton(bool isDark, Color primary) {
-    final gradientColors = isDark
-        ? [AppColors.primaryDark, const Color(0xFF9B8FFF)]
-        : [AppColors.primaryLight, const Color(0xFF2980B9)];
+  Widget _buildDivider() {
+    final c = context.colors;
 
-    return GestureDetector(
-      onTap: _isLoading ? null : _submit,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 56,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          gradient: LinearGradient(
-            colors: _isLoading
-                ? [Colors.grey.shade400, Colors.grey.shade500]
-                : gradientColors,
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          boxShadow: _isLoading
-              ? []
-              : [
-                  BoxShadow(
-                    color: primary.withValues(alpha: 0.4),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
-        alignment: Alignment.center,
-        child: _isLoading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2.5,
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _isSignUp ? "Créer mon compte" : "Se connecter",
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-
-  Widget _buildDivider(bool isDark) {
     return Row(
       children: [
-        Expanded(
-          child: Divider(
-            color: isDark ? Colors.white12 : Colors.black12,
-            thickness: 1,
-          ),
-        ),
+        Expanded(child: Divider(color: c.divider, thickness: 1)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
             "ou",
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: isDark ? Colors.white30 : Colors.black26,
-            ),
+            style: context.text.labelSmall?.copyWith(color: c.textDisabled),
           ),
         ),
-        Expanded(
-          child: Divider(
-            color: isDark ? Colors.white12 : Colors.black12,
-            thickness: 1,
-          ),
-        ),
+        Expanded(child: Divider(color: c.divider, thickness: 1)),
       ],
     );
   }
 
-  Widget _buildGoogleButton(bool isDark, Color primary) {
+  Widget _buildGoogleButton() {
+    final c = context.colors;
+
     return OutlinedButton(
       onPressed: _isLoading ? null : _handleGoogleSignIn,
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        side: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.12)
-              : Colors.black.withValues(alpha: 0.1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
         ),
-        backgroundColor: isDark
-            ? Colors.white.withValues(alpha: 0.03)
-            : Colors.white,
-        foregroundColor: isDark ? Colors.white : context.colors.textPrimary,
+        side: BorderSide(color: c.border),
+        backgroundColor: c.cardSurface,
+        foregroundColor: c.textPrimary,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1436,20 +1153,16 @@ class _LoginPageState extends State<LoginPage> {
             height: 28,
             width: 28,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(
+            errorBuilder: (_, __, ___) => Icon(
               Icons.g_mobiledata_rounded,
               size: 28,
-              color: Colors.redAccent,
+              color: c.error,
             ),
           ),
           const SizedBox(width: 10),
           Text(
             "Continuer avec Google",
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : context.colors.textPrimary,
-            ),
+            style: context.text.labelLarge?.copyWith(color: c.textPrimary),
           ),
         ],
       ),
@@ -1457,31 +1170,27 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildDarkModeToggle(bool isDark) {
+    final c = context.colors;
+
     return GestureDetector(
       onTap: () => context.read<ThemeProvider>().toggleTheme(
         isDark ? ThemeMode.light : ThemeMode.dark,
       ),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+        duration: AppDurations.slow,
         width: 64,
         height: 34,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(34),
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.1)
-              : Colors.black.withValues(alpha: 0.07),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.15)
-                : Colors.black.withValues(alpha: 0.1),
-          ),
+          color: c.subtleSurface,
+          border: Border.all(color: c.border),
         ),
         padding: const EdgeInsets.all(3),
         child: Stack(
           children: [
             // Thumb animé
             AnimatedAlign(
-              duration: const Duration(milliseconds: 250),
+              duration: AppDurations.slow,
               curve: Curves.easeInOut,
               alignment: isDark ? Alignment.centerRight : Alignment.centerLeft,
               child: Container(
@@ -1489,16 +1198,10 @@ class _LoginPageState extends State<LoginPage> {
                 height: 26,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark
-                      ? const Color.fromARGB(255, 14, 121, 131)
-                      : const Color.fromARGB(255, 14, 121, 131),
+                  color: c.primary,
                   boxShadow: [
                     BoxShadow(
-                      color:
-                          (isDark
-                                  ? const Color(0xFF6C63FF)
-                                  : const Color.fromARGB(255, 9, 67, 132))
-                              .withValues(alpha: 0.45),
+                      color: c.primary.withValues(alpha: 0.45),
                       blurRadius: 6,
                     ),
                   ],
@@ -1506,7 +1209,7 @@ class _LoginPageState extends State<LoginPage> {
                 child: Icon(
                   isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
                   size: 15,
-                  color: Colors.white,
+                  color: c.onPrimary,
                 ),
               ),
             ),
@@ -1516,29 +1219,31 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildToggleLink(bool isDark, Color primary) {
+  Widget _buildToggleLink() {
+    final c = context.colors;
+
     return TextButton(
       onPressed: () => setState(() {
         _isSignUp = !_isSignUp;
         _errorMessage = null;
       }),
-      child: RichText(
-        textAlign: TextAlign.center,
-        text: TextSpan(
-          style: TextStyle(
-            fontSize: 13.5,
-            color: isDark ? Colors.white38 : Colors.black38,
-          ),
+      child: Text.rich(
+        TextSpan(
+          style: context.text.bodyMedium,
           children: [
             TextSpan(
               text: _isSignUp ? "Déjà un compte ? " : "Nouveau sur Ngenou ? ",
             ),
             TextSpan(
               text: _isSignUp ? "Se connecter" : "Créer un compte",
-              style: TextStyle(color: primary, fontWeight: FontWeight.w700),
+              style: context.text.bodyMedium?.copyWith(
+                color: c.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
+        textAlign: TextAlign.center,
       ),
     );
   }
@@ -1754,12 +1459,13 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
 
     return AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: c.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
       title: Column(
         children: [
@@ -1767,7 +1473,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: primary.withValues(alpha: 0.15),
+              color: c.primaryContainer,
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -1776,7 +1482,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                   : _currentStep == 1
                   ? Icons.mark_email_read_rounded
                   : Icons.password_rounded,
-              color: primary,
+              color: c.primary,
               size: 32,
             ),
           ),
@@ -1788,11 +1494,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 ? "Code de sécurité 🔑"
                 : "Nouveau mot de passe",
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : context.colors.textPrimary,
-            ),
+            style: context.text.titleMedium,
           ),
         ],
       ),
@@ -1802,35 +1504,33 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_currentStep == 0) _buildStepEmail(isDark, primary),
-              if (_currentStep == 1) _buildStepCode(isDark, primary),
-              if (_currentStep == 2) _buildStepNewPassword(isDark, primary),
+              if (_currentStep == 0) _buildStepEmail(),
+              if (_currentStep == 1) _buildStepCode(),
+              if (_currentStep == 2) _buildStepNewPassword(),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 8,
+                    vertical: AppSpacing.sm,
                   ),
                   decoration: BoxDecoration(
-                    color: context.colors.error.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    color: c.error.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Row(
                     children: [
                       Icon(
                         Icons.error_outline_rounded,
-                        color: context.colors.error,
+                        color: c.error,
                         size: 18,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: TextStyle(
-                            color: context.colors.error,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                          style: context.text.bodySmall?.copyWith(
+                            color: c.error,
                           ),
                         ),
                       ),
@@ -1842,11 +1542,13 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           ),
         ),
       ),
-      actions: _buildActions(isDark, primary),
+      actions: _buildActions(),
     );
   }
 
-  Widget _buildStepEmail(bool isDark, Color primary) {
+  Widget _buildStepEmail() {
+    final c = context.colors;
+
     return Form(
       key: _formKeyEmail,
       child: Column(
@@ -1854,56 +1556,14 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           Text(
             "Entrez votre adresse e-mail pour recevoir votre code de réinitialisation à 6 chiffres.",
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.white70 : AppColors.textSecondaryLight,
-              height: 1.4,
-            ),
+            style: context.text.bodyMedium,
           ),
           const SizedBox(height: 18),
-          TextFormField(
+          AppTextFormField(
             controller: _emailController,
+            hintText: "votre-email@exemple.com",
+            prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
-            style: TextStyle(
-              color: isDark ? Colors.white : Colors.black87,
-              fontSize: 14,
-            ),
-            decoration: InputDecoration(
-              hintText: "votre-email@exemple.com",
-              hintStyle: TextStyle(
-                color: isDark ? Colors.white38 : Colors.black38,
-                fontSize: 14,
-              ),
-              prefixIcon: Icon(
-                Icons.email_outlined,
-                size: 20,
-                color: isDark ? Colors.white54 : Colors.black45,
-              ),
-              filled: true,
-              fillColor: isDark
-                  ? const Color(0xFF0F172A)
-                  : const Color(0xFFF8FAFC),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: primary, width: 1.5),
-              ),
-            ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
                 return "L'adresse e-mail est requise.";
@@ -1921,26 +1581,21 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(8),
+                color: c.subtleSurface,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(
                 children: [
                   Icon(
                     Icons.info_outline_rounded,
                     size: 16,
-                    color: isDark ? Colors.white54 : Colors.black45,
+                    color: c.textSecondary,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       "Si votre compte a été créé avec un téléphone sans e-mail, contactez l'assistance.",
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                      ),
+                      style: context.text.bodySmall,
                     ),
                   ),
                 ],
@@ -1952,30 +1607,28 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     );
   }
 
-  Widget _buildStepCode(bool isDark, Color primary) {
+  Widget _buildStepCode() {
+    final c = context.colors;
+
     return Form(
       key: _formKeyCode,
       child: Column(
         children: [
-          RichText(
-            textAlign: TextAlign.center,
-            text: TextSpan(
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? Colors.white70 : AppColors.textSecondaryLight,
-                height: 1.4,
-              ),
+          Text.rich(
+            TextSpan(
+              style: context.text.bodyMedium,
               children: [
                 const TextSpan(text: "Un code à 6 chiffres a été envoyé à :\n"),
                 TextSpan(
                   text: _emailController.text.trim(),
-                  style: TextStyle(
+                  style: context.text.bodyMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black87,
+                    color: c.textPrimary,
                   ),
                 ),
               ],
             ),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           TextButton.icon(
@@ -1984,68 +1637,31 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               _errorMessage = null;
             }),
             icon: const Icon(Icons.edit_outlined, size: 14),
-            label: const Text(
-              "Changer d'e-mail",
-              style: TextStyle(fontSize: 12),
-            ),
+            label: Text("Changer d'e-mail", style: context.text.labelSmall),
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
-              foregroundColor: primary,
+              foregroundColor: c.primary,
             ),
           ),
           const SizedBox(height: 12),
-          TextFormField(
+          AppTextFormField(
             controller: _codeController,
-            keyboardType: TextInputType.text,
+            hintText: "123456",
             textAlign: TextAlign.center,
             maxLength: 8,
-            style: TextStyle(
-              color: isDark ? Colors.white : Colors.black87,
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
+            showCounter: false,
+            style: context.text.titleLarge?.copyWith(
+              color: c.textPrimary,
               letterSpacing: 6,
             ),
-            decoration: InputDecoration(
-              counterText: "",
-              hintText: "123456",
-              hintStyle: TextStyle(
-                color: isDark ? Colors.white24 : Colors.black26,
-                letterSpacing: 4,
-                fontSize: 18,
+            suffixIcon: IconButton(
+              tooltip: "Coller le code",
+              icon: Icon(
+                Icons.content_paste_rounded,
+                color: c.primary,
+                size: 20,
               ),
-              filled: true,
-              fillColor: isDark
-                  ? const Color(0xFF0F172A)
-                  : const Color(0xFFF8FAFC),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 14,
-              ),
-              suffixIcon: IconButton(
-                tooltip: "Coller le code",
-                icon: Icon(
-                  Icons.content_paste_rounded,
-                  color: primary,
-                  size: 20,
-                ),
-                onPressed: _pasteFromClipboard,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: primary, width: 1.5),
-              ),
+              onPressed: _pasteFromClipboard,
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
@@ -2057,25 +1673,18 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               return null;
             },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                "Vous n'avez rien reçu ?",
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark ? Colors.white54 : Colors.black45,
-                ),
-              ),
+              Text("Vous n'avez rien reçu ?", style: context.text.bodySmall),
               TextButton(
                 onPressed: _isLoading ? null : _resendCode,
                 child: Text(
                   _codeResent ? "✅ Renvoyé !" : "Renvoyer",
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: context.text.labelSmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: _codeResent ? AppColors.success : primary,
+                    color: _codeResent ? c.success : c.primary,
                   ),
                 ),
               ),
@@ -2086,7 +1695,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     );
   }
 
-  Widget _buildStepNewPassword(bool isDark, Color primary) {
+  Widget _buildStepNewPassword() {
     return Form(
       key: _formKeyPassword,
       child: Column(
@@ -2094,66 +1703,24 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           Text(
             "Code validé ! ✅\nDéfinissez maintenant votre nouveau mot de passe sécurisé :",
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.white70 : AppColors.textSecondaryLight,
-              height: 1.4,
-            ),
+            style: context.text.bodyMedium,
           ),
-          const SizedBox(height: 16),
-          TextFormField(
+          const SizedBox(height: AppSpacing.md),
+          AppTextFormField(
             controller: _passwordController,
+            hintText: "Nouveau mot de passe",
+            prefixIcon: Icons.lock_outline_rounded,
             obscureText: _obscurePassword,
-            style: TextStyle(
-              color: isDark ? Colors.white : Colors.black87,
-              fontSize: 14,
-            ),
-            decoration: InputDecoration(
-              hintText: "Nouveau mot de passe",
-              hintStyle: TextStyle(
-                color: isDark ? Colors.white38 : Colors.black38,
-                fontSize: 14,
-              ),
-              prefixIcon: Icon(
-                Icons.lock_outline_rounded,
+            suffixIcon: IconButton(
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
                 size: 20,
-                color: isDark ? Colors.white54 : Colors.black45,
+                color: context.colors.textSecondary,
               ),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 20,
-                  color: isDark ? Colors.white54 : Colors.black45,
-                ),
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-              ),
-              filled: true,
-              fillColor: isDark
-                  ? const Color(0xFF0F172A)
-                  : const Color(0xFFF8FAFC),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: primary, width: 1.5),
-              ),
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
@@ -2166,59 +1733,21 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             },
           ),
           const SizedBox(height: 12),
-          TextFormField(
+          AppTextFormField(
             controller: _confirmPasswordController,
+            hintText: "Confirmer le mot de passe",
+            prefixIcon: Icons.lock_reset_rounded,
             obscureText: _obscureConfirm,
-            style: TextStyle(
-              color: isDark ? Colors.white : Colors.black87,
-              fontSize: 14,
-            ),
-            decoration: InputDecoration(
-              hintText: "Confirmer le mot de passe",
-              hintStyle: TextStyle(
-                color: isDark ? Colors.white38 : Colors.black38,
-                fontSize: 14,
-              ),
-              prefixIcon: Icon(
-                Icons.lock_reset_rounded,
+            suffixIcon: IconButton(
+              icon: Icon(
+                _obscureConfirm
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
                 size: 20,
-                color: isDark ? Colors.white54 : Colors.black45,
+                color: context.colors.textSecondary,
               ),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscureConfirm
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 20,
-                  color: isDark ? Colors.white54 : Colors.black45,
-                ),
-                onPressed: () =>
-                    setState(() => _obscureConfirm = !_obscureConfirm),
-              ),
-              filled: true,
-              fillColor: isDark
-                  ? const Color(0xFF0F172A)
-                  : const Color(0xFFF8FAFC),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: primary, width: 1.5),
-              ),
+              onPressed: () =>
+                  setState(() => _obscureConfirm = !_obscureConfirm),
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
@@ -2235,24 +1764,24 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     );
   }
 
-  List<Widget> _buildActions(bool isDark, Color primary) {
+  List<Widget> _buildActions() {
     return [
       TextButton(
         onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
         child: Text(
           "Annuler",
-          style: TextStyle(color: isDark ? Colors.white60 : Colors.black54),
-        ),
-      ),
-      ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+          style: context.text.labelLarge?.copyWith(
+            color: context.colors.textSecondary,
           ),
         ),
+      ),
+      AppButton(
+        loading: _isLoading,
+        label: _currentStep == 0
+            ? "Envoyer le code"
+            : _currentStep == 1
+            ? "Vérifier le code"
+            : "Enregistrer & Se connecter",
         onPressed: _isLoading
             ? null
             : () {
@@ -2264,22 +1793,6 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                   _handleUpdatePassword();
                 }
               },
-        child: _isLoading
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Text(
-                _currentStep == 0
-                    ? "Envoyer le code"
-                    : _currentStep == 1
-                    ? "Vérifier le code"
-                    : "Enregistrer & Se connecter",
-              ),
       ),
     ];
   }

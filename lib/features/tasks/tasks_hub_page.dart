@@ -6,6 +6,8 @@ import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/services/tutorial_service.dart';
+import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/tutorial_overlay.dart';
 import 'task_format.dart';
 import 'widgets/add_task_sheet.dart';
@@ -251,33 +253,29 @@ class _TasksHubPageState extends State<TasksHubPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
 
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: context.colors.background,
+          backgroundColor: c.background,
           appBar: AppBar(
             title: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: primary,
-                    borderRadius: BorderRadius.circular(8),
+                    color: c.primary,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.calendar_today,
-                    color: Colors.white,
+                    color: c.onPrimary,
                     size: 18,
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Text(
-                  'Mes tâches',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
+                Text('Mes tâches', style: context.text.titleLarge),
               ],
             ),
             backgroundColor: Colors.transparent,
@@ -286,8 +284,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
           floatingActionButton: _navIndex == 1
               ? FloatingActionButton(
                   key: _fabKey,
-                  backgroundColor: context.colors.primary,
-                  foregroundColor: context.colors.onPrimary,
+                  backgroundColor: c.primary,
+                  foregroundColor: c.onPrimary,
                   onPressed: () async {
                     final newDate = await showAddTaskSheet(
                       context,
@@ -304,10 +302,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
               Expanded(
                 child: IndexedStack(
                   index: _navIndex,
-                  children: [
-                    _buildHistoryTab(isDark),
-                    _buildTodayTab(isDark, primary),
-                  ],
+                  children: [_buildHistoryTab(), _buildTodayTab()],
                 ),
               ),
             ],
@@ -345,7 +340,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
     );
   }
 
-  Widget _buildTodayTab(bool isDark, Color primary) {
+  Widget _buildTodayTab() {
+    final c = context.colors;
     final done = _todayTasks
         .where((t) => t.status == TaskStatus.completed)
         .length;
@@ -372,8 +368,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
               padding: const EdgeInsets.only(bottom: 14),
               child: Text(
                 TaskFormat.longDate(_selectedDay),
-                style: TextStyle(
-                  color: isDark ? Colors.grey[400] : Colors.grey[600],
+                style: context.text.bodySmall?.copyWith(
+                  color: c.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -428,7 +424,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 children: [
                   Text(
                     '${_todayTasks.length} tâche${_todayTasks.length > 1 ? 's' : ''}',
-                    style: const TextStyle(
+                    style: context.text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
                     ),
@@ -436,8 +432,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   const Spacer(),
                   Text(
                     '$done/${_todayTasks.length}',
-                    style: const TextStyle(
-                      color: Colors.green,
+                    style: context.text.titleSmall?.copyWith(
+                      color: c.success,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -453,8 +449,12 @@ class _TasksHubPageState extends State<TasksHubPage> {
               );
             }
             if (_todayTasks.isEmpty) {
-              return _EmptyTasks(
-                onAdd: () async {
+              return AppEmptyState(
+                icon: Icons.task_alt_rounded,
+                title: 'Aucune tâche ce jour',
+                subtitle: 'Ajoutez une tâche ou générez un emploi du temps',
+                actionLabel: 'Ajouter une tâche',
+                onAction: () async {
                   final newDate = await showAddTaskSheet(
                     context,
                     initialDate: _selectedDay,
@@ -498,7 +498,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
     );
   }
 
-  Widget _buildHistoryTab(bool isDark) {
+  Widget _buildHistoryTab() {
+    final c = context.colors;
     final grouped = _grouped;
     final groupKeys = grouped.keys.toList();
 
@@ -511,26 +512,18 @@ class _TasksHubPageState extends State<TasksHubPage> {
             children: [
               Text(
                 'Tâches d\'avant-hier et plus anciennes',
-                style: TextStyle(
-                  color: isDark ? Colors.grey[400] : Colors.grey[600],
+                style: context.text.bodySmall?.copyWith(
+                  color: c.textSecondary,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
+              AppTextField(
                 controller: _searchCtrl,
                 onChanged: _onSearchChanged, // debounced
-                decoration: InputDecoration(
-                  hintText: 'Rechercher…',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  filled: true,
-                  fillColor: context.colors.cardSurface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.input),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
+                hintText: 'Rechercher…',
+                prefixIcon: Icons.search_rounded,
               ),
             ],
           ),
@@ -572,11 +565,11 @@ class _TasksHubPageState extends State<TasksHubPage> {
           child: _loadingHistory
               ? const Center(child: CircularProgressIndicator())
               : _historyTasks.isEmpty
-              ? Center(
-                  child: Text(
-                    'Aucune tâche antérieure à hier',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
+              ? const AppEmptyState(
+                  icon: Icons.history_rounded,
+                  title: 'Aucune tâche antérieure',
+                  subtitle:
+                      'Les tâches d\'avant-hier et plus anciennes apparaîtront ici.',
                 )
               : RefreshIndicator(
                   onRefresh: () async {
@@ -636,6 +629,7 @@ class _HistoryGroup extends StatelessWidget {
             style: context.text.bodySmall?.copyWith(
               fontWeight: FontWeight.w600,
               fontSize: 13,
+              color: context.colors.textSecondary,
             ),
           ),
         ),
@@ -666,22 +660,20 @@ class _DateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.bubble),
         child: Ink(
           decoration: BoxDecoration(
-            color: selected ? primary : context.colors.cardSurface,
+            color: selected ? c.primary : c.cardSurface,
             borderRadius: BorderRadius.circular(AppRadius.button),
-            border: Border.all(
-              color: selected ? primary : context.colors.border,
-            ),
+            border: Border.all(color: selected ? c.primary : c.border),
             boxShadow: selected
                 ? [
                     BoxShadow(
-                      color: primary.withValues(alpha: 0.25),
+                      color: c.primary.withValues(alpha: 0.25),
                       blurRadius: 12,
                       offset: const Offset(0, 6),
                     ),
@@ -694,7 +686,7 @@ class _DateChip extends StatelessWidget {
               Text(
                 label,
                 style: context.text.titleSmall?.copyWith(
-                  color: selected ? Colors.white : context.colors.textPrimary,
+                  color: selected ? c.onPrimary : c.textPrimary,
                 ),
               ),
               const SizedBox(height: 2),
@@ -703,8 +695,8 @@ class _DateChip extends StatelessWidget {
                 style: context.text.bodySmall?.copyWith(
                   fontSize: 12,
                   color: selected
-                      ? Colors.white70
-                      : context.colors.textSecondary,
+                      ? c.onPrimary.withValues(alpha: 0.7)
+                      : c.textSecondary,
                 ),
               ),
             ],
@@ -728,6 +720,7 @@ class _FilterTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Padding(
       padding: const EdgeInsets.only(right: 18),
       child: InkWell(
@@ -736,11 +729,9 @@ class _FilterTab extends StatelessWidget {
           children: [
             Text(
               label,
-              style: TextStyle(
+              style: context.text.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: selected
-                    ? Theme.of(context).primaryColor
-                    : Colors.grey[600],
+                color: selected ? c.primary : c.textSecondary,
               ),
             ),
             const SizedBox(height: 6),
@@ -748,49 +739,12 @@ class _FilterTab extends StatelessWidget {
               height: 3,
               width: 36,
               decoration: BoxDecoration(
-                color: selected
-                    ? Theme.of(context).primaryColor
-                    : Colors.transparent,
+                color: selected ? c.primary : c.primary.withValues(alpha: 0),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyTasks extends StatelessWidget {
-  final VoidCallback onAdd;
-
-  const _EmptyTasks({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          Icon(Icons.task_alt_rounded, size: 56, color: Colors.grey[400]),
-          const SizedBox(height: 12),
-          const Text(
-            'Aucune tâche ce jour',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Ajoutez une tâche ou générez un emploi du temps',
-            style: TextStyle(color: Colors.grey[600]),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add),
-            label: const Text('Ajouter une tâche'),
-          ),
-        ],
       ),
     );
   }
