@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_tab_bar.dart';
 import '../../social/friends_page.dart';
 import '../../social/groups_page.dart';
@@ -14,62 +15,58 @@ class CommunauteTab extends StatefulWidget {
 }
 
 class _CommunauteTabState extends State<CommunauteTab> {
-  int _section = 0;
+  int _section = 0; // 0 = Groupes, 1 = Amis, 2 = Mon Jardin
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm + 2,
-            AppSpacing.md,
-            AppSpacing.xs + 2,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Communauté', style: context.text.headlineMedium),
-                    Text(
-                      'Groupes, camarades et ton jardin de savoir',
-                      style: context.text.bodySmall,
-                    ),
-                  ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.feedMaxWidth,
+        ),
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: AppSectionHeader(
+                title: 'Communauté',
+                subtitle: 'Groupes, camarades et ton jardin de savoir',
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: SizedBox(
+                key: widget.segmentedKey,
+                width: double.infinity,
+                child: AppTabBar(
+                  labels: const ['Groupes', 'Amis', 'Mon Jardin'],
+                  selectedIndex: _section,
+                  scrollable: true,
+                  onChanged: (idx) => setState(() => _section = idx),
                 ),
               ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          child: ConstrainedBox(
-            key: widget.segmentedKey,
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: AppTabBar(
-              labels: const ['Groupes', 'Amis', 'Mon Jardin'],
-              selectedIndex: _section,
-              onChanged: (idx) => setState(() => _section = idx),
             ),
-          ),
+            Expanded(
+              child: IndexedStack(
+                index: _section,
+                children: const [
+                  GroupsPage(embedded: true),
+                  FriendsPage(embedded: true),
+                  PersonalSpacePage(embedded: true),
+                ],
+              ),
+            ),
+          ],
         ),
-        Expanded(
-          child: IndexedStack(
-            index: _section,
-            children: const [
-              GroupsPage(embedded: true),
-              FriendsPage(embedded: true),
-              PersonalSpacePage(embedded: true),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

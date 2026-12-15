@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/media_sources_service.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_empty_state.dart';
 
 class MediaSourcesAdminPage extends StatefulWidget {
   const MediaSourcesAdminPage({super.key});
@@ -145,54 +148,78 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Scaffold(
-      appBar: AppBar(title: const Text('Administration — Sources Médias')),
+      backgroundColor: c.background,
+      appBar: AppBar(
+        title: Text(
+          'Administration — Sources Médias',
+          style: context.text.titleLarge,
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _createSourceDialog,
         icon: const Icon(Icons.add_rounded),
         label: const Text('Ajouter source'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _sources.isEmpty
-              ? const Center(child: Text('Aucune source média configurée.'))
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _sources.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, idx) {
-                    final s = _sources[idx];
-                    return Card(
-                      child: ListTile(
-                        title: Text(
-                          s.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text('${s.slug} • ${s.apiType}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Publier une fiche test',
-                              icon: const Icon(Icons.post_add_rounded),
-                              onPressed: () => _publishArticleDialog(s),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.feedMaxWidth,
+          ),
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _sources.isEmpty
+                  ? const AppEmptyState(
+                      icon: Icons.newspaper_rounded,
+                      title: 'Aucune source média',
+                      subtitle:
+                          'Ajoute une source partenaire pour publier des fiches.',
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      itemCount: _sources.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, idx) {
+                        final s = _sources[idx];
+                        return AppCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(s.name, style: context.text.titleSmall),
+                            subtitle: Text(
+                              '${s.slug} • ${s.apiType}',
+                              style: context.text.bodySmall,
                             ),
-                            Switch(
-                              value: s.isActive,
-                              onChanged: (v) async {
-                                await MediaSourcesService.toggleSourceActiveAdmin(
-                                  s.id,
-                                  v,
-                                );
-                                _load();
-                              },
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Publier une fiche test',
+                                  icon: const Icon(Icons.post_add_rounded),
+                                  onPressed: () => _publishArticleDialog(s),
+                                ),
+                                Switch(
+                                  value: s.isActive,
+                                  onChanged: (v) async {
+                                    await MediaSourcesService
+                                        .toggleSourceActiveAdmin(s.id, v);
+                                    _load();
+                                  },
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                          ),
+                        );
+                      },
+                    ),
+        ),
+      ),
     );
   }
 }

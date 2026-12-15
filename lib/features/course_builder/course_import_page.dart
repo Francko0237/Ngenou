@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/course_import_validator.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/providers/progression_provider.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
 
 class CourseImportPage extends StatefulWidget {
   final String? expectedMatiereId;
@@ -96,96 +99,112 @@ class _CourseImportPageState extends State<CourseImportPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.colors;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Importer un cours')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            'Collez le cours fourni par votre IA',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : Colors.black87,
-            ),
+      backgroundColor: c.background,
+      appBar: AppBar(
+        title: Text('Importer un cours', style: context.text.titleLarge),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.feedMaxWidth,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Copiez-collez la réponse complète de l\'IA, l\'application extraira automatiquement le cours.',
-            style: TextStyle(
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _jsonCtrl,
-            maxLines: 14,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            decoration: const InputDecoration(
-              hintText: 'Collez le contenu du cours ici...',
-              border: OutlineInputBorder(),
-              alignLabelWithHint: true,
-            ),
-            onChanged: (v) {
-              if (v.trim().length > 20) _validate(v);
-            },
-          ),
-          const SizedBox(height: 12),
-          Row(
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              OutlinedButton.icon(
-                onPressed: _pickFile,
-                icon: const Icon(Icons.folder_open),
-                label: const Text('Fichier de cours'),
-              ),
-              const SizedBox(width: 12),
-              TextButton(
-                onPressed: () {
-                  final cleaned = _extractJson(_jsonCtrl.text);
-                  if (cleaned != null) {
-                    setState(() => _jsonCtrl.text = cleaned);
-                    _validate(cleaned);
-                  }
-                },
-                child: const Text('Nettoyer le contenu'),
-              ),
-            ],
-          ),
-          if (_lastResult != null) ...[
-            const SizedBox(height: 20),
-            if (_lastResult!.isValid)
-              const ListTile(
-                leading: Icon(Icons.check_circle, color: Colors.green),
-                title: Text('Structure valide — prêt à importer'),
-              )
-            else ...[
               Text(
-                'Erreurs (${_lastResult!.errors.length})',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
-                ),
+                'Collez le cours fourni par votre IA',
+                style: context.text.headlineSmall,
               ),
-              ..._lastResult!.errors.map(
-                (e) => Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text('⚠ $e', style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Copiez-collez la réponse complète de l\'IA, l\'application extraira automatiquement le cours.',
+                style: context.text.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: _jsonCtrl,
+                maxLines: 14,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                decoration: const InputDecoration(
+                  hintText: 'Collez le contenu du cours ici...',
+                  alignLabelWithHint: true,
                 ),
+                onChanged: (v) {
+                  if (v.trim().length > 20) _validate(v);
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  AppButton(
+                    label: 'Fichier de cours',
+                    icon: Icons.folder_open,
+                    variant: AppButtonVariant.outlined,
+                    onPressed: _pickFile,
+                  ),
+                  const SizedBox(width: 12),
+                  AppButton(
+                    label: 'Nettoyer le contenu',
+                    variant: AppButtonVariant.text,
+                    onPressed: () {
+                      final cleaned = _extractJson(_jsonCtrl.text);
+                      if (cleaned != null) {
+                        setState(() => _jsonCtrl.text = cleaned);
+                        _validate(cleaned);
+                      }
+                    },
+                  ),
+                ],
+              ),
+              if (_lastResult != null) ...[
+                const SizedBox(height: 20),
+                if (_lastResult!.isValid)
+                  AppCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle, color: c.success),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Structure valide — prêt à importer',
+                            style: context.text.titleSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  Text(
+                    'Erreurs (${_lastResult!.errors.length})',
+                    style: context.text.titleSmall?.copyWith(color: c.error),
+                  ),
+                  ..._lastResult!.errors.map(
+                    (e) => Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        '⚠ $e',
+                        style: context.text.bodySmall?.copyWith(
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              AppButton(
+                label: 'Confirmer l\'import',
+                icon: Icons.check,
+                fullWidth: true,
+                onPressed: _lastResult?.isValid == true ? _import : null,
               ),
             ],
-          ],
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: _lastResult?.isValid == true ? _import : null,
-            icon: const Icon(Icons.check),
-            label: const Text('Confirmer l\'import'),
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52),
-            ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 
 class ConversionUnitesPage extends StatefulWidget {
   const ConversionUnitesPage({super.key});
@@ -137,21 +138,21 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const accentColor = Color(0xFF00B894);
+    final accentColor = c.primary;
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF0E0E12) : const Color(0xFFF6F7FA),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Tableau de Conversion & Décimaux',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          style: context.text.titleLarge,
         ),
         bottom: TabBar(
           controller: _tabController,
           labelColor: accentColor,
-          unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
+          unselectedLabelColor: c.textSecondary,
           indicatorColor: accentColor,
           indicatorWeight: 3,
           tabs: const [
@@ -222,7 +223,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161E) : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
@@ -391,7 +392,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark
@@ -419,7 +420,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
               // Ligne 1 : En-têtes d'unités
               TableRow(
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white10 : const Color(0xFFF1F3F6),
+                  color: context.colors.subtleSurface,
                 ),
                 children: config.unites.asMap().entries.map((e) {
                   final int idx = e.key;
@@ -599,7 +600,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161E) : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
@@ -639,7 +640,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161E) : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
@@ -713,7 +714,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark
@@ -781,7 +782,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
               // Rangs individuels
               TableRow(
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white10 : const Color(0xFFF1F3F6),
+                  color: context.colors.subtleSurface,
                 ),
                 children: [
                   ...headersEntiers.map((h) => _headerCell(h, false)),
@@ -921,7 +922,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161E) : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(
                     color: isDark

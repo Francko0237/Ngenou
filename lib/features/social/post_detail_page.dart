@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
 import '../../core/models/social_post.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import 'post_comments_sheet.dart';
 import 'widgets/social_post_card.dart';
 
@@ -25,11 +26,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (widget.openCommentsOnLoad) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        showModalBottomSheet<void>(
+        showAppModalBottomSheet<void>(
           context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: Colors.transparent,
           builder: (_) => PostCommentsSheet(post: widget.post),
         );
       });
@@ -38,15 +36,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-
     return Scaffold(
-      backgroundColor: c.background,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
-        title: Text(
-          'Publication',
-          style: context.text.titleLarge?.copyWith(fontSize: 19),
-        ),
+        title: Text('Publication', style: context.text.titleLarge),
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),

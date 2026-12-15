@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 
 class TeacherRequestsAdminPage extends StatefulWidget {
@@ -171,14 +175,22 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.colors;
     final filtered = _requests
         .where((r) => _filter == 'all' || r['status'] == _filter)
         .toList();
+    const filterKeys = ['pending', 'approved', 'rejected'];
+    const filterLabels = ['En attente', 'Approuvées', 'Refusées'];
 
     return Scaffold(
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text('Administration — Enseignants'),
+        title: Text(
+          'Administration — Enseignants',
+          style: context.text.titleLarge,
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         actions: [
           IconButton(
             tooltip: 'Actualiser',
@@ -187,57 +199,63 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'pending', label: Text('En attente')),
-                ButtonSegment(value: 'approved', label: Text('Approuvées')),
-                ButtonSegment(value: 'rejected', label: Text('Refusées')),
-              ],
-              selected: {_filter},
-              onSelectionChanged: (s) => setState(() => _filter = s.first),
-            ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.feedMaxWidth,
           ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? NgenouErrorView(error: _error!, onRetry: _loadRequests)
-                    : filtered.isEmpty
-                        ? const NgenouEmptyState(
-                            icon: Icons.verified_user_outlined,
-                            title: 'Aucune demande',
-                            subtitle:
-                                'Aucune demande de statut enseignant dans cette catégorie.',
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final req = filtered[index];
-                              final status = req['status'] as String? ?? '';
-                              final docPath = req['document_path'] as String?;
-                              final docName = req['document_name'] as String?;
-                              final subjects = req['subject_areas'] as String?;
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: 10,
+                ),
+                child: AppTabBar(
+                  labels: filterLabels,
+                  selectedIndex: filterKeys.indexOf(_filter),
+                  scrollable: false,
+                  onChanged: (idx) => setState(() => _filter = filterKeys[idx]),
+                ),
+              ),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                        ? NgenouErrorView(error: _error!, onRetry: _loadRequests)
+                        : filtered.isEmpty
+                            ? const AppEmptyState(
+                                icon: Icons.verified_user_outlined,
+                                title: 'Aucune demande',
+                                subtitle:
+                                    'Aucune demande de statut enseignant dans cette catégorie.',
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  final req = filtered[index];
+                                  final status = req['status'] as String? ?? '';
+                                  final docPath =
+                                      req['document_path'] as String?;
+                                  final docName =
+                                      req['document_name'] as String?;
+                                  final subjects =
+                                      req['subject_areas'] as String?;
 
-                              return Card(
-                                color: isDark
-                                    ? const Color(0xFF1E1E26)
-                                    : Colors.white,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        req['full_name'] as String? ??
-                                            'Utilisateur',
+                                  return AppCard(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.md,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          req['full_name'] as String? ??
+                                              'Utilisateur',
                                         style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
@@ -248,12 +266,7 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                         const SizedBox(height: 4),
                                         Text(
                                           'Matières : $subjects',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            color: isDark
-                                                ? Colors.white70
-                                                : Colors.black54,
-                                          ),
+                                          style: context.text.bodyMedium,
                                         ),
                                       ],
                                       const SizedBox(height: 8),
@@ -297,12 +310,13 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                       ],
                                     ],
                                   ),
-                                ),
-                              );
-                            },
-                          ),
+                                );
+                              },
+                            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

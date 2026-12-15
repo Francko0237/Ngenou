@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/services/ai_tutor_history_service.dart';
 import '../../../core/utils/error_formatter.dart';
 import '../../../core/services/ai_tutor_service.dart';
@@ -323,21 +324,30 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-    final bg = isDark ? const Color(0xFF0D121F) : const Color(0xFFF8FAFC);
-    final headerBg = isDark ? const Color(0xFF131929) : Colors.white;
-    final headerBorder = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    final c = context.colors;
+    final primary = c.primary;
+    final bg = c.background;
+    final headerBg = c.cardSurface;
+    final headerBorder = c.border;
 
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Container(
-        height: MediaQuery.of(context).size.height * 0.82,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.feedMaxWidth,
+          ),
+          child: Container(
+            height: MediaQuery.of(context).size.height * 0.82,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.sheet),
+              ),
+            ),
         child: Column(
           children: [
             // ── Handle + Header ──────────────────────────────────────────────
@@ -604,6 +614,8 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
               ),
             ),
           ],
+        ),
+      ),
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/exercice.dart';
 import '../../core/models/score.dart';
 import '../../core/providers/progression_provider.dart';
@@ -10,6 +11,7 @@ import '../../modules/modules_registry.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/services/resultat_cache.dart';
 import '../../app.dart';
+import '../../core/widgets/app_empty_state.dart';
 import 'widgets/qcm_widget.dart';
 import 'widgets/editeur_widget.dart';
 
@@ -117,44 +119,37 @@ class _ExercicePageState extends State<ExercicePage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     if (_exercices.isEmpty) {
       return Scaffold(
+        backgroundColor: c.background,
         appBar: AppBar(
-          title: const Text('Exercices'),
+          title: Text('Exercices', style: context.text.titleLarge),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => context.go('/cours/${widget.matiereId}'),
           ),
         ),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Aucun exercice disponible pour cette notion.'),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () => context.go('/cours/${widget.matiereId}'),
-                icon: const Icon(Icons.menu_book_rounded),
-                label: const Text('Retour aux leçons du cours'),
-              ),
-            ],
-          ),
+        body: AppEmptyState(
+          icon: Icons.quiz_outlined,
+          title: 'Aucun exercice disponible',
+          subtitle: 'Aucun exercice disponible pour cette notion.',
+          actionLabel: 'Retour aux leçons du cours',
+          onAction: () => context.go('/cours/${widget.matiereId}'),
         ),
       );
     }
 
     final exercice = _exercices[_currentIndex];
     final progress = (_currentIndex + 1) / _exercices.length;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF121212)
-          : const Color(0xFFF5F7FA),
+      backgroundColor: c.background,
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.transparent,
-        iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black87),
+        iconTheme: IconThemeData(color: c.textPrimary),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: 'Retour au cours',
@@ -165,10 +160,8 @@ class _ExercicePageState extends State<ExercicePage> {
           children: [
             Text(
               'Exercice ${_currentIndex + 1} / ${_exercices.length}',
-              style: TextStyle(
-                fontSize: 14,
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
-                fontWeight: FontWeight.w500,
+              style: context.text.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 6),
@@ -177,17 +170,27 @@ class _ExercicePageState extends State<ExercicePage> {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 6,
-                backgroundColor: isDark ? Colors.grey[800] : Colors.grey[300],
-                color: Theme.of(context).primaryColor,
+                backgroundColor: c.subtleSurface,
+                color: c.primary,
               ),
             ),
           ],
         ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-          child: _buildWidget(exercice),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.feedMaxWidth,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: _buildWidget(exercice),
+            ),
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 
 class FractionsVisualizerPage extends StatefulWidget {
   const FractionsVisualizerPage({super.key});
@@ -49,21 +50,21 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const accentColor = Color(0xFFE67E22);
+    final accentColor = c.primary;
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF0E0E12) : const Color(0xFFF6F7FA),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Atelier des Fractions',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
+          style: context.text.titleLarge,
         ),
         bottom: TabBar(
           controller: _tabController,
           labelColor: accentColor,
-          unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
+          unselectedLabelColor: c.textSecondary,
           indicatorColor: accentColor,
           indicatorWeight: 3,
           tabs: const [
@@ -138,7 +139,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161E) : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isDark
@@ -220,7 +221,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161E) : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: isDark
@@ -327,7 +328,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161E) : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isDark
@@ -460,7 +461,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                 decoration: BoxDecoration(
                   color: sontEgales
                       ? const Color(0xFF2ECC71).withValues(alpha: 0.1)
-                      : (isDark ? const Color(0xFF16161E) : Colors.white),
+                      : (context.colors.cardSurface),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: sontEgales
@@ -516,7 +517,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark ? Colors.white10 : Colors.black12,

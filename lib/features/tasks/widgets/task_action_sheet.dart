@@ -1,16 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/providers/schedule_provider.dart';
-import 'package:provider/provider.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import 'add_task_sheet.dart';
 
 Future<bool> showTaskActionSheet(BuildContext context, StudyTask task) async {
-  final result = await showModalBottomSheet<bool>(
+  final result = await showAppModalBottomSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => _TaskActionSheet(task: task),
   );
   return result ?? false;
@@ -24,55 +22,26 @@ class _TaskActionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.read<ScheduleProvider>();
+    final c = context.colors;
     final canEdit = task.isPending;
 
-    return SafeArea(
+    return AppBottomSheet(
+      title: task.displayTitle,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Theme.of(context).primaryColor.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.circle,
-                    size: 10,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      task.displayTitle,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
             if (canEdit)
               _ActionTile(
                 icon: Icons.edit_rounded,
                 label: 'Modifier',
-                color: Colors.blue,
+                color: c.primary,
                 onTap: () async {
                   Navigator.pop(context);
                   final newDate = await showAddTaskSheet(
@@ -90,7 +59,7 @@ class _TaskActionSheet extends StatelessWidget {
               _ActionTile(
                 icon: Icons.check_circle_rounded,
                 label: 'Marquer comme effectuée',
-                color: Colors.green,
+                color: c.success,
                 onTap: () async {
                   await provider.completeTask(task.id);
                   if (context.mounted) Navigator.pop(context, true);
@@ -100,7 +69,7 @@ class _TaskActionSheet extends StatelessWidget {
               _ActionTile(
                 icon: Icons.cancel_outlined,
                 label: 'Annuler la tâche',
-                color: Colors.orange,
+                color: c.warning,
                 onTap: () async {
                   await provider.cancelTask(task.id);
                   if (context.mounted) Navigator.pop(context, true);
@@ -110,7 +79,7 @@ class _TaskActionSheet extends StatelessWidget {
               _ActionTile(
                 icon: Icons.delete_outline_rounded,
                 label: 'Supprimer',
-                color: Colors.red,
+                color: c.error,
                 onTap: () async {
                   await provider.deleteTask(task.id);
                   if (context.mounted) Navigator.pop(context, true);
@@ -120,7 +89,7 @@ class _TaskActionSheet extends StatelessWidget {
               _ActionTile(
                 icon: Icons.restore_rounded,
                 label: 'Remettre en attente',
-                color: Colors.orange,
+                color: c.warning,
                 onTap: () async {
                   await provider.updateTaskDetails(
                     taskId: task.id,
@@ -154,17 +123,27 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+      ),
       leading: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
         ),
-        child: Icon(icon, color: color),
+        child: Icon(icon, color: color, size: 20),
       ),
-      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      title: Text(
+        label,
+        style: context.text.bodyLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: c.textPrimary,
+        ),
+      ),
       onTap: onTap,
     );
   }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/defi.dart';
 import '../../algo_interpreter/syntax_highlighter.dart';
 import '../../algo_interpreter/interpreter.dart';
@@ -230,165 +231,164 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
 
   @override
   Widget build(BuildContext context) {
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    bool isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    final c = context.colors;
+    final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     return Scaffold(
+      backgroundColor: c.background,
       appBar: AppBar(title: Text("Défi: ${widget.defi.titre}")),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-        child: Column(
-          children: [
-            if (!isKeyboardOpen) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).primaryColor.withValues(alpha: isDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Theme.of(context).primaryColor.withValues(alpha: 0.5),
-                  ),
-                ),
-                child: Text(
-                  widget.defi.description,
-                  style: const TextStyle(fontSize: 14, height: 1.4),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Expanded(
-              flex: isKeyboardOpen ? 1 : 4,
-              child: AlgoCodeEditor(
-                key: _editorKey,
-                controller: _controller,
-                hintText: "Codez la solution ici...",
-                onRun: _isRunning ? null : _testerMAnuellement,
-              ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.feedMaxWidth,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md - 4,
+              vertical: AppSpacing.sm,
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Column(
               children: [
-                OutlinedButton.icon(
-                  icon: _isRunning
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.bug_report, size: 16),
-                  label: const Text("Tester", style: TextStyle(fontSize: 12)),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                if (!isKeyboardOpen) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.primaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(
+                        color: c.primary.withValues(alpha: 0.35),
+                      ),
                     ),
-                    minimumSize: const Size(0, 36),
+                    child: Text(
+                      widget.defi.description,
+                      style: context.text.bodyMedium?.copyWith(height: 1.4),
+                    ),
                   ),
-                  onPressed: _isRunning ? null : _testerMAnuellement,
+                  const SizedBox(height: 12),
+                ],
+                Expanded(
+                  flex: isKeyboardOpen ? 1 : 4,
+                  child: AlgoCodeEditor(
+                    key: _editorKey,
+                    controller: _controller,
+                    hintText: "Codez la solution ici...",
+                    onRun: _isRunning ? null : _testerMAnuellement,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  icon: _isRunning
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton.icon(
+                      icon: _isRunning
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.bug_report, size: 16),
+                      label: const Text("Tester", style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: const Size(0, 36),
+                      ),
+                      onPressed: _isRunning ? null : _testerMAnuellement,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    ElevatedButton.icon(
+                      icon: _isRunning
+                          ? SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                color: c.onPrimary,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(Icons.check_circle, size: 16),
+                      label: const Text(
+                        "Soumettre",
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: const Size(0, 36),
+                      ),
+                      onPressed: _isRunning ? null : _soumettreAutomatiquement,
+                    ),
+                  ],
+                ),
+                if (!isKeyboardOpen) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Expanded(
+                    flex: 3,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: c.cardSurface,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Résultat Évaluation :",
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.success,
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        )
-                      : const Icon(Icons.check_circle, size: 16),
-                  label: const Text(
-                    "Soumettre",
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                          const SizedBox(height: 6),
+                          Expanded(
+                            child: ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _outputController,
+                              builder: (context, value, child) {
+                                final textToShow =
+                                    value.text.isEmpty && _errors.isEmpty
+                                    ? "..."
+                                    : "${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}";
+
+                                return TextField(
+                                  controller: TextEditingController(
+                                    text: textToShow,
+                                  ),
+                                  readOnly: true,
+                                  maxLines: null,
+                                  expands: true,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: _errors.isNotEmpty
+                                        ? c.error
+                                        : c.textPrimary,
+                                    fontFamily: 'monospace',
+                                  ),
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    minimumSize: const Size(0, 36),
                   ),
-                  onPressed: _isRunning ? null : _soumettreAutomatiquement,
-                ),
+                ],
               ],
             ),
-            if (!isKeyboardOpen) ...[
-              const SizedBox(height: 8),
-              Expanded(
-                flex: 3,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E1E1E)
-                        : const Color(0xFFEEEEEE),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.grey.withValues(alpha: 0.2)
-                          : Colors.grey.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Résultat Évaluation :",
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isDark
-                              ? Colors.greenAccent
-                              : Colors.green[800],
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Expanded(
-                        child: ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _outputController,
-                          builder: (context, value, child) {
-                            final textToShow =
-                                value.text.isEmpty && _errors.isEmpty
-                                ? "..."
-                                : "${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}";
-
-                            return TextField(
-                              controller: TextEditingController(
-                                text: textToShow,
-                              ),
-                              readOnly: true,
-                              maxLines: null,
-                              expands: true,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: _errors.isNotEmpty
-                                    ? (isDark
-                                          ? Colors.red[300]
-                                          : Colors.red[800])
-                                    : (isDark ? Colors.white : Colors.black87),
-                                fontFamily: 'monospace',
-                              ),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

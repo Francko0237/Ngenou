@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/daily_challenge.dart';
 import '../../core/widgets/algo_code_editor.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_chip.dart';
 import '../../algo_interpreter/syntax_highlighter.dart';
 import '../../algo_interpreter/interpreter.dart';
 import '../../algo_interpreter/debugger.dart';
@@ -498,8 +501,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
 
     // ── Layout en 4 zones fixes — aucun espace vide ──────────────────────────
     //  Zone 1 : En-tête compact scrollable  (maxHeight = 22 % écran)
@@ -509,305 +511,233 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
     //                                        le clavier est replié)
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF121212)
-          : const Color(0xFFF5F7FA),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Défi #${widget.challengeIndex + 1} : Algorithme'),
+        title: Text(
+          'Défi #${widget.challengeIndex + 1} : Algorithme',
+          style: context.text.titleLarge,
+        ),
       ),
-      // resizeToAvoidBottomInset = true (défaut) : Flutter réduit la hauteur
-      // du body quand le clavier apparaît, donc les 4 zones se répartissent
-      // dans l'espace disponible sans laisser de blanc.
       body: SafeArea(
-        child: Column(
-          children: [
-            // ── Zone 1 : En-tête ─────────────────────────────────────────
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.22,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Tags matière + résolu
-                    Row(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.feedMaxWidth,
+            ),
+            child: Column(
+              children: [
+                // ── Zone 1 : En-tête ─────────────────────────────────────────
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.22,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      10,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
+                        // Tags matière + résolu
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: 6,
+                          children: [
+                            AppBadge(
+                              label: widget.challenge.matiereNom,
+                              tone: AppSemanticTone.warning,
+                            ),
+                            if (_isSolved)
+                              const AppBadge(
+                                label: 'Résolu',
+                                icon: Icons.check_circle_rounded,
+                                tone: AppSemanticTone.success,
+                              ),
+                            if (_hasSubmitted && !_isSolved)
+                              const AppBadge(
+                                label: 'Incorrect',
+                                icon: Icons.cancel_rounded,
+                                tone: AppSemanticTone.error,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        // Titre de la question
+                        Text(
+                          widget.challenge.question,
+                          style: context.text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: c.textPrimary,
                           ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        // Énoncé
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.orange.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
+                            color: c.warning.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
+                            border: Border.all(
+                              color: c.warning.withValues(alpha: 0.35),
+                            ),
                           ),
                           child: Text(
-                            widget.challenge.matiereNom,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.orange,
+                            widget.challenge.explication,
+                            style: context.text.bodySmall?.copyWith(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: c.textSecondary,
                             ),
                           ),
                         ),
-                        if (_isSolved) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.green.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Colors.green,
-                                  size: 13,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Résolu',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.green,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (_hasSubmitted && !_isSolved) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.red.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.cancel_rounded,
-                                  color: Colors.red,
-                                  size: 13,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Incorrect',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.red,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    // Titre de la question
-                    Text(
-                      widget.challenge.question,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+
+                // ── Zone 2 : Éditeur de code ──────────────────────────────────
+                Expanded(
+                  flex: 3,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      4,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.button),
+                      child: AlgoCodeEditor(
+                        controller: _controller,
+                        hintText: 'Codez votre solution ici…',
+                        onRun: _isRunning ? null : _tester,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    // Énoncé
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.orange.withValues(alpha: 0.08)
-                            : Colors.orange.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.orange.withValues(alpha: 0.35),
+                  ),
+                ),
+
+                // ── Zone 3 : Boutons Tester / Soumettre ──────────────────────
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    10,
+                    AppSpacing.md,
+                    10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: 'Tester',
+                          icon: Icons.play_arrow_rounded,
+                          variant: AppButtonVariant.outlined,
+                          loading: _isRunning,
+                          fullWidth: true,
+                          onPressed: _isRunning ? null : _tester,
                         ),
                       ),
-                      child: Text(
-                        widget.challenge.explication,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.45,
-                          color: isDark ? Colors.white70 : Colors.black87,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AppButton(
+                          label: _hasSubmitted ? 'Soumis' : 'Soumettre',
+                          icon: _hasSubmitted
+                              ? Icons.lock_rounded
+                              : Icons.check_circle_rounded,
+                          loading: _isRunning,
+                          fullWidth: true,
+                          onPressed: (_isRunning || _hasSubmitted)
+                              ? null
+                              : _soumettre,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // ── Zone 2 : Éditeur de code ──────────────────────────────────
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: AlgoCodeEditor(
-                    controller: _controller,
-                    hintText: 'Codez votre solution ici…',
-                    onRun: _isRunning ? null : _tester,
+                    ],
                   ),
                 ),
-              ),
-            ),
 
-            // ── Zone 3 : Boutons Tester / Soumettre ──────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: _isRunning
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.play_arrow_rounded, size: 18),
-                      label: const Text('Tester'),
-                      onPressed: _isRunning ? null : _tester,
+                // ── Zone 4 : Terminal — remplit tout l'espace restant ─────────
+                Expanded(
+                  flex: 2,
+                  child: Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      12,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      icon: _isRunning
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              _hasSubmitted
-                                  ? Icons.lock_rounded
-                                  : Icons.check_circle_rounded,
-                              size: 18,
-                            ),
-                      label: Text(_hasSubmitted ? 'Soumis' : 'Soumettre'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _hasSubmitted ? Colors.grey : primary,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: (_isRunning || _hasSubmitted)
-                          ? null
-                          : _soumettre,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: c.border),
                     ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ── Zone 4 : Terminal — remplit tout l'espace restant ─────────
-            // Avec flex: 2 sur l'éditeur (flex: 3), le terminal prend ~40 %
-            // de l'espace flexible. Quand le clavier est replié, il devient
-            // plus grand automatiquement — aucun espace blanc résiduel.
-            Expanded(
-              flex: 2,
-              child: Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1A1A1A)
-                      : const Color(0xFFEEEEEE),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Barre titre du terminal
-                    Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.terminal_rounded,
-                          size: 12,
-                          color: isDark
-                              ? Colors.greenAccent
-                              : Colors.green[700],
+                        // Barre titre du terminal
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.terminal_rounded,
+                              size: 12,
+                              color: c.success,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Terminal',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: c.success,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                            const Spacer(),
+                            if (_isRunning)
+                              const SizedBox(
+                                width: 10,
+                                height: 10,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.5,
+                                ),
+                              ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Terminal',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? Colors.greenAccent
-                                : Colors.green[800],
-                            fontFamily: 'monospace',
+                        const SizedBox(height: 8),
+                        // Sortie — occupe tout l'espace restant, scrollable
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _outputController,
+                              builder: (context, value, _) {
+                                final text = value.text.isEmpty && _errors.isEmpty
+                                    ? '…'
+                                    : '${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}';
+                                return Text(
+                                  text,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                    color: _errors.isNotEmpty
+                                        ? c.error
+                                        : c.textPrimary,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ),
-                        const Spacer(),
-                        if (_isRunning)
-                          const SizedBox(
-                            width: 10,
-                            height: 10,
-                            child: CircularProgressIndicator(strokeWidth: 1.5),
-                          ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    // Sortie — occupe tout l'espace restant, scrollable
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _outputController,
-                          builder: (context, value, _) {
-                            final text = value.text.isEmpty && _errors.isEmpty
-                                ? '…'
-                                : '${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}';
-                            return Text(
-                              text,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontFamily: 'monospace',
-                                color: _errors.isNotEmpty
-                                    ? (isDark
-                                          ? Colors.red[300]
-                                          : Colors.red[800])
-                                    : (isDark
-                                          ? Colors.white70
-                                          : Colors.black87),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

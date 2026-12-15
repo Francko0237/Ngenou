@@ -11,8 +11,9 @@ import '../../core/models/ngenou_extension.dart';
 import '../../core/providers/fichiers_provider.dart';
 import '../../core/services/extensions_service.dart';
 import '../../core/services/local_file_storage.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/design/design_system.dart';
 import '../../core/widgets/algo_code_editor.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 
 class TerminalPage extends StatefulWidget {
   const TerminalPage({super.key});
@@ -358,41 +359,19 @@ Fin''',
   }
 
   void _showScriptsModal() {
-    showModalBottomSheet(
+    showAppModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (context) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
-            return DraggableScrollableSheet(
-              expand: false,
-              initialChildSize: 0.6,
-              minChildSize: 0.4,
-              maxChildSize: 0.9,
-              builder: (context, scrollController) {
-                return Column(
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.all(16.0),
-                      child: Text(
-                        "Mes Scripts & Exemples",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    Expanded(
-                      child: ListView(
-                        controller: scrollController,
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.all(16.0),
-                            child: Text(
+            return AppBottomSheet(
+              title: 'Mes Scripts & Exemples',
+              heightFactor: 0.72,
+              child: ListView(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Text(
                               "Exemples",
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
@@ -492,16 +471,12 @@ Fin''',
                           ],
                         ],
                       ),
-                    ),
-                  ],
+                    );
+                  },
                 );
               },
             );
-          },
-        );
-      },
-    );
-  }
+          }
 
   @override
   Widget build(BuildContext context) {
@@ -528,7 +503,7 @@ Fin''',
                         : Colors.black.withValues(alpha: 0.08),
                   ),
                 ),
-                color: isDark ? const Color(0xFF16161E) : Colors.white,
+                color: context.colors.cardSurface,
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(
@@ -955,7 +930,7 @@ Fin''',
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor),
       ),
@@ -1030,16 +1005,16 @@ Fin''',
                     Icons.delete_sweep_rounded,
                     size: 16,
                     color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondaryLight,
+                        ? context.colors.textSecondary
+                        : context.colors.textSecondary,
                   ),
                   label: Text(
                     'Effacer',
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight,
+                          ? context.colors.textSecondary
+                          : context.colors.textSecondary,
                     ),
                   ),
                   style: TextButton.styleFrom(
@@ -1107,8 +1082,8 @@ Fin''',
                     Icons.keyboard_rounded,
                     size: 14,
                     color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondaryLight,
+                        ? context.colors.textSecondary
+                        : context.colors.textSecondary,
                   ),
                   const SizedBox(width: 5),
                   Text(
@@ -1117,8 +1092,8 @@ Fin''',
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                       color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight,
+                          ? context.colors.textSecondary
+                          : context.colors.textSecondary,
                     ),
                   ),
                 ],
@@ -1167,7 +1142,7 @@ Fin''',
     final hasErrors = _errors.isNotEmpty;
     final statusColor = _isRunning
         ? accent
-        : (hasErrors ? AppColors.error : AppColors.success);
+        : (hasErrors ? context.colors.error : context.colors.success);
     final statusLabel = _isRunning
         ? 'En cours'
         : (hasErrors
@@ -1177,11 +1152,11 @@ Fin''',
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: hasErrors
-              ? AppColors.error.withValues(alpha: 0.45)
+              ? context.colors.error.withValues(alpha: 0.45)
               : borderColor,
         ),
       ),
@@ -1203,7 +1178,7 @@ Fin''',
                 Icon(
                   Icons.terminal_rounded,
                   size: 17,
-                  color: hasErrors ? AppColors.error : AppColors.success,
+                  color: hasErrors ? context.colors.error : context.colors.success,
                 ),
                 const SizedBox(width: 8),
                 const Text(
@@ -1235,8 +1210,8 @@ Fin''',
                     Icons.clear_all_rounded,
                     size: 18,
                     color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondaryLight,
+                        ? context.colors.textSecondary
+                        : context.colors.textSecondary,
                   ),
                   tooltip: 'Vider la console',
                   visualDensity: VisualDensity.compact,
@@ -1252,7 +1227,7 @@ Fin''',
           ),
           Expanded(
             child: Container(
-              color: isDark ? const Color(0xFF151519) : const Color(0xFFF6F7FA),
+              color: context.colors.background,
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1316,11 +1291,11 @@ Fin''',
                                         : Colors.red[800],
                                   ),
                                 ),
-                                backgroundColor: AppColors.error.withValues(
+                                backgroundColor: context.colors.error.withValues(
                                   alpha: 0.14,
                                 ),
                                 side: BorderSide(
-                                  color: AppColors.error.withValues(
+                                  color: context.colors.error.withValues(
                                     alpha: 0.35,
                                   ),
                                 ),
@@ -1368,7 +1343,7 @@ Fin''',
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isClosed
@@ -1419,7 +1394,7 @@ Fin''',
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.2),
+                color: context.colors.warning.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: const Text(
@@ -1438,12 +1413,12 @@ Fin''',
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.success.withValues(
+                  color: context.colors.success.withValues(
                     alpha: isDark ? 0.22 : 0.16,
                   ),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: AppColors.success.withValues(alpha: 0.65),
+                    color: context.colors.success.withValues(alpha: 0.65),
                   ),
                 ),
                 child: Row(
@@ -1454,7 +1429,7 @@ Fin''',
                           ? Icons.edit_note_rounded
                           : Icons.visibility_rounded,
                       size: 14,
-                      color: AppColors.success,
+                      color: context.colors.success,
                     ),
                     const SizedBox(width: 4),
                     ConstrainedBox(

@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/custom_course_package.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/models/lecon.dart';
 import '../../core/models/notion.dart';
 import '../../core/providers/custom_courses_provider.dart';
@@ -95,12 +97,12 @@ class _CourseStudioPageState extends State<CourseStudioPage>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = Theme.of(context).primaryColor;
+    final accent = c.primary;
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF121212) : const Color(0xFFF4F6FB),
+      backgroundColor: c.background,
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.transparent,
@@ -109,8 +111,8 @@ class _CourseStudioPageState extends State<CourseStudioPage>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
+                color: c.primaryContainer,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -119,9 +121,8 @@ class _CourseStudioPageState extends State<CourseStudioPage>
                   const SizedBox(width: 6),
                   Text(
                     'Studio',
-                    style: TextStyle(
+                    style: context.text.labelMedium?.copyWith(
                       color: accent,
-                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
                     ),
@@ -134,11 +135,7 @@ class _CourseStudioPageState extends State<CourseStudioPage>
               child: Text(
                 _pkg.matiere.nom,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+                style: context.text.titleSmall?.copyWith(fontSize: 15),
               ),
             ),
           ],
@@ -159,7 +156,7 @@ class _CourseStudioPageState extends State<CourseStudioPage>
                     icon: const Icon(Icons.save_rounded, size: 18),
                     label: const Text('Sauvegarder'),
                     style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFF2ECC71),
+                      foregroundColor: c.success,
                       textStyle: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -171,23 +168,28 @@ class _CourseStudioPageState extends State<CourseStudioPage>
             Tab(icon: Icon(Icons.visibility_rounded), text: 'Contenu'),
           ],
           labelColor: accent,
-          unselectedLabelColor: Colors.grey,
+          unselectedLabelColor: c.textSecondary,
           indicatorColor: accent,
         ),
       ),
-      body: TabBarView(
-        controller: _tabCtrl,
-        children: [
-          _StructureTab(
-            notions: _notions,
-            lecons: _lecons,
-            isDark: isDark,
-            accent: accent,
-            onChanged: () {
-              setState(() {});
-              _markDirty();
-            },
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.feedMaxWidth,
           ),
+          child: TabBarView(
+            controller: _tabCtrl,
+            children: [
+              _StructureTab(
+                notions: _notions,
+                lecons: _lecons,
+                isDark: isDark,
+                accent: accent,
+                onChanged: () {
+                  setState(() {});
+                  _markDirty();
+                },
+              ),
           _WysiwygContentTab(
             notions: _notions,
             lecons: _lecons,
@@ -199,6 +201,8 @@ class _CourseStudioPageState extends State<CourseStudioPage>
             },
           ),
         ],
+      ),
+        ),
       ),
     );
   }
@@ -461,15 +465,12 @@ class _LessonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E2A) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.black.withValues(alpha: 0.05),
-        ),
+        color: c.cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        border: Border.all(color: c.border),
       ),
       child: ListTile(
         dense: true,
@@ -599,10 +600,8 @@ class _WysiwygContentTabState extends State<_WysiwygContentTab> {
 
   void _editSection(int sectionIdx) async {
     final section = _sections[sectionIdx];
-    final result = await showModalBottomSheet<_EditableSection>(
+    final result = await showAppModalBottomSheet<_EditableSection>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _SectionEditorSheet(
         section: section,
         isDark: widget.isDark,
@@ -644,9 +643,7 @@ class _WysiwygContentTabState extends State<_WysiwygContentTab> {
                   decoration: BoxDecoration(
                     color: selected
                         ? widget.accent
-                        : (widget.isDark
-                            ? const Color(0xFF1E1E2A)
-                            : Colors.white),
+                        : context.colors.cardSurface,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: selected
@@ -1214,9 +1211,9 @@ class _RevealsEditor extends StatelessWidget {
     return showDialog<RevealBlock>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1C1C28) : Colors.white,
+        backgroundColor: context.colors.cardSurface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20)),
+            borderRadius: BorderRadius.circular(AppRadius.card)),
         title: Row(
           children: [
             Container(

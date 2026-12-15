@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
@@ -34,41 +35,61 @@ class _PlanningPageState extends State<PlanningPage> {
 
     return Scaffold(
       backgroundColor: c.background,
-      body: CustomScrollView(
-        slivers: [
-          _buildAppBar(context, provider),
-          if (provider.isLoading)
-            const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (provider.schedules.isEmpty)
-            SliverFillRemaining(
-              child: AppEmptyState(
-                icon: Icons.calendar_month_rounded,
-                title: 'Aucun emploi du temps',
-                subtitle:
-                    'Créez un planning personnalisé avec l\'IA pour organiser vos révisions efficacement.',
-                actionLabel: 'Créer mon planning',
-                onAction: () => _openWizard(context),
-              ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  final s = provider.schedules[index];
-                  return _ScheduleCard(
-                    schedule: s,
-                    onTap: () => _openScheduleDetail(context, s),
-                    onEdit: () => _openEditWizard(context, s),
-                    onRegenerate: () => _regenerate(context, s.id),
-                    onDelete: () => _delete(context, s.id),
-                  );
-                }, childCount: provider.schedules.length),
-              ),
-            ),
-        ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final horizontalPadding = math.max(
+            AppSpacing.md,
+            (constraints.maxWidth - AppBreakpoints.feedMaxWidth) / 2,
+          );
+          return CustomScrollView(
+            slivers: [
+              _buildAppBar(context, provider, horizontalPadding),
+              if (provider.isLoading)
+                const SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (provider.schedules.isEmpty)
+                SliverFillRemaining(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppBreakpoints.feedMaxWidth,
+                      ),
+                      child: AppEmptyState(
+                        icon: Icons.calendar_month_rounded,
+                        title: 'Aucun emploi du temps',
+                        subtitle:
+                            'Créez un planning personnalisé avec l\'IA pour organiser vos révisions efficacement.',
+                        actionLabel: 'Créer mon planning',
+                        onAction: () => _openWizard(context),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPadding,
+                    0,
+                    horizontalPadding,
+                    100,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final s = provider.schedules[index];
+                      return _ScheduleCard(
+                        schedule: s,
+                        onTap: () => _openScheduleDetail(context, s),
+                        onEdit: () => _openEditWizard(context, s),
+                        onRegenerate: () => _regenerate(context, s.id),
+                        onDelete: () => _delete(context, s.id),
+                      );
+                    }, childCount: provider.schedules.length),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openWizard(context),
@@ -84,7 +105,11 @@ class _PlanningPageState extends State<PlanningPage> {
     );
   }
 
-  Widget _buildAppBar(BuildContext context, ScheduleProvider provider) {
+  Widget _buildAppBar(
+    BuildContext context,
+    ScheduleProvider provider,
+    double horizontalPadding,
+  ) {
     final c = context.colors;
     return SliverAppBar(
       expandedHeight: 130,
@@ -94,7 +119,7 @@ class _PlanningPageState extends State<PlanningPage> {
       elevation: 0,
       scrolledUnderElevation: 0,
       flexibleSpace: FlexibleSpaceBar(
-        titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
+        titlePadding: EdgeInsets.only(left: horizontalPadding + 4, bottom: 16),
         title: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           crossAxisAlignment: CrossAxisAlignment.start,

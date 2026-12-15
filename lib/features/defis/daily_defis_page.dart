@@ -1,13 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../../core/providers/defis_provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/daily_challenge.dart';
 import '../../core/models/deep_seek_model.dart';
+import '../../core/providers/defis_provider.dart';
 import '../../core/services/tutorial_service.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_switch_tile.dart';
 import '../../core/widgets/tutorial_overlay.dart';
-import 'widgets/qcm_solve_widget.dart';
-import 'widgets/defis_history_tab.dart';
 import 'daily_defi_algo_solve_page.dart';
+import 'widgets/defis_history_tab.dart';
+import 'widgets/qcm_solve_widget.dart';
 
 class DailyDefisPage extends StatefulWidget {
   const DailyDefisPage({super.key});
@@ -22,7 +28,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
   bool _inclutAlgo = true;
   DeepSeekModel _selectedModel = DeepSeekModel.flash;
 
-  // ── Clés pour le tutoriel ──────────────────────────────────────────────────
+  // ── Clés pour le tutoriel ─────────────────────────────────────────────────
   final GlobalKey _modelSelectorKey = GlobalKey();
   final GlobalKey _tabBarKey = GlobalKey();
   final GlobalKey _bodyKey = GlobalKey();
@@ -60,7 +66,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
         title: 'Tes défis quotidiens',
         description:
             "Chaque jour, l'IA génère une série de défis personnalisés selon tes matières. Passe du défi d'aujourd'hui à ton historique avec ces onglets.",
-        highlights: const ['Aujourd\'hui', 'Historique'],
+        highlights: const ["Aujourd'hui", 'Historique'],
       ),
       TutorialStep(
         targetKey: _modelSelectorKey,
@@ -83,8 +89,12 @@ class _DailyDefisPageState extends State<DailyDefisPage>
         icon: Icons.quiz_rounded,
         title: 'Lance tes défis ici',
         description:
-            "Configure le type de défis (QCM, exercice algo), puis appuie sur \u00ab\u00a0Générer mes défis du jour\u00a0\u00bb. L'IA te prépare une session personnalisée en quelques secondes.",
-        highlights: const ['QCM par matière', 'Exercice algo optionnel', '+20 XP par session'],
+            "Configure le type de défis (QCM, exercice algo), puis appuie sur «\u00a0Générer mes défis du jour\u00a0». L'IA te prépare une session personnalisée en quelques secondes.",
+        highlights: const [
+          'QCM par matière',
+          'Exercice algo optionnel',
+          '+20 XP par session',
+        ],
       ),
     ];
   }
@@ -97,109 +107,103 @@ class _DailyDefisPageState extends State<DailyDefisPage>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
 
     return Stack(
       children: [
-    Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF121212)
-          : const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isDark
-                      ? [const Color(0xFF2C3E50), const Color(0xFF3498DB)]
-                      : [const Color(0xFF3498DB), const Color(0xFF2980B9)],
+        Scaffold(
+          backgroundColor: c.background,
+          appBar: AppBar(
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: c.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.emoji_events_rounded,
+                    color: c.primary,
+                    size: 20,
+                  ),
                 ),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.emoji_events_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
+                const SizedBox(width: 10),
+                Text('Défis quotidiens', style: context.text.titleLarge),
+              ],
             ),
-            const SizedBox(width: 10),
-            const Text(
-              'Défis quotidiens',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            actions: [
+              _buildModelSelector(context),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            bottom: TabBar(
+              key: _tabBarKey,
+              controller: _tabController,
+              labelColor: c.primary,
+              unselectedLabelColor: c.textSecondary,
+              indicatorColor: c.primary,
+              indicatorSize: TabBarIndicatorSize.tab,
+              labelStyle: context.text.labelLarge,
+              tabs: const [
+                Tab(text: "Aujourd'hui"),
+                Tab(text: 'Historique'),
+              ],
             ),
-          ],
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          _buildModelSelector(isDark, primary),
-          const SizedBox(width: 8),
-        ],
-        bottom: TabBar(
-          key: _tabBarKey,
-          controller: _tabController,
-          labelColor: primary,
-          unselectedLabelColor: isDark ? Colors.grey[500] : Colors.grey[600],
-          indicatorColor: primary,
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
           ),
-          tabs: const [
-            Tab(text: "Aujourd'hui"),
-            Tab(text: 'Historique'),
-          ],
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.feedMaxWidth,
+              ),
+              child: TabBarView(
+                key: _bodyKey,
+                controller: _tabController,
+                children: [_buildTodayTab(context), const DefisHistoryTab()],
+              ),
+            ),
+          ),
         ),
-      ),
-      body: TabBarView(
-        key: _bodyKey,
-        controller: _tabController,
-        children: [_buildTodayTab(isDark, primary), const DefisHistoryTab()],
-      ),
-    ),
-    // ── Tutoriel interactif ────────────────────────────────────────────────
-    if (_showTutorial)
-      TutorialOverlay(
-        tutorialId: 'daily_defis',
-        steps: _buildTutorialSteps(),
-        onDone: _dismissTutorial,
-      ),
+        // ── Tutoriel interactif ──────────────────────────────────────────────
+        if (_showTutorial)
+          TutorialOverlay(
+            tutorialId: 'daily_defis',
+            steps: _buildTutorialSteps(),
+            onDone: _dismissTutorial,
+          ),
       ],
     );
   }
 
-  // ── Onglet aujourd'hui ───────────────────────────────────────────────────
+  // ── Onglet aujourd'hui ─────────────────────────────────────────────────────
 
-  Widget _buildTodayTab(bool isDark, Color primary) {
+  Widget _buildTodayTab(BuildContext context) {
     return Consumer<DefisProvider>(
       builder: (context, provider, _) {
         if (provider.isLoading) {
-          return _buildLoadingScreen(isDark, primary);
+          return _buildLoadingScreen(context);
         }
         if (provider.errorMessage != null) {
           return _buildErrorScreen(
+            context,
             provider.errorMessage!,
-            isDark,
-            primary,
             provider,
           );
         }
         final session = provider.todaySession;
         if (session == null) {
-          return _buildLandingScreen(isDark, primary, provider);
+          return _buildLandingScreen(context, provider);
         }
-        return _buildCardsScreen(session, isDark, primary, provider);
+        return _buildCardsScreen(context, session, provider);
       },
     );
   }
 
-  // ── Chargement ───────────────────────────────────────────────────────────
+  // ── Chargement ─────────────────────────────────────────────────────────────
 
-  Widget _buildLoadingScreen(bool isDark, Color primary) {
+  Widget _buildLoadingScreen(BuildContext context) {
+    final c = context.colors;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -208,84 +212,66 @@ class _DailyDefisPageState extends State<DailyDefisPage>
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF2C3E50), const Color(0xFF3498DB)]
-                    : [const Color(0xFF3498DB), const Color(0xFF2980B9)],
-              ),
+              gradient: LinearGradient(colors: [c.primary, c.info]),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.auto_awesome_rounded,
-              color: Colors.white,
+              color: c.onPrimary,
               size: 36,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             "L'IA génère vos défis…",
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : Colors.black87,
-            ),
+            style: context.text.titleLarge,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Basé sur vos matières, personnalisé pour vous',
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
-            ),
+            style: context.text.bodySmall,
           ),
-          const SizedBox(height: 32),
-          CircularProgressIndicator(color: primary),
+          const SizedBox(height: AppSpacing.xl),
+          CircularProgressIndicator(color: c.primary),
         ],
       ),
     );
   }
 
-  // ── Erreur ───────────────────────────────────────────────────────────────
+  // ── Erreur ─────────────────────────────────────────────────────────────────
 
   Widget _buildErrorScreen(
+    BuildContext context,
     String error,
-    bool isDark,
-    Color primary,
     DefisProvider provider,
   ) {
+    final c = context.colors;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               Icons.error_outline_rounded,
               size: 64,
-              color: Colors.red.shade400,
+              color: c.error,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Erreur de génération',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : Colors.black87,
-              ),
+              style: context.text.titleLarge,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               error,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
-              ),
+              style: context.text.bodySmall,
             ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Réessayer'),
+            const SizedBox(height: AppSpacing.lg),
+            AppButton(
+              label: 'Réessayer',
+              icon: Icons.refresh_rounded,
               onPressed: () {
                 provider.clearError();
                 provider.generateTodaySession(
@@ -300,194 +286,147 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     );
   }
 
-  // ── Landing / Génération ─────────────────────────────────────────────────
+  // ── Landing / Génération ───────────────────────────────────────────────────
 
-  Widget _buildLandingScreen(
-    bool isDark,
-    Color primary,
-    DefisProvider provider,
-  ) {
+  Widget _buildLandingScreen(BuildContext context, DefisProvider provider) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.sm),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(28),
+            padding: const EdgeInsets.all(AppSpacing.lg + 4),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isDark
-                    ? [const Color(0xFF1A2A3A), const Color(0xFF1A3A5A)]
-                    : [const Color(0xFF3498DB), const Color(0xFF1A6FA8)],
+                    ? [c.cardSurfaceEnd, c.cardSurface]
+                    : [c.primary, c.info],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF3498DB).withValues(alpha: 0.35),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(AppRadius.sheet),
+              border: isDark
+                  ? Border.all(color: c.primary.withValues(alpha: 0.28))
+                  : null,
+              boxShadow: isDark
+                  ? AppShadows.cardDarkHover(c.primary)
+                  : [
+                      BoxShadow(
+                        color: c.primary.withValues(alpha: 0.28),
+                        blurRadius: 22,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
             ),
             child: Column(
               children: [
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: isDark
+                        ? c.primaryContainer
+                        : Colors.white.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.emoji_events_rounded,
-                    size: 52,
-                    color: Colors.white,
+                    size: 48,
+                    color: isDark ? c.primary : Colors.white,
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Text(
+                const SizedBox(height: 18),
+                Text(
                   'Défi du jour',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
+                  style: context.text.headlineMedium?.copyWith(
+                    color: isDark ? c.textPrimary : Colors.white,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   "L'IA génère une série de 5 défis\npersonnalisés selon vos matières",
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.white.withValues(alpha: 0.85),
+                  style: context.text.bodyMedium?.copyWith(
+                    color: isDark
+                        ? c.textSecondary
+                        : Colors.white.withValues(alpha: 0.9),
                     height: 1.5,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpacing.lg),
           // Info cards
           Row(
             children: [
-              _infoCard(Icons.quiz_rounded, '4–5 QCM', 'Par matière', isDark),
+              _infoCard(context, Icons.quiz_rounded, '4–5 QCM', 'Par matière'),
+              const SizedBox(width: AppSpacing.sm),
               _infoCard(
+                context,
                 Icons.terminal_rounded,
                 '1 Algo',
                 'Code terminal',
-                isDark,
               ),
+              const SizedBox(width: AppSpacing.sm),
               _infoCard(
+                context,
                 Icons.touch_app_rounded,
                 'Libre',
-                'Choisissez l\'ordre',
-                isDark,
+                "Choisissez l'ordre",
               ),
             ],
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpacing.lg),
           // Toggle algo
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.terminal_rounded, color: primary, size: 22),
-                    const SizedBox(width: 10),
-                    Text(
-                      "Exercice d'algorithmique",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                    const Spacer(),
-                    Switch.adaptive(
-                      value: _inclutAlgo,
-                      onChanged: (v) => setState(() => _inclutAlgo = v),
-                      activeColor: primary,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _inclutAlgo
-                      ? '✅ 1 exercice de code terminal inclus (par défaut)'
-                      : "⭕ Uniquement des QCM pour aujourd'hui",
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: isDark ? Colors.grey[400] : Colors.grey[600],
-                  ),
-                ),
-              ],
+          AppSwitchTile(
+            icon: Icons.terminal_rounded,
+            title: "Exercice d'algorithmique",
+            subtitle: _inclutAlgo
+                ? '1 exercice de code terminal inclus (par défaut)'
+                : "Uniquement des QCM pour aujourd'hui",
+            value: _inclutAlgo,
+            onChanged: (v) => setState(() => _inclutAlgo = v),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            label: 'Générer mes défis du jour',
+            icon: Icons.auto_awesome_rounded,
+            fullWidth: true,
+            onPressed: () => provider.generateTodaySession(
+              inclutAlgo: _inclutAlgo,
+              model: _selectedModel,
             ),
           ),
-          const SizedBox(height: 32),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.auto_awesome_rounded, size: 20),
-              label: const Text(
-                'Générer mes défis du jour',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                elevation: 4,
-                shadowColor: primary.withValues(alpha: 0.4),
-              ),
-              onPressed: () => provider.generateTodaySession(
-                inclutAlgo: _inclutAlgo,
-                model: _selectedModel,
-              ),
-            ),
-          ),
-          const SizedBox(height: 40),
+          const SizedBox(height: AppSpacing.xl),
         ],
       ),
     );
   }
 
-  // ── Sélecteur de modèle (AppBar) ────────────────────────────────────────
+  // ── Sélecteur de modèle (AppBar) ───────────────────────────────────────────
 
-  Widget _buildModelSelector(bool isDark, Color primary) {
+  Widget _buildModelSelector(BuildContext context) {
+    final c = context.colors;
     final isPro = _selectedModel == DeepSeekModel.pro;
+    final fg = isPro ? c.primary : c.textSecondary;
+
     return GestureDetector(
       key: _modelSelectorKey,
-      onTap: () => _showModelPicker(isDark, primary),
+      onTap: () => _showModelPicker(context),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 10),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: isPro
-              ? const Color(0xFF6C3FE8).withValues(alpha: 0.15)
-              : (isDark
-                    ? Colors.grey[800]!.withValues(alpha: 0.8)
-                    : Colors.grey[200]!),
-          borderRadius: BorderRadius.circular(20),
+          color: isPro ? c.primaryContainer : c.subtleSurface,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(
-            color: isPro
-                ? const Color(0xFF6C3FE8).withValues(alpha: 0.5)
-                : Colors.transparent,
+            color: isPro ? c.primary.withValues(alpha: 0.45) : c.border,
           ),
         ),
         child: Row(
@@ -496,28 +435,18 @@ class _DailyDefisPageState extends State<DailyDefisPage>
             Icon(
               isPro ? Icons.auto_awesome : Icons.bolt_rounded,
               size: 14,
-              color: isPro
-                  ? const Color(0xFF6C3FE8)
-                  : (isDark ? Colors.grey[300] : Colors.grey[700]),
+              color: fg,
             ),
             const SizedBox(width: 4),
             Text(
               _selectedModel.label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isPro
-                    ? const Color(0xFF6C3FE8)
-                    : (isDark ? Colors.grey[300] : Colors.grey[700]),
-              ),
+              style: context.text.labelSmall?.copyWith(color: fg),
             ),
             const SizedBox(width: 2),
             Icon(
               Icons.expand_more_rounded,
               size: 14,
-              color: isPro
-                  ? const Color(0xFF6C3FE8)
-                  : (isDark ? Colors.grey[400] : Colors.grey[600]),
+              color: fg,
             ),
           ],
         ),
@@ -525,49 +454,40 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     );
   }
 
-  void _showModelPicker(bool isDark, Color primary) {
-    showModalBottomSheet(
+  void _showModelPicker(BuildContext context) {
+    showAppModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (_) => _ModelPickerSheet(
         currentModel: _selectedModel,
-        isDark: isDark,
         onSelected: (m) => setState(() => _selectedModel = m),
       ),
     );
   }
 
-  Widget _infoCard(IconData icon, String title, String subtitle, bool isDark) {
+  Widget _infoCard(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+  ) {
+    final c = context.colors;
     return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
+      child: AppCard(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
-          ),
-        ),
         child: Column(
           children: [
-            Icon(icon, color: const Color(0xFF3498DB), size: 26),
+            Icon(icon, color: c.primary, size: 24),
             const SizedBox(height: 6),
             Text(
               title,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : Colors.black87,
-              ),
+              style: context.text.titleSmall?.copyWith(fontSize: 13),
+              textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 2),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10,
-                color: isDark ? Colors.grey[500] : Colors.grey[600],
-              ),
+              style: context.text.bodySmall?.copyWith(fontSize: 10.5),
             ),
           ],
         ),
@@ -575,19 +495,19 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     );
   }
 
-  // ── Écran des 5 cartes ───────────────────────────────────────────────────
+  // ── Écran des 5 cartes ─────────────────────────────────────────────────────
 
   Widget _buildCardsScreen(
+    BuildContext context,
     DailyChallengeSession session,
-    bool isDark,
-    Color primary,
     DefisProvider provider,
   ) {
+    final c = context.colors;
     final challenges = session.challenges;
     final score = session.score;
     final total = session.total;
     final done = challenges
-        .where((c) => c.type == 'qcm' ? c.userAnswerIndex != null : c.isSolved)
+        .where((ch) => ch.type == 'qcm' ? ch.userAnswerIndex != null : ch.isSolved)
         .length;
 
     return Column(
@@ -596,14 +516,8 @@ class _DailyDefisPageState extends State<DailyDefisPage>
         Container(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1A1A1A) : Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            color: c.cardSurface,
+            border: Border(bottom: BorderSide(color: c.border)),
           ),
           child: Column(
             children: [
@@ -612,10 +526,9 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                 children: [
                   Text(
                     '$done / $total défis réalisés',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
+                    style: context.text.labelLarge?.copyWith(
+                      color: c.textSecondary,
                       fontSize: 13,
-                      color: isDark ? Colors.white70 : Colors.black54,
                     ),
                   ),
                   Container(
@@ -624,25 +537,22 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [primary, primary.withValues(alpha: 0.7)],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
+                      color: c.primary,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.star_rounded,
-                          color: Colors.white,
+                          color: c.onPrimary,
                           size: 14,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           '$score / $total',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
+                          style: context.text.labelSmall?.copyWith(
+                            color: c.onPrimary,
                             fontSize: 13,
                           ),
                         ),
@@ -656,44 +566,17 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                 borderRadius: BorderRadius.circular(6),
                 child: LinearProgressIndicator(
                   value: total > 0 ? done / total : 0,
-                  backgroundColor: isDark ? Colors.grey[800] : Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation<Color>(primary),
+                  backgroundColor: c.subtleSurface,
+                  valueColor: AlwaysStoppedAnimation<Color>(c.primary),
                   minHeight: 6,
                 ),
               ),
               if (session.completed) ...[
                 const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.green.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        color: Colors.green,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Session complétée ! Score final : $score/$total',
-                        style: const TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
+                AppBadge(
+                  label: 'Session complétée ! Score final : $score/$total',
+                  icon: Icons.check_circle_rounded,
+                  tone: AppSemanticTone.success,
                 ),
               ],
             ],
@@ -703,14 +586,13 @@ class _DailyDefisPageState extends State<DailyDefisPage>
         // ── Liste des 5 cartes ──
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             itemCount: challenges.length,
             itemBuilder: (context, i) {
               return _buildDefiCard(
+                context,
                 challenges[i],
                 i,
-                isDark,
-                primary,
                 provider,
               );
             },
@@ -721,12 +603,12 @@ class _DailyDefisPageState extends State<DailyDefisPage>
   }
 
   Widget _buildDefiCard(
+    BuildContext context,
     DailyChallenge challenge,
     int index,
-    bool isDark,
-    Color primary,
     DefisProvider provider,
   ) {
+    final c = context.colors;
     final isAlgo = challenge.type == 'algo';
     final answered = isAlgo
         ? (challenge.isSolved || challenge.isFailed)
@@ -741,158 +623,113 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     String statusLabel;
 
     if (!answered) {
-      statusColor = isDark ? Colors.grey[700]! : Colors.grey[300]!;
+      statusColor = c.textSecondary;
       statusIcon = Icons.play_circle_outline_rounded;
       statusLabel = 'À faire';
     } else if (isCorrect) {
-      statusColor = Colors.green;
+      statusColor = c.success;
       statusIcon = Icons.check_circle_rounded;
       statusLabel = 'Réussi';
     } else {
-      statusColor = Colors.red.shade400;
+      statusColor = c.error;
       statusIcon = Icons.cancel_rounded;
       statusLabel = 'Incorrect';
     }
 
-    Color typeColor = isAlgo ? Colors.orange : const Color(0xFF3498DB);
+    final typeColor = isAlgo ? c.warning : c.primary;
 
-    return GestureDetector(
-      onTap: () => _openDefi(challenge, index, isDark, primary, provider),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        margin: const EdgeInsets.only(bottom: 14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: answered
-                ? statusColor.withValues(alpha: 0.5)
-                : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
-            width: answered ? 1.5 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm + 4),
+      child: AppCard(
+        onTap: () => _openDefi(context, challenge, index, provider),
+        child: Row(
+          children: [
+            // Numéro du défi
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: typeColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '${index + 1}',
+                style: context.text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: typeColor,
+                ),
+              ),
             ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              // Numéro du défi
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: typeColor.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: typeColor,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              // Contenu
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Icon(
-                          isAlgo ? Icons.terminal_rounded : Icons.quiz_rounded,
-                          color: typeColor,
-                          size: 14,
-                        ),
-                        Text(
-                          isAlgo ? 'Algorithme' : 'QCM',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: typeColor,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(
-                              0xFF3498DB,
-                            ).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            challenge.matiereNom,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF3498DB),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      challenge.question,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white : Colors.black87,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Statut
-              Column(
+            const SizedBox(width: 14),
+            // Contenu
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(statusIcon, color: statusColor, size: 26),
-                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Icon(
+                        isAlgo ? Icons.terminal_rounded : Icons.quiz_rounded,
+                        color: typeColor,
+                        size: 14,
+                      ),
+                      Text(
+                        isAlgo ? 'Algorithme' : 'QCM',
+                        style: context.text.labelSmall?.copyWith(
+                          color: typeColor,
+                        ),
+                      ),
+                      AppBadge(
+                        label: challenge.matiereNom,
+                        tone: AppSemanticTone.primary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   Text(
-                    statusLabel,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: statusColor,
+                    challenge.question,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: c.textPrimary,
+                      height: 1.35,
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            // Statut
+            Column(
+              children: [
+                Icon(statusIcon, color: statusColor, size: 26),
+                const SizedBox(height: 2),
+                Text(
+                  statusLabel,
+                  style: context.text.labelSmall?.copyWith(
+                    fontSize: 10,
+                    color: statusColor,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  // ── Ouverture d'un défi ──────────────────────────────────────────────────
+  // ── Ouverture d'un défi ────────────────────────────────────────────────────
 
   void _openDefi(
+    BuildContext context,
     DailyChallenge challenge,
     int index,
-    bool isDark,
-    Color primary,
     DefisProvider provider,
   ) {
     if (challenge.type == 'algo') {
@@ -910,83 +747,21 @@ class _DailyDefisPageState extends State<DailyDefisPage>
       return;
     }
 
-    showModalBottomSheet(
+    showAppModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.92,
-        maxChildSize: 0.97,
-        minChildSize: 0.5,
-        builder: (ctx2, scrollController) => Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF9FAFB),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            children: [
-              // Handle
-              Container(
-                margin: const EdgeInsets.only(top: 12, bottom: 4),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.grey[700] : Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              // Header
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Défi ${index + 1} · QCM',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: primary,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              // Contenu du défi
-              Expanded(
-                child: SingleChildScrollView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.all(20),
-                  child: QcmSolveWidget(
-                    key: ValueKey('qcm_$index'),
-                    challenge: challenge,
-                    challengeIndex: index,
-                    onAnswer: (optIdx) {
-                      provider.answerQcm(index, optIdx);
-                    },
-                    onNext: () => Navigator.pop(ctx),
-                  ),
-                ),
-              ),
-            ],
+      builder: (ctx) => AppBottomSheet(
+        title: 'Défi ${index + 1} · QCM',
+        heightFactor: 0.88,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.md + 4),
+          child: QcmSolveWidget(
+            key: ValueKey('qcm_$index'),
+            challenge: challenge,
+            challengeIndex: index,
+            onAnswer: (optIdx) {
+              provider.answerQcm(index, optIdx);
+            },
+            onNext: () => Navigator.pop(ctx),
           ),
         ),
       ),
@@ -994,74 +769,51 @@ class _DailyDefisPageState extends State<DailyDefisPage>
   }
 }
 
-/// Bottom-sheet de sélection du modèle Ngenou — réutilisé dans plusieurs pages.
+/// Bottom-sheet de sélection du modèle Ngenou.
 class _ModelPickerSheet extends StatelessWidget {
   final DeepSeekModel currentModel;
-  final bool isDark;
   final ValueChanged<DeepSeekModel> onSelected;
 
   const _ModelPickerSheet({
     required this.currentModel,
-    required this.isDark,
     required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.grey[700] : Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
+    return AppBottomSheet(
+      title: "Modèle d'IA",
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md + 4,
+          AppSpacing.sm,
+          AppSpacing.md + 4,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Choisissez le modèle pour la génération',
+              style: context.text.bodySmall,
             ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Modèle d\'IA',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : Colors.black87,
+            const SizedBox(height: AppSpacing.md),
+            _modelTile(
+              context,
+              model: DeepSeekModel.flash,
+              icon: Icons.bolt_rounded,
+              iconColor: context.colors.info,
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Choisissez le modèle pour la génération',
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
+            const SizedBox(height: AppSpacing.sm + 2),
+            _modelTile(
+              context,
+              model: DeepSeekModel.pro,
+              icon: Icons.auto_awesome,
+              iconColor: context.colors.primary,
             ),
-          ),
-          const SizedBox(height: 16),
-          _modelTile(
-            context,
-            model: DeepSeekModel.flash,
-            icon: Icons.bolt_rounded,
-            iconColor: const Color(0xFF3498DB),
-            bgColor: const Color(0xFF3498DB).withValues(alpha: 0.1),
-          ),
-          const SizedBox(height: 10),
-          _modelTile(
-            context,
-            model: DeepSeekModel.pro,
-            icon: Icons.auto_awesome,
-            iconColor: const Color(0xFF6C3FE8),
-            bgColor: const Color(0xFF6C3FE8).withValues(alpha: 0.1),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1071,26 +823,24 @@ class _ModelPickerSheet extends StatelessWidget {
     required DeepSeekModel model,
     required IconData icon,
     required Color iconColor,
-    required Color bgColor,
   }) {
+    final c = context.colors;
     final selected = currentModel == model;
+    final bgColor = iconColor.withValues(alpha: 0.12);
+
     return GestureDetector(
       onTap: () {
         onSelected(model);
         Navigator.pop(context);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AppDurations.normal,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected
-              ? bgColor
-              : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF5F5F5)),
-          borderRadius: BorderRadius.circular(16),
+          color: selected ? bgColor : c.subtleSurface,
+          borderRadius: BorderRadius.circular(AppRadius.bubble),
           border: Border.all(
-            color: selected
-                ? iconColor.withValues(alpha: 0.6)
-                : Colors.transparent,
+            color: selected ? iconColor.withValues(alpha: 0.6) : c.border,
             width: 1.5,
           ),
         ),
@@ -1100,7 +850,7 @@ class _ModelPickerSheet extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: bgColor,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.sm + 2),
               ),
               child: Icon(icon, color: iconColor, size: 20),
             ),
@@ -1111,19 +861,12 @@ class _ModelPickerSheet extends StatelessWidget {
                 children: [
                   Text(
                     'Ngenou ${model.label}',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
+                    style: context.text.titleSmall,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     model.description,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    ),
+                    style: context.text.bodySmall?.copyWith(fontSize: 12),
                   ),
                 ],
               ),

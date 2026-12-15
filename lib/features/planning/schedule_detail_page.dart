@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import '../../../core/design/design_system.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/database/database_helper.dart';
 import '../../../core/models/schedule_activity_type.dart';
 import '../../../core/models/study_schedule.dart';
@@ -186,7 +189,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
   }
 
   void _showTaskDetailDialog(StudyTask task) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.colors;
     final accent = activityColor(
       task.activityType,
       matiereId: task.matiereId,
@@ -194,205 +197,159 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     );
     final isDone = task.status == TaskStatus.completed;
 
-    showModalBottomSheet(
+    showAppModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: isDark ? 0.25 : 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      activityIcon(task.activityType, task.matiereId),
-                      color: accent,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.displayTitle,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : Colors.black87,
-                            decoration:
-                                isDone ? TextDecoration.lineThrough : null,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${activitySubtitle(task.activityType)} • ${task.durationMinutes} min',
-                          style: TextStyle(
-                            color: isDark ? Colors.grey[400] : Colors.grey[600],
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : const Color(0xFFF8F9FA),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                  ),
-                ),
-                child: Column(
+        return AppBottomSheet(
+          title: task.displayTitle,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    _detailRow(
-                      icon: Icons.calendar_today_rounded,
-                      label: 'Date',
-                      value: TaskFormat.longDate(task.scheduledAt),
-                      isDark: isDark,
-                    ),
-                    const Divider(height: 16),
-                    _detailRow(
-                      icon: Icons.schedule_rounded,
-                      label: 'Horaire',
-                      value: TaskFormat.timeRange(
-                        task.scheduledAt,
-                        task.durationMinutes,
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
                       ),
-                      isDark: isDark,
+                      child: Icon(
+                        activityIcon(task.activityType, task.matiereId),
+                        color: accent,
+                      ),
                     ),
-                    const Divider(height: 16),
-                    _detailRow(
-                      icon: Icons.check_circle_outline_rounded,
-                      label: 'Statut',
-                      value: isDone ? 'Terminé' : 'À faire',
-                      isDark: isDark,
-                      valueColor: isDone ? Colors.green : Colors.orange,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.displayTitle,
+                            style: context.text.titleLarge?.copyWith(
+                              decoration:
+                                  isDone ? TextDecoration.lineThrough : null,
+                              color: isDone ? c.textDisabled : c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${activitySubtitle(task.activityType)} • ${task.durationMinutes} min',
+                            style: context.text.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        await _toggleTaskStatus(task);
-                      },
-                      icon: Icon(
-                        isDone
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: c.subtleSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Column(
+                    children: [
+                      _detailRow(
+                        context,
+                        icon: Icons.calendar_today_rounded,
+                        label: 'Date',
+                        value: TaskFormat.longDate(task.scheduledAt),
+                      ),
+                      const Divider(height: 16),
+                      _detailRow(
+                        context,
+                        icon: Icons.schedule_rounded,
+                        label: 'Horaire',
+                        value: TaskFormat.timeRange(
+                          task.scheduledAt,
+                          task.durationMinutes,
+                        ),
+                      ),
+                      const Divider(height: 16),
+                      _detailRow(
+                        context,
+                        icon: Icons.check_circle_outline_rounded,
+                        label: 'Statut',
+                        value: isDone ? 'Terminé' : 'À faire',
+                        valueColor: isDone ? c.success : c.warning,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label:
+                            isDone ? 'Remettre en cours' : 'Marquer comme fait',
+                        icon: isDone
                             ? Icons.replay_rounded
                             : Icons.check_circle_rounded,
-                        color: Colors.white,
-                      ),
-                      label: Text(
-                        isDone ? 'Remettre en cours' : 'Marquer comme fait',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isDone ? Colors.orange : Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
+                        color: isDone ? c.warning : c.success,
+                        fullWidth: true,
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await _toggleTaskStatus(task);
+                        },
                       ),
                     ),
-                  ),
-                  if (task.isStudyActivity &&
-                      task.matiereId != StudyTask.lifeRhythmMatiereId) ...[
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        context.push('/cours/${task.matiereId}');
-                      },
-                      icon: const Icon(Icons.school_rounded, color: Colors.white),
-                      label: const Text(
-                        'Ouvrir cours',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                    if (task.isStudyActivity &&
+                        task.matiereId != StudyTask.lifeRhythmMatiereId) ...[
+                      const SizedBox(width: 12),
+                      AppButton(
+                        label: 'Ouvrir cours',
+                        icon: Icons.school_rounded,
+                        color: accent,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          context.push('/cours/${task.matiereId}');
+                        },
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                          horizontal: 16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
+                    ],
                   ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _detailRow({
+  Widget _detailRow(
+    BuildContext context, {
     required IconData icon,
     required String label,
     required String value,
-    required bool isDark,
     Color? valueColor,
   }) {
+    final c = context.colors;
     return Row(
       children: [
-        Icon(icon, size: 18, color: isDark ? Colors.white60 : Colors.black54),
+        Icon(icon, size: 18, color: c.textSecondary),
         const SizedBox(width: 10),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 13,
-            color: isDark ? Colors.white60 : Colors.black54,
-          ),
+          style: context.text.bodySmall,
         ),
         const Spacer(),
         Text(
           value,
-          style: TextStyle(
-            fontSize: 13.5,
+          style: context.text.bodyMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: valueColor ?? (isDark ? Colors.white : Colors.black87),
+            color: valueColor ?? c.textPrimary,
           ),
         ),
       ],
@@ -410,8 +367,8 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
         .replaceAll('—', '-')
         .replaceAll('•', '-')
         .replaceAll('…', '...')
-        .replaceAll('«', '"')
-        .replaceAll('»', '"')
+        .replaceAll('Â«', '"')
+        .replaceAll('Â»', '"')
         .replaceAll(
           RegExp(
             r'[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]',
@@ -886,23 +843,23 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
+    final primary = c.primary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final weeks = _weeksInPeriod;
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF121212) : const Color(0xFFF4F6F9),
+      backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
           _schedule.titre,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: isDark ? Colors.white : c.onPrimary,
             fontWeight: FontWeight.w700,
             fontSize: 17,
           ),
         ),
-        backgroundColor: isDark ? const Color(0xFF1F1F1F) : primary,
+        backgroundColor: isDark ? c.cardSurface : primary,
         foregroundColor: Colors.white,
         iconTheme: const IconThemeData(color: Colors.white),
         actionsIconTheme: const IconThemeData(color: Colors.white),
@@ -1126,7 +1083,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
     final hourRowsCount = (maxHour - minHour) + 1;
     final tableWidth = _hourColWidth + (widget.weekDays.length * _dayColWidth) + 24.0;
 
-    final cardBg = widget.isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final cardBg = context.colors.cardSurface;
     final borderColor =
         widget.isDark ? const Color(0xFF2C2C2C) : const Color(0xFFE2E8F0);
     final textMain = widget.isDark ? Colors.white : const Color(0xFF1E293B);
@@ -1322,7 +1279,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                 ),
               ),
 
-              // ─── Mini guide d'interaction ──────────────────────────────
+              // â”€â”€â”€ Mini guide d'interaction â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 color: widget.isDark

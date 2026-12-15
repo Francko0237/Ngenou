@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:confetti/confetti.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/score.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/services/resultat_cache.dart';
+import '../../core/widgets/app_button.dart';
 import '../../modules/modules_registry.dart';
 
 class ResultatPage extends StatefulWidget {
@@ -44,17 +46,18 @@ class _ResultatPageState extends State<ResultatPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final String mention;
     final Color mentionColor;
     if (widget.score.pourcentage >= 80) {
       mention = "Excellent !";
-      mentionColor = Colors.green;
+      mentionColor = c.success;
     } else if (widget.score.pourcentage >= 50) {
       mention = "Bien joué !";
-      mentionColor = Colors.orange;
+      mentionColor = c.warning;
     } else {
       mention = "À revoir";
-      mentionColor = Colors.red;
+      mentionColor = c.error;
     }
 
     // Recherche de la leçon / notion suivante dans la matière
@@ -64,12 +67,10 @@ class _ResultatPageState extends State<ResultatPage> {
         ? notions[currentIndex + 1]
         : null;
 
-    final primary = Theme.of(context).primaryColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text('Résultats'),
+        title: Text('Résultats', style: context.text.titleLarge),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: 'Retour au cours',
@@ -90,7 +91,10 @@ class _ResultatPageState extends State<ResultatPage> {
           ),
           Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: 20,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
@@ -98,15 +102,17 @@ class _ResultatPageState extends State<ResultatPage> {
                   children: [
                     Text(
                       mention,
-                      style: TextStyle(
-                        fontSize: 32,
+                      style: context.text.headlineLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: mentionColor,
                       ),
                     ),
                     const SizedBox(height: 28),
                     TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0, end: widget.score.pourcentage / 100),
+                      tween: Tween<double>(
+                        begin: 0,
+                        end: widget.score.pourcentage / 100,
+                      ),
                       duration: const Duration(seconds: 1),
                       builder: (context, value, child) {
                         return Stack(
@@ -118,15 +124,16 @@ class _ResultatPageState extends State<ResultatPage> {
                               child: CircularProgressIndicator(
                                 value: value,
                                 strokeWidth: 12,
-                                backgroundColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.08)
-                                    : Colors.black.withValues(alpha: 0.08),
+                                backgroundColor: c.subtleSurface,
                                 color: mentionColor,
                               ),
                             ),
                             Text(
                               "${widget.score.score}/${widget.score.total}",
-                              style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+                              style: context.text.headlineLarge?.copyWith(
+                                fontSize: 34,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         );
@@ -136,42 +143,25 @@ class _ResultatPageState extends State<ResultatPage> {
 
                     // ─── 1. Leçon suivante (si disponible) ──────────────────────
                     if (nextNotion != null) ...[
-                      SizedBox(
-                        width: double.infinity,
-                        height: 54,
-                        child: FilledButton.icon(
-                          onPressed: () => context.go('/cours/${widget.score.matiereId}/${nextNotion.id}'),
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                          label: Text(
-                            'Leçon suivante : ${nextNotion.titre}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: primary,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          ),
+                      AppButton(
+                        label: 'Leçon suivante : ${nextNotion.titre}',
+                        icon: Icons.arrow_forward_rounded,
+                        fullWidth: true,
+                        onPressed: () => context.go(
+                          '/cours/${widget.score.matiereId}/${nextNotion.id}',
                         ),
                       ),
                       const SizedBox(height: 12),
                     ],
 
                     // ─── 2. Retour à la page du cours ──────────────────────────
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.go('/cours/${widget.score.matiereId}'),
-                        icon: const Icon(Icons.menu_book_rounded, size: 20),
-                        label: const Text(
-                          'Retour à la liste des leçons',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
-                      ),
+                    AppButton(
+                      label: 'Retour à la liste des leçons',
+                      icon: Icons.menu_book_rounded,
+                      variant: AppButtonVariant.outlined,
+                      fullWidth: true,
+                      onPressed: () =>
+                          context.go('/cours/${widget.score.matiereId}'),
                     ),
                     const SizedBox(height: 16),
 

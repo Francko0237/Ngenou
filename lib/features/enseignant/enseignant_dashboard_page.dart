@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/models/social_post.dart';
@@ -73,8 +74,8 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
         SnackBar(
           content: Text(
             newStatus
-                ? 'Cours publié sur le catalogue !'
-                : 'Cours retiré du catalogue (mode brouillon).',
+                ? 'Cours publiÃ© sur le catalogue !'
+                : 'Cours retirÃ© du catalogue (mode brouillon).',
           ),
         ),
       );
@@ -87,7 +88,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Supprimer ce cours ?'),
         content: Text(
-          'Voulez-vous vraiment supprimer "${course.titre}" ? Cette action est irréversible.',
+          'Voulez-vous vraiment supprimer "${course.titre}" ? Cette action est irrÃ©versible.',
         ),
         actions: [
           TextButton(
@@ -242,7 +243,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                 ),
                 title: const Text('Modifier dans le Studio',
                     style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Éditer les leçons, sections et contenus'),
+                subtitle: const Text('Ã‰diter les leÃ§ons, sections et contenus'),
                 onTap: () {
                   Navigator.pop(ctx);
                   _openStudioForCourse(course);
@@ -307,18 +308,16 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
+    final primary = c.primary;
 
     final totalDownloads =
         _myCourses.fold<int>(0, (sum, c) => sum + c.downloadsCount);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text(
-          'Espace Enseignant',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: Text('Espace Enseignant', style: context.text.titleLarge),
         elevation: 0,
         backgroundColor: Colors.transparent,
         actions: [
@@ -332,11 +331,20 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
+              color: primary,
               onRefresh: _loadTeacherData,
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                children: [
-                  // En-tête de bienvenue
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppBreakpoints.feedMaxWidth,
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.md,
+                    ),
+                    children: [
+                  // En-tÃªte de bienvenue
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
@@ -386,7 +394,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Gérez vos cours et vos partages pour vos élèves',
+                                    'GÃ©rez vos cours et vos partages pour vos Ã©lÃ¨ves',
                                     style: TextStyle(
                                       color: Colors.white.withValues(alpha: 0.8),
                                       fontSize: 12.5,
@@ -403,14 +411,14 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                           children: [
                             Expanded(
                               child: _statPill(
-                                label: 'Cours créés',
+                                label: 'Cours crÃ©Ã©s',
                                 value: '${_myCourses.length}',
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: _statPill(
-                                label: 'Téléchargements',
+                                label: 'TÃ©lÃ©chargements',
                                 value: '$totalDownloads',
                               ),
                             ),
@@ -427,7 +435,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                     children: [
                       Expanded(
                         child: _actionButton(
-                          label: 'Créer un cours',
+                          label: 'CrÃ©er un cours',
                           icon: Icons.add_circle_outline_rounded,
                           color: const Color(0xFF6C63FF),
                           isDark: isDark,
@@ -449,12 +457,12 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
 
                   const SizedBox(height: 24),
 
-                  // Titre de section "Mes cours créés"
+                  // Titre de section "Mes cours crÃ©Ã©s"
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Mes cours créés',
+                        'Mes cours crÃ©Ã©s',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -485,19 +493,19 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                             ),
                             const SizedBox(height: 12),
                             const Text(
-                              'Vous n\'avez pas encore créé de cours',
+                              'Vous n\'avez pas encore crÃ©Ã© de cours',
                               style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 6),
                             const Text(
-                              'Utilisez l\'assistant IA ou rédigez votre premier cours.',
+                              'Utilisez l\'assistant IA ou rÃ©digez votre premier cours.',
                               style: TextStyle(fontSize: 12.5),
                             ),
                             const SizedBox(height: 16),
                             ElevatedButton.icon(
                               onPressed: () => context.push('/course-builder'),
                               icon: const Icon(Icons.add),
-                              label: const Text('Créer mon premier cours'),
+                              label: const Text('CrÃ©er mon premier cours'),
                             ),
                           ],
                         ),
@@ -510,6 +518,8 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                           primary: primary,
                         )),
                 ],
+                  ),
+                ),
               ),
             ),
     );
@@ -662,7 +672,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${course.schoolLevel.toUpperCase()}${course.classe != null && course.classe!.trim().isNotEmpty ? " • ${course.classe!.trim()}" : ""} · ${course.downloadsCount} téléchargements',
+                      '${course.schoolLevel.toUpperCase()}${course.classe != null && course.classe!.trim().isNotEmpty ? " â€¢ ${course.classe!.trim()}" : ""} Â· ${course.downloadsCount} tÃ©lÃ©chargements',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? Colors.white60 : Colors.black54,
@@ -679,7 +689,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Switch Publié / Brouillon
+              // Switch PubliÃ© / Brouillon
               Row(
                 children: [
                   Switch(
@@ -688,7 +698,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                     onChanged: (_) => _togglePublish(course),
                   ),
                   Text(
-                    course.isPublished ? 'En ligne (Public)' : 'Brouillon (Masqué)',
+                    course.isPublished ? 'En ligne (Public)' : 'Brouillon (MasquÃ©)',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -712,7 +722,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                             initialTitle: 'Nouveau cours : ${course.titre}',
                             initialBody: course.description.isNotEmpty
                                 ? course.description
-                                : 'Je viens de publier le cours « ${course.titre} » dans le catalogue NGENOU !',
+                                : 'Je viens de publier le cours Â« ${course.titre} Â» dans le catalogue NGENOU !',
                             linkedCourseId: course.id,
                           ),
                         ),

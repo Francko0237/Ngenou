@@ -4,8 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../core/design/design_system.dart';
 import '../../core/providers/fichiers_provider.dart';
-import '../../core/theme/app_colors.dart';
 
 /// Page « Gestionnaire de Fichiers Algorithmiques » (/fichiers)
 /// Design adaptatif PC (Master-Detail Split) et Mobile (Liste -> Tableau),
@@ -174,7 +174,7 @@ class _FichiersPageState extends State<FichiersPage> {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(
           backgroundColor:
-              isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              isDark ? context.colors.cardSurface : context.colors.cardSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -183,12 +183,12 @@ class _FichiersPageState extends State<FichiersPage> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.14),
+                  color: context.colors.error.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.delete_outline_rounded,
-                  color: AppColors.error,
+                  color: context.colors.error,
                   size: 22,
                 ),
               ),
@@ -210,8 +210,8 @@ class _FichiersPageState extends State<FichiersPage> {
               fontSize: 14,
               height: 1.4,
               color: isDark
-                  ? AppColors.textSecondaryDark
-                  : AppColors.textSecondaryLight,
+                  ? context.colors.textSecondary
+                  : context.colors.textSecondary,
             ),
           ),
           actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -222,7 +222,7 @@ class _FichiersPageState extends State<FichiersPage> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.error,
+                backgroundColor: context.colors.error,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -339,7 +339,7 @@ class _FichiersPageState extends State<FichiersPage> {
         final accent = Theme.of(ctx).primaryColor;
         return AlertDialog(
           backgroundColor:
-              isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              isDark ? context.colors.cardSurface : context.colors.cardSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -458,7 +458,7 @@ class _FichiersPageState extends State<FichiersPage> {
         final accent = Theme.of(ctx).primaryColor;
         return AlertDialog(
           backgroundColor:
-              isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              isDark ? context.colors.cardSurface : context.colors.cardSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -572,7 +572,7 @@ class _FichiersPageState extends State<FichiersPage> {
       SnackBar(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: error ? AppColors.error : AppColors.success,
+        backgroundColor: error ? context.colors.error : context.colors.success,
         content: Row(
           children: [
             Icon(
@@ -594,9 +594,9 @@ class _FichiersPageState extends State<FichiersPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 900;
+    final isWide = context.screenWidth >= 900;
     final inMobileFile = !isWide && _openFileName != null;
-    final accent = Theme.of(context).primaryColor;
+    final accent = context.colors.primary;
     final fileCount = context.watch<FichiersProvider>().files.length;
 
     return Scaffold(
@@ -744,7 +744,7 @@ class _FichiersPageState extends State<FichiersPage> {
         child: Container(
           padding: const EdgeInsets.all(28),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+            color: isDark ? context.colors.cardSurface : context.colors.cardSurface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isDark
@@ -777,8 +777,8 @@ class _FichiersPageState extends State<FichiersPage> {
                   fontSize: 13.5,
                   height: 1.45,
                   color: isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondaryLight,
+                      ? context.colors.textSecondary
+                      : context.colors.textSecondary,
                 ),
               ),
             ],
@@ -810,13 +810,13 @@ class _FichiersPageState extends State<FichiersPage> {
                     width: 68,
                     height: 68,
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.14),
+                      color: context.colors.error.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.error_outline_rounded,
                       size: 36,
-                      color: AppColors.error,
+                      color: context.colors.error,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -868,8 +868,8 @@ class _FichiersPageState extends State<FichiersPage> {
                       ),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? AppColors.surfaceDark
-                            : AppColors.surfaceLight,
+                            ? context.colors.cardSurface
+                            : context.colors.cardSurface,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: isDark
@@ -942,8 +942,8 @@ class _FichiersPageState extends State<FichiersPage> {
                             padding: const EdgeInsets.all(24),
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? AppColors.surfaceDark
-                                  : AppColors.surfaceLight,
+                                  ? context.colors.cardSurface
+                                  : context.colors.cardSurface,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: isDark
@@ -986,8 +986,8 @@ class _FichiersPageState extends State<FichiersPage> {
                                     fontSize: 13,
                                     height: 1.45,
                                     color: isDark
-                                        ? AppColors.textSecondaryDark
-                                        : AppColors.textSecondaryLight,
+                                        ? context.colors.textSecondary
+                                        : context.colors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -1002,8 +1002,8 @@ class _FichiersPageState extends State<FichiersPage> {
                         'Aucun fichier ne correspond à « $_fileQuery ».',
                         style: TextStyle(
                           color: isDark
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondaryLight,
+                              ? context.colors.textSecondary
+                              : context.colors.textSecondary,
                         ),
                       ),
                     )
@@ -1088,7 +1088,7 @@ class _FichiersPageState extends State<FichiersPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              color: isDark ? context.colors.cardSurface : context.colors.cardSurface,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isDark
@@ -1124,8 +1124,8 @@ class _FichiersPageState extends State<FichiersPage> {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
                             color: isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondaryLight,
+                                ? context.colors.textSecondary
+                                : context.colors.textSecondary,
                           ),
                         ),
                       ],
@@ -1168,9 +1168,9 @@ class _FichiersPageState extends State<FichiersPage> {
                         onPressed: () => _exportFile(_openFileName!),
                       ),
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.delete_outline_rounded,
-                          color: AppColors.error,
+                          color: context.colors.error,
                           size: 20,
                         ),
                         tooltip: 'Supprimer le fichier',
@@ -1239,8 +1239,8 @@ class _FichiersPageState extends State<FichiersPage> {
                           style: TextStyle(
                             fontSize: 13,
                             color: isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondaryLight,
+                                ? context.colors.textSecondary
+                                : context.colors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -1255,8 +1255,8 @@ class _FichiersPageState extends State<FichiersPage> {
                 : Container(
                     decoration: BoxDecoration(
                       color: isDark
-                          ? AppColors.surfaceDark
-                          : AppColors.surfaceLight,
+                          ? context.colors.cardSurface
+                          : context.colors.cardSurface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isDark
@@ -1271,8 +1271,8 @@ class _FichiersPageState extends State<FichiersPage> {
                               'Aucun enregistrement ne correspond à « $_recordQuery ».',
                               style: TextStyle(
                                 color: isDark
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondaryLight,
+                                    ? context.colors.textSecondary
+                                    : context.colors.textSecondary,
                               ),
                             ),
                           )
@@ -1330,7 +1330,7 @@ class _FichiersPageState extends State<FichiersPage> {
                                           return DataRow(
                                             color: WidgetStateProperty.all(
                                               isActive
-                                                  ? AppColors.success.withValues(
+                                                  ? context.colors.success.withValues(
                                                       alpha: 0.2,
                                                     )
                                                   : (origIdx.isOdd
@@ -1354,12 +1354,12 @@ class _FichiersPageState extends State<FichiersPage> {
                                                       MainAxisSize.min,
                                                   children: [
                                                     if (isActive) ...[
-                                                      const Icon(
+                                                      Icon(
                                                         Icons
                                                             .play_arrow_rounded,
                                                         size: 16,
                                                         color:
-                                                            AppColors.success,
+                                                            context.colors.success,
                                                       ),
                                                       const SizedBox(width: 2),
                                                     ],
@@ -1406,11 +1406,11 @@ class _FichiersPageState extends State<FichiersPage> {
                                                           ),
                                                     ),
                                                     IconButton(
-                                                      icon: const Icon(
+                                                      icon: Icon(
                                                         Icons
                                                             .delete_outline_rounded,
                                                         size: 18,
-                                                        color: AppColors.error,
+                                                        color: context.colors.error,
                                                       ),
                                                       tooltip: 'Supprimer',
                                                       onPressed: () =>
@@ -1474,7 +1474,7 @@ class _FichiersPageState extends State<FichiersPage> {
           _SpeedDialItem(
             icon: Icons.upload_file_rounded,
             label: 'Importer un fichier',
-            color: AppColors.success,
+            color: context.colors.success,
             onTap: () {
               setState(() => _fabOpen = false);
               _importFile();
@@ -1485,7 +1485,7 @@ class _FichiersPageState extends State<FichiersPage> {
             _SpeedDialItem(
               icon: Icons.add_box_rounded,
               label: 'Ajouter une ligne dans $_openFileName',
-              color: AppColors.info,
+              color: context.colors.info,
               onTap: () {
                 setState(() => _fabOpen = false);
                 _showAddRecordDialog();
@@ -1497,7 +1497,7 @@ class _FichiersPageState extends State<FichiersPage> {
         FloatingActionButton.extended(
           onPressed: () => setState(() => _fabOpen = !_fabOpen),
           tooltip: _fabOpen ? 'Fermer' : 'Gérer les fichiers',
-          backgroundColor: _fabOpen ? AppColors.error : accent,
+          backgroundColor: _fabOpen ? context.colors.error : accent,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -1564,7 +1564,7 @@ class _FileCard extends StatelessWidget {
     return Material(
       color: isSelected
           ? accent.withValues(alpha: isDark ? 0.14 : 0.08)
-          : (isDark ? AppColors.surfaceDark : AppColors.surfaceLight),
+          : (isDark ? context.colors.cardSurface : context.colors.cardSurface),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -1628,8 +1628,8 @@ class _FileCard extends StatelessWidget {
                           Icons.list_alt_rounded,
                           size: 13,
                           color: isDark
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondaryLight,
+                              ? context.colors.textSecondary
+                              : context.colors.textSecondary,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -1639,8 +1639,8 @@ class _FileCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               color: isDark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondaryLight,
+                                  ? context.colors.textSecondary
+                                  : context.colors.textSecondary,
                             ),
                           ),
                         ),
@@ -1653,8 +1653,8 @@ class _FileCard extends StatelessWidget {
                 icon: Icon(
                   Icons.more_vert_rounded,
                   color: isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondaryLight,
+                      ? context.colors.textSecondary
+                      : context.colors.textSecondary,
                 ),
                 tooltip: 'Options',
                 shape: RoundedRectangleBorder(
@@ -1690,19 +1690,19 @@ class _FileCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
                     child: Row(
                       children: [
                         Icon(
                           Icons.delete_outline_rounded,
                           size: 18,
-                          color: AppColors.error,
+                          color: context.colors.error,
                         ),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Text(
                           'Supprimer',
-                          style: TextStyle(color: AppColors.error),
+                          style: TextStyle(color: context.colors.error),
                         ),
                       ],
                     ),
@@ -1741,7 +1741,7 @@ class _SpeedDialItem extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              color: isDark ? context.colors.cardSurface : context.colors.cardSurface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isDark
@@ -1797,7 +1797,7 @@ class _NomFichierDialog extends StatelessWidget {
     final accent = Theme.of(context).primaryColor;
 
     return AlertDialog(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      backgroundColor: isDark ? context.colors.cardSurface : context.colors.cardSurface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
         children: [

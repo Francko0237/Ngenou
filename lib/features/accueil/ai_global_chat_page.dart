@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/ai_config.dart';
+import '../../core/design/design_system.dart';
 import '../../core/services/ai_tutor_history_service.dart';
 import '../../core/services/ai_tutor_service.dart';
 import '../../core/services/ocr_service.dart';
@@ -897,10 +898,11 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-    final bg = isDark ? const Color(0xFF0D121F) : const Color(0xFFF8FAFC);
-    final headerBg = isDark ? const Color(0xFF131929) : Colors.white;
-    final inputBg = isDark ? const Color(0xFF161D2D) : const Color(0xFFF1F5F9);
+    final c = context.colors;
+    final primary = c.primary;
+    final bg = c.background;
+    final headerBg = c.cardSurface;
+    final inputBg = c.subtleSurface;
 
     return Scaffold(
       backgroundColor: bg,
@@ -1003,14 +1005,19 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          // Onglet 1 : Discussion globale
-          _buildGlobalChatTab(isDark, primary, inputBg),
-          // Onglet 2 : Historiques des leçons
-          _buildHistoriesTab(isDark, primary),
-        ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              // Onglet 1 : Discussion globale
+              _buildGlobalChatTab(isDark, primary, inputBg),
+              // Onglet 2 : Historiques des leçons
+              _buildHistoriesTab(isDark, primary),
+            ],
+          ),
+        ),
       ),
     );
   }

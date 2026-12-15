@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
+import '../../core/design/design_system.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/services/pdf_export_service.dart';
 import '../../core/utils/course_context_mapper.dart';
@@ -10,14 +11,7 @@ import '../../core/models/badge.dart';
 import '../../core/models/score.dart';
 import '../../core/services/badge_service.dart';
 
-// ─── Constantes visuelles alignées avec le dashboard ────────────────────────
-
-const _kBg = Color(0xFF121212);
-const _kBgLight = Color(0xFFF7F8FA);
-const _kSurface = Color(0xFF1E1E26);
-const _kSurfaceLight = Colors.white;
-
-// ─── Page principale ─────────────────────────────────────────────────────────
+// â”€â”€â”€ Page principale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class ProgressionPage extends StatefulWidget {
   const ProgressionPage({super.key});
@@ -39,18 +33,15 @@ class _ProgressionPageState extends State<ProgressionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
+    final primary = c.primary;
 
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: isDark ? _kBg : _kBgLight,
+        backgroundColor: c.background,
         appBar: AppBar(
-          title: const Text(
-            'Bilan & Progression',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
+          title: Text('Bilan & Progression', style: context.text.titleLarge),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).maybePop(),
@@ -59,77 +50,81 @@ class _ProgressionPageState extends State<ProgressionPage> {
           backgroundColor: Colors.transparent,
         ),
         body: SafeArea(
-          child: Column(
-            children: [
-              // ── TabBar pill style ───────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Container(
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: TabBar(
-                    indicator: BoxDecoration(
-                      color: primary,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: primary.withValues(alpha: 0.35),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    labelColor: Colors.white,
-                    unselectedLabelColor:
-                        isDark ? Colors.white54 : Colors.black54,
-                    dividerColor: Colors.transparent,
-                    labelStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                    unselectedLabelStyle: const TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13,
-                    ),
-                    tabs: const [
-                      Tab(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.analytics_rounded, size: 16),
-                            SizedBox(width: 6),
-                            Text('Statistiques'),
-                          ],
-                        ),
-                      ),
-                      Tab(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.emoji_events_rounded, size: 16),
-                            SizedBox(width: 6),
-                            Text('Badges'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.feedMaxWidth,
               ),
+              child: Column(
+                children: [
+                  // â”€â”€ TabBar pill style â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: c.subtleSurface,
+                        borderRadius: BorderRadius.circular(AppRadius.button),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: TabBar(
+                        indicator: BoxDecoration(
+                          color: primary,
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                          boxShadow: [
+                            BoxShadow(
+                              color: primary.withValues(alpha: 0.30),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        labelColor: c.onPrimary,
+                        unselectedLabelColor: c.textSecondary,
+                        dividerColor: Colors.transparent,
+                        labelStyle: context.text.labelLarge,
+                        unselectedLabelStyle: context.text.bodyMedium,
+                        tabs: const [
+                          Tab(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.analytics_rounded, size: 16),
+                                SizedBox(width: 6),
+                                Text('Statistiques'),
+                              ],
+                            ),
+                          ),
+                          Tab(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.emoji_events_rounded, size: 16),
+                                SizedBox(width: 6),
+                                Text('Badges'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
 
-              // ── Contenu ─────────────────────────────────────────────────
-              const Expanded(
-                child: TabBarView(
-                  children: [_CoursesProgressionView(), _BadgesTab()],
-                ),
+                  // â”€â”€ Contenu â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  const Expanded(
+                    child: TabBarView(
+                      children: [_CoursesProgressionView(), _BadgesTab()],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -137,7 +132,7 @@ class _ProgressionPageState extends State<ProgressionPage> {
   }
 }
 
-// ─── Onglet Statistiques ─────────────────────────────────────────────────────
+// â”€â”€â”€ Onglet Statistiques â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class _CoursesProgressionView extends StatelessWidget {
   const _CoursesProgressionView();
@@ -146,7 +141,7 @@ class _CoursesProgressionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final matieres = ModulesRegistry.matieres;
     if (matieres.isEmpty) {
-      return const Center(child: Text('Aucune matière pour le moment'));
+      return const Center(child: Text('Aucune matiÃ¨re pour le moment'));
     }
 
     return DefaultTabController(
@@ -192,7 +187,7 @@ class _CoursesProgressionView extends StatelessWidget {
   }
 }
 
-// ─── Vue globale ─────────────────────────────────────────────────────────────
+// â”€â”€â”€ Vue globale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class _GlobalView extends StatelessWidget {
   const _GlobalView();
@@ -262,19 +257,19 @@ class _GlobalView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Hero card ────────────────────────────────────────────────
+              // â”€â”€ Hero card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               _HeroCard(
                 percent: overallPct,
-                label: 'Maîtrise générale',
+                label: 'MaÃ®trise gÃ©nÃ©rale',
                 subLabel: inProgressNotions > 0
-                    ? '$completedNotions terminées • $inProgressNotions en cours'
-                    : '$completedNotions / $totalNotions notions terminées',
+                    ? '$completedNotions terminÃ©es â€¢ $inProgressNotions en cours'
+                    : '$completedNotions / $totalNotions notions terminÃ©es',
                 isDark: isDark,
                 primary: primary,
               ),
               const SizedBox(height: 14),
 
-              // ── 4 KPI ────────────────────────────────────────────────────
+              // â”€â”€ 4 KPI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               Row(
                 children: [
                   _KpiTile(
@@ -289,7 +284,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.check_circle_rounded,
                     color: const Color(0xFF2ECC71),
                     value: completedNotions.toString(),
-                    label: 'Complétées',
+                    label: 'ComplÃ©tÃ©es',
                     isDark: isDark,
                   ),
                   const SizedBox(width: 8),
@@ -297,7 +292,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.menu_book_rounded,
                     color: const Color(0xFF3498DB),
                     value: '$activeMatieres/${matieres.length}',
-                    label: 'Matières actives',
+                    label: 'MatiÃ¨res actives',
                     isDark: isDark,
                   ),
                   const SizedBox(width: 8),
@@ -305,14 +300,14 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.emoji_events_rounded,
                     color: const Color(0xFFE67E22),
                     value: '$successRate%',
-                    label: 'Taux réussite',
+                    label: 'Taux rÃ©ussite',
                     isDark: isDark,
                   ),
                 ],
               ),
               const SizedBox(height: 20),
 
-              // ── Donut de répartition globale ─────────────────────────────
+              // â”€â”€ Donut de rÃ©partition globale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               _DonutCard(
                 completed: completedNotions,
                 inProgress: inProgressNotions,
@@ -322,12 +317,12 @@ class _GlobalView extends StatelessWidget {
               ),
               const SizedBox(height: 20),
 
-              // ── Courbe de progression ────────────────────────────────────
+              // â”€â”€ Courbe de progression â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               if (recentScores.isNotEmpty) ...[
                 _SectionLabel(label: 'Courbe de progression', isDark: isDark),
                 const SizedBox(height: 4),
                 Text(
-                  'Évolution des ${recentScores.length} derniers scores',
+                  'Ã‰volution des ${recentScores.length} derniers scores',
                   style: TextStyle(
                     fontSize: 12,
                     color: isDark ? Colors.white38 : Colors.black38,
@@ -342,8 +337,8 @@ class _GlobalView extends StatelessWidget {
                 const SizedBox(height: 20),
               ],
 
-              // ── Progression par matière ──────────────────────────────────
-              _SectionLabel(label: 'Par matière', isDark: isDark),
+              // â”€â”€ Progression par matiÃ¨re â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              _SectionLabel(label: 'Par matiÃ¨re', isDark: isDark),
               const SizedBox(height: 10),
               ...matiereProgressList.map(
                 (item) => _MatiereProgressRow(
@@ -364,7 +359,7 @@ class _GlobalView extends StatelessWidget {
   }
 }
 
-// ─── Vue détail par matière ───────────────────────────────────────────────────
+// â”€â”€â”€ Vue dÃ©tail par matiÃ¨re â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class _MatiereView extends StatelessWidget {
   final String matiereId;
@@ -410,8 +405,8 @@ class _MatiereView extends StatelessWidget {
             percent: globPct,
             label: 'Progression globale',
             subLabel: inProgressNotions > 0
-                ? '$completedNotions complétées • $inProgressNotions en cours'
-                : '$completedNotions/${notions.length} notions complétées',
+                ? '$completedNotions complÃ©tÃ©es â€¢ $inProgressNotions en cours'
+                : '$completedNotions/${notions.length} notions complÃ©tÃ©es',
             isDark: isDark,
             primary: primary,
             trailing: GestureDetector(
@@ -447,7 +442,7 @@ class _MatiereView extends StatelessWidget {
                 icon: Icons.check_circle_rounded,
                 color: const Color(0xFF2ECC71),
                 value: completedNotions.toString(),
-                label: 'Complétés',
+                label: 'ComplÃ©tÃ©s',
                 isDark: isDark,
               ),
               const SizedBox(width: 10),
@@ -463,7 +458,7 @@ class _MatiereView extends StatelessWidget {
                 icon: Icons.emoji_events_rounded,
                 color: const Color(0xFFE67E22),
                 value: '$successRate%',
-                label: 'Taux réussite',
+                label: 'Taux rÃ©ussite',
                 isDark: isDark,
               ),
             ],
@@ -480,7 +475,7 @@ class _MatiereView extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Courbe de résultats
+          // Courbe de rÃ©sultats
           _SubjectLineChartCard(
             matiereId: matiereId,
             isDark: isDark,
@@ -489,7 +484,7 @@ class _MatiereView extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Liste des notions
-          _SectionLabel(label: 'Détail par chapitre', isDark: isDark),
+          _SectionLabel(label: 'DÃ©tail par chapitre', isDark: isDark),
           const SizedBox(height: 10),
           ...notions.asMap().entries.map((entry) {
             final notion = entry.value;
@@ -517,7 +512,7 @@ class _MatiereView extends StatelessWidget {
                 size: 18,
               ),
               label: const Text(
-                'Réinitialiser ma progression',
+                'RÃ©initialiser ma progression',
                 style: TextStyle(color: Colors.red, fontSize: 13),
               ),
             ),
@@ -528,18 +523,17 @@ class _MatiereView extends StatelessWidget {
   }
 
   void _confirmReset(BuildContext context, ProgressionProvider provider) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: isDark ? _kSurface : _kSurfaceLight,
+        backgroundColor: context.colors.cardSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
-          'Réinitialiser ?',
+          'RÃ©initialiser ?',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         content: const Text(
-          'Toute votre progression dans cette matière sera perdue.',
+          'Toute votre progression dans cette matiÃ¨re sera perdue.',
         ),
         actions: [
           TextButton(
@@ -552,7 +546,7 @@ class _MatiereView extends StatelessWidget {
               provider.resetProgression(matiereId);
               Navigator.pop(c);
             },
-            child: const Text('Réinitialiser'),
+            child: const Text('RÃ©initialiser'),
           ),
         ],
       ),
@@ -570,7 +564,7 @@ class _MatiereView extends StatelessWidget {
   ) async {
     final matiere = ModulesRegistry.getMatiere(matiereId);
     await PdfExportService.shareProgressCard(
-      matiereName: matiere?.nom ?? 'Matière inconnue',
+      matiereName: matiere?.nom ?? 'MatiÃ¨re inconnue',
       progressPercent: globPct,
       completedNotions: completedNotions,
       totalNotions: totalNotions,
@@ -580,7 +574,7 @@ class _MatiereView extends StatelessWidget {
   }
 }
 
-// ─── Onglet Badges ────────────────────────────────────────────────────────────
+// â”€â”€â”€ Onglet Badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class _BadgesTab extends StatefulWidget {
   const _BadgesTab();
@@ -594,12 +588,12 @@ class _BadgesTabState extends State<_BadgesTab> {
 
   final Map<String, String> _categories = {
     'all': 'Tous',
-    'streak': '🔥 Défis',
-    'learning': '🎓 Cours',
-    'algo': '💻 Code',
-    'excellence': '⭐ Élite',
-    'creative': '🎨 Création',
-    'activity': '🌅 Activité',
+    'streak': 'ðŸ”¥ DÃ©fis',
+    'learning': 'ðŸŽ“ Cours',
+    'algo': 'ðŸ’» Code',
+    'excellence': 'â­ Ã‰lite',
+    'creative': 'ðŸŽ¨ CrÃ©ation',
+    'activity': 'ðŸŒ… ActivitÃ©',
   };
 
   @override
@@ -631,7 +625,7 @@ class _BadgesTabState extends State<_BadgesTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Résumé badges ────────────────────────────────────────
+                // â”€â”€ RÃ©sumÃ© badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _BadgeSummaryCard(
                   unlockedCount: unlockedCount,
                   totalCount: totalCount,
@@ -641,7 +635,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── Filtre catégories ────────────────────────────────────
+                // â”€â”€ Filtre catÃ©gories â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -697,13 +691,13 @@ class _BadgesTabState extends State<_BadgesTab> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── Grille de badges ────────────────────────────────────
+                // â”€â”€ Grille de badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 if (filteredBadges.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Center(
                       child: Text(
-                        'Aucun badge dans cette catégorie.',
+                        'Aucun badge dans cette catÃ©gorie.',
                         style: TextStyle(
                           color: isDark ? Colors.white38 : Colors.black38,
                         ),
@@ -737,7 +731,7 @@ class _BadgesTabState extends State<_BadgesTab> {
   }
 }
 
-// ─── Widgets réutilisables ────────────────────────────────────────────────────
+// â”€â”€â”€ Widgets rÃ©utilisables â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// Card hero avec progression circulaire et gradient
 class _HeroCard extends StatelessWidget {
@@ -844,7 +838,7 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-/// Capsule KPI (icône + valeur + label)
+/// Capsule KPI (icÃ´ne + valeur + label)
 class _KpiTile extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -866,7 +860,7 @@ class _KpiTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         decoration: BoxDecoration(
-          color: isDark ? _kSurface : _kSurfaceLight,
+          color: context.colors.cardSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isDark
@@ -920,7 +914,7 @@ class _KpiTile extends StatelessWidget {
   }
 }
 
-/// Ligne de progression d'une matière dans la vue globale
+/// Ligne de progression d'une matiÃ¨re dans la vue globale
 class _MatiereProgressRow extends StatelessWidget {
   final dynamic matiere;
   final double percent;
@@ -946,7 +940,7 @@ class _MatiereProgressRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isDark ? _kSurface : _kSurfaceLight,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isDark
@@ -1010,8 +1004,8 @@ class _MatiereProgressRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   inProgress > 0
-                      ? '$completed terminées sur $total'
-                      : '$completed sur $total notions terminées',
+                      ? '$completed terminÃ©es sur $total'
+                      : '$completed sur $total notions terminÃ©es',
                   style: TextStyle(
                     fontSize: 11,
                     color: isDark ? Colors.white38 : Colors.black38,
@@ -1049,7 +1043,7 @@ class _MatiereProgressRow extends StatelessWidget {
   }
 }
 
-/// Tile d'une notion dans la vue détail matière
+/// Tile d'une notion dans la vue dÃ©tail matiÃ¨re
 class _NotionTile extends StatelessWidget {
   final dynamic notion;
   final String matiereId;
@@ -1093,7 +1087,7 @@ class _NotionTile extends StatelessWidget {
               Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF2ECC71)),
               SizedBox(width: 4),
               Text(
-                'Terminé',
+                'TerminÃ©',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1104,8 +1098,8 @@ class _NotionTile extends StatelessWidget {
           ),
         );
         subtitleText = total > 0
-            ? 'Complété • $reussis/$total exercices'
-            : 'Leçon complétée • 100%';
+            ? 'ComplÃ©tÃ© â€¢ $reussis/$total exercices'
+            : 'LeÃ§on complÃ©tÃ©e â€¢ 100%';
         break;
 
       case 'en_cours':
@@ -1135,7 +1129,7 @@ class _NotionTile extends StatelessWidget {
           ),
         );
         subtitleText = total > 0
-            ? 'En cours de lecture • $reussis/$total exercices'
+            ? 'En cours de lecture â€¢ $reussis/$total exercices'
             : 'En cours de lecture (50%)';
         break;
 
@@ -1149,7 +1143,7 @@ class _NotionTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            'À faire',
+            'Ã€ faire',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -1159,7 +1153,7 @@ class _NotionTile extends StatelessWidget {
         );
         subtitleText = total > 0
             ? '$total exercices disponibles'
-            : 'Pas encore commencé';
+            : 'Pas encore commencÃ©';
     }
 
     final contexte = notion.contexte;
@@ -1194,7 +1188,7 @@ class _NotionTile extends StatelessWidget {
               ? (isDark
                   ? primary.withValues(alpha: 0.08)
                   : primary.withValues(alpha: 0.05))
-              : (isDark ? _kSurface : _kSurfaceLight),
+              : context.colors.cardSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isInProgress
@@ -1273,7 +1267,7 @@ class _LineChartCard extends StatelessWidget {
       height: 180,
       padding: const EdgeInsets.fromLTRB(0, 16, 16, 8),
       decoration: BoxDecoration(
-        color: isDark ? _kSurface : _kSurfaceLight,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
@@ -1362,7 +1356,7 @@ class _LineChartCard extends StatelessWidget {
   }
 }
 
-/// Card graphe en ligne (vue matière)
+/// Card graphe en ligne (vue matiÃ¨re)
 class _SubjectLineChartCard extends StatelessWidget {
   final String matiereId;
   final bool isDark;
@@ -1382,7 +1376,7 @@ class _SubjectLineChartCard extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: isDark ? _kSurface : _kSurfaceLight,
+          color: context.colors.cardSurface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isDark
@@ -1408,7 +1402,7 @@ class _SubjectLineChartCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Complétez des exercices pour voir votre évolution.',
+              'ComplÃ©tez des exercices pour voir votre Ã©volution.',
               style: TextStyle(
                 fontSize: 12,
                 color: isDark ? Colors.white38 : Colors.black38,
@@ -1427,7 +1421,7 @@ class _SubjectLineChartCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionLabel(label: 'Évolution des résultats', isDark: isDark),
+        _SectionLabel(label: 'Ã‰volution des rÃ©sultats', isDark: isDark),
         const SizedBox(height: 10),
         _LineChartCard(scores: display, isDark: isDark, primary: primary),
       ],
@@ -1457,7 +1451,7 @@ class _DonutCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? _kSurface : _kSurfaceLight,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
@@ -1530,7 +1524,7 @@ class _DonutCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _LegendDot(
-                      label: 'Complétés',
+                      label: 'ComplÃ©tÃ©s',
                       color: const Color(0xFF2ECC71),
                       count: completed,
                       total: total,
@@ -1546,7 +1540,7 @@ class _DonutCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _LegendDot(
-                      label: 'Non commencés',
+                      label: 'Non commencÃ©s',
                       color: isDark ? Colors.white38 : Colors.black26,
                       count: notStarted,
                       total: total,
@@ -1604,7 +1598,7 @@ class _LegendDot extends StatelessWidget {
   }
 }
 
-/// Card résumé badges
+/// Card rÃ©sumÃ© badges
 class _BadgeSummaryCard extends StatelessWidget {
   final int unlockedCount, totalCount;
   final double unlockRatio;
@@ -1651,7 +1645,7 @@ class _BadgeSummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$unlockedCount / $totalCount badges débloqués',
+                  '$unlockedCount / $totalCount badges dÃ©bloquÃ©s',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -1706,7 +1700,7 @@ class _BadgeItem extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
-          color: isDark ? _kSurface : _kSurfaceLight,
+          color: context.colors.cardSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: badge.isUnlocked
@@ -1788,7 +1782,7 @@ class _BadgeItem extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
         decoration: BoxDecoration(
-          color: isDark ? _kSurface : _kSurfaceLight,
+          color: context.colors.cardSurface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
@@ -1807,7 +1801,7 @@ class _BadgeItem extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            // Icône
+            // IcÃ´ne
             Container(
               width: 80,
               height: 80,
@@ -1862,8 +1856,8 @@ class _BadgeItem extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     badge.isUnlocked
-                        ? 'Débloqué le $dateStr'
-                        : 'Badge verrouillé',
+                        ? 'DÃ©bloquÃ© le $dateStr'
+                        : 'Badge verrouillÃ©',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
