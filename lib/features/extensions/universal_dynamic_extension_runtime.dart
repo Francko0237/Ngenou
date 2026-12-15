@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/ngenou_extension.dart';
 import '../terminal/terminal_page.dart';
 
@@ -122,19 +123,18 @@ class _UniversalDynamicExtensionRuntimeState
     final title = widget.bundleData['title'] as String? ?? widget.extension.nom;
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF0E0E12) : const Color(0xFFF6F7FA),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          style: context.text.titleLarge,
         ),
         bottom: _tabs.isNotEmpty && _tabController != null
             ? TabBar(
                 controller: _tabController,
                 isScrollable: _tabs.length > 3,
                 labelColor: accentColor,
-                unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
+                unselectedLabelColor: context.colors.textSecondary,
                 indicatorColor: accentColor,
                 indicatorWeight: 3,
                 tabs: _tabs.map((tab) {
@@ -316,7 +316,7 @@ class _UniversalDynamicExtensionRuntimeState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
@@ -383,7 +383,7 @@ class _UniversalDynamicExtensionRuntimeState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
@@ -503,7 +503,7 @@ class _UniversalDynamicExtensionRuntimeState
       height: 160,
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
@@ -544,7 +544,7 @@ class _UniversalDynamicExtensionRuntimeState
       height: 170,
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
@@ -594,7 +594,7 @@ class _UniversalDynamicExtensionRuntimeState
       height: 280,
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
@@ -634,7 +634,7 @@ class _UniversalDynamicExtensionRuntimeState
       height: 220,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
@@ -684,7 +684,7 @@ class _UniversalDynamicExtensionRuntimeState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
@@ -766,7 +766,7 @@ class _UniversalDynamicExtensionRuntimeState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
@@ -898,7 +898,7 @@ class _UniversalDynamicExtensionRuntimeState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
@@ -975,7 +975,7 @@ class _UniversalDynamicExtensionRuntimeState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark

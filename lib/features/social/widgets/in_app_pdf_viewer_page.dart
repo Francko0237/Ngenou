@@ -2,7 +2,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
-import '../../../core/widgets/ngenou_ui.dart';
+import '../../../core/design/design_system.dart';
+import '../../../core/widgets/app_empty_state.dart';
 
 /// Lecteur PDF intégré, épuré et multi-plateforme (Windows, Web, mobile)
 /// permettant de consulter un document PDF sans quitter l'application.
@@ -62,18 +63,18 @@ class _InAppPdfViewerPageState extends State<InAppPdfViewerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.colors;
 
     return Scaffold(
-      backgroundColor: ngenouBgColor(isDark),
+      backgroundColor: c.background,
       appBar: AppBar(
-        backgroundColor: ngenouCardColor(isDark),
+        backgroundColor: c.cardSurface,
         elevation: 0,
         title: Text(
           widget.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+          style: context.text.titleMedium,
         ),
       ),
       body: _loading
@@ -88,31 +89,12 @@ class _InAppPdfViewerPageState extends State<InAppPdfViewerPage> {
               ),
             )
           : _error != null || _pdfBytes == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.picture_as_pdf_outlined,
-                      size: 48,
-                      color: Colors.redAccent,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _error ?? 'Document introuvable.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: _loadPdf,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Réessayer'),
-                    ),
-                  ],
-                ),
-              ),
+          ? AppEmptyState(
+              icon: Icons.picture_as_pdf_outlined,
+              title: 'Document indisponible',
+              subtitle: _error ?? 'Document introuvable.',
+              actionLabel: 'Réessayer',
+              onAction: _loadPdf,
             )
           : PdfPreview(
               build: (_) async => _pdfBytes!,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import "../../core/widgets/premium_loader.dart";
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/projet.dart';
 import '../../core/models/deep_seek_model.dart';
 import '../../core/providers/projets_provider.dart';
@@ -234,9 +235,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
     final titles = ['Nouveau projet', 'Programme', 'Génération'];
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF121212)
-          : const Color(0xFFF5F7FA),
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: Text(titles[_step]),
         backgroundColor: Colors.transparent,
@@ -381,7 +380,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
       decoration: BoxDecoration(
         color: isPro
             ? const Color(0xFF6C3FE8).withValues(alpha: 0.07)
-            : (isDark ? const Color(0xFF1E1E1E) : Colors.grey[50]),
+            : (context.colors.subtleSurface),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isPro
@@ -635,7 +634,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: Projet.colorFromHex(_selectedCouleur).withValues(alpha: 0.3),

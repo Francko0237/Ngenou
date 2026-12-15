@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/utils/course_context_mapper.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../course_builder/manage_custom_course_page.dart';
 
 class MatiereCard extends StatelessWidget {
@@ -33,218 +35,186 @@ class MatiereCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-    final cardCouleur = couleur ?? primary;
+    final cardCouleur = couleur ?? c.primary;
 
     return Opacity(
       opacity: isAvailable ? 1.0 : 0.6,
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E26) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.black.withValues(alpha: 0.05),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: isAvailable ? onTap : null,
-            onLongPress: isCustom && matiereId != null
-                ? () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            ManageCustomCoursePage(matiereId: matiereId!),
+      child: GestureDetector(
+        onLongPress: isCustom && matiereId != null
+            ? () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ManageCustomCoursePage(matiereId: matiereId!),
+                  ),
+                )
+            : null,
+        child: AppCard(
+          padding: EdgeInsets.zero,
+          onTap: isAvailable ? onTap : null,
+          child: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ─── Visuel haut : Image de couverture ou SVG de fallback ───
+                  Expanded(
+                    flex: 62,
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(AppRadius.card - 1),
                       ),
-                    )
-                : null,
-            child: Stack(
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ─── Visuel haut : Image de couverture ou SVG de fallback ───
-                    Expanded(
-                      flex: 62,
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(19),
-                        ),
-                        child: _buildCourseCoverWidget(
-                          coverImageUrl: coverImageUrl,
-                          titre: titre,
-                          icon: icon,
-                          couleur: cardCouleur,
-                          isDark: isDark,
-                        ),
+                      child: _buildCourseCoverWidget(
+                        context: context,
+                        coverImageUrl: coverImageUrl,
+                        titre: titre,
+                        icon: icon,
+                        couleur: cardCouleur,
+                        isDark: isDark,
                       ),
                     ),
-                    // ─── Contenu bas : Titre et Progression ───
-                    Expanded(
-                      flex: 38,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.start,
-                          children: [
-                            Text(
-                              titre,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF15151C),
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                  ),
+                  // ─── Contenu bas : Titre et Progression ───
+                  Expanded(
+                    flex: 38,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          Text(
+                            titre,
+                            style: context.text.titleSmall?.copyWith(
+                              fontSize: 13,
+                              height: 1.2,
+                              color: c.textPrimary,
                             ),
-                            const SizedBox(height: 6),
-                            if (isAvailable && progression > 0) ...[
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Progression',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          color: isDark
-                                              ? Colors.white60
-                                              : Colors.black54,
-                                        ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 6),
+                          if (isAvailable && progression > 0) ...[
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Progression',
+                                      style: context.text.bodySmall?.copyWith(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w500,
                                       ),
-                                      Text(
-                                        '${progression.toStringAsFixed(0)}%',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.bold,
-                                          color: progression == 100
-                                              ? const Color(0xFF2ECC71)
-                                              : cardCouleur,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 3),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: LinearProgressIndicator(
-                                      value: progression / 100,
-                                      backgroundColor: isDark
-                                          ? Colors.white.withValues(alpha: 0.08)
-                                          : Colors.black.withValues(alpha: 0.06),
-                                      valueColor: AlwaysStoppedAnimation(
-                                        progression == 100
-                                            ? const Color(0xFF2ECC71)
+                                    ),
+                                    Text(
+                                      '${progression.toStringAsFixed(0)}%',
+                                      style: context.text.labelSmall?.copyWith(
+                                        fontSize: 10.5,
+                                        color: progression == 100
+                                            ? c.success
                                             : cardCouleur,
                                       ),
-                                      minHeight: 4,
                                     ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    value: progression / 100,
+                                    backgroundColor: c.subtleSurface,
+                                    valueColor: AlwaysStoppedAnimation(
+                                      progression == 100
+                                          ? c.success
+                                          : cardCouleur,
+                                    ),
+                                    minHeight: 4,
                                   ),
-                                ],
-                              ),
-                            ] else if (isAvailable) ...[
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.play_circle_outline_rounded,
-                                    size: 13,
+                                ),
+                              ],
+                            ),
+                          ] else if (isAvailable) ...[
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.play_circle_outline_rounded,
+                                  size: 13,
+                                  color: cardCouleur,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Commencer',
+                                  style: context.text.labelSmall?.copyWith(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
                                     color: cardCouleur,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Commencer',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: cardCouleur,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ] else ...[
-                              Text(
-                                'Bientôt disponible',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                  color: isDark
-                                      ? Colors.white38
-                                      : Colors.black38,
                                 ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                // Badge pour les cours personnalisés ou publics
-                if (isCustom)
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isPublic
-                            ? const Color(0xFF1565C0).withValues(alpha: 0.85)
-                            : Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(8),
-                        border: isPublic
-                            ? Border.all(
-                                color: const Color(0xFF64B5F6).withValues(alpha: 0.5),
-                                width: 0.8,
-                              )
-                            : null,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isPublic ? Icons.public_rounded : Icons.person_rounded,
-                            size: 10,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            isPublic ? 'Public' : 'Perso',
-                            style: const TextStyle(
-                              fontSize: 9,
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
+                              ],
                             ),
-                          ),
+                          ] else ...[
+                            Text(
+                              'Bientôt disponible',
+                              style: context.text.bodySmall?.copyWith(
+                                fontSize: 10,
+                                color: c.textDisabled,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ),
-              ],
-            ),
+                ],
+              ),
+              // Badge pour les cours personnalisés ou publics
+              if (isCustom)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isPublic
+                          ? c.info.withValues(alpha: 0.9)
+                          : Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: isPublic
+                          ? Border.all(
+                              color: c.onPrimary.withValues(alpha: 0.45),
+                              width: 0.8,
+                            )
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isPublic ? Icons.public_rounded : Icons.person_rounded,
+                          size: 10,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          isPublic ? 'Public' : 'Perso',
+                          style: context.text.labelSmall?.copyWith(
+                            fontSize: 9,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -252,6 +222,7 @@ class MatiereCard extends StatelessWidget {
   }
 
   Widget _buildCourseCoverWidget({
+    required BuildContext context,
     required String? coverImageUrl,
     required String titre,
     required IconData icon,
@@ -271,8 +242,13 @@ class MatiereCard extends StatelessWidget {
             fit: BoxFit.cover,
             width: double.infinity,
             height: double.infinity,
-            errorBuilder: (_, __, ___) =>
-                _buildCourseSvgFallback(titre, icon, couleur, isDark),
+            errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
+              context,
+              titre,
+              icon,
+              couleur,
+              isDark,
+            ),
           );
         } catch (_) {}
       } else if (cover.startsWith('http')) {
@@ -281,8 +257,13 @@ class MatiereCard extends StatelessWidget {
           fit: BoxFit.cover,
           width: double.infinity,
           height: double.infinity,
-          errorBuilder: (_, __, ___) =>
-              _buildCourseSvgFallback(titre, icon, couleur, isDark),
+          errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
+            context,
+            titre,
+            icon,
+            couleur,
+            isDark,
+          ),
         );
       } else if (cover.startsWith('assets/')) {
         return Image.asset(
@@ -290,8 +271,13 @@ class MatiereCard extends StatelessWidget {
           fit: BoxFit.cover,
           width: double.infinity,
           height: double.infinity,
-          errorBuilder: (_, __, ___) =>
-              _buildCourseSvgFallback(titre, icon, couleur, isDark),
+          errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
+            context,
+            titre,
+            icon,
+            couleur,
+            isDark,
+          ),
         );
       } else {
         return Image.file(
@@ -299,16 +285,22 @@ class MatiereCard extends StatelessWidget {
           fit: BoxFit.cover,
           width: double.infinity,
           height: double.infinity,
-          errorBuilder: (_, __, ___) =>
-              _buildCourseSvgFallback(titre, icon, couleur, isDark),
+          errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
+            context,
+            titre,
+            icon,
+            couleur,
+            isDark,
+          ),
         );
       }
     }
 
-    return _buildCourseSvgFallback(titre, icon, couleur, isDark);
+    return _buildCourseSvgFallback(context, titre, icon, couleur, isDark);
   }
 
   Widget _buildCourseSvgFallback(
+    BuildContext context,
     String titre,
     IconData icon,
     Color couleur,
@@ -337,7 +329,7 @@ class MatiereCard extends StatelessWidget {
           isDark
               ? couleur
               : (couleur.computeLuminance() > 0.6
-                  ? const Color(0xFF15151C)
+                  ? context.colors.textPrimary
                   : couleur),
           BlendMode.srcIn,
         ),

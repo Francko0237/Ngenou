@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/projet.dart';
+import '../../core/widgets/app_empty_state.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../modules/modules_registry.dart';
@@ -51,8 +53,15 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
     final projet = projetsProvider.getProjetById(widget.projetId);
     if (projet == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Projet introuvable')),
-        body: const Center(child: Text('Ce projet n\'existe plus.')),
+        backgroundColor: context.colors.background,
+        appBar: AppBar(
+          title: Text('Projet introuvable', style: context.text.titleLarge),
+        ),
+        body: const AppEmptyState(
+          icon: Icons.folder_off_outlined,
+          title: 'Projet introuvable',
+          subtitle: 'Ce projet n\'existe plus.',
+        ),
       );
     }
 
@@ -61,7 +70,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
         projetsProvider.getProgressionProjet(projet, progProvider);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
+      backgroundColor: context.colors.background,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
@@ -255,7 +264,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -383,7 +392,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
       ),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          color: context.colors.cardSurface,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -507,7 +516,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(

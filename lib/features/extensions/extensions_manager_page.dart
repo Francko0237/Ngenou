@@ -1,14 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/ngenou_extension.dart';
 import '../../core/services/extensions_service.dart';
 import '../../core/widgets/connection_status_indicator.dart';
-
-// ── Constantes visuelles harmonisées avec le design system Ngenou ────────────
-const _kBgDark = Color(0xFF121216);
-const _kBgLight = Color(0xFFF7F8FA);
-const _kSurfaceDark = Color(0xFF1E1E26);
 
 class ExtensionsManagerPage extends StatefulWidget {
   const ExtensionsManagerPage({super.key});
@@ -80,7 +76,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(
-          backgroundColor: isDark ? _kSurfaceDark : Colors.white,
+          backgroundColor: context.colors.cardSurface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Row(
             children: [
@@ -157,7 +153,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: isDark ? _kSurfaceDark : Colors.white,
+      backgroundColor: context.colors.cardSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -206,7 +202,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
-                            color: isDark ? Colors.white : const Color(0xFF15151C),
+                            color: context.colors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -403,7 +399,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
     );
   }
 
-  static Widget _buildInfoColumn({
+  Widget _buildInfoColumn({
     required IconData icon,
     required String label,
     required String value,
@@ -427,7 +423,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF15151C),
+            color: context.colors.textPrimary,
           ),
         ),
       ],
@@ -468,7 +464,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: isDark ? _kBgDark : _kBgLight,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         title: const Text(
           'Boîte à outils',
@@ -824,7 +820,7 @@ class _ToolCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: isDark ? _kSurfaceDark : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isInstalled
@@ -951,7 +947,7 @@ class _ToolCard extends StatelessWidget {
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.2,
-                              color: isDark ? Colors.white : const Color(0xFF15151C),
+                              color: context.colors.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1036,7 +1032,7 @@ class _ToolCard extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      color: isDark ? _kSurfaceDark : Colors.white,
+                      color: context.colors.cardSurface,
                       onSelected: (value) {
                         if (value == 'details') {
                           onShowDetails();

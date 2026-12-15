@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/ngenou_extension.dart';
 import '../../core/services/extensions_service.dart';
 import '../../core/services/extension_validator.dart';
+import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/extension_download_dialog.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -194,19 +196,12 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
 
     if (ext == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Extension')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.extension_off_rounded, size: 48, color: Colors.grey),
-              const SizedBox(height: 12),
-              Text(
-                'Extension "${widget.extensionId}" introuvable',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-            ],
-          ),
+        backgroundColor: context.colors.background,
+        appBar: AppBar(title: Text('Extension', style: context.text.titleLarge)),
+        body: AppEmptyState(
+          icon: Icons.extension_off_rounded,
+          title: 'Extension introuvable',
+          subtitle: 'Extension "${widget.extensionId}" introuvable.',
         ),
       );
     }
