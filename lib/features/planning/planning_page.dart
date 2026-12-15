@@ -5,6 +5,9 @@ import '../../../core/design/design_system.dart';
 import '../../../core/models/study_schedule.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/utils/error_formatter.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_empty_state.dart';
 import 'schedule_detail_page.dart';
 import 'schedule_wizard_page.dart';
 
@@ -26,22 +29,28 @@ class _PlanningPageState extends State<PlanningPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final provider = context.watch<ScheduleProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
 
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: c.background,
       body: CustomScrollView(
         slivers: [
-          _buildAppBar(context, provider, isDark, primary),
+          _buildAppBar(context, provider),
           if (provider.isLoading)
             const SliverFillRemaining(
               child: Center(child: CircularProgressIndicator()),
             )
           else if (provider.schedules.isEmpty)
             SliverFillRemaining(
-              child: _EmptyState(onCreate: () => _openWizard(context)),
+              child: AppEmptyState(
+                icon: Icons.calendar_month_rounded,
+                title: 'Aucun emploi du temps',
+                subtitle:
+                    'Créez un planning personnalisé avec l\'IA pour organiser vos révisions efficacement.',
+                actionLabel: 'Créer mon planning',
+                onAction: () => _openWizard(context),
+              ),
             )
           else
             SliverPadding(
@@ -51,8 +60,6 @@ class _PlanningPageState extends State<PlanningPage> {
                   final s = provider.schedules[index];
                   return _ScheduleCard(
                     schedule: s,
-                    primary: primary,
-                    isDark: isDark,
                     onTap: () => _openScheduleDetail(context, s),
                     onEdit: () => _openEditWizard(context, s),
                     onRegenerate: () => _regenerate(context, s.id),
@@ -65,31 +72,25 @@ class _PlanningPageState extends State<PlanningPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openWizard(context),
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
+        backgroundColor: c.primary,
+        foregroundColor: c.onPrimary,
         elevation: 3,
         icon: const Icon(Icons.add_rounded),
-        label: const Text(
+        label: Text(
           'Nouveau planning',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: context.text.labelLarge?.copyWith(color: c.onPrimary),
         ),
       ),
     );
   }
 
-  Widget _buildAppBar(
-    BuildContext context,
-    ScheduleProvider provider,
-    bool isDark,
-    Color primary,
-  ) {
+  Widget _buildAppBar(BuildContext context, ScheduleProvider provider) {
+    final c = context.colors;
     return SliverAppBar(
       expandedHeight: 130,
       floating: false,
       pinned: true,
-      backgroundColor: isDark
-          ? const Color(0xFF121212)
-          : const Color(0xFFF5F7FA),
+      backgroundColor: c.background,
       elevation: 0,
       scrolledUnderElevation: 0,
       flexibleSpace: FlexibleSpaceBar(
@@ -119,7 +120,9 @@ class _PlanningPageState extends State<PlanningPage> {
     Navigator.push<void>(
       context,
       MaterialPageRoute(builder: (_) => const ScheduleWizardPage()),
-    ).then((_) => context.read<ScheduleProvider>().load());
+    ).then((_) {
+      if (context.mounted) context.read<ScheduleProvider>().load();
+    });
   }
 
   void _openEditWizard(BuildContext context, StudySchedule schedule) {
@@ -139,33 +142,37 @@ class _PlanningPageState extends State<PlanningPage> {
     Navigator.push<void>(
       context,
       MaterialPageRoute(builder: (_) => ScheduleDetailPage(schedule: schedule)),
-    ).then((_) => context.read<ScheduleProvider>().load());
+    ).then((_) {
+      if (context.mounted) context.read<ScheduleProvider>().load();
+    });
   }
 
   Future<void> _regenerate(BuildContext context, String id) async {
+    final c = context.colors;
     final schedule = context.read<ScheduleProvider>().schedules.firstWhere(
       (s) => s.id == id,
     );
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Régénérer ?',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
         ),
+        title: Text('Régénérer ?', style: context.text.titleLarge),
         content: Text(
           'L\'IA va recréer un nouvel emploi du temps pour ${StudySchedule.dateRangeLabel(schedule.periodStart, schedule.periodEnd)}. '
           'Les tâches actuelles seront remplacées.',
+          style: context.text.bodyMedium,
         ),
         actions: [
-          TextButton(
+          AppButton(
+            label: 'Annuler',
+            variant: AppButtonVariant.text,
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
           ),
-          ElevatedButton(
+          AppButton(
+            label: 'Régénérer',
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Régénérer'),
           ),
         ],
       ),
@@ -182,10 +189,10 @@ class _PlanningPageState extends State<PlanningPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: const Text('Planning régénéré avec succès !'),
-              backgroundColor: Theme.of(context).primaryColor,
+              backgroundColor: c.primary,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
               ),
             ),
           );
@@ -197,7 +204,7 @@ class _PlanningPageState extends State<PlanningPage> {
               content: Text(formatUserError(e)),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
               ),
             ),
           );
@@ -209,26 +216,28 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   Future<void> _delete(BuildContext context, String id) async {
+    final c = context.colors;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Supprimer ?',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
         ),
-        content: const Text(
+        title: Text('Supprimer ?', style: context.text.titleLarge),
+        content: Text(
           'Cet emploi du temps et toutes ses tâches seront supprimés définitivement.',
+          style: context.text.bodyMedium,
         ),
         actions: [
-          TextButton(
+          AppButton(
+            label: 'Annuler',
+            variant: AppButtonVariant.text,
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+          AppButton(
+            label: 'Supprimer',
+            color: c.error,
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Supprimer'),
           ),
         ],
       ),
@@ -243,8 +252,6 @@ class _PlanningPageState extends State<PlanningPage> {
 
 class _ScheduleCard extends StatelessWidget {
   final StudySchedule schedule;
-  final Color primary;
-  final bool isDark;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onRegenerate;
@@ -252,8 +259,6 @@ class _ScheduleCard extends StatelessWidget {
 
   const _ScheduleCard({
     required this.schedule,
-    required this.primary,
-    required this.isDark,
     required this.onTap,
     required this.onEdit,
     required this.onRegenerate,
@@ -279,11 +284,11 @@ class _ScheduleCard extends StatelessWidget {
     return 'En cours';
   }
 
-  Color get _statusColor {
+  Color _statusColor(AppColorTokens c) {
     final now = DateTime.now();
-    if (now.isBefore(schedule.periodStart)) return const Color(0xFF3498DB);
-    if (now.isAfter(schedule.periodEnd)) return Colors.grey;
-    return const Color(0xFF2ECC71);
+    if (now.isBefore(schedule.periodStart)) return c.info;
+    if (now.isAfter(schedule.periodEnd)) return c.textSecondary;
+    return c.success;
   }
 
   int get _daysLeft {
@@ -296,167 +301,156 @@ class _ScheduleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = _progress;
     final c = context.colors;
+    final statusColor = _statusColor(c);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: isDark ? c.cardSurface : Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: isDark ? null : AppShadows.cardLight(),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Column(
-            children: [
-              // ── Contenu principal ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Icône avec fond coloré
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        Icons.calendar_month_rounded,
-                        color: primary,
-                        size: 24,
-                      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: Column(
+          children: [
+            // ── Contenu principal ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Icône avec fond coloré
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: c.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppRadius.button),
                     ),
-                    const SizedBox(width: 12),
-                    // Infos
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  schedule.titre,
-                                  style: context.text.titleSmall?.copyWith(
-                                    fontSize: 16,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Badge statut
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _statusColor.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  _statusLabel,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: _statusColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            StudySchedule.dateRangeLabel(
-                              schedule.periodStart,
-                              schedule.periodEnd,
-                            ),
-                            style: context.text.bodySmall?.copyWith(
-                              fontSize: 12.5,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          // Chips matières + jours restants
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              _chip(
-                                context,
-                                '${schedule.subjects.length} matière${schedule.subjects.length > 1 ? 's' : ''}',
-                                Icons.book_rounded,
-                              ),
-                              if (_daysLeft > 0)
-                                _chip(
-                                  context,
-                                  '$_daysLeft j. restant${_daysLeft > 1 ? 's' : ''}',
-                                  Icons.timer_outlined,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
+                    child: Icon(
+                      Icons.calendar_month_rounded,
+                      color: c.primary,
+                      size: 24,
                     ),
-                    // Menu
-                    _CardMenu(
-                      isDark: isDark,
-                      onEdit: onEdit,
-                      onRegenerate: onRegenerate,
-                      onDelete: onDelete,
-                    ),
-                  ],
-                ),
-              ),
-              // ── Barre de progression ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  ),
+                  const SizedBox(width: 12),
+                  // Infos
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                schedule.titre,
+                                style: context.text.titleSmall?.copyWith(
+                                  fontSize: 16,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Badge statut
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm,
+                                ),
+                              ),
+                              child: Text(
+                                _statusLabel,
+                                style: context.text.labelSmall?.copyWith(
+                                  fontSize: 11,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
                         Text(
-                          'Progression',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white38 : Colors.black38,
+                          StudySchedule.dateRangeLabel(
+                            schedule.periodStart,
+                            schedule.periodEnd,
+                          ),
+                          style: context.text.bodySmall?.copyWith(
+                            fontSize: 12.5,
                           ),
                         ),
-                        Text(
-                          '${(progress * 100).round()}%',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: primary,
-                          ),
+                        const SizedBox(height: 8),
+                        // Chips matières + jours restants
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _chip(
+                              context,
+                              '${schedule.subjects.length} matière${schedule.subjects.length > 1 ? 's' : ''}',
+                              Icons.book_rounded,
+                            ),
+                            if (_daysLeft > 0)
+                              _chip(
+                                context,
+                                '$_daysLeft j. restant${_daysLeft > 1 ? 's' : ''}',
+                                Icons.timer_outlined,
+                              ),
+                          ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 5,
-                        backgroundColor: isDark
-                            ? context.colors.border
-                            : context.colors.subtleSurface,
-                        valueColor: AlwaysStoppedAnimation<Color>(primary),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  // Menu
+                  _CardMenu(
+                    onEdit: onEdit,
+                    onRegenerate: onRegenerate,
+                    onDelete: onDelete,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            // ── Barre de progression ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Progression',
+                        style: context.text.bodySmall?.copyWith(
+                          fontSize: 11,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        '${(progress * 100).round()}%',
+                        style: context.text.bodySmall?.copyWith(
+                          fontSize: 11,
+                          color: c.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 5,
+                      backgroundColor: c.subtleSurface,
+                      valueColor: AlwaysStoppedAnimation<Color>(c.primary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -491,13 +485,11 @@ class _ScheduleCard extends StatelessWidget {
 // ── Menu contextuel de la card ────────────────────────────────────────────────
 
 class _CardMenu extends StatelessWidget {
-  final bool isDark;
   final VoidCallback onEdit;
   final VoidCallback onRegenerate;
   final VoidCallback onDelete;
 
   const _CardMenu({
-    required this.isDark,
     required this.onEdit,
     required this.onRegenerate,
     required this.onDelete,
@@ -505,125 +497,57 @@ class _CardMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     return PopupMenuButton<String>(
       onSelected: (v) {
         if (v == 'edit') onEdit();
         if (v == 'regen') onRegenerate();
         if (v == 'delete') onDelete();
       },
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-      elevation: 8,
-      icon: Icon(
-        Icons.more_vert_rounded,
-        color: isDark ? Colors.white38 : Colors.black38,
-        size: 20,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.button),
       ),
+      color: c.cardSurface,
+      elevation: 8,
+      icon: Icon(Icons.more_vert_rounded, color: c.textSecondary, size: 20),
       itemBuilder: (_) => [
-        _menuItem('edit', Icons.edit_outlined, 'Modifier', isDark),
+        _menuItem(context, 'edit', Icons.edit_outlined, 'Modifier'),
         _menuItem(
+          context,
           'regen',
           Icons.auto_awesome_rounded,
           'Régénérer avec l\'IA',
-          isDark,
-          color: primary,
+          color: c.primary,
         ),
         const PopupMenuDivider(),
         _menuItem(
+          context,
           'delete',
           Icons.delete_outline_rounded,
           'Supprimer',
-          isDark,
-          color: Colors.red,
+          color: c.error,
         ),
       ],
     );
   }
 
   PopupMenuItem<String> _menuItem(
+    BuildContext context,
     String value,
     IconData icon,
-    String label,
-    bool isDark, {
+    String label, {
     Color? color,
   }) {
-    final c = color ?? (isDark ? Colors.white70 : Colors.black87);
     return PopupMenuItem<String>(
       value: value,
       child: Row(
         children: [
-          Icon(icon, size: 18, color: c),
+          Icon(icon, size: 18, color: color ?? context.colors.textPrimary),
           const SizedBox(width: 10),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 14,
-              color: c,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── État vide ─────────────────────────────────────────────────────────────────
-
-class _EmptyState extends StatelessWidget {
-  final VoidCallback onCreate;
-  const _EmptyState({required this.onCreate});
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Illustration
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: primary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.calendar_month_rounded,
-              size: 48,
-              color: primary.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Aucun emploi du temps',
-            style: context.text.titleLarge?.copyWith(fontSize: 20),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Créez un planning personnalisé avec l\'IA pour organiser vos révisions efficacement.',
-            textAlign: TextAlign.center,
-            style: context.text.bodyMedium?.copyWith(fontSize: 14, height: 1.6),
-          ),
-          const SizedBox(height: 32),
-          FilledButton.icon(
-            onPressed: onCreate,
-            style: FilledButton.styleFrom(
-              backgroundColor: primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-            label: const Text(
-              'Créer mon planning',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            style: context.text.bodyMedium?.copyWith(
+              color: color ?? context.colors.textPrimary,
             ),
           ),
         ],
@@ -676,14 +600,15 @@ class _RegenerationLoadingDialogState
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
 
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+        ),
+        backgroundColor: c.cardSurface,
         contentPadding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -695,22 +620,15 @@ class _RegenerationLoadingDialogState
                   width: 64,
                   height: 64,
                   child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(primary),
+                    valueColor: AlwaysStoppedAnimation<Color>(c.primary),
                     strokeWidth: 4,
                   ),
                 ),
-                Icon(Icons.auto_awesome_rounded, size: 26, color: primary),
+                Icon(Icons.auto_awesome_rounded, size: 26, color: c.primary),
               ],
             ),
             const SizedBox(height: 20),
-            Text(
-              'Régénération en cours',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-              ),
-            ),
+            Text('Régénération en cours', style: context.text.titleLarge),
             const SizedBox(height: 10),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 600),
@@ -720,11 +638,7 @@ class _RegenerationLoadingDialogState
                 _messages[_messageIndex],
                 key: ValueKey(_messageIndex),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.5,
-                  color: isDark ? Colors.white38 : Colors.black45,
-                ),
+                style: context.text.bodyMedium,
               ),
             ),
             const SizedBox(height: 20),
@@ -732,8 +646,8 @@ class _RegenerationLoadingDialogState
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
                 minHeight: 4,
-                backgroundColor: primary.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation<Color>(primary),
+                backgroundColor: c.primary.withValues(alpha: 0.1),
+                valueColor: AlwaysStoppedAnimation<Color>(c.primary),
               ),
             ),
           ],

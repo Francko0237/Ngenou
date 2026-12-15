@@ -10,6 +10,10 @@ import '../../core/services/pdf_export_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/utils/course_context_mapper.dart';
 import '../../core/utils/error_formatter.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/app_section_label.dart';
 import '../../core/widgets/extension_download_dialog.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../../modules/modules_registry.dart';
@@ -106,27 +110,32 @@ class _CoursListPageState extends State<CoursListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final matiere = ModulesRegistry.getMatiere(widget.matiereId);
     if (matiere == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Erreur')),
-        body: const Center(child: Text('Cours introuvable')),
+        backgroundColor: c.background,
+        appBar: AppBar(
+          title: Text('Erreur', style: context.text.titleLarge),
+          backgroundColor: c.background,
+        ),
+        body: const AppEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Cours introuvable',
+          subtitle: 'Cette matière n’existe pas ou n’est plus disponible.',
+        ),
       );
     }
     final notions = ModulesRegistry.getNotions(widget.matiereId);
     final progProvider = context.watch<ProgressionProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasTerminal = ModulesRegistry.hasTerminal(widget.matiereId);
 
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: context.colors.background,
+          backgroundColor: c.background,
           appBar: AppBar(
-            title: Text(
-              matiere.nom,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            title: Text(matiere.nom, style: context.text.titleLarge),
             leading: context.canPop()
                 ? null
                 : IconButton(
@@ -134,7 +143,7 @@ class _CoursListPageState extends State<CoursListPage> {
                     onPressed: () => context.go('/'),
                   ),
             elevation: 0,
-            backgroundColor: Colors.transparent,
+            backgroundColor: c.background,
             actions: [
               // Bouton ampoule réutilisable pour revoir le tutoriel
               TutorialLightbulbButton(
@@ -175,19 +184,21 @@ class _CoursListPageState extends State<CoursListPage> {
                     }
                   },
                   icon: const Icon(Icons.code_rounded),
-                  label: const Text(
+                  label: Text(
                     'Terminal',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    style: context.text.labelLarge?.copyWith(
+                      color: c.onPrimary,
+                    ),
                   ),
-                  backgroundColor: Theme.of(context).primaryColor,
-                  foregroundColor: Colors.white,
+                  backgroundColor: c.primary,
+                  foregroundColor: c.onPrimary,
                   elevation: 4,
                 )
               : null,
           body: LayoutBuilder(
             builder: (context, constraints) {
               final w = constraints.maxWidth;
-              final hPad = w > 1200
+              final hPad = w > AppBreakpoints.largeDesktop
                   ? w * 0.12
                   : w > 800
                   ? w * 0.07
@@ -208,22 +219,7 @@ class _CoursListPageState extends State<CoursListPage> {
                         index == 0 ||
                         notions[index - 1].section != notion.section;
                     if (isFirstOfSection) {
-                      sectionHeader = Padding(
-                        padding: const EdgeInsets.only(
-                          top: 16,
-                          bottom: 8,
-                          left: 2,
-                        ),
-                        child: Text(
-                          notion.section!.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Theme.of(context).primaryColor,
-                            letterSpacing: 0.9,
-                          ),
-                        ),
-                      );
+                      sectionHeader = AppSectionLabel(notion.section!);
                     }
                   }
 
@@ -237,28 +233,28 @@ class _CoursListPageState extends State<CoursListPage> {
                     }
                   } catch (_) {}
 
-                  String niveauLabel = notion.niveau == NiveauNotion.debutant
+                  final niveauLabel = notion.niveau == NiveauNotion.debutant
                       ? 'Débutant'
                       : (notion.niveau == NiveauNotion.intermediaire
                             ? 'Intermédiaire'
                             : 'Avancé');
-                  Color niveauColor = notion.niveau == NiveauNotion.debutant
-                      ? Colors.green
+                  final niveauTone = notion.niveau == NiveauNotion.debutant
+                      ? AppSemanticTone.success
                       : (notion.niveau == NiveauNotion.intermediaire
-                            ? Colors.orange
-                            : Colors.redAccent);
+                            ? AppSemanticTone.warning
+                            : AppSemanticTone.error);
 
                   IconData statusIcon = Icons.lock_outline;
-                  Color statusBoxColor = context.colors.subtleSurface;
+                  Color statusBoxColor = c.subtleSurface;
                   bool isUnlocked = false;
 
                   if (prog?.statut == 'termine') {
                     statusIcon = Icons.star_rounded;
-                    statusBoxColor = Colors.amber.withValues(alpha: 0.2);
+                    statusBoxColor = c.warning.withValues(alpha: 0.2);
                     isUnlocked = true;
                   } else if (prog?.statut == 'en_cours') {
                     statusIcon = Icons.play_arrow_rounded;
-                    statusBoxColor = context.colors.primaryContainer;
+                    statusBoxColor = c.primaryContainer;
                     isUnlocked = true;
                   } else if (index == 0 ||
                       _isPreviousTermine(
@@ -267,7 +263,7 @@ class _CoursListPageState extends State<CoursListPage> {
                         progProvider.getProgressions(widget.matiereId),
                       )) {
                     statusIcon = Icons.play_arrow_rounded;
-                    statusBoxColor = context.colors.primaryContainer;
+                    statusBoxColor = c.primaryContainer;
                     isUnlocked = true;
                   }
 
@@ -294,312 +290,176 @@ class _CoursListPageState extends State<CoursListPage> {
 
                   final card = Opacity(
                     opacity: isUnlocked ? 1.0 : 0.6,
-                    child: Container(
-                      key: isFirst ? _keyFirstChapter : null,
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? context.colors.cardSurface
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(AppRadius.button),
-                        border: Border.all(
-                          color: isEnCours
-                              ? context.colors.primary.withValues(alpha: 0.85)
-                              : (isTermine
-                                    ? context.colors.success.withValues(
-                                        alpha: 0.45,
-                                      )
-                                    : context.colors.border),
-                          width: isEnCours ? 1.6 : 1,
-                        ),
-                        boxShadow: isEnCours
-                            ? [
-                                BoxShadow(
-                                  color: context.colors.primary.withValues(
-                                    alpha: isDark ? 0.22 : 0.12,
-                                  ),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : (isDark ? null : AppShadows.cardLight()),
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () async {
-                            if (isUnlocked) {
-                              await context.push(
-                                '/cours/${widget.matiereId}/${notion.id}',
-                              );
-                              // Rafraîchir immédiatement le statut au retour
-                              if (context.mounted) {
-                                context
-                                    .read<ProgressionProvider>()
-                                    .loadProgression(widget.matiereId);
-                              }
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    "Terminez la leçon précédente d'abord.",
-                                  ),
-                                ),
-                              );
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: AppCard(
+                        key: isFirst ? _keyFirstChapter : null,
+                        padding: EdgeInsets.zero,
+                        highlightColor: isEnCours
+                            ? c.primary
+                            : (isTermine ? c.success : null),
+                        onTap: () async {
+                          if (isUnlocked) {
+                            await context.push(
+                              '/cours/${widget.matiereId}/${notion.id}',
+                            );
+                            // Rafraîchir immédiatement le statut au retour
+                            if (context.mounted) {
+                              context
+                                  .read<ProgressionProvider>()
+                                  .loadProgression(widget.matiereId);
                             }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: notion.contexte != null
-                                        ? CourseContextMapper.getColorForContext(
-                                            notion.contexte,
-                                          ).withValues(
-                                            alpha: isUnlocked ? 0.13 : 0.07,
-                                          )
-                                        : statusBoxColor,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border:
-                                        notion.contexte != null && isUnlocked
-                                        ? Border.all(
-                                            color:
-                                                CourseContextMapper.getColorForContext(
-                                                  notion.contexte,
-                                                ).withValues(alpha: 0.25),
-                                            width: 1,
-                                          )
-                                        : null,
-                                  ),
-                                  child: Icon(
-                                    statusIcon,
-                                    color: notion.contexte != null
-                                        ? CourseContextMapper.getColorForContext(
-                                            notion.contexte,
-                                          )
-                                        : (prog?.statut == 'termine'
-                                              ? Colors.amber
-                                              : (isUnlocked
-                                                    ? Theme.of(
-                                                        context,
-                                                      ).primaryColor
-                                                    : Colors.grey)),
-                                    size: 22,
-                                  ),
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Terminez la leçon précédente d'abord.",
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        notion.titre,
-                                        style: context.text.titleSmall
-                                            ?.copyWith(
-                                              fontSize: 14.5,
-                                              color: isUnlocked
-                                                  ? context.colors.textPrimary
-                                                  : context.colors.textDisabled,
-                                            ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                              ),
+                            );
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: notion.contexte != null
+                                      ? CourseContextMapper.getColorForContext(
+                                          notion.contexte,
+                                        ).withValues(
+                                          alpha: isUnlocked ? 0.13 : 0.07,
+                                        )
+                                      : statusBoxColor,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.chip,
+                                  ),
+                                  border: notion.contexte != null && isUnlocked
+                                      ? Border.all(
+                                          color:
+                                              CourseContextMapper.getColorForContext(
+                                                notion.contexte,
+                                              ).withValues(alpha: 0.25),
+                                          width: 1,
+                                        )
+                                      : null,
+                                ),
+                                child: Icon(
+                                  statusIcon,
+                                  color: notion.contexte != null
+                                      ? CourseContextMapper.getColorForContext(
+                                          notion.contexte,
+                                        )
+                                      : (prog?.statut == 'termine'
+                                            ? c.warning
+                                            : (isUnlocked
+                                                  ? c.primary
+                                                  : c.textDisabled)),
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      notion.titre,
+                                      style: context.text.titleSmall?.copyWith(
+                                        fontSize: 14.5,
+                                        color: isUnlocked
+                                            ? c.textPrimary
+                                            : c.textDisabled,
                                       ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        notion.description,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: context.text.bodySmall,
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 7,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: niveauColor.withValues(
-                                                alpha: 0.12,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              niveauLabel,
-                                              style: TextStyle(
-                                                color: niveauColor,
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      notion.description,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.text.bodySmall,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        AppBadge(
+                                          label: niveauLabel,
+                                          tone: niveauTone,
+                                        ),
+                                        if (isTermine) ...[
+                                          const SizedBox(width: 6),
+                                          const AppBadge(
+                                            label: 'Terminé',
+                                            icon: Icons.check_circle_rounded,
+                                            tone: AppSemanticTone.success,
                                           ),
-                                          if (isTermine) ...[
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 7,
-                                                    vertical: 3,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: context.colors.success
-                                                    .withValues(alpha: 0.15),
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      AppRadius.sm,
-                                                    ),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    Icons.check_circle_rounded,
-                                                    size: 11,
-                                                    color:
-                                                        context.colors.success,
-                                                  ),
-                                                  const SizedBox(width: 3),
-                                                  Text(
-                                                    'Terminé',
-                                                    style: TextStyle(
-                                                      color: context
-                                                          .colors
-                                                          .success,
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ] else if (isEnCours) ...[
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 7,
-                                                    vertical: 3,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: Theme.of(context)
-                                                    .primaryColor
-                                                    .withValues(alpha: 0.15),
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    Icons
-                                                        .play_circle_filled_rounded,
-                                                    size: 11,
-                                                    color: Theme.of(
-                                                      context,
-                                                    ).primaryColor,
-                                                  ),
-                                                  const SizedBox(width: 3),
-                                                  Text(
-                                                    'En cours',
-                                                    style: TextStyle(
-                                                      color: Theme.of(
-                                                        context,
-                                                      ).primaryColor,
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                          const Spacer(),
-                                          if (isUnlocked &&
-                                              (isTermine ||
-                                                  isEnCours ||
-                                                  pct > 0))
-                                            Row(
-                                              children: [
-                                                SizedBox(
-                                                  width: 13,
-                                                  height: 13,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        value: pct / 100,
-                                                        strokeWidth: 2,
-                                                        backgroundColor: isDark
-                                                            ? Colors.white
-                                                                  .withValues(
-                                                                    alpha: 0.1,
-                                                                  )
-                                                            : Colors.black
-                                                                  .withValues(
-                                                                    alpha: 0.08,
-                                                                  ),
-                                                        color: isTermine
-                                                            ? const Color(
-                                                                0xFF2ECC71,
-                                                              )
-                                                            : Theme.of(
-                                                                context,
-                                                              ).primaryColor,
-                                                      ),
-                                                ),
-                                                const SizedBox(width: 5),
-                                                Text(
-                                                  '$pct%',
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    color: isTermine
-                                                        ? context.colors.success
-                                                        : context
-                                                              .colors
-                                                              .primary,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ],
-                                            )
-                                          else if (!isUnlocked)
-                                            Icon(
-                                              Icons.lock_outline_rounded,
-                                              size: 14,
-                                              color:
-                                                  context.colors.textDisabled,
-                                            ),
+                                        ] else if (isEnCours) ...[
+                                          const SizedBox(width: 6),
+                                          const AppBadge(
+                                            label: 'En cours',
+                                            icon: Icons
+                                                .play_circle_filled_rounded,
+                                            tone: AppSemanticTone.primary,
+                                          ),
                                         ],
-                                      ),
-                                    ],
-                                  ),
+                                        const Spacer(),
+                                        if (isUnlocked &&
+                                            (isTermine || isEnCours || pct > 0))
+                                          Row(
+                                            children: [
+                                              SizedBox(
+                                                width: 13,
+                                                height: 13,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      value: pct / 100,
+                                                      strokeWidth: 2,
+                                                      backgroundColor: c.border,
+                                                      color: isTermine
+                                                          ? c.success
+                                                          : c.primary,
+                                                    ),
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                '$pct%',
+                                                style: context.text.bodySmall
+                                                    ?.copyWith(
+                                                      fontSize: 11,
+                                                      color: isTermine
+                                                          ? c.success
+                                                          : c.primary,
+                                                    ),
+                                              ),
+                                            ],
+                                          )
+                                        else if (!isUnlocked)
+                                          Icon(
+                                            Icons.lock_outline_rounded,
+                                            size: 14,
+                                            color: c.textDisabled,
+                                          ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: isUnlocked
-                                      ? Theme.of(context).primaryColor
-                                      : (isDark
-                                            ? Colors.white24
-                                            : Colors.black.withValues(
-                                                alpha: 0.24,
-                                              )),
-                                ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: isUnlocked ? c.primary : c.textDisabled,
+                              ),
+                            ],
                           ),
                         ),
                       ),
