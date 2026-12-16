@@ -335,7 +335,7 @@ La dernière version est disponible sur :
 
 | Source | Lien |
 |---|---|
-| 🌐 **Site officiel** | [ngenou.vercel.app](https://ngenou.vercel.app) |
+| 🌐 **Site officiel** | [ngenou.vercel.app](https://ngenou.top) |
 | 📦 **GitHub Releases** | [github.com/Francko0237/Ngenou_Web/releases](https://github.com/Francko0237/Ngenou_Web/releases) |
 
 > **Version actuelle** : `1.1.1` — Compatible Android 5.0+ (API 21+), architecture 32-bit et 64-bit
@@ -353,7 +353,7 @@ La dernière version est disponible sur :
 ## Contact & Support
 
 - 📧 **Support** : ngenou.support@gmail.com
-- 🌐 **Site officiel** : [ngenou.vercel.app](https://ngenou.vercel.app)
+- 🌐 **Site officiel** : [ngenou.vercel.app](https://ngenou.top)
 
 ---
 
