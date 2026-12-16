@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/utils/course_context_mapper.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_network_image.dart';
 import '../../course_builder/manage_custom_course_page.dart';
 
 class MatiereCard extends StatelessWidget {
@@ -252,12 +253,13 @@ class MatiereCard extends StatelessWidget {
           );
         } catch (_) {}
       } else if (cover.startsWith('http')) {
-        return Image.network(
-          cover,
+        return AppNetworkImage(
+          url: cover,
           fit: BoxFit.cover,
           width: double.infinity,
           height: double.infinity,
-          errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
+          showErrorLabel: false,
+          errorWidget: _buildCourseSvgFallback(
             context,
             titre,
             icon,

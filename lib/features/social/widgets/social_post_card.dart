@@ -7,6 +7,7 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../post_comments_sheet.dart';
@@ -660,11 +661,10 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   borderRadius: BorderRadius.circular(12),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 460),
-                    child: Image.network(
-                      _post.mediaUrls.first,
+                    child: AppNetworkImage(
+                      url: _post.mediaUrls.first,
                       fit: BoxFit.cover,
                       width: double.infinity,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                     ),
                   ),
                 ),

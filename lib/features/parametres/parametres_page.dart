@@ -225,15 +225,17 @@ class _ParametresPageState extends State<ParametresPage>
     final level = await AuthService.getSchoolLevel();
     final nf = await SocialNotificationsService.isFriendNotifEnabled();
     final ni = await SocialNotificationsService.isInteractionNotifEnabled();
-    // Lire l'avatar depuis profiles Supabase et mettre en cache local
+    // Lire l'avatar depuis profiles Supabase :
+    // Priorité : photo choisie par l'utilisateur → photo Google → initiale colorée
     final publicFields = await SocialProfileService.getMyPublicFields();
     final dbUrl = publicFields['avatar_url'] as String?;
-    // Google / userMetadata prime si déjà renseigné, sinon profil Supabase
-    final metaUrl = AuthService.cachedAvatarUrl;
-    final resolvedUrl = (metaUrl != null && metaUrl.trim().isNotEmpty)
-        ? metaUrl
-        : (dbUrl != null && dbUrl.trim().isNotEmpty ? dbUrl : null);
-    if (resolvedUrl != null) await AuthService.cacheAvatarUrl(resolvedUrl);
+    final googleUrl = AuthService.googleAvatarUrl;
+    final resolvedUrl = (dbUrl != null && dbUrl.trim().isNotEmpty)
+        ? dbUrl.trim()
+        : googleUrl;
+    await AuthService.cacheAvatarUrl(
+      (dbUrl != null && dbUrl.trim().isNotEmpty) ? dbUrl.trim() : null,
+    );
     if (mounted) {
       setState(() {
         _username = name;
@@ -241,9 +243,7 @@ class _ParametresPageState extends State<ParametresPage>
         _schoolLevel = level ?? 'secondaire';
         _notifFriends = nf;
         _notifInteractions = ni;
-        if (resolvedUrl != null && resolvedUrl.trim().isNotEmpty) {
-          _avatarUrl = resolvedUrl.trim();
-        }
+        _avatarUrl = resolvedUrl;
       });
     }
   }

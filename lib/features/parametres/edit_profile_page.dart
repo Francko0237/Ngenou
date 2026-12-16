@@ -73,7 +73,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
         _nameController.text = name == 'Ami' ? '' : name;
         _contactController.text = contact ?? '';
         _bioController.text = (publicFields['bio'] as String?) ?? '';
-        _currentAvatarUrl = publicFields['avatar_url'] as String?;
+        final dbAvatar = publicFields['avatar_url'] as String?;
+        _currentAvatarUrl = (dbAvatar != null && dbAvatar.trim().isNotEmpty)
+            ? dbAvatar.trim()
+            : AuthService.googleAvatarUrl;
         _selectedInterests = rawInterests is List
             ? rawInterests.map((e) => e.toString()).toSet()
             : <String>{};

@@ -53,17 +53,22 @@ class AuthService {
     return (local == 'college' || local == 'lycee') ? 'secondaire' : local;
   }
 
-  /// URL de l'avatar disponible immédiatement (sans await), depuis le cache.
-  /// Priorité : userMetadata (Google) → cache local SharedPrefs (profil Supabase).
-  static String? get cachedAvatarUrl {
+  /// URL de la photo du compte Google (userMetadata) si disponible.
+  static String? get googleAvatarUrl {
     final meta = currentUser?.userMetadata;
     if (meta != null) {
       final url = (meta['avatar_url'] ?? meta['picture']) as String?;
       if (url != null && url.trim().isNotEmpty) return url.trim();
     }
+    return null;
+  }
+
+  /// URL de l'avatar disponible immédiatement (sans await), depuis le cache.
+  /// Priorité : avatar choisi/enregistré (cache local) → photo Google → null.
+  static String? get cachedAvatarUrl {
     final local = _prefs?.getString(_localAvatarUrlKey);
     if (local != null && local.trim().isNotEmpty) return local.trim();
-    return null;
+    return googleAvatarUrl;
   }
 
   /// Persiste l'URL d'avatar dans le cache local (appelé après upload Supabase).

@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 /// image circulaire pleine (ClipOval + BoxFit.cover) ou initiale centrée
 /// sur un fond coloré harmonieux dérivé du nom.
 ///
+/// Pendant le chargement de l'image réseau ou en cas d'erreur, l'initiale
+/// colorée s'affiche immédiatement (jamais de cercle blanc/vide).
+///
 /// Accepte une URL réseau (`avatarUrl`) ou des octets locaux (`imageBytes`,
 /// utile pour un aperçu avant upload).
 class UserAvatar extends StatelessWidget {
@@ -75,6 +78,10 @@ class UserAvatar extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        loadingBuilder: (_, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return fallback();
+        },
         errorBuilder: (_, __, ___) => fallback(),
       );
     } else {
