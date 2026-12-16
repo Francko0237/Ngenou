@@ -3,6 +3,7 @@ import '../../core/design/design_system.dart';
 import '../../core/models/social_group.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
@@ -196,10 +197,12 @@ class _GroupsPageState extends State<GroupsPage>
         separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm + 2),
         itemBuilder: (_, idx) {
           final g = list[idx];
+          final memberLabel =
+              '${g.membersCount} membre${g.membersCount > 1 ? 's' : ''}';
           return AppCard(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.cardPadding - 4,
-              vertical: AppSpacing.sm + 2,
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.md - 2,
             ),
             onTap: () => Navigator.push(
               context,
@@ -207,8 +210,8 @@ class _GroupsPageState extends State<GroupsPage>
             ).then((_) => _load()),
             child: Row(
               children: [
-                UserAvatar(name: g.name, avatarUrl: g.coverUrl, radius: 22),
-                const SizedBox(width: AppSpacing.sm + 6),
+                UserAvatar(name: g.name, avatarUrl: g.coverUrl, radius: 24),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,32 +221,53 @@ class _GroupsPageState extends State<GroupsPage>
                           Expanded(
                             child: Text(
                               g.name,
-                              style: context.text.titleSmall?.copyWith(
-                                fontSize: 15,
+                              style: context.text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (g.visibility == GroupVisibility.private)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: AppSpacing.xs + 2,
-                              ),
-                              child: Icon(
-                                Icons.lock_outline_rounded,
-                                size: 15,
+                          const SizedBox(width: AppSpacing.sm),
+                          AppBadge(
+                            label: g.category.label,
+                            tone: g.category == GroupCategory.project
+                                ? AppSemanticTone.info
+                                : AppSemanticTone.primary,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.people_outline_rounded,
+                            size: 14,
+                            color: c.textSecondary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            memberLabel,
+                            style: context.text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          if (g.visibility == GroupVisibility.private) ...[
+                            const SizedBox(width: 10),
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 13,
+                              color: c.textSecondary,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Privé',
+                              style: context.text.bodySmall?.copyWith(
                                 color: c.textSecondary,
                               ),
                             ),
+                          ],
                         ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${g.category.label} • ${g.membersCount} membre(s)'
-                        '${g.description.isNotEmpty ? ' — ${g.description}' : ''}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.bodySmall,
                       ),
                     ],
                   ),
