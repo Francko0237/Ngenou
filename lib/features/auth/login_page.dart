@@ -51,8 +51,25 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   bool _showPassword = false;
   String? _errorMessage;
+  String? _infoMessage;
   String _selectedRole = 'student'; // 'student' ou 'teacher'
   String _selectedLevel = 'secondaire'; // 'primaire', 'secondaire', 'superieur'
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkResetNotice());
+  }
+
+  Future<void> _checkResetNotice() async {
+    final wasReset = await AuthService.consumeAppResetNotice();
+    if (wasReset && mounted) {
+      setState(() {
+        _infoMessage =
+            "L'application a été réinitialisée pour une mise à jour. Veuillez vous reconnecter ou créer un nouveau compte.";
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -726,6 +743,36 @@ class _LoginPageState extends State<LoginPage> {
         if (_isSignUp && _selectedRole == 'student') ...[
           const SizedBox(height: 18),
           _buildSchoolLevelSelector(),
+        ],
+        if (_infoMessage != null) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
+            decoration: BoxDecoration(
+              color: c.info.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: c.info.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: c.info,
+                  size: 18,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    _infoMessage!,
+                    style: context.text.bodySmall?.copyWith(color: c.info),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
         if (_errorMessage != null) ...[
           const SizedBox(height: 14),

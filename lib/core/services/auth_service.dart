@@ -18,6 +18,58 @@ class AuthService {
   static const String _localRoleKey = 'local_user_role';
   static const String _localLevelKey = 'local_school_level';
   static const String _localAvatarUrlKey = 'local_avatar_url';
+  static const String _appResetNoticeKey = 'ngenou_app_reset_notice';
+
+  /// Message affiché sur l'écran de connexion si la session locale a été
+  /// invalidée suite à une réinitialisation de la base de données.
+  static Future<bool> consumeAppResetNotice() async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    final hasNotice = prefs.getBool(_appResetNoticeKey) ?? false;
+    if (hasNotice) {
+      await prefs.remove(_appResetNoticeKey);
+    }
+    return hasNotice;
+  }
+
+  /// Vérifie auprès du serveur que le compte de la session locale existe
+  /// toujours. Si le serveur indique explicitement que l'utilisateur ou la
+  /// session n'existe plus (ex: base réinitialisée), purge proprement la
+  /// session locale et programme un message explicatif sur la page de login.
+  /// Ne fait rien en cas d'absence de connexion Internet.
+  static Future<bool> verifySessionOrReset() async {
+    if (!isAuthenticated) return false;
+    try {
+      await _client.auth.getUser();
+      return true;
+    } on AuthException catch (e) {
+      final msg = e.message.toLowerCase();
+      final code = (e.code ?? '').toLowerCase();
+      final status = e.statusCode ?? '';
+      final isDeletedOrReset =
+          code == 'user_not_found' ||
+          code == 'session_not_found' ||
+          code == 'refresh_token_not_found' ||
+          msg.contains('user from sub claim') ||
+          msg.contains('does not exist') ||
+          msg.contains('user_not_found') ||
+          msg.contains('session_not_found') ||
+          status == '403' ||
+          status == '401';
+      if (isDeletedOrReset) {
+        final prefs = _prefs ?? await SharedPreferences.getInstance();
+        await prefs.setBool(_appResetNoticeKey, true);
+        try {
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {}
+        await signOut();
+        return false;
+      }
+      return true;
+    } catch (_) {
+      // Hors ligne ou erreur réseau transitoire : on ne déconnecte pas.
+      return true;
+    }
+  }
 
   /// Cache synchrone des SharedPreferences — rempli dès le premier appel async.
   /// Permet aux getters synchrones de lire le rôle/niveau sans await.
@@ -1410,6 +1462,7 @@ class AuthService {
       await prefs.remove(_localUsernameKey);
       await prefs.remove(_localRoleKey);
       await prefs.remove(_localLevelKey);
+      await prefs.remove(_localAvatarUrlKey);
       final syncKeys = prefs
           .getKeys()
           .where((k) => k.startsWith('ngenou_initial_sync_done_'))

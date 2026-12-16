@@ -479,6 +479,19 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
   /// puis l'onboarding, puis les permissions.
   Future<void> _checkAllOverlays() async {
     if (AuthService.isAuthenticated) {
+      final valid = await AuthService.verifySessionOrReset();
+      if (!valid) {
+        if (mounted) {
+          setState(() {
+            _showInitialSync = false;
+            _showOnboarding = false;
+            _showBrandSetup = false;
+            _overlayReady = true;
+          });
+        }
+        return;
+      }
+
       final needsSync = await shouldShowInitialSync();
       if (needsSync) {
         if (mounted) {

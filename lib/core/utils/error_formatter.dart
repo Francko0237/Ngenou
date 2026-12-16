@@ -70,6 +70,13 @@ String formatUserError(Object error) {
     return 'Vous n\'avez pas l\'autorisation d\'effectuer cette action.';
   }
 
+  if (raw.contains('user from sub claim') ||
+      raw.contains('user_not_found') ||
+      raw.contains('session_not_found') ||
+      raw.contains('invalid_claim')) {
+    return "L'application a été réinitialisée. Veuillez vous reconnecter ou créer un nouveau compte.";
+  }
+
   if (raw.contains('jwt expired') ||
       raw.contains('refresh_token') ||
       raw.contains('session')) {
