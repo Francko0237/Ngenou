@@ -210,8 +210,8 @@ class _GroupsPageState extends State<GroupsPage>
             ).then((_) => _load()),
             child: Row(
               children: [
-                UserAvatar(name: g.name, avatarUrl: g.coverUrl, radius: 24),
-                const SizedBox(width: AppSpacing.md),
+                UserAvatar(name: g.name, avatarUrl: g.coverUrl, radius: 21),
+                const SizedBox(width: AppSpacing.md - 2),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,8 +221,9 @@ class _GroupsPageState extends State<GroupsPage>
                           Expanded(
                             child: Text(
                               g.name,
-                              style: context.text.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              style: context.text.titleSmall?.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -237,18 +238,19 @@ class _GroupsPageState extends State<GroupsPage>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           Icon(
                             Icons.people_outline_rounded,
-                            size: 14,
+                            size: 13.5,
                             color: c.textSecondary,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             memberLabel,
                             style: context.text.bodySmall?.copyWith(
+                              fontSize: 12,
                               color: c.textSecondary,
                             ),
                           ),
@@ -256,13 +258,14 @@ class _GroupsPageState extends State<GroupsPage>
                             const SizedBox(width: 10),
                             Icon(
                               Icons.lock_outline_rounded,
-                              size: 13,
+                              size: 12.5,
                               color: c.textSecondary,
                             ),
                             const SizedBox(width: 3),
                             Text(
                               'Privé',
                               style: context.text.bodySmall?.copyWith(
+                                fontSize: 12,
                                 color: c.textSecondary,
                               ),
                             ),
