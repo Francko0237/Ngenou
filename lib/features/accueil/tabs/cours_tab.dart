@@ -110,6 +110,17 @@ class _CoursTabState extends State<CoursTab> {
         : 0.0;
     final streak = defisProvider.history.length;
 
+    if (context.isDesktop) {
+      return _buildDesktopLayout(
+        context: context,
+        matieres: matieres,
+        progProvider: progProvider,
+        projetsProvider: projetsProvider,
+        avgProg: avgProg,
+        streak: streak,
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -374,6 +385,339 @@ class _CoursTabState extends State<CoursTab> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildDesktopLayout({
+    required BuildContext context,
+    required List<dynamic> matieres,
+    required ProgressionProvider progProvider,
+    required ProjetsProvider projetsProvider,
+    required double avgProg,
+    required int streak,
+  }) {
+    final c = context.colors;
+    final primary = c.primary;
+    final showSidePanel = context.isLargeDesktop;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1180),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            0,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Colonne principale : En-tête + Grille des cours ───────────
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Bonjour ${widget.username} 👋🏾',
+                                style: context.text.headlineMedium,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                "Prêt pour votre apprentissage aujourd'hui ?",
+                                style: context.text.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!showSidePanel) ...[
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.public_rounded,
+                            label: 'Catalogue',
+                            color: c.info,
+                            onTap: () => context.push('/catalogue'),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.apps_rounded,
+                            label: 'Outils',
+                            color: primary,
+                            onTap: () => _openToolsSheet(context),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                        ],
+                        if (widget.userRole == 'teacher' ||
+                            widget.userRole == 'admin')
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.co_present_rounded,
+                            label: 'Espace Prof',
+                            color: primary,
+                            onTap: () => context
+                                .push('/enseignant')
+                                .then((_) => widget.onRefresh()),
+                          ),
+                      ],
+                    ),
+                    if (!showSidePanel) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildMiniStatCard(
+                              context: context,
+                              icon: Icons.menu_book_rounded,
+                              iconColor: c.info,
+                              value: '${matieres.length}',
+                              label: 'Matières',
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _buildMiniStatCard(
+                              context: context,
+                              icon: Icons.check_circle_rounded,
+                              iconColor: c.success,
+                              value: '${avgProg.toStringAsFixed(0)}%',
+                              label: 'Maîtrisé',
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _buildMiniStatCard(
+                              context: context,
+                              icon: Icons.local_fire_department_rounded,
+                              iconColor: c.warning,
+                              value: streak > 0 ? '$streak j' : 'Actif',
+                              label: 'Série',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    Expanded(
+                      child: _CoursPage(
+                        matieres: matieres,
+                        progProvider: progProvider,
+                        hPad: 0,
+                        cols: 3,
+                        ratio: 1.02,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ── Panneau latéral droit (Desktop large >= 1280 px) ──────────
+              if (showSidePanel) ...[
+                const SizedBox(width: AppSpacing.lg),
+                SizedBox(
+                  width: 300,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Vue d\'ensemble',
+                                style: context.text.titleSmall,
+                              ),
+                              const SizedBox(height: AppSpacing.sm + 4),
+                              _desktopStatRow(
+                                context: context,
+                                icon: Icons.menu_book_rounded,
+                                color: c.info,
+                                label: 'Matières suivies',
+                                value: '${matieres.length}',
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              _desktopStatRow(
+                                context: context,
+                                icon: Icons.check_circle_rounded,
+                                color: c.success,
+                                label: 'Progression moyenne',
+                                value: '${avgProg.toStringAsFixed(0)}%',
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              _desktopStatRow(
+                                context: context,
+                                icon: Icons.local_fire_department_rounded,
+                                color: c.warning,
+                                label: 'Série active',
+                                value: streak > 0 ? '$streak j' : 'Actif',
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppCard(
+                          key: _showProjetsInUi ? null : widget.toggleKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ressources & Outils',
+                                style: context.text.titleSmall,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              _desktopToolTile(
+                                context: context,
+                                icon: Icons.public_rounded,
+                                color: c.info,
+                                title: 'Catalogue public',
+                                subtitle: 'Explorer les cours partagés',
+                                onTap: () => context.push('/catalogue'),
+                              ),
+                              _desktopToolTile(
+                                context: context,
+                                icon: Icons.auto_awesome_rounded,
+                                color: c.warning,
+                                title: 'Créateur de cours IA',
+                                subtitle: 'Programme sur mesure',
+                                onTap: () => context.push('/course-builder'),
+                              ),
+                              _desktopToolTile(
+                                context: context,
+                                icon: Icons.extension_rounded,
+                                color: AppBrandPalette.aiAccent,
+                                title: 'Extensions interactives',
+                                subtitle: 'Maths, terminal et outils',
+                                onTap: () => context.push('/extensions'),
+                              ),
+                              _desktopToolTile(
+                                context: context,
+                                icon: Icons.bar_chart_rounded,
+                                color: primary,
+                                title: 'Bilan & Progression',
+                                subtitle: 'Scores, courbes et badges',
+                                onTap: () => context.push('/progression'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _desktopStatRow({
+    required BuildContext context,
+    required IconData icon,
+    required Color color,
+    required String label,
+    required String value,
+  }) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.subtleSurface,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Icon(icon, size: 17, color: color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: context.text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ),
+          Text(
+            value,
+            style: context.text.titleSmall?.copyWith(color: c.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopToolTile({
+    required BuildContext context,
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        mouseCursor: SystemMouseCursors.click,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                ),
+                child: Icon(icon, size: 18, color: color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: context.text.titleSmall?.copyWith(fontSize: 13.5),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall?.copyWith(fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: c.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
