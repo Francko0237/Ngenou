@@ -12,7 +12,7 @@
 [![Version](https://img.shields.io/badge/Version-1.1.1-brightgreen)](https://ngenou.vercel.app)
 [![Plateforme](https://img.shields.io/badge/Plateforme-Android-3DDC84?logo=android)](https://github.com/Francko0237/Ngenou_Web/releases)
 
-📲 **Télécharger** : [ngenou.vercel.app](https://ngenou.vercel.app)
+📲 **Télécharger** : [ngenou.vercel.app](https://ngenou.top)
 
 </div>
 
