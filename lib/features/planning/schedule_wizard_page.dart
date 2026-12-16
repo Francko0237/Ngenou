@@ -44,7 +44,7 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
   String get _periodRangeLabel =>
       StudySchedule.dateRangeLabel(_periodStart, _periodEnd);
 
-  static const _stepLabels = ['Titre', 'MatiÃ¨res', 'Agenda', 'RÃ©cap'];
+  static const _stepLabels = ['Titre', 'Matières', 'Agenda', 'Récap'];
 
   @override
   void initState() {
@@ -82,11 +82,11 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
 
   void _next() {
     if (_step == 0 && _titreCtrl.text.trim().isEmpty) {
-      _snack('Donnez un titre Ã  votre emploi du temps.');
+      _snack('Donnez un titre à votre emploi du temps.');
       return;
     }
     if (_step == 1 && _selected.isEmpty) {
-      _snack('SÃ©lectionnez au moins une matiÃ¨re ou un projet.');
+      _snack('Sélectionnez au moins une matière ou un projet.');
       return;
     }
     if (_step == 2 && !_validatePeriod()) return;
@@ -117,11 +117,11 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
     final start = StudySchedule.dateOnly(_periodStart);
     final end = StudySchedule.dateOnly(_periodEnd);
     if (end.isBefore(start)) {
-      _snack('La date de fin doit Ãªtre aprÃ¨s la date de dÃ©but.');
+      _snack('La date de fin doit être après la date de début.');
       return false;
     }
     if (StudySchedule.dayCount(start, end) < 2) {
-      _snack('La pÃ©riode doit couvrir au moins 2 jours.');
+      _snack('La période doit couvrir au moins 2 jours.');
       return false;
     }
     return true;
@@ -134,7 +134,7 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
       initialDate: initial,
       firstDate: DateTime.now().subtract(const Duration(days: 1)),
       lastDate: DateTime.now().add(const Duration(days: 365)),
-      helpText: isStart ? 'Date de dÃ©but' : 'Date de fin',
+      helpText: isStart ? 'Date de début' : 'Date de fin',
       cancelText: 'Annuler',
       confirmText: 'Choisir',
     );
@@ -167,8 +167,8 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
           final ok = await ScheduleNotificationService.ensureExactAlarmsPermission();
           if (!ok && mounted) {
             _snack(
-              'Autorisez Â« Alarmes et rappels Â» dans les rÃ©glages. '
-              'Le planning sera crÃ©Ã© avec des rappels approximatifs.',
+              'Autorisez « Alarmes et rappels » dans les réglages. '
+              'Le planning sera créé avec des rappels approximatifs.',
             );
           }
         }
@@ -199,12 +199,12 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
           SnackBar(
             content: Text(
               aiError != null
-                  ? 'Planning crÃ©Ã© avec un agenda de base. L\'IA Ã©tait indisponible.'
+                  ? 'Planning créé avec un agenda de base. L\'IA était indisponible.'
                   : _isEditing
                       ? (_regenerateTasks
-                          ? 'Planning modifiÃ© et recrÃ©Ã© par l\'IA.'
-                          : 'Planning modifiÃ©.')
-                      : 'Emploi du temps crÃ©Ã© avec succÃ¨s !',
+                          ? 'Planning modifié et recréé par l\'IA.'
+                          : 'Planning modifié.')
+                      : 'Emploi du temps créé avec succès !',
             ),
             behavior: SnackBarBehavior.floating,
             backgroundColor: Theme.of(context).primaryColor,
@@ -215,7 +215,7 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
     } catch (e) {
       if (mounted) {
         _snack(e.toString().contains('exact_alarms_not_permitted')
-            ? 'Autorisez les alarmes : ParamÃ¨tres â†’ Applications â†’ Ngenou â†’ Alarmes et rappels.'
+            ? 'Autorisez les alarmes : Paramètres → Applications → Ngenou → Alarmes et rappels.'
             : formatUserError(e));
       }
     } finally {
@@ -573,7 +573,7 @@ class _WizardFooter extends StatelessWidget {
               ),
               label: Text(
                 isLast
-                    ? (isEditing ? 'Enregistrer' : 'GÃ©nÃ©rer')
+                    ? (isEditing ? 'Enregistrer' : 'Générer')
                     : 'Suivant',
                 style: const TextStyle(
                     fontWeight: FontWeight.w700, fontSize: 15),
@@ -586,7 +586,7 @@ class _WizardFooter extends StatelessWidget {
   }
 }
 
-// â”€â”€ Ã‰tape 1 : Titre â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Étape 1 : Titre ───────────────────────────────────────────────────────────
 
 class _StepTitre extends StatelessWidget {
   final TextEditingController ctrl;
@@ -608,7 +608,7 @@ class _StepTitre extends StatelessWidget {
           icon: Icons.edit_note_rounded,
           title: 'Nommez votre planning',
           subtitle:
-              'Vous pourrez le rÃ©gÃ©nÃ©rer autant de fois que vous voulez avec l\'IA.',
+              'Vous pourrez le régénérer autant de fois que vous voulez avec l\'IA.',
           primary: primary,
           isDark: isDark,
         ),
@@ -624,7 +624,7 @@ class _StepTitre extends StatelessWidget {
               color: isDark ? Colors.white : const Color(0xFF1A1A2E),
             ),
             decoration: InputDecoration(
-              hintText: 'Ex : RÃ©visions Bac 2026',
+              hintText: 'Ex : Révisions Bac 2026',
               hintStyle: TextStyle(
                 color: isDark ? Colors.white30 : Colors.black26,
                 fontWeight: FontWeight.w400,
@@ -661,7 +661,7 @@ class _StepTitre extends StatelessWidget {
         _InfoBanner(
           icon: Icons.info_outline_rounded,
           text:
-              'Un bon titre vous aidera Ã  retrouver et distinguer vos plannings facilement.',
+              'Un bon titre vous aidera à retrouver et distinguer vos plannings facilement.',
           isDark: isDark,
           primary: primary,
         ),
@@ -670,7 +670,7 @@ class _StepTitre extends StatelessWidget {
   }
 }
 
-// â”€â”€ Ã‰tape 2 : MatiÃ¨res â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Étape 2 : Matières ────────────────────────────────────────────────────────
 
 class _StepSubjects extends StatelessWidget {
   final Map<String, ScheduleSubject> selected;
@@ -701,9 +701,9 @@ class _StepSubjects extends StatelessWidget {
       children: [
         _StepHeader(
           icon: Icons.menu_book_rounded,
-          title: 'Que rÃ©viser ?',
+          title: 'Que réviser ?',
           subtitle:
-              'SÃ©lectionnez les matiÃ¨res et/ou projets Ã  inclure dans votre planning.',
+              'Sélectionnez les matières et/ou projets à inclure dans votre planning.',
           primary: primary,
           isDark: isDark,
         ),
@@ -725,7 +725,7 @@ class _StepSubjects extends StatelessWidget {
               )),
         ],
         const SizedBox(height: 20),
-        _SectionLabel(label: 'MatiÃ¨res', isDark: isDark),
+        _SectionLabel(label: 'Matières', isDark: isDark),
         const SizedBox(height: 8),
         ...matieres.map((m) {
           final isSelected = selected.containsKey(m.id);
@@ -1150,7 +1150,7 @@ class _ProjectTile extends StatelessWidget {
   }
 }
 
-// â”€â”€ Ã‰tape 3 : Routine & pÃ©riode â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Étape 3 : Routine & période ───────────────────────────────────────────────
 
 class _StepRoutine extends StatelessWidget {
   final WeekOccupancy occupancy;
@@ -1178,21 +1178,21 @@ class _StepRoutine extends StatelessWidget {
       children: [
         _StepHeader(
           icon: Icons.event_available_rounded,
-          title: 'Agenda & disponibilitÃ©s',
+          title: 'Agenda & disponibilités',
           subtitle:
-              'Indiquez la pÃ©riode et vos crÃ©neaux occupÃ©s. L\'IA gÃ¨re le reste.',
+              'Indiquez la période et vos créneaux occupés. L\'IA gère le reste.',
           primary: primary,
           isDark: isDark,
         ),
         const SizedBox(height: 20),
-        // PÃ©riode
-        _SectionLabel(label: 'PÃ©riode du planning', isDark: isDark),
+        // Période
+        _SectionLabel(label: 'Période du planning', isDark: isDark),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: _DatePickerTile(
-                label: 'DÃ©but',
+                label: 'Début',
                 date: periodStart,
                 isDark: isDark,
                 primary: primary,
@@ -1242,7 +1242,7 @@ class _StepRoutine extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         // Sommeil
-        _SectionLabel(label: 'DurÃ©e de sommeil visÃ©e', isDark: isDark),
+        _SectionLabel(label: 'Durée de sommeil visée', isDark: isDark),
         const SizedBox(height: 8),
         _SectionCard(
           isDark: isDark,
@@ -1302,11 +1302,11 @@ class _StepRoutine extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        // CrÃ©neaux occupÃ©s
-        _SectionLabel(label: 'CrÃ©neaux occupÃ©s', isDark: isDark),
+        // Créneaux occupés
+        _SectionLabel(label: 'Créneaux occupés', isDark: isDark),
         const SizedBox(height: 4),
         Text(
-          'L\'IA planifiera vos rÃ©visions en dehors de ces plages.',
+          'L\'IA planifiera vos révisions en dehors de ces plages.',
           style: TextStyle(
             fontSize: 12,
             color: isDark ? Colors.white38 : Colors.black38,
@@ -1314,7 +1314,7 @@ class _StepRoutine extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _OccupancySection(
-          label: 'Lun â†’ Ven',
+          label: 'Lun → Ven',
           icon: Icons.work_outline_rounded,
           day: occupancy.weekdays,
           isDark: isDark,
@@ -1451,7 +1451,7 @@ class _OccupancySection extends StatelessWidget {
             onTap: () {
               final blocks = List<BusyBlock>.from(day.busyBlocks)
                 ..add(const BusyBlock(
-                    startTime: '08:00', endTime: '12:00', label: 'OccupÃ©'));
+                    startTime: '08:00', endTime: '12:00', label: 'Occupé'));
               onChanged(day.copyWith(busyBlocks: blocks));
             },
             child: Row(
@@ -1460,7 +1460,7 @@ class _OccupancySection extends StatelessWidget {
                     size: 16, color: primary),
                 const SizedBox(width: 6),
                 Text(
-                  'Ajouter un crÃ©neau',
+                  'Ajouter un créneau',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -1527,7 +1527,7 @@ class _BusyBlockRow extends StatelessWidget {
                   ),
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: 'ActivitÃ©',
+                    hintText: 'Activité',
                     hintStyle: TextStyle(
                       color: isDark ? Colors.white30 : Colors.black26,
                     ),
@@ -1566,7 +1566,7 @@ class _BusyBlockRow extends StatelessWidget {
             children: [
               Expanded(
                 child: _TimeButton(
-                  label: 'DÃ©but',
+                  label: 'Début',
                   value: block.startTime,
                   isDark: isDark,
                   primary: primary,
@@ -1663,7 +1663,7 @@ class _TimeButton extends StatelessWidget {
   }
 }
 
-// â”€â”€ Ã‰tape 4 : RÃ©capitulatif â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Étape 4 : Récapitulatif ───────────────────────────────────────────────────
 
 class _StepRecap extends StatelessWidget {
   final String titre;
@@ -1699,10 +1699,10 @@ class _StepRecap extends StatelessWidget {
       children: [
         _StepHeader(
           icon: isEditing ? Icons.save_rounded : Icons.auto_awesome_rounded,
-          title: isEditing ? 'Confirmer les modifications' : 'PrÃªt Ã  gÃ©nÃ©rer',
+          title: isEditing ? 'Confirmer les modifications' : 'Prêt à générer',
           subtitle: isEditing
-              ? 'VÃ©rifiez les informations avant d\'enregistrer.'
-              : 'L\'IA va crÃ©er votre emploi du temps complet.',
+              ? 'Vérifiez les informations avant d\'enregistrer.'
+              : 'L\'IA va créer votre emploi du temps complet.',
           primary: primary,
           isDark: isDark,
         ),
@@ -1720,14 +1720,14 @@ class _StepRecap extends StatelessWidget {
               _Divider(isDark: isDark),
               _RecapRow(
                   icon: Icons.menu_book_rounded,
-                  label: 'MatiÃ¨res',
-                  value: '$selectedCount sÃ©lectionnÃ©e${selectedCount > 1 ? 's' : ''}',
+                  label: 'Matières',
+                  value: '$selectedCount sélectionnée${selectedCount > 1 ? 's' : ''}',
                   isDark: isDark,
                   primary: primary),
               _Divider(isDark: isDark),
               _RecapRow(
                   icon: Icons.date_range_rounded,
-                  label: 'PÃ©riode',
+                  label: 'Période',
                   value: periodLabel,
                   isDark: isDark,
                   primary: primary),
@@ -1741,7 +1741,7 @@ class _StepRecap extends StatelessWidget {
               _Divider(isDark: isDark),
               _RecapRow(
                   icon: Icons.event_busy_rounded,
-                  label: 'CrÃ©neaux occupÃ©s',
+                  label: 'Créneaux occupés',
                   value:
                       'Sem. ${occupancy.weekdays.busyBlocks.length} Â· Sam. ${occupancy.saturday.busyBlocks.length} Â· Dim. ${occupancy.sunday.busyBlocks.length}',
                   isDark: isDark,
@@ -1756,7 +1756,7 @@ class _StepRecap extends StatelessWidget {
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                'RegÃ©nÃ©rer les crÃ©neaux avec l\'IA',
+                'Regénérer les créneaux avec l\'IA',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
@@ -1764,7 +1764,7 @@ class _StepRecap extends StatelessWidget {
                 ),
               ),
               subtitle: Text(
-                'DÃ©cochez pour ne modifier que le titre ou la pÃ©riode sans refaire les blocs.',
+                'Décochez pour ne modifier que le titre ou la période sans refaire les blocs.',
                 style: TextStyle(
                   fontSize: 12,
                   color: isDark ? Colors.white38 : Colors.black38,
@@ -1781,9 +1781,9 @@ class _StepRecap extends StatelessWidget {
           icon: isEditing ? Icons.info_outline_rounded : Icons.auto_awesome_outlined,
           text: isEditing
               ? (regenerateTasks
-                  ? 'L\'IA va recrÃ©er les crÃ©neaux du ${StudySchedule.formatDate(periodStart)} au ${StudySchedule.formatDate(periodEnd)}. Les tÃ¢ches actuelles seront remplacÃ©es.'
-                  : 'Seules les informations du planning seront mises Ã  jour. Les tÃ¢ches existantes seront conservÃ©es.')
-              : 'L\'IA crÃ©era un planning complet (sommeil, rÃ©visions, pauses) du ${StudySchedule.formatDate(periodStart)} au ${StudySchedule.formatDate(periodEnd)}.',
+                  ? 'L\'IA va recréer les créneaux du ${StudySchedule.formatDate(periodStart)} au ${StudySchedule.formatDate(periodEnd)}. Les tâches actuelles seront remplacées.'
+                  : 'Seules les informations du planning seront mises à jour. Les tâches existantes seront conservées.')
+              : 'L\'IA créera un planning complet (sommeil, révisions, pauses) du ${StudySchedule.formatDate(periodStart)} au ${StudySchedule.formatDate(periodEnd)}.',
           isDark: isDark,
           primary: primary,
         ),
@@ -1841,7 +1841,7 @@ class _RecapRow extends StatelessWidget {
   }
 }
 
-// â”€â”€ Loader de gÃ©nÃ©ration â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Loader de génération ──────────────────────────────────────────────────────
 
 class _WizardGenerationLoader extends StatefulWidget {
   final String periodLabel;
@@ -1868,15 +1868,15 @@ class _WizardGenerationLoaderState extends State<_WizardGenerationLoader> {
     _messages = widget.isEditingWithoutRegen
         ? [
             'Initialisation de la modification...',
-            'Mise Ã  jour des paramÃ¨tres...',
-            'Sauvegarde en base de donnÃ©es...',
+            'Mise à jour des paramètres...',
+            'Sauvegarde en base de données...',
             'Finalisation...',
           ]
         : [
-            'Analyse des matiÃ¨res sÃ©lectionnÃ©es...',
-            'ModÃ©lisation de vos disponibilitÃ©s...',
+            'Analyse des matières sélectionnées...',
+            'Modélisation de vos disponibilités...',
             'Consultation de l\'IA Ngenou...',
-            'CrÃ©ation des sessions d\'apprentissage...',
+            'Création des sessions d\'apprentissage...',
             'Optimisation de l\'agenda...',
             'Planification des rappels...',
             'Finalisation de l\'emploi du temps...',
@@ -1923,7 +1923,7 @@ class _WizardGenerationLoaderState extends State<_WizardGenerationLoader> {
             Text(
               widget.isEditingWithoutRegen
                   ? 'Modification en cours'
-                  : 'GÃ©nÃ©ration en cours',
+                  : 'Génération en cours',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
@@ -2169,7 +2169,7 @@ class _SelectedBadge extends StatelessWidget {
           Icon(Icons.check_circle_outline_rounded, size: 14, color: primary),
           const SizedBox(width: 6),
           Text(
-            '$count matiÃ¨re${count > 1 ? 's' : ''} sÃ©lectionnÃ©e${count > 1 ? 's' : ''}',
+            '$count matière${count > 1 ? 's' : ''} sélectionnée${count > 1 ? 's' : ''}',
             style: TextStyle(
                 fontSize: 12, fontWeight: FontWeight.w700, color: primary),
           ),

@@ -141,7 +141,7 @@ class _CoursesProgressionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final matieres = ModulesRegistry.matieres;
     if (matieres.isEmpty) {
-      return const Center(child: Text('Aucune matiÃ¨re pour le moment'));
+      return const Center(child: Text('Aucune matière pour le moment'));
     }
 
     return DefaultTabController(
@@ -260,10 +260,10 @@ class _GlobalView extends StatelessWidget {
               // â”€â”€ Hero card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               _HeroCard(
                 percent: overallPct,
-                label: 'MaÃ®trise gÃ©nÃ©rale',
+                label: 'Maîtrise générale',
                 subLabel: inProgressNotions > 0
-                    ? '$completedNotions terminÃ©es â€¢ $inProgressNotions en cours'
-                    : '$completedNotions / $totalNotions notions terminÃ©es',
+                    ? '$completedNotions terminées • $inProgressNotions en cours'
+                    : '$completedNotions / $totalNotions notions terminées',
                 isDark: isDark,
                 primary: primary,
               ),
@@ -284,7 +284,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.check_circle_rounded,
                     color: const Color(0xFF2ECC71),
                     value: completedNotions.toString(),
-                    label: 'ComplÃ©tÃ©es',
+                    label: 'Complétées',
                     isDark: isDark,
                   ),
                   const SizedBox(width: 8),
@@ -292,7 +292,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.menu_book_rounded,
                     color: const Color(0xFF3498DB),
                     value: '$activeMatieres/${matieres.length}',
-                    label: 'MatiÃ¨res actives',
+                    label: 'Matières actives',
                     isDark: isDark,
                   ),
                   const SizedBox(width: 8),
@@ -300,14 +300,14 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.emoji_events_rounded,
                     color: const Color(0xFFE67E22),
                     value: '$successRate%',
-                    label: 'Taux rÃ©ussite',
+                    label: 'Taux réussite',
                     isDark: isDark,
                   ),
                 ],
               ),
               const SizedBox(height: 20),
 
-              // â”€â”€ Donut de rÃ©partition globale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── Donut de répartition globale ─────────────────────────────
               _DonutCard(
                 completed: completedNotions,
                 inProgress: inProgressNotions,
@@ -322,7 +322,7 @@ class _GlobalView extends StatelessWidget {
                 _SectionLabel(label: 'Courbe de progression', isDark: isDark),
                 const SizedBox(height: 4),
                 Text(
-                  'Ã‰volution des ${recentScores.length} derniers scores',
+                  'Évolution des ${recentScores.length} derniers scores',
                   style: TextStyle(
                     fontSize: 12,
                     color: isDark ? Colors.white38 : Colors.black38,
@@ -337,8 +337,8 @@ class _GlobalView extends StatelessWidget {
                 const SizedBox(height: 20),
               ],
 
-              // â”€â”€ Progression par matiÃ¨re â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-              _SectionLabel(label: 'Par matiÃ¨re', isDark: isDark),
+              // ── Progression par matière ──────────────────────────────────
+              _SectionLabel(label: 'Par matière', isDark: isDark),
               const SizedBox(height: 10),
               ...matiereProgressList.map(
                 (item) => _MatiereProgressRow(
@@ -359,7 +359,7 @@ class _GlobalView extends StatelessWidget {
   }
 }
 
-// â”€â”€â”€ Vue dÃ©tail par matiÃ¨re â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Vue détail par matière ───────────────────────────────────────────────────
 
 class _MatiereView extends StatelessWidget {
   final String matiereId;
@@ -405,8 +405,8 @@ class _MatiereView extends StatelessWidget {
             percent: globPct,
             label: 'Progression globale',
             subLabel: inProgressNotions > 0
-                ? '$completedNotions complÃ©tÃ©es â€¢ $inProgressNotions en cours'
-                : '$completedNotions/${notions.length} notions complÃ©tÃ©es',
+                ? '$completedNotions complétées • $inProgressNotions en cours'
+                : '$completedNotions/${notions.length} notions complétées',
             isDark: isDark,
             primary: primary,
             trailing: GestureDetector(
@@ -442,7 +442,7 @@ class _MatiereView extends StatelessWidget {
                 icon: Icons.check_circle_rounded,
                 color: const Color(0xFF2ECC71),
                 value: completedNotions.toString(),
-                label: 'ComplÃ©tÃ©s',
+                label: 'Complétés',
                 isDark: isDark,
               ),
               const SizedBox(width: 10),
@@ -458,7 +458,7 @@ class _MatiereView extends StatelessWidget {
                 icon: Icons.emoji_events_rounded,
                 color: const Color(0xFFE67E22),
                 value: '$successRate%',
-                label: 'Taux rÃ©ussite',
+                label: 'Taux réussite',
                 isDark: isDark,
               ),
             ],
@@ -475,7 +475,7 @@ class _MatiereView extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Courbe de rÃ©sultats
+          // Courbe de résultats
           _SubjectLineChartCard(
             matiereId: matiereId,
             isDark: isDark,
@@ -484,7 +484,7 @@ class _MatiereView extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Liste des notions
-          _SectionLabel(label: 'DÃ©tail par chapitre', isDark: isDark),
+          _SectionLabel(label: 'Détail par chapitre', isDark: isDark),
           const SizedBox(height: 10),
           ...notions.asMap().entries.map((entry) {
             final notion = entry.value;
@@ -512,7 +512,7 @@ class _MatiereView extends StatelessWidget {
                 size: 18,
               ),
               label: const Text(
-                'RÃ©initialiser ma progression',
+                'Réinitialiser ma progression',
                 style: TextStyle(color: Colors.red, fontSize: 13),
               ),
             ),
@@ -529,11 +529,11 @@ class _MatiereView extends StatelessWidget {
         backgroundColor: context.colors.cardSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
-          'RÃ©initialiser ?',
+          'Réinitialiser ?',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         content: const Text(
-          'Toute votre progression dans cette matiÃ¨re sera perdue.',
+          'Toute votre progression dans cette matière sera perdue.',
         ),
         actions: [
           TextButton(
@@ -546,7 +546,7 @@ class _MatiereView extends StatelessWidget {
               provider.resetProgression(matiereId);
               Navigator.pop(c);
             },
-            child: const Text('RÃ©initialiser'),
+            child: const Text('Réinitialiser'),
           ),
         ],
       ),
@@ -564,7 +564,7 @@ class _MatiereView extends StatelessWidget {
   ) async {
     final matiere = ModulesRegistry.getMatiere(matiereId);
     await PdfExportService.shareProgressCard(
-      matiereName: matiere?.nom ?? 'MatiÃ¨re inconnue',
+      matiereName: matiere?.nom ?? 'Matière inconnue',
       progressPercent: globPct,
       completedNotions: completedNotions,
       totalNotions: totalNotions,
@@ -588,12 +588,12 @@ class _BadgesTabState extends State<_BadgesTab> {
 
   final Map<String, String> _categories = {
     'all': 'Tous',
-    'streak': 'ðŸ”¥ DÃ©fis',
-    'learning': 'ðŸŽ“ Cours',
-    'algo': 'ðŸ’» Code',
-    'excellence': 'â­ Ã‰lite',
-    'creative': 'ðŸŽ¨ CrÃ©ation',
-    'activity': 'ðŸŒ… ActivitÃ©',
+    'streak': '🔥 Défis',
+    'learning': '🎓 Cours',
+    'algo': '💻 Code',
+    'excellence': '⭐ Élite',
+    'creative': '🎨 Création',
+    'activity': '🌅 Activité',
   };
 
   @override
@@ -625,7 +625,7 @@ class _BadgesTabState extends State<_BadgesTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ RÃ©sumÃ© badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Résumé badges ────────────────────────────────────────
                 _BadgeSummaryCard(
                   unlockedCount: unlockedCount,
                   totalCount: totalCount,
@@ -635,7 +635,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                 ),
                 const SizedBox(height: 16),
 
-                // â”€â”€ Filtre catÃ©gories â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Filtre catégories ────────────────────────────────────
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -697,7 +697,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Center(
                       child: Text(
-                        'Aucun badge dans cette catÃ©gorie.',
+                        'Aucun badge dans cette catégorie.',
                         style: TextStyle(
                           color: isDark ? Colors.white38 : Colors.black38,
                         ),
@@ -731,7 +731,7 @@ class _BadgesTabState extends State<_BadgesTab> {
   }
 }
 
-// â”€â”€â”€ Widgets rÃ©utilisables â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Widgets réutilisables ────────────────────────────────────────────────────
 
 /// Card hero avec progression circulaire et gradient
 class _HeroCard extends StatelessWidget {
@@ -838,7 +838,7 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-/// Capsule KPI (icÃ´ne + valeur + label)
+/// Capsule KPI (icône + valeur + label)
 class _KpiTile extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -914,7 +914,7 @@ class _KpiTile extends StatelessWidget {
   }
 }
 
-/// Ligne de progression d'une matiÃ¨re dans la vue globale
+/// Ligne de progression d'une matière dans la vue globale
 class _MatiereProgressRow extends StatelessWidget {
   final dynamic matiere;
   final double percent;
@@ -1004,8 +1004,8 @@ class _MatiereProgressRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   inProgress > 0
-                      ? '$completed terminÃ©es sur $total'
-                      : '$completed sur $total notions terminÃ©es',
+                      ? '$completed terminées sur $total'
+                      : '$completed sur $total notions terminées',
                   style: TextStyle(
                     fontSize: 11,
                     color: isDark ? Colors.white38 : Colors.black38,
@@ -1043,7 +1043,7 @@ class _MatiereProgressRow extends StatelessWidget {
   }
 }
 
-/// Tile d'une notion dans la vue dÃ©tail matiÃ¨re
+/// Tile d'une notion dans la vue détail matière
 class _NotionTile extends StatelessWidget {
   final dynamic notion;
   final String matiereId;
@@ -1087,7 +1087,7 @@ class _NotionTile extends StatelessWidget {
               Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF2ECC71)),
               SizedBox(width: 4),
               Text(
-                'TerminÃ©',
+                'Terminé',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1098,8 +1098,8 @@ class _NotionTile extends StatelessWidget {
           ),
         );
         subtitleText = total > 0
-            ? 'ComplÃ©tÃ© â€¢ $reussis/$total exercices'
-            : 'LeÃ§on complÃ©tÃ©e â€¢ 100%';
+            ? 'Complété • $reussis/$total exercices'
+            : 'Leçon complétée • 100%';
         break;
 
       case 'en_cours':
@@ -1129,7 +1129,7 @@ class _NotionTile extends StatelessWidget {
           ),
         );
         subtitleText = total > 0
-            ? 'En cours de lecture â€¢ $reussis/$total exercices'
+            ? 'En cours de lecture • $reussis/$total exercices'
             : 'En cours de lecture (50%)';
         break;
 
@@ -1143,7 +1143,7 @@ class _NotionTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            'Ã€ faire',
+            'À faire',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -1153,7 +1153,7 @@ class _NotionTile extends StatelessWidget {
         );
         subtitleText = total > 0
             ? '$total exercices disponibles'
-            : 'Pas encore commencÃ©';
+            : 'Pas encore commencé';
     }
 
     final contexte = notion.contexte;
@@ -1356,7 +1356,7 @@ class _LineChartCard extends StatelessWidget {
   }
 }
 
-/// Card graphe en ligne (vue matiÃ¨re)
+/// Card graphe en ligne (vue matière)
 class _SubjectLineChartCard extends StatelessWidget {
   final String matiereId;
   final bool isDark;
@@ -1402,7 +1402,7 @@ class _SubjectLineChartCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'ComplÃ©tez des exercices pour voir votre Ã©volution.',
+              'Complétez des exercices pour voir votre évolution.',
               style: TextStyle(
                 fontSize: 12,
                 color: isDark ? Colors.white38 : Colors.black38,
@@ -1421,7 +1421,7 @@ class _SubjectLineChartCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionLabel(label: 'Ã‰volution des rÃ©sultats', isDark: isDark),
+        _SectionLabel(label: 'Évolution des résultats', isDark: isDark),
         const SizedBox(height: 10),
         _LineChartCard(scores: display, isDark: isDark, primary: primary),
       ],
@@ -1524,7 +1524,7 @@ class _DonutCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _LegendDot(
-                      label: 'ComplÃ©tÃ©s',
+                      label: 'Complétés',
                       color: const Color(0xFF2ECC71),
                       count: completed,
                       total: total,
@@ -1540,7 +1540,7 @@ class _DonutCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _LegendDot(
-                      label: 'Non commencÃ©s',
+                      label: 'Non commencés',
                       color: isDark ? Colors.white38 : Colors.black26,
                       count: notStarted,
                       total: total,
@@ -1598,7 +1598,7 @@ class _LegendDot extends StatelessWidget {
   }
 }
 
-/// Card rÃ©sumÃ© badges
+/// Card résumé badges
 class _BadgeSummaryCard extends StatelessWidget {
   final int unlockedCount, totalCount;
   final double unlockRatio;
@@ -1645,7 +1645,7 @@ class _BadgeSummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$unlockedCount / $totalCount badges dÃ©bloquÃ©s',
+                  '$unlockedCount / $totalCount badges débloqués',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -1801,7 +1801,7 @@ class _BadgeItem extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            // IcÃ´ne
+            // Icône
             Container(
               width: 80,
               height: 80,
@@ -1856,8 +1856,8 @@ class _BadgeItem extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     badge.isUnlocked
-                        ? 'DÃ©bloquÃ© le $dateStr'
-                        : 'Badge verrouillÃ©',
+                        ? 'Débloqué le $dateStr'
+                        : 'Badge verrouillé',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
