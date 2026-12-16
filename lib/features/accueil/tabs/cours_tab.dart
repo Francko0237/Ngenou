@@ -400,21 +400,21 @@ class _CoursTabState extends State<CoursTab> {
     final primary = c.primary;
     final showSidePanel = context.isLargeDesktop;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1180),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            0,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Colonne principale : En-tête + Grille des cours ───────────
-              Expanded(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Colonne principale centrée : En-tête + Grille des cours ───────────
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -517,107 +517,112 @@ class _CoursTabState extends State<CoursTab> {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
 
-              // ── Panneau latéral droit (Desktop large >= 1280 px) ──────────
-              if (showSidePanel) ...[
-                const SizedBox(width: AppSpacing.lg),
-                SizedBox(
-                  width: 300,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        // ── Panneau latéral droit collé à droite (Desktop large >= 1280 px) ───
+        if (showSidePanel) ...[
+          const SizedBox(width: AppSpacing.sm),
+          SizedBox(
+            width: 320,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                0,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AppCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Vue d\'ensemble',
-                                style: context.text.titleSmall,
-                              ),
-                              const SizedBox(height: AppSpacing.sm + 4),
-                              _desktopStatRow(
-                                context: context,
-                                icon: Icons.menu_book_rounded,
-                                color: c.info,
-                                label: 'Matières suivies',
-                                value: '${matieres.length}',
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              _desktopStatRow(
-                                context: context,
-                                icon: Icons.check_circle_rounded,
-                                color: c.success,
-                                label: 'Progression moyenne',
-                                value: '${avgProg.toStringAsFixed(0)}%',
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              _desktopStatRow(
-                                context: context,
-                                icon: Icons.local_fire_department_rounded,
-                                color: c.warning,
-                                label: 'Série active',
-                                value: streak > 0 ? '$streak j' : 'Actif',
-                              ),
-                            ],
-                          ),
+                        Text(
+                          'Vue d\'ensemble',
+                          style: context.text.titleSmall,
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppCard(
-                          key: _showProjetsInUi ? null : widget.toggleKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Ressources & Outils',
-                                style: context.text.titleSmall,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              _desktopToolTile(
-                                context: context,
-                                icon: Icons.public_rounded,
-                                color: c.info,
-                                title: 'Catalogue public',
-                                subtitle: 'Explorer les cours partagés',
-                                onTap: () => context.push('/catalogue'),
-                              ),
-                              _desktopToolTile(
-                                context: context,
-                                icon: Icons.auto_awesome_rounded,
-                                color: c.warning,
-                                title: 'Créateur de cours IA',
-                                subtitle: 'Programme sur mesure',
-                                onTap: () => context.push('/course-builder'),
-                              ),
-                              _desktopToolTile(
-                                context: context,
-                                icon: Icons.extension_rounded,
-                                color: AppBrandPalette.aiAccent,
-                                title: 'Extensions interactives',
-                                subtitle: 'Maths, terminal et outils',
-                                onTap: () => context.push('/extensions'),
-                              ),
-                              _desktopToolTile(
-                                context: context,
-                                icon: Icons.bar_chart_rounded,
-                                color: primary,
-                                title: 'Bilan & Progression',
-                                subtitle: 'Scores, courbes et badges',
-                                onTap: () => context.push('/progression'),
-                              ),
-                            ],
-                          ),
+                        const SizedBox(height: AppSpacing.sm + 4),
+                        _desktopStatRow(
+                          context: context,
+                          icon: Icons.menu_book_rounded,
+                          color: c.info,
+                          label: 'Matières suivies',
+                          value: '${matieres.length}',
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _desktopStatRow(
+                          context: context,
+                          icon: Icons.check_circle_rounded,
+                          color: c.success,
+                          label: 'Progression moyenne',
+                          value: '${avgProg.toStringAsFixed(0)}%',
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _desktopStatRow(
+                          context: context,
+                          icon: Icons.local_fire_department_rounded,
+                          color: c.warning,
+                          label: 'Série active',
+                          value: streak > 0 ? '$streak j' : 'Actif',
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ],
+                  const SizedBox(height: AppSpacing.md),
+                  AppCard(
+                    key: _showProjetsInUi ? null : widget.toggleKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ressources & Outils',
+                          style: context.text.titleSmall,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _desktopToolTile(
+                          context: context,
+                          icon: Icons.public_rounded,
+                          color: c.info,
+                          title: 'Catalogue public',
+                          subtitle: 'Explorer les cours partagés',
+                          onTap: () => context.push('/catalogue'),
+                        ),
+                        _desktopToolTile(
+                          context: context,
+                          icon: Icons.auto_awesome_rounded,
+                          color: c.warning,
+                          title: 'Créateur de cours IA',
+                          subtitle: 'Programme sur mesure',
+                          onTap: () => context.push('/course-builder'),
+                        ),
+                        _desktopToolTile(
+                          context: context,
+                          icon: Icons.extension_rounded,
+                          color: AppBrandPalette.aiAccent,
+                          title: 'Extensions interactives',
+                          subtitle: 'Maths, terminal et outils',
+                          onTap: () => context.push('/extensions'),
+                        ),
+                        _desktopToolTile(
+                          context: context,
+                          icon: Icons.bar_chart_rounded,
+                          color: primary,
+                          title: 'Bilan & Progression',
+                          subtitle: 'Scores, courbes et badges',
+                          onTap: () => context.push('/progression'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 

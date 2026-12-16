@@ -84,21 +84,21 @@ class _CommunauteTabState extends State<CommunauteTab> {
     final c = context.colors;
     final showSidePanel = context.isLargeDesktop;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1120),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            0,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Colonne principale (Groupes / Amis / Mon Jardin) ──────────
-              Expanded(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Colonne principale centrée (Groupes / Amis / Mon Jardin) ──────────
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -154,108 +154,113 @@ class _CommunauteTabState extends State<CommunauteTab> {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
 
-              // ── Panneau latéral droit (Desktop large >= 1280 px) ──────────
-              if (showSidePanel) ...[
-                const SizedBox(width: AppSpacing.lg),
-                SizedBox(
-                  width: 310,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        // ── Panneau latéral droit collé à droite (Desktop large >= 1280 px) ───
+        if (showSidePanel) ...[
+          const SizedBox(width: AppSpacing.sm),
+          SizedBox(
+            width: 320,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                0,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppCard(
+                    key: widget.segmentedKey,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AppCard(
-                          key: widget.segmentedKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Espaces Communauté',
-                                style: context.text.titleSmall,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              _DesktopSectionTile(
-                                icon: Icons.groups_rounded,
-                                title: 'Groupes',
-                                subtitle: 'Salons, entraide et projets',
-                                selected: _section == 0,
-                                onTap: () => setState(() => _section = 0),
-                              ),
-                              const SizedBox(height: AppSpacing.xs + 2),
-                              _DesktopSectionTile(
-                                icon: Icons.people_alt_rounded,
-                                title: 'Amis & Messages',
-                                subtitle: 'Discussions directes et camarades',
-                                selected: _section == 1,
-                                onTap: () => setState(() => _section = 1),
-                              ),
-                              const SizedBox(height: AppSpacing.xs + 2),
-                              _DesktopSectionTile(
-                                icon: Icons.local_florist_rounded,
-                                title: 'Mon Jardin',
-                                subtitle: 'Notes, favoris et espace personnel',
-                                selected: _section == 2,
-                                onTap: () => setState(() => _section = 2),
-                              ),
-                            ],
-                          ),
+                        Text(
+                          'Espaces Communauté',
+                          style: context.text.titleSmall,
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: c.primaryContainer,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.chip,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      Icons.group_add_rounded,
-                                      color: c.primary,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Créer un groupe',
-                                      style: context.text.titleSmall,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                'Lance un groupe d\'étude ou un salon d\'entraide avec tes camarades.',
-                                style: context.text.bodySmall,
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              AppButton(
-                                label: 'Nouveau groupe',
-                                icon: Icons.add_rounded,
-                                fullWidth: true,
-                                onPressed: () => GroupFormDialog.show(context),
-                              ),
-                            ],
-                          ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _DesktopSectionTile(
+                          icon: Icons.groups_rounded,
+                          title: 'Groupes',
+                          subtitle: 'Salons, entraide et projets',
+                          selected: _section == 0,
+                          onTap: () => setState(() => _section = 0),
+                        ),
+                        const SizedBox(height: AppSpacing.xs + 2),
+                        _DesktopSectionTile(
+                          icon: Icons.people_alt_rounded,
+                          title: 'Amis & Messages',
+                          subtitle: 'Discussions directes et camarades',
+                          selected: _section == 1,
+                          onTap: () => setState(() => _section = 1),
+                        ),
+                        const SizedBox(height: AppSpacing.xs + 2),
+                        _DesktopSectionTile(
+                          icon: Icons.local_florist_rounded,
+                          title: 'Mon Jardin',
+                          subtitle: 'Notes, favoris et espace personnel',
+                          selected: _section == 2,
+                          onTap: () => setState(() => _section = 2),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ],
+                  const SizedBox(height: AppSpacing.md),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: c.primaryContainer,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.chip,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.group_add_rounded,
+                                color: c.primary,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Créer un groupe',
+                                style: context.text.titleSmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Lance un groupe d\'étude ou un salon d\'entraide avec tes camarades.',
+                          style: context.text.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppButton(
+                          label: 'Nouveau groupe',
+                          icon: Icons.add_rounded,
+                          fullWidth: true,
+                          onPressed: () => GroupFormDialog.show(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 }
