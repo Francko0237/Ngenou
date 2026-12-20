@@ -1,7 +1,10 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -13,6 +16,7 @@ import '../../../core/models/schedule_activity_type.dart';
 import '../../../core/models/study_schedule.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/providers/schedule_provider.dart';
+import '../../../core/utils/error_formatter.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -32,6 +36,7 @@ class ScheduleDetailPage extends StatefulWidget {
 class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
   List<StudyTask> _tasks = [];
   bool _loading = true;
+  bool _exportingPdf = false;
   late StudySchedule _schedule;
   ScheduleProvider? _scheduleProvider;
 
@@ -489,19 +494,23 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
   }
 
   Future<void> _exportPdf() async {
-    final weeks = _weeksInPeriod;
-    final pdf = pw.Document();
-    final navy = PdfColor.fromHex('0F172A');
-    final brandBlue = PdfColor.fromHex('1A73E8');
-    final borderHex = PdfColor.fromHex('DCE4EE');
-    final generatedDate = _cleanPdfText(TaskFormat.shortDate(DateTime.now()));
+    if (_exportingPdf) return;
+    setState(() => _exportingPdf = true);
 
-    final nonEmptyWeeks = <({int index, List<DateTime> days})>[];
-    for (var i = 0; i < weeks.length; i++) {
-      if (_activeHoursForWeek(weeks[i]).isNotEmpty) {
-        nonEmptyWeeks.add((index: i, days: weeks[i]));
+    try {
+      final weeks = _weeksInPeriod;
+      final pdf = pw.Document();
+      final navy = PdfColor.fromHex('0F172A');
+      final brandBlue = PdfColor.fromHex('1A73E8');
+      final borderHex = PdfColor.fromHex('DCE4EE');
+      final generatedDate = _cleanPdfText(TaskFormat.shortDate(DateTime.now()));
+
+      final nonEmptyWeeks = <({int index, List<DateTime> days})>[];
+      for (var i = 0; i < weeks.length; i++) {
+        if (_activeHoursForWeek(weeks[i]).isNotEmpty) {
+          nonEmptyWeeks.add((index: i, days: weeks[i]));
+        }
       }
-    }
 
     if (nonEmptyWeeks.isEmpty) {
       pdf.addPage(
@@ -836,71 +845,101 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                                           color: bg,
                                           borderRadius:
                                               const pw.BorderRadius.all(
-                                                pw.Radius.circular(3),
+                                                pw.Radius.circular(3.5),
                                               ),
-                                          border: pw.Border(
-                                            left: pw.BorderSide(
-                                              color: accent,
-                                              width: isMulti ? 2.2 : 3.0,
-                                            ),
+                                          border: pw.Border.all(
+                                            color: accent,
+                                            width: 0.45,
                                           ),
                                         ),
-                                        child: pw.Column(
+                                        child: pw.Row(
                                           crossAxisAlignment:
-                                              pw.CrossAxisAlignment.start,
+                                              pw.CrossAxisAlignment.center,
                                           children: [
-                                            pw.Row(
-                                              children: [
-                                                pw.Expanded(
-                                                  child: pw.Text(
-                                                    _cleanPdfText(
-                                                      t.displayTitle,
+                                            pw.Container(
+                                              width: isMulti ? 2.2 : 2.8,
+                                              height: isMulti ? 15 : 22,
+                                              decoration: pw.BoxDecoration(
+                                                color: accent,
+                                                borderRadius:
+                                                    const pw.BorderRadius.all(
+                                                      pw.Radius.circular(2),
                                                     ),
+                                              ),
+                                            ),
+                                            pw.SizedBox(width: 4),
+                                            pw.Expanded(
+                                              child: pw.Column(
+                                                crossAxisAlignment:
+                                                    pw.CrossAxisAlignment.start,
+                                                children: [
+                                                  pw.Row(
+                                                    children: [
+                                                      pw.Expanded(
+                                                        child: pw.Text(
+                                                          _cleanPdfText(
+                                                            t.displayTitle,
+                                                          ),
+                                                          style: pw.TextStyle(
+                                                            fontSize: isMulti
+                                                                ? 6.8
+                                                                : 8.2,
+                                                            fontWeight:
+                                                                pw
+                                                                    .FontWeight
+                                                                    .bold,
+                                                            color:
+                                                                PdfColor.fromHex(
+                                                                  '0F172A',
+                                                                ),
+                                                            decoration: isDone
+                                                                ? pw
+                                                                      .TextDecoration
+                                                                      .lineThrough
+                                                                : null,
+                                                          ),
+                                                          maxLines: isMulti
+                                                              ? 1
+                                                              : 2,
+                                                        ),
+                                                      ),
+                                                      if (isDone)
+                                                        pw.Container(
+                                                          width: 5,
+                                                          height: 5,
+                                                          margin:
+                                                              const pw.EdgeInsets.only(
+                                                                left: 3,
+                                                              ),
+                                                          decoration: pw.BoxDecoration(
+                                                            color:
+                                                                PdfColor.fromHex(
+                                                                  '059669',
+                                                                ),
+                                                            shape: pw
+                                                                .BoxShape
+                                                                .circle,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                  pw.SizedBox(height: 1.5),
+                                                  pw.Text(
+                                                    '$range - ${t.durationMinutes} min',
                                                     style: pw.TextStyle(
                                                       fontSize: isMulti
-                                                          ? 6.8
-                                                          : 8.2,
+                                                          ? 5.6
+                                                          : 6.6,
+                                                      color: PdfColor.fromHex(
+                                                        '475569',
+                                                      ),
                                                       fontWeight:
                                                           pw.FontWeight.bold,
-                                                      color: PdfColor.fromHex(
-                                                        '0F172A',
-                                                      ),
-                                                      decoration: isDone
-                                                          ? pw.TextDecoration
-                                                                .lineThrough
-                                                          : null,
                                                     ),
-                                                    maxLines: isMulti ? 1 : 2,
+                                                    maxLines: 1,
                                                   ),
-                                                ),
-                                                if (isDone)
-                                                  pw.Container(
-                                                    width: 5,
-                                                    height: 5,
-                                                    margin:
-                                                        const pw.EdgeInsets.only(
-                                                          left: 3,
-                                                        ),
-                                                    decoration: pw.BoxDecoration(
-                                                      color: PdfColor.fromHex(
-                                                        '059669',
-                                                      ),
-                                                      shape: pw.BoxShape.circle,
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                            pw.SizedBox(height: 1.5),
-                                            pw.Text(
-                                              '$range - ${t.durationMinutes} min',
-                                              style: pw.TextStyle(
-                                                fontSize: isMulti ? 5.6 : 6.6,
-                                                color: PdfColor.fromHex(
-                                                  '475569',
-                                                ),
-                                                fontWeight: pw.FontWeight.bold,
+                                                ],
                                               ),
-                                              maxLines: 1,
                                             ),
                                           ],
                                         ),
@@ -934,23 +973,26 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                   child: pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
-                      pw.Wrap(
-                        spacing: 12,
-                        runSpacing: 4,
-                        children: presentTypes
-                            .where(
-                              (t) =>
-                                  t != ScheduleActivityType.other &&
-                                  t != ScheduleActivityType.occupied,
-                            )
-                            .map(
-                              (t) => _pdfLegendItem(
-                                _cleanPdfText(_pdfActivityLegendLabel(t)),
-                                _pdfActivityColor(t),
-                              ),
-                            )
-                            .toList(),
+                      pw.Expanded(
+                        child: pw.Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          children: presentTypes
+                              .where(
+                                (t) =>
+                                    t != ScheduleActivityType.other &&
+                                    t != ScheduleActivityType.occupied,
+                              )
+                              .map(
+                                (t) => _pdfLegendItem(
+                                  _cleanPdfText(_pdfActivityLegendLabel(t)),
+                                  _pdfActivityColor(t),
+                                ),
+                              )
+                              .toList(),
+                        ),
                       ),
+                      pw.SizedBox(width: 10),
                       pw.Row(
                         children: [
                           pw.Text(
@@ -990,10 +1032,78 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
       );
     }
 
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: 'emploi_du_temps_${_schedule.titre.replaceAll(' ', '_')}.pdf',
-    );
+      final bytes = await pdf.save();
+      final safeTitle = _schedule.titre
+          .replaceAll(RegExp(r'[^\w\-]+'), '_')
+          .replaceAll(RegExp(r'_+'), '_')
+          .trim();
+      final fileName =
+          'emploi_du_temps_${safeTitle.isEmpty ? 'ngenou' : safeTitle}.pdf';
+
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        String? savedPath;
+        try {
+          savedPath = await FilePicker.saveFile(
+            dialogTitle: AppL10n.tr('pdf.save_dialog_title'),
+            fileName: fileName,
+            type: FileType.custom,
+            allowedExtensions: const ['pdf'],
+          );
+          if (savedPath == null) return; // Annulé par l'utilisateur
+        } catch (e) {
+          debugPrint('FilePicker.saveFile fallback: $e');
+          final downloadDir = await getDownloadsDirectory();
+          if (downloadDir != null) {
+            savedPath = '${downloadDir.path}${Platform.pathSeparator}$fileName';
+          }
+        }
+        if (savedPath == null) {
+          await Printing.layoutPdf(
+            onLayout: (PdfPageFormat format) async => bytes,
+            name: fileName,
+          );
+          return;
+        }
+        final finalPath = savedPath.toLowerCase().endsWith('.pdf')
+            ? savedPath
+            : '$savedPath.pdf';
+        await File(finalPath).writeAsBytes(bytes);
+        if (mounted) {
+          final savedName = finalPath.split(RegExp(r'[\\/]')).last;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tRead('lesson_ui.downloaded_file', {'name': savedName}),
+              ),
+              action: SnackBarAction(
+                label: context.tRead('schedule_detail.pdf_print_action'),
+                onPressed: () {
+                  Printing.layoutPdf(
+                    onLayout: (PdfPageFormat format) async => bytes,
+                    name: fileName,
+                  );
+                },
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
+      await Printing.layoutPdf(
+        onLayout: (PdfPageFormat format) async => bytes,
+        name: fileName,
+      );
+    } catch (e, st) {
+      debugPrint('Erreur export PDF emploi du temps: $e\n$st');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(formatUserError(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
   }
 
   @override
@@ -1025,9 +1135,18 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.picture_as_pdf_rounded, color: c.primary),
+            icon: _exportingPdf
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: c.primary,
+                    ),
+                  )
+                : Icon(Icons.picture_as_pdf_rounded, color: c.primary),
             tooltip: context.t('schedule_detail.pdf_tooltip'),
-            onPressed: _loading ? null : _exportPdf,
+            onPressed: (_loading || _exportingPdf) ? null : _exportPdf,
           ),
           IconButton(
             icon: Icon(Icons.edit_rounded, color: c.textPrimary),
@@ -1252,6 +1371,8 @@ Widget _scheduleTaskPill({
   return Material(
     color: Colors.transparent,
     child: InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      hoverColor: accent.withValues(alpha: isDark ? 0.14 : 0.08),
       onTap: onTap,
       borderRadius: BorderRadius.circular(compact ? 6 : 8),
       child: Container(
@@ -1354,6 +1475,13 @@ class _DesktopWeekScheduleCard extends StatefulWidget {
 
 class _DesktopWeekScheduleCardState extends State<_DesktopWeekScheduleCard> {
   double _scale = 1.0;
+  final ScrollController _hScrollCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _hScrollCtrl.dispose();
+    super.dispose();
+  }
 
   void _zoom(double factor) {
     setState(() {
@@ -1366,13 +1494,42 @@ class _DesktopWeekScheduleCardState extends State<_DesktopWeekScheduleCard> {
     final ctrlHeld =
         HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
-    if (!ctrlHeld) return; // Laisse la molette normale défiler la page !
+    if (ctrlHeld) {
+      GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+        if (e is PointerScrollEvent && mounted) {
+          _zoom(e.scrollDelta.dy < 0 ? 1.1 : 0.91);
+        }
+      });
+      return;
+    }
 
-    GestureBinding.instance.pointerSignalResolver.register(event, (e) {
-      if (e is PointerScrollEvent && mounted) {
-        _zoom(e.scrollDelta.dy < 0 ? 1.1 : 0.91);
+    // Quand la grille est zoomée (ou avec Shift / molette horizontale),
+    // la molette permet de parcourir la grille horizontalement.
+    if (!_hScrollCtrl.hasClients) return;
+    final maxExtent = _hScrollCtrl.position.maxScrollExtent;
+    if (maxExtent <= 1) return;
+
+    final shiftHeld = HardwareKeyboard.instance.isShiftPressed;
+    final hasDx = event.scrollDelta.dx.abs() > 0;
+    if (_scale > 1.01 || shiftHeld || hasDx) {
+      final delta = hasDx ? event.scrollDelta.dx : event.scrollDelta.dy;
+      final pixels = _hScrollCtrl.position.pixels;
+      final canMove =
+          (delta > 0 && pixels < maxExtent - 0.5) ||
+          (delta < 0 && pixels > 0.5);
+      if (canMove) {
+        GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+          if (e is PointerScrollEvent && _hScrollCtrl.hasClients) {
+            final d = e.scrollDelta.dx.abs() > 0
+                ? e.scrollDelta.dx
+                : e.scrollDelta.dy;
+            _hScrollCtrl.jumpTo(
+              (_hScrollCtrl.position.pixels + d).clamp(0.0, maxExtent),
+            );
+          }
+        });
       }
-    });
+    }
   }
 
   void _openFullscreen(BuildContext context) {
@@ -1611,59 +1768,71 @@ class _DesktopWeekScheduleCardState extends State<_DesktopWeekScheduleCard> {
                 final naturalDayW = ((constraints.maxWidth - hourColW) / 7)
                     .clamp(124.0, 220.0);
                 final dayColW = naturalDayW * _scale;
-                final totalW = hourColW + dayColW * 7;
 
                 return Listener(
                   onPointerSignal: _handlePointerSignal,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const ClampingScrollPhysics(),
-                    child: SizedBox(
-                      width: totalW,
-                      child: Column(
-                        children: [
-                          // En-tête des 7 jours
-                          Row(
-                            children: [
-                              Container(
-                                width: hourColW,
-                                height: 52,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: c.subtleSurface,
-                                  border: Border(
-                                    right: BorderSide(color: c.divider),
-                                    bottom: BorderSide(color: c.divider),
-                                  ),
-                                ),
-                                child: Text(
-                                  context.t('schedule_detail.hour_col'),
-                                  style: context.text.labelSmall?.copyWith(
-                                    color: c.textSecondary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              for (final d in widget.weekDays)
-                                _buildDayHeader(
-                                  context,
-                                  day: d,
-                                  width: dayColW,
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: const {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.mouse,
+                        PointerDeviceKind.trackpad,
+                      },
+                    ),
+                    child: Scrollbar(
+                      controller: _hScrollCtrl,
+                      thumbVisibility: _scale > 1.01,
+                      child: SingleChildScrollView(
+                        controller: _hScrollCtrl,
+                        scrollDirection: Axis.horizontal,
+                        physics: const ClampingScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // En-tête des 7 jours
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: hourColW,
                                   height: 52,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: c.subtleSurface,
+                                    border: Border(
+                                      right: BorderSide(color: c.divider),
+                                      bottom: BorderSide(color: c.divider),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    context.t('schedule_detail.hour_col'),
+                                    style: context.text.labelSmall?.copyWith(
+                                      color: c.textSecondary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
-                            ],
-                          ),
-                          // Lignes horaires actives uniquement
-                          for (var i = 0; i < widget.activeHours.length; i++)
-                            _buildActiveHourRow(
-                              context,
-                              hour: widget.activeHours[i],
-                              hourColW: hourColW,
-                              dayColW: dayColW,
-                              isLast: i == widget.activeHours.length - 1,
-                              isAlt: i.isOdd,
+                                for (final d in widget.weekDays)
+                                  _buildDayHeader(
+                                    context,
+                                    day: d,
+                                    width: dayColW,
+                                    height: 52,
+                                  ),
+                              ],
                             ),
-                        ],
+                            // Lignes horaires actives uniquement
+                            for (var i = 0; i < widget.activeHours.length; i++)
+                              _buildActiveHourRow(
+                                context,
+                                hour: widget.activeHours[i],
+                                hourColW: hourColW,
+                                dayColW: dayColW,
+                                isLast: i == widget.activeHours.length - 1,
+                                isAlt: i.isOdd,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -2438,6 +2607,13 @@ class _FullscreenSchedulePage extends StatefulWidget {
 
 class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
   double _scale = 1.0;
+  final ScrollController _hScrollCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _hScrollCtrl.dispose();
+    super.dispose();
+  }
 
   void _zoom(double factor) {
     setState(() {
@@ -2450,13 +2626,40 @@ class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
     final ctrlHeld =
         HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
-    if (!ctrlHeld) return;
+    if (ctrlHeld) {
+      GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+        if (e is PointerScrollEvent && mounted) {
+          _zoom(e.scrollDelta.dy < 0 ? 1.12 : 0.89);
+        }
+      });
+      return;
+    }
 
-    GestureBinding.instance.pointerSignalResolver.register(event, (e) {
-      if (e is PointerScrollEvent && mounted) {
-        _zoom(e.scrollDelta.dy < 0 ? 1.12 : 0.89);
+    if (!_hScrollCtrl.hasClients) return;
+    final maxExtent = _hScrollCtrl.position.maxScrollExtent;
+    if (maxExtent <= 1) return;
+
+    final shiftHeld = HardwareKeyboard.instance.isShiftPressed;
+    final hasDx = event.scrollDelta.dx.abs() > 0;
+    if (_scale > 1.01 || shiftHeld || hasDx) {
+      final delta = hasDx ? event.scrollDelta.dx : event.scrollDelta.dy;
+      final pixels = _hScrollCtrl.position.pixels;
+      final canMove =
+          (delta > 0 && pixels < maxExtent - 0.5) ||
+          (delta < 0 && pixels > 0.5);
+      if (canMove) {
+        GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+          if (e is PointerScrollEvent && _hScrollCtrl.hasClients) {
+            final d = e.scrollDelta.dx.abs() > 0
+                ? e.scrollDelta.dx
+                : e.scrollDelta.dy;
+            _hScrollCtrl.jumpTo(
+              (_hScrollCtrl.position.pixels + d).clamp(0.0, maxExtent),
+            );
+          }
+        });
       }
-    });
+    }
   }
 
   @override
@@ -2524,35 +2727,48 @@ class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
                   final baseDayW = ((constraints.maxWidth - 32 - hourColW) / 7)
                       .clamp(120.0, 260.0);
                   final dayColW = baseDayW * _scale;
-                  final totalW = hourColW + dayColW * 7;
 
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                  return ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: const {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.mouse,
+                        PointerDeviceKind.trackpad,
+                      },
+                    ),
                     child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        width: totalW,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: c.cardSurface,
-                            borderRadius: BorderRadius.circular(AppRadius.card),
-                            border: Border.all(color: c.divider),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: hourColW,
-                                    height: 52,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: c.subtleSurface,
-                                      border: Border(
-                                        right: BorderSide(color: c.divider),
-                                        bottom: BorderSide(color: c.divider),
-                                      ),
+                      padding: const EdgeInsets.all(16),
+                      child: Scrollbar(
+                        controller: _hScrollCtrl,
+                        thumbVisibility: _scale > 1.01,
+                        child: SingleChildScrollView(
+                          controller: _hScrollCtrl,
+                          scrollDirection: Axis.horizontal,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: c.cardSurface,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.card,
+                              ),
+                              border: Border.all(color: c.divider),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: hourColW,
+                                      height: 52,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: c.subtleSurface,
+                                        border: Border(
+                                          right: BorderSide(color: c.divider),
+                                          bottom: BorderSide(color: c.divider),
+                                        ),
                                     ),
                                     child: Text(
                                       context.t('schedule_detail.hour_col'),
@@ -2713,8 +2929,9 @@ class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
                         ),
                       ),
                     ),
-                  );
-                },
+                  ),
+                );
+              },
               ),
             ),
     );

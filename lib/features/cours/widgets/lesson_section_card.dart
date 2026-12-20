@@ -80,10 +80,10 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                 ? 36.0
                 : (w > 800 ? w * 0.12 : 24.0);
             final scrollPadding = widget.isDesktopLayout
-                ? EdgeInsets.fromLTRB(hPad, 28, hPad, 48)
+                ? EdgeInsets.fromLTRB(hPad, 22, hPad, 48)
                 : EdgeInsets.fromLTRB(hPad, 16, hPad, 100);
 
-            return SingleChildScrollView(
+            final scrollView = SingleChildScrollView(
               controller: widget.scrollController,
               physics: const BouncingScrollPhysics(),
               padding: scrollPadding,
@@ -94,8 +94,8 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 16,
+                        horizontal: 14,
+                        vertical: 14,
                       ),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -107,15 +107,25 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                           end: Alignment.centerRight,
                         ),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border(
-                          left: BorderSide(color: accent, width: 4),
+                        border: Border.all(
+                          color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                          width: 1,
                         ),
                       ),
                       child: Row(
                         children: [
                           Container(
-                            width: 52,
-                            height: 52,
+                            width: 4,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Container(
+                            width: 48,
+                            height: 48,
                             decoration: BoxDecoration(
                               color: accent.withValues(
                                 alpha: isDark ? 0.2 : 0.12,
@@ -126,16 +136,16 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                               child: ContextSvgIcon(
                                 assetPath: style.svgAsset,
                                 color: accent,
-                                size: 30,
+                                size: 28,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Text(
                               widget.section.title,
                               style: TextStyle(
-                                fontSize: 24,
+                                fontSize: 23,
                                 fontWeight: FontWeight.w800,
                                 color: isDark ? Colors.white : Colors.black87,
                                 letterSpacing: -0.4,
@@ -215,6 +225,9 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                 ],
               ),
             );
+            return widget.isDesktopLayout
+                ? Align(alignment: Alignment.topLeft, child: scrollView)
+                : scrollView;
           },
         ),
       ),

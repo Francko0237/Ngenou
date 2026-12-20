@@ -127,15 +127,6 @@ class _SocialPostCardState extends State<SocialPostCard> {
     }
   }
 
-  String _postTypeLabel(BuildContext context, PostType type) {
-    return switch (type) {
-      PostType.question => context.t('social_posts.type_question'),
-      PostType.discovery => context.t('social_posts.type_discovery'),
-      PostType.projectShowcase => context.t('social_posts.type_project_showcase'),
-      PostType.discussion => context.t('social_posts.type_discussion'),
-    };
-  }
-
   String _postTypeLabelRead(BuildContext context, PostType type) {
     return switch (type) {
       PostType.question => context.tRead('social_posts.type_question'),
@@ -362,6 +353,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
     final isLongBody = _post.body.length > 180 || '\n'.allMatches(_post.body).length >= 3;
 
     return PostCard(
+      onTap: _openComments,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -509,33 +501,35 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   if (widget.adaptiveReason != null)
                     PopupMenuItem(
                       value: 'why',
-                      child: Text(context.t('social_posts.menu_why')),
+                      child: Text(context.tRead('social_posts.menu_why')),
                     ),
                   PopupMenuItem(
                     value: 'less',
                     child: Text(
-                      context.t('social_posts.less_of_topic', {
-                        'topic': _postTypeLabel(context, _post.postType),
+                      context.tRead('social_posts.less_of_topic', {
+                        'topic': _postTypeLabelRead(context, _post.postType),
                       }),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'hide',
-                    child: Text(context.t('social_posts.menu_hide')),
+                    child: Text(context.tRead('social_posts.menu_hide')),
                   ),
                   if (_isMine)
                     PopupMenuItem(
                       value: 'delete',
-                      child: Text(context.t('social_posts.menu_delete')),
+                      child: Text(context.tRead('social_posts.menu_delete')),
                     ),
                   if (!_isMine) ...[
                     PopupMenuItem(
                       value: 'report',
-                      child: Text(context.t('social_posts.report_action')),
+                      child: Text(context.tRead('social_posts.report_action')),
                     ),
                     PopupMenuItem(
                       value: 'block',
-                      child: Text(context.t('social_posts.menu_block_user')),
+                      child: Text(
+                        context.tRead('social_posts.menu_block_user'),
+                      ),
                     ),
                   ],
                 ],

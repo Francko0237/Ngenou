@@ -241,8 +241,45 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
     final primary = c.primary;
     final bgColor = c.background;
 
+    final labels = _buildStepLabels(context);
+
     return Scaffold(
       backgroundColor: bgColor,
+      appBar: AppBar(
+        backgroundColor: bgColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        iconTheme: IconThemeData(color: c.textPrimary),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: context.t('common.back'),
+          onPressed: _back,
+        ),
+        title: Text(
+          _isEditing
+              ? context.t('schedule_wizard.header_edit')
+              : context.t('schedule_wizard.header_new'),
+          style: context.text.titleLarge,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 20),
+            child: Center(
+              child: Text(
+                '${_step + 1}/${labels.length}',
+                style: context.text.labelLarge?.copyWith(
+                  color: c.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: c.divider),
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -254,7 +291,7 @@ class _ScheduleWizardPageState extends State<ScheduleWizardPage> {
             _WizardHeader(
               step: _step,
               isEditing: _isEditing,
-              labels: _buildStepLabels(context),
+              labels: labels,
               primary: primary,
               isDark: isDark,
               onBack: _back,
@@ -354,54 +391,9 @@ class _WizardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       child: Column(
         children: [
-          // Ligne titre + back
-          Row(
-            children: [
-              GestureDetector(
-                onTap: onBack,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.07)
-                        : Colors.black.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 16,
-                    color: isDark ? Colors.white70 : Colors.black54,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  isEditing
-                      ? context.t('schedule_wizard.header_edit')
-                      : context.t('schedule_wizard.header_new'),
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-                  ),
-                ),
-              ),
-              Text(
-                '${step + 1}/${labels.length}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white38 : Colors.black38,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           // Stepper
           Row(
             children: List.generate(labels.length * 2 - 1, (i) {

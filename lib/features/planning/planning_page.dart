@@ -65,16 +65,21 @@ class _PlanningPageState extends State<PlanningPage> {
               ],
             ],
           ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: AppButton(
-                label: context.t('schedule.new_schedule'),
-                icon: Icons.add_rounded,
-                onPressed: () => _openWizard(context),
-              ),
+        ),
+        floatingActionButton: Padding(
+          padding: const EdgeInsets.only(right: 12, bottom: 12),
+          child: FloatingActionButton.extended(
+            onPressed: () => _openWizard(context),
+            backgroundColor: c.primary,
+            foregroundColor: c.onPrimary,
+            elevation: 4,
+            shape: const StadiumBorder(),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(
+              context.t('schedule.new_schedule'),
+              style: context.text.labelLarge?.copyWith(color: c.onPrimary),
             ),
-          ],
+          ),
         ),
         body: provider.isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -99,7 +104,7 @@ class _PlanningPageState extends State<PlanningPage> {
                   constraints: const BoxConstraints(maxWidth: 1140),
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(28, 24, 28, 48),
+                    padding: const EdgeInsets.fromLTRB(28, 24, 28, 104),
                     child: Column(
                       children: [
                         for (var i = 0; i < provider.schedules.length; i += 2)
@@ -663,12 +668,17 @@ class _CardMenu extends StatelessWidget {
       elevation: 8,
       icon: Icon(Icons.more_vert_rounded, color: c.textSecondary, size: 20),
       itemBuilder: (_) => [
-        _menuItem(context, 'edit', Icons.edit_outlined, context.t('common.edit')),
+        _menuItem(
+          context,
+          'edit',
+          Icons.edit_outlined,
+          context.tRead('common.edit'),
+        ),
         _menuItem(
           context,
           'regen',
           Icons.auto_awesome_rounded,
-          context.t('schedule.regen_ai_menu'),
+          context.tRead('schedule.regen_ai_menu'),
           color: c.primary,
         ),
         const PopupMenuDivider(),
@@ -676,7 +686,7 @@ class _CardMenu extends StatelessWidget {
           context,
           'delete',
           Icons.delete_outline_rounded,
-          context.t('common.delete'),
+          context.tRead('common.delete'),
           color: c.error,
         ),
       ],

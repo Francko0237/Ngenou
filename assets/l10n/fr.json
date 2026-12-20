@@ -1339,12 +1339,13 @@
                             "hour_col":  "Heure",
                             "view_day":  "Vue Jour",
                             "view_grid":  "Vue Grille",
-                            "pc_zoom_hint":  "Molette pour défiler • Ctrl + Molette pour zoomer",
+                            "pc_zoom_hint":  "Ctrl + Molette pour zoomer • Molette (zoomé) ou glisser pour parcourir",
                             "no_slots_day":  "Aucune activité prévue ce jour.",
                             "no_slots_week":  "Aucun créneau planifié cette semaine.",
                             "active_hours_only":  "{count} plages actives",
                             "pdf_total_hours":  "{hours} h planifiées",
-                            "pdf_generated_on":  "Généré le {date}"
+                            "pdf_generated_on":  "Généré le {date}",
+                            "pdf_print_action":  "Imprimer"
                         },
     "services":  {
                      "feed_your_new_post":  "Ta nouvelle publication",

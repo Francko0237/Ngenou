@@ -1339,12 +1339,13 @@
                             "hour_col":  "Time",
                             "view_day":  "Day view",
                             "view_grid":  "Grid view",
-                            "pc_zoom_hint":  "Scroll to navigate • Ctrl + Wheel to zoom",
+                            "pc_zoom_hint":  "Ctrl + Wheel to zoom • Wheel (when zoomed) or drag to pan",
                             "no_slots_day":  "No activities scheduled for this day.",
                             "no_slots_week":  "No slots scheduled this week.",
                             "active_hours_only":  "{count} active time slots",
                             "pdf_total_hours":  "{hours}h planned",
-                            "pdf_generated_on":  "Generated on {date}"
+                            "pdf_generated_on":  "Generated on {date}",
+                            "pdf_print_action":  "Print"
                         },
     "services":  {
                      "feed_your_new_post":  "Your new post",

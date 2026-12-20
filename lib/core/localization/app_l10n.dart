@@ -102,15 +102,34 @@ class AppL10n {
 
 /// Raccourcis sur `BuildContext` pour accéder aux traductions JSON.
 extension AppL10nContextExtension on BuildContext {
-  /// Traduit une clé JSON en écoutant les changements de langue.
+  /// Traduit une clé JSON en écoutant les changements de langue pendant `build()`.
+  /// Si appelé hors `build()` (ex. `PopupMenuButton.itemBuilder` ou callback),
+  /// bascule automatiquement en lecture seule pour éviter l'assertion Provider.
   String t(String key, [Map<String, String>? params]) {
-    final code = watch<LocaleProvider>().languageCode;
+    var canListen = true;
+    assert(() {
+      canListen = owner?.debugBuilding ?? false;
+      return true;
+    }());
+    final String code;
+    try {
+      code = canListen
+          ? watch<LocaleProvider>().languageCode
+          : read<LocaleProvider>().languageCode;
+    } catch (_) {
+      return AppL10n.trForCode(key, LocaleProvider.currentLanguageCode, params);
+    }
     return AppL10n.trForCode(key, code, params);
   }
 
   /// Traduit une clé JSON sans rebuild (callbacks, validateurs, SnackBars).
   String tRead(String key, [Map<String, String>? params]) {
-    final code = read<LocaleProvider>().languageCode;
+    final String code;
+    try {
+      code = read<LocaleProvider>().languageCode;
+    } catch (_) {
+      return AppL10n.trForCode(key, LocaleProvider.currentLanguageCode, params);
+    }
     return AppL10n.trForCode(key, code, params);
   }
 }

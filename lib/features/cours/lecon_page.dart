@@ -1419,6 +1419,24 @@ class _LeconPageState extends State<LeconPage> {
                                             )
                                           : AnimatedSwitcher(
                                               duration: AppDurations.normal,
+                                              layoutBuilder:
+                                                  (
+                                                    Widget? currentChild,
+                                                    List<Widget>
+                                                    previousChildren,
+                                                  ) {
+                                                    return Stack(
+                                                      alignment:
+                                                          Alignment.topCenter,
+                                                      fit: StackFit.expand,
+                                                      children: [
+                                                        ...previousChildren,
+                                                        if (currentChild !=
+                                                            null)
+                                                          currentChild,
+                                                      ],
+                                                    );
+                                                  },
                                               child: LessonSectionCard(
                                                 key: ValueKey(
                                                   'desk_${_lessonIndex}_$_sectionIndex',
