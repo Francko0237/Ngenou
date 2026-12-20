@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../core/localization/app_l10n.dart';
 import 'parser.dart';
 import 'debugger.dart';
 import 'lexer.dart';
@@ -42,7 +43,11 @@ class AlgoEnvironment {
       outer!.assign(name, value, line, debugger);
       return;
     }
-    debugger.reportError("Variable '$name' non déclarée", line, 0);
+    debugger.reportError(
+      AppL10n.trOr('algo_err.undeclared_var', "Variable '{name}' non déclarée", {'name': name}),
+      line,
+      0,
+    );
   }
 
   dynamic get(String name, int line, Debugger debugger) {
@@ -53,7 +58,11 @@ class AlgoEnvironment {
       return slot;
     }
     if (outer != null) return outer!.get(name, line, debugger);
-    debugger.reportError("Variable '$name' non déclarée", line, 0);
+    debugger.reportError(
+      AppL10n.trOr('algo_err.undeclared_var', "Variable '{name}' non déclarée", {'name': name}),
+      line,
+      0,
+    );
     return null;
   }
 }
@@ -87,7 +96,11 @@ class ArrayElemRef extends Ref {
   @override
   dynamic get(Debugger dbg, int line) {
     if (realIndex < 0 || realIndex >= arr.length) {
-      dbg.reportError("Index hors tableau", line, 0);
+      dbg.reportError(
+        AppL10n.trOr('algo_err.index_out_of_bounds', "Index hors tableau"),
+        line,
+        0,
+      );
       return null;
     }
     return arr[realIndex];
@@ -96,7 +109,11 @@ class ArrayElemRef extends Ref {
   @override
   void set(dynamic value, Debugger dbg, int line) {
     if (realIndex < 0 || realIndex >= arr.length) {
-      dbg.reportError("Index hors tableau", line, 0);
+      dbg.reportError(
+        AppL10n.trOr('algo_err.index_out_of_bounds', "Index hors tableau"),
+        line,
+        0,
+      );
       return;
     }
     arr[realIndex] = value;
@@ -222,12 +239,20 @@ class Interpreter {
     } on ReturnException {
       // Retour depuis le programme principal : ignoré
     } catch (e) {
-      debugger.reportError("Erreur d'exécution: $e", 0, 0);
+      debugger.reportError(
+        AppL10n.trOr('algo_err.runtime_error', "Erreur d'exécution: {error}", {'error': '$e'}),
+        0,
+        0,
+      );
     } finally {
       if (_openChannels.isNotEmpty && !debugger.hasErrors) {
         for (final entry in _openChannels.entries) {
           onOutput(
-            "⚠️ Avertissement : le canal ${entry.key} ('${entry.value.fileName}') n'a pas été fermé avant la fin de l'algorithme.",
+            AppL10n.trOr(
+              'algo_err.warn_unclosed_channel',
+              "⚠️ Avertissement : le canal {ch} ('{name}') n'a pas été fermé avant la fin de l'algorithme.",
+              {'ch': '${entry.key}', 'name': entry.value.fileName},
+            ),
           );
           onFileEvent?.call(
             FileEvent(
@@ -338,10 +363,18 @@ class Interpreter {
           if (realIdx >= 0 && realIdx < arr.length) {
             arr[realIdx] = val;
           } else {
-            debugger.reportError("Index hors tableau ($idx)", stmt.line, 0);
+            debugger.reportError(
+              AppL10n.trOr('algo_err.index_oob_val', "Index hors tableau ({idx})", {'idx': '$idx'}),
+              stmt.line,
+              0,
+            );
           }
         } else {
-          debugger.reportError("'$stmt.name' n'est pas un tableau", stmt.line, 0);
+          debugger.reportError(
+            AppL10n.trOr('algo_err.not_array', "'{name}' n'est pas un tableau", {'name': '$stmt.name'}),
+            stmt.line,
+            0,
+          );
         }
       } else {
         environment.assign(stmt.name, val, stmt.line, debugger);
@@ -354,7 +387,7 @@ class Interpreter {
         base.setField(stmt.field, val);
       } else {
         debugger.reportError(
-          "Accès au champ '${stmt.field}' sur une non-structure",
+          AppL10n.trOr('algo_err.field_on_non_struct', "Accès au champ '{field}' sur une non-structure", {'field': stmt.field}),
           stmt.line,
           0,
         );
@@ -393,7 +426,7 @@ class Interpreter {
       final end = await evaluate(stmt.end);
       if (start is! int || end is! int) {
         debugger.reportError(
-          "Les bornes d'un 'Pour' doivent être entières",
+          AppL10n.trOr('algo_err.for_bounds_int', "Les bornes d'un 'Pour' doivent être entières"),
           stmt.line,
           0,
         );
@@ -478,7 +511,7 @@ class Interpreter {
     _loopCount++;
     if (_loopCount > _maxLoops) {
       debugger.reportError(
-        "Boucle potentiellement infinie (limite dépassée $_maxLoops)",
+        AppL10n.trOr('algo_err.infinite_loop', "Boucle potentiellement infinie (limite dépassée {max})", {'max': '$_maxLoops'}),
         0,
         0,
       );
@@ -509,7 +542,11 @@ class Interpreter {
           final realIdx = idx - (startOffset as int);
           if (realIdx >= 0 && realIdx < arr.length) return arr[realIdx];
         }
-        debugger.reportError("Index invalide ou hors tableau", expr.line, 0);
+        debugger.reportError(
+          AppL10n.trOr('algo_err.index_invalid_or_oob', "Index invalide ou hors tableau"),
+          expr.line,
+          0,
+        );
         return null;
       }
       return environment.get(expr.name, expr.line, debugger);
@@ -518,7 +555,7 @@ class Interpreter {
       final base = await evaluate(expr.base);
       if (base is StructValue) return base.getField(expr.field);
       debugger.reportError(
-        "Accès au champ '${expr.field}' sur une non-structure",
+        AppL10n.trOr('algo_err.field_on_non_struct', "Accès au champ '{field}' sur une non-structure", {'field': expr.field}),
         expr.line,
         0,
       );
@@ -539,7 +576,11 @@ class Interpreter {
       final right = await evaluate(expr.expr);
       if (expr.op.value == '-') {
         if (right is num) return -right;
-        debugger.reportError("L'opérateur '-' s'applique à un nombre", expr.line, 0);
+        debugger.reportError(
+          AppL10n.trOr('algo_err.unary_minus_number', "L'opérateur '-' s'applique à un nombre"),
+          expr.line,
+          0,
+        );
         return 0;
       }
       if (expr.op.value.toLowerCase() == 'non') return !isTruthy(right);
@@ -563,13 +604,21 @@ class Interpreter {
         return left * right;
       case '/':
         if (right == 0) {
-          debugger.reportError("Division par zéro", expr.line, 0);
+          debugger.reportError(
+            AppL10n.trOr('algo_err.division_by_zero', "Division par zéro"),
+            expr.line,
+            0,
+          );
           return 0;
         }
         return left / right;
       case 'div':
         if (right == 0) {
-          debugger.reportError("Division par zéro", expr.line, 0);
+          debugger.reportError(
+            AppL10n.trOr('algo_err.division_by_zero', "Division par zéro"),
+            expr.line,
+            0,
+          );
           return 0;
         }
         return (left as int) ~/ (right as int);
@@ -595,7 +644,11 @@ class Interpreter {
       case 'ou':
         return isTruthy(left) || isTruthy(right);
     }
-    debugger.reportError("Opérateur inconnu '${expr.op.value}'", expr.line, 0);
+    debugger.reportError(
+      AppL10n.trOr('algo_err.unknown_operator', "Opérateur inconnu '{op}'", {'op': expr.op.value}),
+      expr.line,
+      0,
+    );
     return null;
   }
 
@@ -616,7 +669,7 @@ class Interpreter {
     final func = _functions[key];
     if (func == null) {
       debugger.reportError(
-        "Fonction/Procédure '$name' non définie",
+        AppL10n.trOr('algo_err.undefined_func', "Fonction/Procédure '{name}' non définie", {'name': name}),
         callLine,
         0,
       );
@@ -626,7 +679,7 @@ class Interpreter {
     // Une procédure ne peut pas être utilisée dans une expression (pas de valeur)
     if (func.returnType == null && asExpression) {
       debugger.reportError(
-        "La procédure '$name' ne retourne pas de valeur et ne peut pas être utilisée dans une expression",
+        AppL10n.trOr('algo_err.proc_in_expr', "La procédure '{name}' ne retourne pas de valeur et ne peut pas être utilisée dans une expression", {'name': name}),
         callLine,
         0,
       );
@@ -635,7 +688,7 @@ class Interpreter {
 
     if (argExprs.length != func.params.length) {
       debugger.reportError(
-        "La fonction '$name' attend ${func.params.length} argument(s) mais en a reçu ${argExprs.length}",
+        AppL10n.trOr('algo_err.wrong_arg_count', "La fonction '{name}' attend {expected} argument(s) mais en a reçu {actual}", {'name': name, 'expected': '${func.params.length}', 'actual': '${argExprs.length}'}),
         callLine,
         0,
       );
@@ -646,7 +699,7 @@ class Interpreter {
     if (_callDepth > maxCallDepth) {
       _callDepth--;
       debugger.reportError(
-        "Profondeur de récursivité maximale atteinte ($maxCallDepth) — récursivité infinie ?",
+        AppL10n.trOr('algo_err.max_recursion', "Profondeur de récursivité maximale atteinte ({max}) — récursivité infinie ?", {'max': '$maxCallDepth'}),
         callLine,
         0,
       );
@@ -670,7 +723,7 @@ class Interpreter {
         final ref = await _buildRef(arg, callerEnv, callLine);
         if (ref == null) {
           debugger.reportError(
-            "Le paramètre '${p.name}' est passé par référence (Entrée/Sortie) mais l'argument n'est pas une variable modifiable",
+            AppL10n.trOr('algo_err.ref_arg_not_var', "Le paramètre '{param}' est passé par référence (Entrée/Sortie) mais l'argument n'est pas une variable modifiable", {'param': p.name}),
             callLine,
             0,
           );
@@ -705,7 +758,7 @@ class Interpreter {
 
     if (func.returnType != null && !returned) {
       debugger.reportError(
-        "La fonction '$name' ne retourne aucune valeur (Retourner manquant)",
+        AppL10n.trOr('algo_err.missing_return', "La fonction '{name}' ne retourne aucune valeur (Retourner manquant)", {'name': name}),
         func.body.isNotEmpty ? func.body.first.line : callLine,
         0,
       );
@@ -726,7 +779,11 @@ class Interpreter {
       if (arr is List && idx is int) {
         return ArrayElemRef(arr, idx - (startOffset as int));
       }
-      debugger.reportError("'$arg' n'est pas un élément de tableau valide", line, 0);
+      debugger.reportError(
+        AppL10n.trOr('algo_err.invalid_array_elem', "'{arg}' n'est pas un élément de tableau valide", {'arg': '$arg'}),
+        line,
+        0,
+      );
       return null;
     }
     if (arg is VarExpr) {
@@ -735,7 +792,11 @@ class Interpreter {
     if (arg is FieldExpr) {
       final base = await evaluate(arg.base);
       if (base is StructValue) return StructFieldRef(base, arg.field);
-      debugger.reportError("'$arg' n'est pas un champ de structure", line, 0);
+      debugger.reportError(
+        AppL10n.trOr('algo_err.invalid_struct_field', "'{arg}' n'est pas un champ de structure", {'arg': '$arg'}),
+        line,
+        0,
+      );
       return null;
     }
     return null; // littéral, appel, expression... : pas une lvalue
@@ -747,7 +808,7 @@ class Interpreter {
       if (argVal is! StructValue ||
           argVal.decl.name.toLowerCase() != ptype) {
         debugger.reportError(
-          "Type incompatible : la fonction '$funcName' attend une structure '${p.type}' pour '${p.name}'",
+          AppL10n.trOr('algo_err.type_arg_struct', "Type incompatible : la fonction '{func}' attend une structure '{type}' pour '{param}'", {'func': funcName, 'type': p.type, 'param': p.name}),
           line,
           0,
         );
@@ -755,7 +816,7 @@ class Interpreter {
     } else if (p.isArray) {
       if (argVal is! List) {
         debugger.reportError(
-          "Type incompatible : la fonction '$funcName' attend un tableau pour '${p.name}'",
+          AppL10n.trOr('algo_err.type_arg_array', "Type incompatible : la fonction '{func}' attend un tableau pour '{param}'", {'func': funcName, 'param': p.name}),
           line,
           0,
         );
@@ -765,7 +826,7 @@ class Interpreter {
         case 'entier':
           if (argVal is! int) {
             debugger.reportError(
-              "Type incompatible : la fonction '$funcName' attend un Entier pour '${p.name}'",
+              AppL10n.trOr('algo_err.type_arg_int', "Type incompatible : la fonction '{func}' attend un Entier pour '{param}'", {'func': funcName, 'param': p.name}),
               line,
               0,
             );
@@ -775,7 +836,7 @@ class Interpreter {
         case 'reel':
           if (argVal is! num) {
             debugger.reportError(
-              "Type incompatible : la fonction '$funcName' attend un Réel pour '${p.name}'",
+              AppL10n.trOr('algo_err.type_arg_real', "Type incompatible : la fonction '{func}' attend un Réel pour '{param}'", {'func': funcName, 'param': p.name}),
               line,
               0,
             );
@@ -787,7 +848,7 @@ class Interpreter {
         case 'caractere':
           if (argVal is! String) {
             debugger.reportError(
-              "Type incompatible : la fonction '$funcName' attend une Chaîne pour '${p.name}'",
+              AppL10n.trOr('algo_err.type_arg_string', "Type incompatible : la fonction '{func}' attend une Chaîne pour '{param}'", {'func': funcName, 'param': p.name}),
               line,
               0,
             );
@@ -797,7 +858,7 @@ class Interpreter {
         case 'booleen':
           if (argVal is! bool) {
             debugger.reportError(
-              "Type incompatible : la fonction '$funcName' attend un Booléen pour '${p.name}'",
+              AppL10n.trOr('algo_err.type_arg_bool', "Type incompatible : la fonction '{func}' attend un Booléen pour '{param}'", {'func': funcName, 'param': p.name}),
               line,
               0,
             );
@@ -823,7 +884,11 @@ class Interpreter {
           val.length > f.length!) {
         final truncated = val.substring(0, f.length!);
         onOutput(
-          "⚠️ Avertissement ligne $line : le texte du champ '${f.name}' dépasse ${f.length} caractères et a été tronqué.",
+          AppL10n.trOr(
+            'algo_err.warn_field_truncated',
+            "⚠️ Avertissement ligne {line} : le texte du champ '{field}' dépasse {max} caractères et a été tronqué.",
+            {'line': '$line', 'field': f.name, 'max': '${f.length}'},
+          ),
         );
         return truncated;
       }
@@ -834,7 +899,7 @@ class Interpreter {
   int? _resolveChannel(Expr channelExpr, int line, dynamic rawVal) {
     if (rawVal is! int || rawVal <= 0) {
       debugger.reportError(
-        "Numéro de canal invalide ($rawVal) : doit être un entier positif (>= 1)",
+        AppL10n.trOr('algo_err.invalid_channel', "Numéro de canal invalide ({val}) : doit être un entier positif (>= 1)", {'val': '$rawVal'}),
         line,
         0,
       );
@@ -860,7 +925,7 @@ class Interpreter {
     final pathVal = await evaluate(stmt.pathExpr);
     if (pathVal is! String || pathVal.trim().isEmpty) {
       debugger.reportError(
-        "Le nom du fichier doit être une chaîne non vide",
+        AppL10n.trOr('algo_err.file_name_empty', "Le nom du fichier doit être une chaîne non vide"),
         stmt.line,
         0,
       );
@@ -872,7 +937,7 @@ class Interpreter {
 
     if (_openChannels.containsKey(channel)) {
       debugger.reportError(
-        "Le canal $channel est déjà utilisé par '${_openChannels[channel]!.fileName}'",
+        AppL10n.trOr('algo_err.channel_in_use', "Le canal {ch} est déjà utilisé par '{name}'", {'ch': '$channel', 'name': _openChannels[channel]!.fileName}),
         stmt.line,
         0,
       );
@@ -888,7 +953,7 @@ class Interpreter {
       final exists = await fileStorage.exists(fileName);
       if (!exists) {
         debugger.reportError(
-          "Fichier introuvable en lecture : '$fileName'",
+          AppL10n.trOr('algo_err.file_not_found', "Fichier introuvable en lecture : '{name}'", {'name': fileName}),
           stmt.line,
           0,
         );
@@ -941,7 +1006,7 @@ class Interpreter {
     final chState = _openChannels[channel];
     if (chState == null) {
       debugger.reportError(
-        "Impossible de lire sur le canal $channel : canal fermé ou non ouvert",
+        AppL10n.trOr('algo_err.read_closed_channel', "Impossible de lire sur le canal {ch} : canal fermé ou non ouvert", {'ch': '$channel'}),
         stmt.line,
         0,
       );
@@ -950,7 +1015,7 @@ class Interpreter {
 
     if (chState.mode != FileOpenMode.lecture) {
       debugger.reportError(
-        "Impossible de lire sur le canal $channel : le fichier '${chState.fileName}' n'est pas ouvert en mode Lecture",
+        AppL10n.trOr('algo_err.read_wrong_mode', "Impossible de lire sur le canal {ch} : le fichier '{name}' n'est pas ouvert en mode Lecture", {'ch': '$channel', 'name': chState.fileName}),
         stmt.line,
         0,
       );
@@ -959,7 +1024,7 @@ class Interpreter {
 
     if (chState.isEof) {
       debugger.reportError(
-        "Lecture impossible sur le canal $channel ('${chState.fileName}') : fin de fichier atteinte (EOF)",
+        AppL10n.trOr('algo_err.read_eof', "Lecture impossible sur le canal {ch} ('{name}') : fin de fichier atteinte (EOF)", {'ch': '$channel', 'name': chState.fileName}),
         stmt.line,
         0,
       );
@@ -996,12 +1061,16 @@ class Interpreter {
           targetRealIdx = realIdx;
           currentTarget = arr[realIdx];
         } else {
-          debugger.reportError("Index hors tableau ($idx)", stmt.line, 0);
+          debugger.reportError(
+            AppL10n.trOr('algo_err.index_oob_val', "Index hors tableau ({idx})", {'idx': '$idx'}),
+            stmt.line,
+            0,
+          );
           return;
         }
       } else {
         debugger.reportError(
-          "'${stmt.varName}' n'est pas un tableau",
+          AppL10n.trOr('algo_err.not_array', "'{name}' n'est pas un tableau", {'name': stmt.varName}),
           stmt.line,
           0,
         );
@@ -1015,7 +1084,7 @@ class Interpreter {
     if (currentTarget is StructValue) {
       if (decoded is! Map) {
         debugger.reportError(
-          "Format d'enregistrement invalide à la ligne ${chState.cursor + 1} de '${chState.fileName}' pour la structure '${currentTarget.decl.name}'",
+          AppL10n.trOr('algo_err.invalid_record_format', "Format d'enregistrement invalide à la ligne {line} de '{name}' pour la structure '{struct}'", {'line': '${chState.cursor + 1}', 'name': chState.fileName, 'struct': currentTarget.decl.name}),
           stmt.line,
           0,
         );
@@ -1105,7 +1174,7 @@ class Interpreter {
     final chState = _openChannels[channel];
     if (chState == null) {
       debugger.reportError(
-        "Impossible d'écrire sur le canal $channel : canal fermé ou non ouvert",
+        AppL10n.trOr('algo_err.write_closed_channel', "Impossible d'écrire sur le canal {ch} : canal fermé ou non ouvert", {'ch': '$channel'}),
         stmt.line,
         0,
       );
@@ -1114,7 +1183,7 @@ class Interpreter {
 
     if (chState.mode == FileOpenMode.lecture) {
       debugger.reportError(
-        "Impossible d'écrire sur le canal $channel : '${chState.fileName}' est ouvert en mode Lecture uniquement",
+        AppL10n.trOr('algo_err.write_read_only', "Impossible d'écrire sur le canal {ch} : '{name}' est ouvert en mode Lecture uniquement", {'ch': '$channel', 'name': chState.fileName}),
         stmt.line,
         0,
       );
@@ -1137,7 +1206,7 @@ class Interpreter {
       jsonReady = val;
     } else {
       debugger.reportError(
-        "Type non supporté pour l'écriture dans un fichier (attendu Structure ou variable simple)",
+        AppL10n.trOr('algo_err.write_unsupported_type', "Type non supporté pour l'écriture dans un fichier (attendu Structure ou variable simple)"),
         stmt.line,
         0,
       );
@@ -1182,7 +1251,7 @@ class Interpreter {
     final chState = _openChannels[channel];
     if (chState == null) {
       debugger.reportError(
-        "Impossible de positionner le canal $channel : canal fermé ou non ouvert",
+        AppL10n.trOr('algo_err.seek_closed_channel', "Impossible de positionner le canal {ch} : canal fermé ou non ouvert", {'ch': '$channel'}),
         stmt.line,
         0,
       );
@@ -1192,7 +1261,7 @@ class Interpreter {
     final lineVal = await evaluate(stmt.lineExpr);
     if (lineVal is! int || lineVal < 1) {
       debugger.reportError(
-        "Numéro de ligne invalide ($lineVal) dans PositionnerFichier : la première ligne est 1",
+        AppL10n.trOr('algo_err.seek_invalid_line', "Numéro de ligne invalide ({line}) dans PositionnerFichier : la première ligne est 1", {'line': '$lineVal'}),
         stmt.line,
         0,
       );
@@ -1201,7 +1270,7 @@ class Interpreter {
 
     if (lineVal > chState.lines.length + 1) {
       debugger.reportError(
-        "Positionnement hors limites (ligne $lineVal) dans '${chState.fileName}' (${chState.lines.length} enregistrement(s))",
+        AppL10n.trOr('algo_err.seek_oob', "Positionnement hors limites (ligne {line}) dans '{name}' ({count} enregistrement(s))", {'line': '$lineVal', 'name': chState.fileName, 'count': '${chState.lines.length}'}),
         stmt.line,
         0,
       );
@@ -1231,7 +1300,7 @@ class Interpreter {
     final chState = _openChannels.remove(channel);
     if (chState == null) {
       debugger.reportError(
-        "Impossible de fermer le canal $channel : déjà fermé ou non ouvert",
+        AppL10n.trOr('algo_err.close_closed_channel', "Impossible de fermer le canal {ch} : déjà fermé ou non ouvert", {'ch': '$channel'}),
         stmt.line,
         0,
       );
@@ -1260,7 +1329,7 @@ class Interpreter {
     final chState = _openChannels[channel];
     if (chState == null) {
       debugger.reportError(
-        "EOF impossible sur le canal $channel : canal fermé ou non ouvert",
+        AppL10n.trOr('algo_err.eof_closed_channel', "EOF impossible sur le canal {ch} : canal fermé ou non ouvert", {'ch': '$channel'}),
         expr.line,
         0,
       );

@@ -1,3 +1,4 @@
+import '../core/localization/app_l10n.dart';
 import 'lexer.dart';
 import 'debugger.dart';
 
@@ -298,7 +299,10 @@ class Parser {
       while (match(TokenType.punctuation, ';')) {}
       if (!match(TokenType.keyword, 'algorithme')) {
         debugger.reportError(
-          "Le programme doit commencer par 'Algorithme [Nom]'",
+          AppL10n.trOr(
+            'algo_err.start_with_algo',
+            "Le programme doit commencer par 'Algorithme [Nom]'",
+          ),
           current.line,
           current.column,
         );
@@ -311,7 +315,10 @@ class Parser {
       }
       if (current.type == TokenType.punctuation && current.value == ';') {
         debugger.reportError(
-          "Le point-virgule n'est pas autorisé après le nom de l'algorithme",
+          AppL10n.trOr(
+            'algo_err.no_semicolon_after_algo',
+            "Le point-virgule n'est pas autorisé après le nom de l'algorithme",
+          ),
           current.line,
           current.column,
         );
@@ -359,7 +366,11 @@ class Parser {
     } catch (e) {
       if (!debugger.hasErrors) {
         debugger.reportError(
-          "Erreur de parsing fatale: $e",
+          AppL10n.trOr(
+            'algo_err.fatal_parse',
+            "Erreur de parsing fatale: {error}",
+            {'error': '$e'},
+          ),
           current.line,
           current.column,
         );
@@ -392,8 +403,11 @@ class Parser {
     // ';' immédiatement après Var/Variables → erreur claire, on le consume et on continue
     if (current.type == TokenType.punctuation && current.value == ';') {
       debugger.reportError(
-        "Le point-virgule ';' ne doit pas être placé après 'Var' ou 'Variables'. "
-        "Écrivez vos déclarations directement après le mot-clé.",
+        AppL10n.trOr(
+          'algo_err.no_semicolon_after_var',
+          "Le point-virgule ';' ne doit pas être placé après 'Var' ou 'Variables'. "
+          "Écrivez vos déclarations directement après le mot-clé.",
+        ),
         current.line,
         current.column,
       );
@@ -448,7 +462,10 @@ class Parser {
             current.type == TokenType.eof;
         if (!isBlockEnd) {
           debugger.reportError(
-            "Le point-virgule ';' est obligatoire après la déclaration de variable.",
+            AppL10n.trOr(
+              'algo_err.semicolon_after_var_decl',
+              "Le point-virgule ';' est obligatoire après la déclaration de variable.",
+            ),
             current.line,
             current.column,
           );
@@ -528,7 +545,10 @@ class Parser {
       _rejectSemicolon(termValue);
     } else {
       debugger.reportError(
-        "Attendu 'Fin', 'FinProcédure', 'FinProc' ou 'FinFonction'",
+        AppL10n.trOr(
+          'algo_err.expected_end_block',
+          "Attendu 'Fin', 'FinProcédure', 'FinProc' ou 'FinFonction'",
+        ),
         current.line,
         current.column,
       );
@@ -544,7 +564,10 @@ class Parser {
     List<ParamDecl> params = [];
     if (!match(TokenType.punctuation, '(')) {
       debugger.reportError(
-        "Attendu '(' après le nom de la fonction/procédure",
+        AppL10n.trOr(
+          'algo_err.expected_lparen_func',
+          "Attendu '(' après le nom de la fonction/procédure",
+        ),
         current.line,
         current.column,
       );
@@ -566,7 +589,10 @@ class Parser {
               mode = ParamMode.reference;
             } else {
               debugger.reportError(
-                "Attendu 'Sortie' après 'Entrée/'",
+                AppL10n.trOr(
+                  'algo_err.expected_sortie',
+                  "Attendu 'Sortie' après 'Entrée/'",
+                ),
                 current.line,
                 current.column,
               );
@@ -583,7 +609,10 @@ class Parser {
       List<String> names = [];
       if (current.type != TokenType.identifier) {
         debugger.reportError(
-          "Attendu un nom de paramètre",
+          AppL10n.trOr(
+            'algo_err.expected_param_name',
+            "Attendu un nom de paramètre",
+          ),
           current.line,
           current.column,
         );
@@ -645,7 +674,10 @@ class Parser {
       if (match(TokenType.punctuation, ')')) break;
       if (!match(TokenType.punctuation, ',')) {
         debugger.reportError(
-          "Attendu ',' ou ')' dans la liste des paramètres",
+          AppL10n.trOr(
+            'algo_err.expected_comma_or_rparen',
+            "Attendu ',' ou ')' dans la liste des paramètres",
+          ),
           current.line,
           current.column,
         );
@@ -661,7 +693,10 @@ class Parser {
     advance(); // consomme 'type'
     if (current.value.toLowerCase() != 'structure') {
       debugger.reportError(
-        "Attendu 'Structure' après 'Type'",
+        AppL10n.trOr(
+          'algo_err.expected_struct_after_type',
+          "Attendu 'Structure' après 'Type'",
+        ),
         current.line,
         current.column,
       );
@@ -693,7 +728,11 @@ class Parser {
         final v = current.value.toLowerCase();
         if (v != 'finstruct' && v != 'fin' && current.type != TokenType.eof) {
           debugger.reportError(
-            "Le point-virgule ';' est obligatoire après la déclaration du champ '$fname'.",
+            AppL10n.trOr(
+              'algo_err.semicolon_after_field',
+              "Le point-virgule ';' est obligatoire après la déclaration du champ '{name}'.",
+              {'name': fname},
+            ),
             current.line,
             current.column,
           );
@@ -707,7 +746,11 @@ class Parser {
       advance();
       _rejectSemicolon(termValue);
     } else {
-      debugger.reportError("Attendu 'FinStruct'", current.line, current.column);
+      debugger.reportError(
+        AppL10n.trOr('algo_err.expected_finstruct', "Attendu 'FinStruct'"),
+        current.line,
+        current.column,
+      );
     }
     return StructDecl(name, fields);
   }
@@ -718,7 +761,11 @@ class Parser {
   void _rejectSemicolon(String keyword) {
     if (current.type == TokenType.punctuation && current.value == ';') {
       debugger.reportError(
-        "Le point-virgule ';' n'est pas autorisé après '$keyword'.",
+        AppL10n.trOr(
+          'algo_err.no_semicolon_after_kw',
+          "Le point-virgule ';' n'est pas autorisé après '{kw}'.",
+          {'kw': keyword},
+        ),
         current.line,
         current.column,
       );
@@ -749,14 +796,22 @@ class Parser {
         current.type == TokenType.eof;
     if (!isBlockEnd) {
       debugger.reportError(
-        "Le point-virgule ';' est obligatoire à la fin de cette instruction (ligne $stmtLine). "
-        "Veuillez terminer l'instruction par ';'.",
+        AppL10n.trOr(
+          'algo_err.semicolon_end_stmt',
+          "Le point-virgule ';' est obligatoire à la fin de cette instruction (ligne {line}). "
+          "Veuillez terminer l'instruction par ';'.",
+          {'line': '$stmtLine'},
+        ),
         stmtLine,
         current.column,
       );
     } else {
       debugger.reportError(
-        "Le point-virgule ';' est obligatoire à la fin de l'instruction de la ligne $stmtLine.",
+        AppL10n.trOr(
+          'algo_err.semicolon_end_line',
+          "Le point-virgule ';' est obligatoire à la fin de l'instruction de la ligne {line}.",
+          {'line': '$stmtLine'},
+        ),
         stmtLine,
         current.column,
       );
@@ -897,7 +952,10 @@ class Parser {
         advance();
       } else {
         debugger.reportError(
-          "Attendu 'en' après le nom du fichier dans Ouvrir",
+          AppL10n.trOr(
+            'algo_err.expected_en_after_file',
+            "Attendu 'en' après le nom du fichier dans Ouvrir",
+          ),
           current.line,
           current.column,
         );
@@ -907,7 +965,10 @@ class Parser {
         advance();
       } else {
         debugger.reportError(
-          "Attendu 'en' avant le mode d'ouverture (Lecture, Ecriture ou Ajout)",
+          AppL10n.trOr(
+            'algo_err.expected_en_before_mode',
+            "Attendu 'en' avant le mode d'ouverture (Lecture, Ecriture ou Ajout)",
+          ),
           current.line,
           current.column,
         );
@@ -920,7 +981,11 @@ class Parser {
         advance();
       } else {
         debugger.reportError(
-          "Mode d'ouverture invalide '${current.value}' (attendu : Lecture, Ecriture ou Ajout)",
+          AppL10n.trOr(
+            'algo_err.invalid_open_mode',
+            "Mode d'ouverture invalide '{mode}' (attendu : Lecture, Ecriture ou Ajout)",
+            {'mode': current.value},
+          ),
           current.line,
           current.column,
         );
@@ -934,7 +999,10 @@ class Parser {
       consume(',', "Attendu ',' après le numéro de canal dans LireFichier");
       if (current.type != TokenType.identifier) {
         debugger.reportError(
-          "Attendu un nom de variable après ',' dans LireFichier",
+          AppL10n.trOr(
+            'algo_err.expected_var_after_comma',
+            "Attendu un nom de variable après ',' dans LireFichier",
+          ),
           current.line,
           current.column,
         );
@@ -1022,7 +1090,11 @@ class Parser {
           );
         }
         debugger.reportError(
-          "Attendu '←' après '$id.$field'",
+          AppL10n.trOr(
+            'algo_err.expected_arrow_field',
+            "Attendu '←' après '{id}.{field}'",
+            {'id': id, 'field': field},
+          ),
           current.line,
           current.column,
         );
@@ -1036,7 +1108,11 @@ class Parser {
 
     // Fallback if unknown
     debugger.reportError(
-      "Instruction non reconnue: ${current.value}",
+      AppL10n.trOr(
+        'algo_err.unknown_stmt',
+        "Instruction non reconnue: {value}",
+        {'value': current.value},
+      ),
       current.line,
       current.column,
     );
@@ -1186,7 +1262,11 @@ class Parser {
       return e;
     }
 
-    debugger.reportError("Expression invalide", current.line, current.column);
+    debugger.reportError(
+      AppL10n.trOr('algo_err.invalid_expr', "Expression invalide"),
+      current.line,
+      current.column,
+    );
     advance();
     return LiteralExpr(0, current.line);
   }

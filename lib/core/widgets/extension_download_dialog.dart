@@ -279,7 +279,7 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        'Téléchargement en cours (${ext.taille})...',
+                        context.t('feedback.ext_downloading', {'size': ext.taille}),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -309,14 +309,14 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
                   color: const Color(0xFF2ECC71).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.check_circle_rounded,
+                    const Icon(Icons.check_circle_rounded,
                         color: Color(0xFF2ECC71), size: 18),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Text(
-                      'Extension installée ! Ouverture...',
-                      style: TextStyle(
+                      context.t('feedback.ext_installed_opening'),
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF2ECC71),
@@ -346,7 +346,7 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
         if (!_isDownloading && !_isSuccess) ...[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Plus tard'),
+            child: Text(context.t('update.later')),
           ),
           FilledButton.icon(
             onPressed: _startDownload,
@@ -358,7 +358,7 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
             ),
             icon: const Icon(Icons.download_rounded, size: 18),
             label: Text(
-              'Télécharger (${ext.taille})',
+              context.t('feedback.ext_download_size', {'size': ext.taille}),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
