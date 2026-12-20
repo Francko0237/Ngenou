@@ -1444,3 +1444,4 @@ class DatabaseHelper {
     await _ensureManualSchedule(db);
   }
 }
+

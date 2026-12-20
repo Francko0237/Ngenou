@@ -11,12 +11,14 @@ class LessonSectionCard extends StatefulWidget {
   final LessonSection section;
   final String? contexte;
   final bool isActive;
+  final bool isDesktopLayout;
 
   const LessonSectionCard({
     super.key,
     required this.section,
     this.contexte,
     this.isActive = true,
+    this.isDesktopLayout = false,
   });
 
   @override
@@ -72,61 +74,128 @@ class _LessonSectionCardState extends State<LessonSectionCard>
         child: LayoutBuilder(
           builder: (context, constraints) {
             final w = constraints.maxWidth;
-            final hPad = w > 800 ? w * 0.12 : 24.0;
+            final hPad = widget.isDesktopLayout
+                ? 36.0
+                : (w > 800 ? w * 0.12 : 24.0);
+            final scrollPadding = widget.isDesktopLayout
+                ? EdgeInsets.fromLTRB(hPad, 28, hPad, 48)
+                : EdgeInsets.fromLTRB(hPad, 16, hPad, 100);
 
             return SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 100),
+              padding: scrollPadding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
+                  if (widget.isDesktopLayout)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 16,
+                      ),
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: isDark ? 0.15 : 0.1),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: accent.withValues(alpha: 0.2),
-                            blurRadius: 24,
-                            spreadRadius: 2,
+                        gradient: LinearGradient(
+                          colors: [
+                            accent.withValues(alpha: isDark ? 0.18 : 0.1),
+                            accent.withValues(alpha: isDark ? 0.04 : 0.02),
+                          ],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border(
+                          left: BorderSide(color: accent, width: 4),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(
+                                alpha: isDark ? 0.2 : 0.12,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: ContextSvgIcon(
+                                assetPath: style.svgAsset,
+                                color: accent,
+                                size: 30,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              widget.section.title,
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? Colors.white : Colors.black87,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      child: ContextSvgIcon(
-                        assetPath: style.svgAsset,
-                        color: accent,
-                        size: 56,
+                    )
+                  else ...[
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: isDark ? 0.15 : 0.1),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(alpha: 0.2),
+                              blurRadius: 24,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        child: ContextSvgIcon(
+                          assetPath: style.svgAsset,
+                          color: accent,
+                          size: 56,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          accent.withValues(alpha: isDark ? 0.2 : 0.12),
-                          accent.withValues(alpha: isDark ? 0.05 : 0.03),
-                        ],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
+                    const SizedBox(height: 24),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
                       ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border(left: BorderSide(color: accent, width: 4)),
-                    ),
-                    child: Text(
-                      widget.section.title,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : Colors.black87,
-                        letterSpacing: -0.4,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            accent.withValues(alpha: isDark ? 0.2 : 0.12),
+                            accent.withValues(alpha: isDark ? 0.05 : 0.03),
+                          ],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border(
+                          left: BorderSide(color: accent, width: 4),
+                        ),
+                      ),
+                      child: Text(
+                        widget.section.title,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? Colors.white : Colors.black87,
+                          letterSpacing: -0.4,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 28),
                   ..._buildBodyWidgets(widget.section.bodyLines, isDark, accent),
                   if (widget.section.reveals.isNotEmpty) ...[

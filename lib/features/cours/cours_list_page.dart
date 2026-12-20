@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
+import '../../core/models/matiere.dart';
 import '../../core/models/notion.dart';
 import '../../core/models/lecon.dart';
 import '../../core/models/progression.dart';
@@ -11,6 +12,7 @@ import '../../core/services/pdf_export_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/utils/course_context_mapper.dart';
 import '../../core/utils/error_formatter.dart';
+import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
@@ -138,13 +140,40 @@ class _CoursListPageState extends State<CoursListPage> {
     final notions = ModulesRegistry.getNotions(widget.matiereId);
     final progProvider = context.watch<ProgressionProvider>();
     final hasTerminal = ModulesRegistry.hasTerminal(widget.matiereId);
+    final isDesktop = context.isDesktop;
 
     return Stack(
       children: [
         Scaffold(
           backgroundColor: c.background,
           appBar: AppBar(
-            title: Text(matiere.nom, style: context.text.titleLarge),
+            title: isDesktop
+                ? Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: matiere.couleur.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          matiere.icone,
+                          color: matiere.couleur,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          matiere.nom,
+                          style: context.text.titleLarge,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(matiere.nom, style: context.text.titleLarge),
             leading: context.canPop()
                 ? null
                 : IconButton(
@@ -152,7 +181,15 @@ class _CoursListPageState extends State<CoursListPage> {
                     onPressed: () => context.go('/'),
                   ),
             elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
             backgroundColor: c.background,
+            bottom: isDesktop
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Divider(height: 1, color: c.divider),
+                  )
+                : null,
             actions: [
               // Bouton ampoule réutilisable pour revoir le tutoriel
               TutorialLightbulbButton(
@@ -160,38 +197,31 @@ class _CoursListPageState extends State<CoursListPage> {
                 tooltip: context.t('lesson_ui.course_guide_tooltip'),
                 onTap: _startTutorial,
               ),
-              // Bouton de partage (partager le cours en PDF)
-              IconButton(
-                key: _keySharePdf,
-                icon: const Icon(Icons.share_rounded, size: 20),
-                tooltip: context.t('lesson_ui.share_course_tooltip'),
-                onPressed: () =>
-                    _exportCourseToPdf(context, widget.matiereId, share: true),
-              ),
-              // Bouton de téléchargement du PDF
-              IconButton(
-                key: _keyPdfExport,
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
-                tooltip: context.t('lesson_ui.download_pdf_tooltip'),
-                onPressed: () =>
-                    _exportCourseToPdf(context, widget.matiereId, share: false),
-              ),
+              if (!isDesktop) ...[
+                // Bouton de partage (partager le cours en PDF)
+                IconButton(
+                  key: _keySharePdf,
+                  icon: const Icon(Icons.share_rounded, size: 20),
+                  tooltip: context.t('lesson_ui.share_course_tooltip'),
+                  onPressed: () =>
+                      _exportCourseToPdf(context, widget.matiereId, share: true),
+                ),
+                // Bouton de téléchargement du PDF
+                IconButton(
+                  key: _keyPdfExport,
+                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
+                  tooltip: context.t('lesson_ui.download_pdf_tooltip'),
+                  onPressed: () =>
+                      _exportCourseToPdf(context, widget.matiereId, share: false),
+                ),
+              ],
               const SizedBox(width: 4),
             ],
           ),
-          floatingActionButton: hasTerminal
+          floatingActionButton: !isDesktop && hasTerminal
               ? FloatingActionButton.extended(
                   key: _keyTerminalFab,
-                  onPressed: () async {
-                    final ready = await promptExtensionDownload(
-                      context,
-                      'algo_interpreter',
-                      featureName: context.tRead('lesson_ui.terminal_feature_name'),
-                    );
-                    if (ready && context.mounted) {
-                      context.push('/terminal');
-                    }
-                  },
+                  onPressed: () => _openTerminal(context),
                   icon: const Icon(Icons.code_rounded),
                   label: Text(
                     context.t('lesson_ui.terminal_label'),
@@ -204,288 +234,19 @@ class _CoursListPageState extends State<CoursListPage> {
                   elevation: 4,
                 )
               : null,
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              final hPad = w > AppBreakpoints.largeDesktop
-                  ? w * 0.12
-                  : w > 800
-                  ? w * 0.07
-                  : 20.0;
-
-              return ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 14),
-                physics: const BouncingScrollPhysics(),
-                itemCount: notions.length,
-                itemBuilder: (context, index) {
-                  final notion = notions[index];
-                  final isFirst = index == 0;
-
-                  // Affichage du header de section si la section change
-                  Widget? sectionHeader;
-                  if (notion.section != null) {
-                    bool isFirstOfSection =
-                        index == 0 ||
-                        notions[index - 1].section != notion.section;
-                    if (isFirstOfSection) {
-                      sectionHeader = AppSectionLabel(notion.section!);
-                    }
-                  }
-
-                  Progression? prog;
-                  try {
-                    final progs = progProvider.getProgressions(
-                      widget.matiereId,
-                    );
-                    if (progs.isNotEmpty) {
-                      prog = progs.firstWhere((p) => p.notionId == notion.id);
-                    }
-                  } catch (_) {}
-
-                  final niveauLabel = notion.niveau == NiveauNotion.debutant
-                      ? context.t('lesson_ui.level_beginner')
-                      : (notion.niveau == NiveauNotion.intermediaire
-                            ? context.t('lesson_ui.level_intermediate')
-                            : context.t('lesson_ui.level_advanced'));
-                  final niveauTone = notion.niveau == NiveauNotion.debutant
-                      ? AppSemanticTone.success
-                      : (notion.niveau == NiveauNotion.intermediaire
-                            ? AppSemanticTone.warning
-                            : AppSemanticTone.error);
-
-                  IconData statusIcon = Icons.lock_outline;
-                  Color statusBoxColor = c.subtleSurface;
-                  bool isUnlocked = false;
-
-                  if (prog?.statut == 'termine') {
-                    statusIcon = Icons.star_rounded;
-                    statusBoxColor = c.warning.withValues(alpha: 0.2);
-                    isUnlocked = true;
-                  } else if (prog?.statut == 'en_cours') {
-                    statusIcon = Icons.play_arrow_rounded;
-                    statusBoxColor = c.primaryContainer;
-                    isUnlocked = true;
-                  } else if (index == 0 ||
-                      _isPreviousTermine(
-                        notions,
-                        index,
-                        progProvider.getProgressions(widget.matiereId),
-                      )) {
-                    statusIcon = Icons.play_arrow_rounded;
-                    statusBoxColor = c.primaryContainer;
-                    isUnlocked = true;
-                  }
-
-                  final isTermine = prog?.statut == 'termine';
-                  final isEnCours = prog?.statut == 'en_cours';
-
-                  int pct = 0;
-                  if (prog != null && prog.nbExercicesTotal > 0) {
-                    final exList = ModulesRegistry.getExercicesByNotion(
-                      widget.matiereId,
-                      notion.id,
-                    );
-                    final totalEx = exList.isNotEmpty
-                        ? exList.length.toDouble()
-                        : 1.0;
-                    pct =
-                        ((prog.nbExercicesReussis / totalEx).clamp(0, 1) * 100)
-                            .toInt();
-                  } else if (isTermine) {
-                    pct = 100;
-                  } else if (isEnCours) {
-                    pct = 50;
-                  }
-
-                  final card = Opacity(
-                    opacity: isUnlocked ? 1.0 : 0.6,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: AppCard(
-                        key: isFirst ? _keyFirstChapter : null,
-                        padding: EdgeInsets.zero,
-                        highlightColor: isEnCours
-                            ? c.primary
-                            : (isTermine ? c.success : null),
-                        onTap: () async {
-                          if (isUnlocked) {
-                            await context.push(
-                              '/cours/${widget.matiereId}/${notion.id}',
-                            );
-                            // Rafraîchir immédiatement le statut au retour
-                            if (context.mounted) {
-                              context
-                                  .read<ProgressionProvider>()
-                                  .loadProgression(widget.matiereId);
-                            }
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.tRead('lesson_ui.complete_previous_first'),
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: notion.contexte != null
-                                      ? CourseContextMapper.getColorForContext(
-                                          notion.contexte,
-                                        ).withValues(
-                                          alpha: isUnlocked ? 0.13 : 0.07,
-                                        )
-                                      : statusBoxColor,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.chip,
-                                  ),
-                                  border: notion.contexte != null && isUnlocked
-                                      ? Border.all(
-                                          color:
-                                              CourseContextMapper.getColorForContext(
-                                                notion.contexte,
-                                              ).withValues(alpha: 0.25),
-                                          width: 1,
-                                        )
-                                      : null,
-                                ),
-                                child: Icon(
-                                  statusIcon,
-                                  color: notion.contexte != null
-                                      ? CourseContextMapper.getColorForContext(
-                                          notion.contexte,
-                                        )
-                                      : (prog?.statut == 'termine'
-                                            ? c.warning
-                                            : (isUnlocked
-                                                  ? c.primary
-                                                  : c.textDisabled)),
-                                  size: 22,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      notion.titre,
-                                      style: context.text.titleSmall?.copyWith(
-                                        fontSize: 14.5,
-                                        color: isUnlocked
-                                            ? c.textPrimary
-                                            : c.textDisabled,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      notion.description,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: context.text.bodySmall,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        AppBadge(
-                                          label: niveauLabel,
-                                          tone: niveauTone,
-                                        ),
-                                        if (isTermine) ...[
-                                          const SizedBox(width: 6),
-                                          AppBadge(
-                                            label: context.t('courses.completed'),
-                                            icon: Icons.check_circle_rounded,
-                                            tone: AppSemanticTone.success,
-                                          ),
-                                        ] else if (isEnCours) ...[
-                                          const SizedBox(width: 6),
-                                          AppBadge(
-                                            label: context.t('courses.in_progress'),
-                                            icon: Icons
-                                                .play_circle_filled_rounded,
-                                            tone: AppSemanticTone.primary,
-                                          ),
-                                        ],
-                                        const Spacer(),
-                                        if (isUnlocked &&
-                                            (isTermine || isEnCours || pct > 0))
-                                          Row(
-                                            children: [
-                                              SizedBox(
-                                                width: 13,
-                                                height: 13,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      value: pct / 100,
-                                                      strokeWidth: 2,
-                                                      backgroundColor: c.border,
-                                                      color: isTermine
-                                                          ? c.success
-                                                          : c.primary,
-                                                    ),
-                                              ),
-                                              const SizedBox(width: 5),
-                                              Text(
-                                                '$pct%',
-                                                style: context.text.bodySmall
-                                                    ?.copyWith(
-                                                      fontSize: 11,
-                                                      color: isTermine
-                                                          ? c.success
-                                                          : c.primary,
-                                                    ),
-                                              ),
-                                            ],
-                                          )
-                                        else if (!isUnlocked)
-                                          Icon(
-                                            Icons.lock_outline_rounded,
-                                            size: 14,
-                                            color: c.textDisabled,
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                                color: isUnlocked ? c.primary : c.textDisabled,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-
-                  if (sectionHeader != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [sectionHeader, card],
-                    );
-                  }
-                  return card;
-                },
-              );
-            },
-          ),
+          body: isDesktop
+              ? _buildDesktopBody(
+                  context: context,
+                  matiere: matiere,
+                  notions: notions,
+                  progProvider: progProvider,
+                  hasTerminal: hasTerminal,
+                )
+              : _buildMobileBody(
+                  context: context,
+                  notions: notions,
+                  progProvider: progProvider,
+                ),
         ),
         if (_showTutorial)
           TutorialOverlay(
@@ -493,6 +254,651 @@ class _CoursListPageState extends State<CoursListPage> {
             steps: _buildTutorialSteps(hasTerminal),
             onDone: () => setState(() => _showTutorial = false),
           ),
+      ],
+    );
+  }
+
+  Future<void> _openTerminal(BuildContext context) async {
+    final ready = await promptExtensionDownload(
+      context,
+      'algo_interpreter',
+      featureName: context.tRead('lesson_ui.terminal_feature_name'),
+    );
+    if (ready && context.mounted) {
+      context.push('/terminal');
+    }
+  }
+
+  ({
+    Progression? prog,
+    bool isUnlocked,
+    bool isTermine,
+    bool isEnCours,
+    int pct,
+  }) _computeChapterStatus(
+    List<Notion> notions,
+    int index,
+    ProgressionProvider progProvider,
+  ) {
+    final notion = notions[index];
+    final progs = progProvider.getProgressions(widget.matiereId);
+    Progression? prog;
+    try {
+      if (progs.isNotEmpty) {
+        prog = progs.firstWhere((p) => p.notionId == notion.id);
+      }
+    } catch (_) {}
+
+    bool isUnlocked = false;
+    if (prog?.statut == 'termine' || prog?.statut == 'en_cours') {
+      isUnlocked = true;
+    } else if (index == 0 || _isPreviousTermine(notions, index, progs)) {
+      isUnlocked = true;
+    }
+
+    final isTermine = prog?.statut == 'termine';
+    final isEnCours = prog?.statut == 'en_cours';
+
+    int pct = 0;
+    if (prog != null && prog.nbExercicesTotal > 0) {
+      final exList = ModulesRegistry.getExercicesByNotion(
+        widget.matiereId,
+        notion.id,
+      );
+      final totalEx = exList.isNotEmpty ? exList.length.toDouble() : 1.0;
+      pct = ((prog.nbExercicesReussis / totalEx).clamp(0, 1) * 100).toInt();
+    } else if (isTermine) {
+      pct = 100;
+    } else if (isEnCours) {
+      pct = 50;
+    }
+
+    return (
+      prog: prog,
+      isUnlocked: isUnlocked,
+      isTermine: isTermine,
+      isEnCours: isEnCours,
+      pct: pct,
+    );
+  }
+
+  Widget _buildChapterCard({
+    required BuildContext context,
+    required List<Notion> notions,
+    required int index,
+    required ProgressionProvider progProvider,
+    double bottomPadding = 8,
+  }) {
+    final c = context.colors;
+    final notion = notions[index];
+    final isFirst = index == 0;
+    final status = _computeChapterStatus(notions, index, progProvider);
+    final isUnlocked = status.isUnlocked;
+    final isTermine = status.isTermine;
+    final isEnCours = status.isEnCours;
+    final pct = status.pct;
+    final prog = status.prog;
+
+    final niveauLabel = notion.niveau == NiveauNotion.debutant
+        ? context.t('lesson_ui.level_beginner')
+        : (notion.niveau == NiveauNotion.intermediaire
+              ? context.t('lesson_ui.level_intermediate')
+              : context.t('lesson_ui.level_advanced'));
+    final niveauTone = notion.niveau == NiveauNotion.debutant
+        ? AppSemanticTone.success
+        : (notion.niveau == NiveauNotion.intermediaire
+              ? AppSemanticTone.warning
+              : AppSemanticTone.error);
+
+    IconData statusIcon = Icons.lock_outline;
+    Color statusBoxColor = c.subtleSurface;
+
+    if (isTermine) {
+      statusIcon = Icons.star_rounded;
+      statusBoxColor = c.warning.withValues(alpha: 0.2);
+    } else if (isEnCours || isUnlocked) {
+      statusIcon = Icons.play_arrow_rounded;
+      statusBoxColor = c.primaryContainer;
+    }
+
+    return Opacity(
+      opacity: isUnlocked ? 1.0 : 0.6,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomPadding),
+        child: AppCard(
+          key: isFirst ? _keyFirstChapter : null,
+          padding: EdgeInsets.zero,
+          highlightColor: isEnCours ? c.primary : (isTermine ? c.success : null),
+          onTap: () async {
+            if (isUnlocked) {
+              await context.push('/cours/${widget.matiereId}/${notion.id}');
+              // Rafraîchir immédiatement le statut au retour
+              if (context.mounted) {
+                context.read<ProgressionProvider>().loadProgression(
+                  widget.matiereId,
+                );
+              }
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    context.tRead('lesson_ui.complete_previous_first'),
+                  ),
+                ),
+              );
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: notion.contexte != null
+                        ? CourseContextMapper.getColorForContext(
+                            notion.contexte,
+                          ).withValues(alpha: isUnlocked ? 0.13 : 0.07)
+                        : statusBoxColor,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: notion.contexte != null && isUnlocked
+                        ? Border.all(
+                            color: CourseContextMapper.getColorForContext(
+                              notion.contexte,
+                            ).withValues(alpha: 0.25),
+                            width: 1,
+                          )
+                        : null,
+                  ),
+                  child: Icon(
+                    statusIcon,
+                    color: notion.contexte != null
+                        ? CourseContextMapper.getColorForContext(
+                            notion.contexte,
+                          )
+                        : (prog?.statut == 'termine'
+                              ? c.warning
+                              : (isUnlocked ? c.primary : c.textDisabled)),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        notion.titre,
+                        style: context.text.titleSmall?.copyWith(
+                          fontSize: 14.5,
+                          color: isUnlocked ? c.textPrimary : c.textDisabled,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        notion.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          AppBadge(label: niveauLabel, tone: niveauTone),
+                          if (isTermine) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: AppBadge(
+                                label: context.t('courses.completed'),
+                                icon: Icons.check_circle_rounded,
+                                tone: AppSemanticTone.success,
+                              ),
+                            ),
+                          ] else if (isEnCours) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: AppBadge(
+                                label: context.t('courses.in_progress'),
+                                icon: Icons.play_circle_filled_rounded,
+                                tone: AppSemanticTone.primary,
+                              ),
+                            ),
+                          ],
+                          const Spacer(),
+                          if (isUnlocked && (isTermine || isEnCours || pct > 0))
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 13,
+                                  height: 13,
+                                  child: CircularProgressIndicator(
+                                    value: pct / 100,
+                                    strokeWidth: 2,
+                                    backgroundColor: c.border,
+                                    color: isTermine ? c.success : c.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '$pct%',
+                                  style: context.text.bodySmall?.copyWith(
+                                    fontSize: 11,
+                                    color: isTermine ? c.success : c.primary,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else if (!isUnlocked)
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 14,
+                              color: c.textDisabled,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: isUnlocked ? c.primary : c.textDisabled,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileBody({
+    required BuildContext context,
+    required List<Notion> notions,
+    required ProgressionProvider progProvider,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final hPad = w > AppBreakpoints.largeDesktop
+            ? w * 0.12
+            : w > 800
+            ? w * 0.07
+            : 20.0;
+
+        return ListView.builder(
+          padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 14),
+          physics: const BouncingScrollPhysics(),
+          itemCount: notions.length,
+          itemBuilder: (context, index) {
+            final notion = notions[index];
+            Widget? sectionHeader;
+            if (notion.section != null) {
+              final isFirstOfSection =
+                  index == 0 || notions[index - 1].section != notion.section;
+              if (isFirstOfSection) {
+                sectionHeader = AppSectionLabel(notion.section!);
+              }
+            }
+
+            final card = _buildChapterCard(
+              context: context,
+              notions: notions,
+              index: index,
+              progProvider: progProvider,
+            );
+
+            if (sectionHeader != null) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [sectionHeader, card],
+              );
+            }
+            return card;
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDesktopBody({
+    required BuildContext context,
+    required Matiere matiere,
+    required List<Notion> notions,
+    required ProgressionProvider progProvider,
+    required bool hasTerminal,
+  }) {
+    final c = context.colors;
+
+    int completedCount = 0;
+    int startedCount = 0;
+    Notion? nextChapter;
+    for (var i = 0; i < notions.length; i++) {
+      final st = _computeChapterStatus(notions, i, progProvider);
+      if (st.isTermine) {
+        completedCount++;
+      } else if (st.isEnCours) {
+        startedCount++;
+        nextChapter ??= notions[i];
+      } else if (st.isUnlocked) {
+        nextChapter ??= notions[i];
+      }
+    }
+    if (nextChapter == null && notions.isNotEmpty) {
+      nextChapter = notions.first;
+    }
+
+    final totalCount = notions.length;
+    final overallProgress = totalCount > 0 ? completedCount / totalCount : 0.0;
+    final overallPct = (overallProgress * 100).round();
+    final hasAnyProgress = completedCount > 0 || startedCount > 0;
+
+    // Grouper les notions séquentiellement par section tout en conservant leur index global
+    final sections = <({String? title, List<int> indices})>[];
+    for (var i = 0; i < notions.length; i++) {
+      final sec = notions[i].section;
+      if (sections.isEmpty || sections.last.title != sec) {
+        sections.add((title: sec, indices: [i]));
+      } else {
+        sections.last.indices.add(i);
+      }
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Zone principale : En-tête du cours + grille 2 colonnes ───────────
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final useTwoCols = constraints.maxWidth >= 620;
+                  return SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(28, 24, 24, 48),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Carte héroïque de présentation du cours
+                        AppCard(
+                          padding: const EdgeInsets.all(22),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 60,
+                                height: 60,
+                                decoration: BoxDecoration(
+                                  color: matiere.couleur.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: matiere.couleur.withValues(alpha: 0.28),
+                                  ),
+                                ),
+                                child: Icon(
+                                  matiere.icone,
+                                  color: matiere.couleur,
+                                  size: 30,
+                                ),
+                              ),
+                              const SizedBox(width: 18),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      matiere.nom,
+                                      style: context.text.headlineMedium,
+                                    ),
+                                    if (matiere.description.trim().isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        matiere.description,
+                                        style: context.text.bodyMedium?.copyWith(
+                                          color: c.textSecondary,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 14),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        AppBadge(
+                                          label: context.t(
+                                            'lesson_ui.chapters_count',
+                                            {'count': '$totalCount'},
+                                          ),
+                                          icon: Icons.menu_book_rounded,
+                                          tone: AppSemanticTone.info,
+                                        ),
+                                        AppBadge(
+                                          label: context.t(
+                                            'lesson_ui.chapters_completed_ratio',
+                                            {
+                                              'done': '$completedCount',
+                                              'total': '$totalCount',
+                                            },
+                                          ),
+                                          icon: Icons.check_circle_rounded,
+                                          tone: AppSemanticTone.success,
+                                        ),
+                                        AppBadge(
+                                          label: '$overallPct%',
+                                          icon: Icons.trending_up_rounded,
+                                          tone: AppSemanticTone.primary,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Sections et grille de chapitres
+                        for (final section in sections) ...[
+                          if (section.title != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8, bottom: 4),
+                              child: AppSectionLabel(section.title!),
+                            )
+                          else
+                            const SizedBox(height: 8),
+                          if (!useTwoCols)
+                            for (final idx in section.indices)
+                              _buildChapterCard(
+                                context: context,
+                                notions: notions,
+                                index: idx,
+                                progProvider: progProvider,
+                                bottomPadding: 10,
+                              )
+                          else
+                            for (var r = 0; r < section.indices.length; r += 2)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: _buildChapterCard(
+                                        context: context,
+                                        notions: notions,
+                                        index: section.indices[r],
+                                        progProvider: progProvider,
+                                        bottomPadding: 0,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    if (r + 1 < section.indices.length)
+                                      Expanded(
+                                        child: _buildChapterCard(
+                                          context: context,
+                                          notions: notions,
+                                          index: section.indices[r + 1],
+                                          progProvider: progProvider,
+                                          bottomPadding: 0,
+                                        ),
+                                      )
+                                    else
+                                      const Expanded(child: SizedBox.shrink()),
+                                  ],
+                                ),
+                              ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+
+        // ── Panneau latéral droit collant : Progression & Actions ─────────────
+        SizedBox(
+          width: AppBreakpoints.rightPanelWidth,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(0, 24, 28, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.t('lesson_ui.course_progress'),
+                        style: context.text.titleSmall,
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '$overallPct%',
+                            style: context.text.headlineMedium?.copyWith(
+                              color: overallPct >= 100 ? c.success : c.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              context.t(
+                                'lesson_ui.chapters_completed_ratio',
+                                {
+                                  'done': '$completedCount',
+                                  'total': '$totalCount',
+                                },
+                              ),
+                              style: context.text.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: overallProgress.clamp(0.0, 1.0),
+                          minHeight: 8,
+                          backgroundColor: c.subtleSurface,
+                          color: overallPct >= 100 ? c.success : c.primary,
+                        ),
+                      ),
+                      if (nextChapter != null) ...[
+                        const SizedBox(height: 16),
+                        AppButton(
+                          label: hasAnyProgress
+                              ? context.t('lesson_ui.resume_chapter')
+                              : context.t('lesson_ui.start_course'),
+                          icon: Icons.play_arrow_rounded,
+                          fullWidth: true,
+                          onPressed: () async {
+                            await context.push(
+                              '/cours/${widget.matiereId}/${nextChapter!.id}',
+                            );
+                            if (context.mounted) {
+                              context
+                                  .read<ProgressionProvider>()
+                                  .loadProgression(widget.matiereId);
+                            }
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                AppCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        context.t('lesson_ui.course_actions'),
+                        style: context.text.titleSmall,
+                      ),
+                      const SizedBox(height: 12),
+                      AppButton(
+                        key: _keyPdfExport,
+                        label: context.t('lesson_ui.download_pdf_btn'),
+                        icon: Icons.picture_as_pdf_rounded,
+                        variant: AppButtonVariant.tonal,
+                        fullWidth: true,
+                        onPressed: () => _exportCourseToPdf(
+                          context,
+                          widget.matiereId,
+                          share: false,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      AppButton(
+                        key: _keySharePdf,
+                        label: context.t('lesson_ui.share_pdf_btn'),
+                        icon: Icons.share_rounded,
+                        variant: AppButtonVariant.outlined,
+                        fullWidth: true,
+                        onPressed: () => _exportCourseToPdf(
+                          context,
+                          widget.matiereId,
+                          share: true,
+                        ),
+                      ),
+                      if (hasTerminal) ...[
+                        const SizedBox(height: 10),
+                        AppButton(
+                          key: _keyTerminalFab,
+                          label: context.t('lesson_ui.open_terminal_btn'),
+                          icon: Icons.code_rounded,
+                          variant: AppButtonVariant.primary,
+                          fullWidth: true,
+                          onPressed: () => _openTerminal(context),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

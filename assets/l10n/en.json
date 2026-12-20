@@ -328,7 +328,11 @@
                      "fb_comment_hint":  "Tell us what you like or what we can improve...",
                      "fb_sending":  "Sending...",
                      "fb_send":  "Submit feedback",
-                     "fb_sent":  "Thank you for your feedback! It has been sent to the team."
+                     "fb_sent":  "Thank you for your feedback! It has been sent to the team.",
+                     "desktop_subtitle":  "Manage your account, appearance, focus mode, and app preferences.",
+                     "nav_categories":  "Categories",
+                     "section_danger_zone":  "Session \u0026 security",
+                     "danger_zone_desc":  "Sign out of this device or permanently delete your account."
                  },
     "profile":  {
                     "edit_title":  "Edit my profile",
@@ -1875,7 +1879,24 @@
                       "ai_model_title":  "AI Model",
                       "ai_model_sheet_sub":  "Choose the model for this lesson chat",
                       "model_flash_desc":  "Fast \u0026 economical",
-                      "model_pro_desc":  "More powerful \u0026 thorough"
+                      "model_pro_desc":  "More powerful \u0026 thorough",
+                      "course_progress":  "Course progress",
+                      "chapters_completed_ratio":  "{done} / {total} chapters",
+                      "chapters_count":  "{count} chapters",
+                      "resume_chapter":  "Continue course",
+                      "start_course":  "Start course",
+                      "course_actions":  "Course actions",
+                      "download_pdf_btn":  "Download PDF",
+                      "share_pdf_btn":  "Share course",
+                      "open_terminal_btn":  "Open Algo terminal",
+                      "outline_title":  "Outline",
+                      "keyboard_nav_hint":  "Tip: use ← and → keys to navigate",
+                      "ai_panel_title":  "Ngenou AI Tutor",
+                      "ai_panel_desc":  "Stuck on this concept? Ask Ngenou AI a question about this lesson.",
+                      "ai_panel_cta":  "Ask Ngenou AI",
+                      "tools_panel_title":  "Resources \u0026 practice",
+                      "detailed_explanation_btn":  "Simplified explanation",
+                      "exercises_available_count":  "{count} exercises available"
                   },
     "exercise_ui":  {
                         "no_exercises_title":  "No exercises available",

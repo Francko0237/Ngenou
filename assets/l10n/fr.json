@@ -328,7 +328,11 @@
                      "fb_comment_hint":  "Dites-nous ce que vous aimez ou ce que nous pouvons améliorer...",
                      "fb_sending":  "Envoi en cours...",
                      "fb_send":  "Envoyer mon avis",
-                     "fb_sent":  "Merci pour votre avis ! Il a bien été transmis à l\u0027équipe."
+                     "fb_sent":  "Merci pour votre avis ! Il a bien été transmis à l\u0027équipe.",
+                     "desktop_subtitle":  "Gérez votre compte, l\u0027apparence, la concentration et les préférences de l\u0027application.",
+                     "nav_categories":  "Catégories",
+                     "section_danger_zone":  "Session et sécurité",
+                     "danger_zone_desc":  "Déconnectez-vous de cet appareil ou supprimez définitivement votre compte."
                  },
     "profile":  {
                     "edit_title":  "Éditer mon profil",
@@ -1875,7 +1879,24 @@
                       "ai_model_title":  "Modèle d\u0027IA",
                       "ai_model_sheet_sub":  "Choisissez le modèle pour ce chat de leçon",
                       "model_flash_desc":  "Rapide \u0026 économique",
-                      "model_pro_desc":  "Plus puissant \u0026 explicatif"
+                      "model_pro_desc":  "Plus puissant \u0026 explicatif",
+                      "course_progress":  "Progression du cours",
+                      "chapters_completed_ratio":  "{done} / {total} chapitres",
+                      "chapters_count":  "{count} chapitres",
+                      "resume_chapter":  "Continuer le cours",
+                      "start_course":  "Commencer le cours",
+                      "course_actions":  "Actions du cours",
+                      "download_pdf_btn":  "Télécharger en PDF",
+                      "share_pdf_btn":  "Partager le cours",
+                      "open_terminal_btn":  "Ouvrir le terminal Algo",
+                      "outline_title":  "Sommaire",
+                      "keyboard_nav_hint":  "Astuce : utilisez ← et → pour naviguer",
+                      "ai_panel_title":  "Tuteur Ngenou IA",
+                      "ai_panel_desc":  "Bloqué sur ce concept ? Pose une question contextualisée à Ngenou IA.",
+                      "ai_panel_cta":  "Demander à Ngenou IA",
+                      "tools_panel_title":  "Ressources \u0026 pratique",
+                      "detailed_explanation_btn":  "Explication simplifiée",
+                      "exercises_available_count":  "{count} exercices disponibles"
                   },
     "exercise_ui":  {
                         "no_exercises_title":  "Aucun exercice disponible",

@@ -90,6 +90,16 @@ class _ParametresPageState extends State<ParametresPage>
   final GlobalKey _keyHelpCard = GlobalKey();
   final GlobalKey _keyGuideBtn = GlobalKey();
 
+  // ── Navigation latérale desktop (ancres de défilement) ──────────────────────
+  final GlobalKey _secAccountKey = GlobalKey();
+  final GlobalKey _secAppearanceKey = GlobalKey();
+  final GlobalKey _secFocusSocialKey = GlobalKey();
+  final GlobalKey _secAlarmsKey = GlobalKey();
+  final GlobalKey _secHelpAboutKey = GlobalKey();
+  final GlobalKey _secAdminKey = GlobalKey();
+  final ScrollController _desktopScrollCtrl = ScrollController();
+  String _activeDesktopCategory = 'account';
+
   bool _showTutorial = false;
 
   @override
@@ -374,6 +384,7 @@ class _ParametresPageState extends State<ParametresPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _audioPlayer.dispose();
+    _desktopScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -712,624 +723,95 @@ class _ParametresPageState extends State<ParametresPage>
               child: Divider(height: 1, color: c.divider),
             ),
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppBreakpoints.feedMaxWidth,
-              ),
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  context.isDesktop ? AppSpacing.lg : AppSpacing.md,
-                  AppSpacing.md,
-                  context.isDesktop ? AppSpacing.lg : AppSpacing.md,
-                  48,
-                ),
-                children: [
-                  AppSectionLabel(context.t('settings.section_account')),
-                  AppCard(
-                    key: _keyAccountCard,
-                    padding: EdgeInsets.zero,
-                    child: Column(
+          body: context.isDesktop
+              ? _buildDesktopBody(
+                  context: context,
+                  themeProvider: themeProvider,
+                  syncService: syncService,
+                  connectivity: connectivity,
+                  isDark: isDark,
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppBreakpoints.feedMaxWidth,
+                    ),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        48,
+                      ),
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.all(
-                            AppSpacing.cardPadding,
-                          ),
-                          child: Row(
-                            children: [
-                              Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  UserAvatar(
-                                    name: _username,
-                                    avatarUrl: _avatarUrl,
-                                    radius: 28,
-                                  ),
-                                  if (user != null)
-                                    Positioned(
-                                      right: 0,
-                                      bottom: 0,
-                                      child: Container(
-                                        width: 15,
-                                        height: 15,
-                                        decoration: BoxDecoration(
-                                          color: c.success,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: c.cardSurface,
-                                            width: 2.5,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _username,
-                                      style: context.text.titleMedium,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      user != null
-                                          ? (user.phone ??
-                                                user.email ??
-                                                context.t('settings.connected'))
-                                          : context.t('settings.not_connected'),
-                                      style: context.text.bodySmall,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    _buildRoleBadge(),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Material(
-                                color: c.primaryContainer,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  onTap: _openEditProfile,
-                                  customBorder: const CircleBorder(),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(9),
-                                    child: Icon(
-                                      Icons.edit_outlined,
-                                      size: 18,
-                                      color: c.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                        AppSectionLabel(context.t('settings.section_account')),
+                        _buildAccountCard(
+                          context: context,
+                          syncService: syncService,
+                          connectivity: connectivity,
                         ),
                         if (user != null) ...[
-                          Divider(height: 1, color: c.divider),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: 12,
-                            ),
-                            child: AppButton(
-                              label: syncService.isSyncing
-                                  ? context.t('settings.syncing')
-                                  : context.t('settings.sync_my_data'),
-                              icon: Icons.sync_rounded,
-                              loading: syncService.isSyncing,
-                              color: c.success,
-                              fullWidth: true,
-                              onPressed:
-                                  syncService.isSyncing ||
-                                      !connectivity.hasConnection
-                                  ? null
-                                  : () async {
-                                      await SyncService.instance.syncAll();
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              AppL10n.tr('settings.sync_done'),
-                                            ),
-                                            backgroundColor: c.success,
-                                          ),
-                                        );
-                                      }
-                                    },
-                            ),
+                          const SizedBox(height: 20),
+                          AppSectionLabel(
+                            context.t('settings.section_social_focus'),
                           ),
-                        ] else ...[
-                          Divider(height: 1, color: c.divider),
-                          Padding(
-                            padding: const EdgeInsets.all(
-                              AppSpacing.cardPadding,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  context.t('settings.guest_sync_prompt'),
-                                  style: context.text.bodyMedium,
-                                ),
-                                const SizedBox(height: 14),
-                                AppButton(
-                                  label: context.t('settings.login_or_signup'),
-                                  icon: Icons.login_rounded,
-                                  fullWidth: true,
-                                  onPressed: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const LoginPage(),
-                                    ),
-                                  ).then((_) => _loadUsername()),
-                                ),
-                              ],
-                            ),
+                          _buildSocialCard(context),
+                        ],
+                        if (_userRole == 'admin') ...[
+                          const SizedBox(height: 20),
+                          AppSectionLabel(context.t('settings.section_admin')),
+                          _buildAdminCard(context),
+                        ],
+                        const SizedBox(height: 20),
+                        AppSectionLabel(
+                          context.t('settings.section_appearance'),
+                        ),
+                        _buildAppearanceCard(
+                          context: context,
+                          themeProvider: themeProvider,
+                          isDark: isDark,
+                        ),
+                        const SizedBox(height: 20),
+                        AppSectionLabel(context.t('settings.section_focus')),
+                        _buildFocusCard(
+                          context: context,
+                          themeProvider: themeProvider,
+                        ),
+                        const SizedBox(height: 20),
+                        AppSectionLabel(context.t('settings.section_alarms')),
+                        _buildAlarmsCard(
+                          context: context,
+                          themeProvider: themeProvider,
+                        ),
+                        const SizedBox(height: 20),
+                        AppSectionLabel(context.t('settings.section_about')),
+                        _buildAboutCard(context),
+                        const SizedBox(height: 20),
+                        AppSectionLabel(context.t('settings.section_help')),
+                        _buildHelpCard(context),
+                        if (user != null) ...[
+                          const SizedBox(height: 32),
+                          AppButton(
+                            label: context.t('settings.logout'),
+                            icon: Icons.logout_rounded,
+                            color: c.error,
+                            fullWidth: true,
+                            onPressed: _handleLogout,
+                          ),
+                          const SizedBox(height: 14),
+                          AppButton(
+                            label: context.t('settings.delete_account'),
+                            icon: Icons.delete_forever_rounded,
+                            variant: AppButtonVariant.outlined,
+                            color: c.error,
+                            fullWidth: true,
+                            onPressed: _handleDeleteAccount,
                           ),
                         ],
                       ],
                     ),
                   ),
-                  if (user != null) ...[
-                    const SizedBox(height: 20),
-                    AppSectionLabel(context.t('settings.section_social_focus')),
-                    AppCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          AppSettingsTile(
-                            icon: Icons.person_add_outlined,
-                            iconColor: c.info,
-                            title: context.t('settings.notif_friends'),
-                            subtitle: context.t('settings.notif_friends_sub'),
-                            trailing: Switch(
-                              value: _notifFriends,
-                              onChanged: (v) async {
-                                await SocialNotificationsService.setFriendNotifEnabled(
-                                  v,
-                                );
-                                if (mounted) setState(() => _notifFriends = v);
-                              },
-                            ),
-                          ),
-                          Divider(height: 1, color: c.divider),
-                          AppSettingsTile(
-                            icon: Icons.chat_bubble_outline_rounded,
-                            iconColor: c.warning,
-                            title: context.t('settings.notif_interactions'),
-                            subtitle: context.t('settings.notif_interactions_sub'),
-                            trailing: Switch(
-                              value: _notifInteractions,
-                              onChanged: (v) async {
-                                await SocialNotificationsService.setInteractionNotifEnabled(
-                                  v,
-                                );
-                                if (mounted) {
-                                  setState(() => _notifInteractions = v);
-                                }
-                              },
-                            ),
-                          ),
-                          Divider(height: 1, color: c.divider),
-                          AppSettingsTile(
-                            icon: Icons.tune_rounded,
-                            iconColor: c.primary,
-                            title: context.t('settings.reset_suggestions'),
-                            subtitle: context.t('settings.reset_suggestions_sub'),
-                            onTap: () async {
-                              await AdaptiveFeedService.resetAdaptivePreferences();
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppL10n.tr('settings.reset_suggestions_done'),
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (_userRole == 'admin') ...[
-                    const SizedBox(height: 20),
-                    AppSectionLabel(context.t('settings.section_admin')),
-                    AppCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          AppSettingsTile(
-                            icon: Icons.admin_panel_settings_rounded,
-                            iconColor: c.warning,
-                            title: context.t('settings.admin_teachers'),
-                            subtitle: context.t('settings.admin_teachers_sub'),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (ctx) =>
-                                      const TeacherRequestsAdminPage(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.divider),
-                          AppSettingsTile(
-                            icon: Icons.newspaper_rounded,
-                            iconColor: c.success,
-                            title: context.t('settings.admin_media'),
-                            subtitle: context.t('settings.admin_media_sub'),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (ctx) =>
-                                      const MediaSourcesAdminPage(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.divider),
-                          AppSettingsTile(
-                            icon: Icons.star_rate_rounded,
-                            iconColor: c.warning,
-                            title: context.t('settings.admin_feedback'),
-                            subtitle: context.t('settings.admin_feedback_sub'),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (ctx) =>
-                                      const AppFeedbackAdminPage(),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  AppSectionLabel(context.t('settings.section_appearance')),
-                  AppCard(
-                    key: _keyAppearanceCard,
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        AppSettingsTile(
-                          icon: isDark
-                              ? Icons.dark_mode_rounded
-                              : Icons.light_mode_rounded,
-                          iconColor: isDark ? c.primary : c.warning,
-                          title: context.t('settings.theme'),
-                          subtitle: isDark
-                              ? context.t('settings.theme_dark')
-                              : context.t('settings.theme_light'),
-                          trailing: Switch(
-                            value: isDark,
-                            onChanged: (val) => themeProvider.toggleTheme(
-                              val ? ThemeMode.dark : ThemeMode.light,
-                            ),
-                          ),
-                        ),
-                        Divider(height: 1, color: c.divider),
-                        AppSettingsTile(
-                          icon: Icons.language_rounded,
-                          iconColor: c.info,
-                          title: context.t('settings.language'),
-                          subtitle: context.isEn
-                              ? context.t('settings.language_subtitle_en')
-                              : context.t('settings.language_subtitle_fr'),
-                          trailing: const LanguagePillSwitcher(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  AppSectionLabel(context.t('settings.section_focus')),
-                  AppCard(
-                    key: _keyFocusCard,
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        AppSettingsTile(
-                          icon: Icons.center_focus_strong_rounded,
-                          iconColor: c.info,
-                          title: context.t('settings.focus_mode'),
-                          subtitle: themeProvider.isFocusMode
-                              ? (themeProvider.notificationsSilenced
-                                    ? context.t('settings.focus_active_silenced')
-                                    : context.t('settings.focus_active_no_dnd'))
-                              : context.t('settings.focus_inactive'),
-                          trailing: Switch(
-                            value: themeProvider.isFocusMode,
-                            onChanged: (val) => _onFocusModeChanged(
-                              context,
-                              themeProvider,
-                              val,
-                            ),
-                          ),
-                        ),
-                        if (Platform.isAndroid &&
-                            themeProvider.isFocusMode &&
-                            !themeProvider.notificationsSilenced) ...[
-                          Divider(height: 1, color: c.divider),
-                          AppSettingsTile(
-                            icon: Icons.notifications_off_outlined,
-                            iconColor: c.warning,
-                            title: context.t('settings.allow_dnd'),
-                            subtitle: context.t('settings.allow_dnd_sub'),
-                            onTap: () =>
-                                _openNotificationPermissionSettings(context),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  AppSectionLabel(context.t('settings.section_alarms')),
-                  AppCard(
-                    key: _keyAlarmsCard,
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        AppSettingsTile(
-                          icon: Icons.alarm_rounded,
-                          iconColor: c.info,
-                          title: context.t('settings.ringtone'),
-                          subtitle: _getSoundDisplayName(
-                            themeProvider.alarmSound,
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Material(
-                                color: c.primaryContainer,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () => _togglePreview(
-                                    themeProvider.alarmSound,
-                                  ),
-                                  child: SizedBox(
-                                    width: 34,
-                                    height: 34,
-                                    child: Icon(
-                                      _isPlaying &&
-                                              _playingSound ==
-                                                  themeProvider.alarmSound
-                                          ? Icons.stop_rounded
-                                          : Icons.play_arrow_rounded,
-                                      size: 20,
-                                      color: c.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                color: c.textSecondary,
-                                size: 20,
-                              ),
-                            ],
-                          ),
-                          onTap: () =>
-                              _showSoundSelectorDialog(context, themeProvider),
-                        ),
-                        if (Platform.isAndroid) ...[
-                          Divider(height: 1, color: c.divider),
-                          AppSettingsTile(
-                            icon: _batteryExempted
-                                ? Icons.battery_charging_full_rounded
-                                : Icons.battery_alert_rounded,
-                            iconColor: _batteryExempted ? c.success : c.error,
-                            title: context.t('settings.battery_opt'),
-                            subtitle: _batteryExempted
-                                ? context.t('settings.battery_exempted_sub')
-                                : context.t('settings.battery_blocked_sub'),
-                            trailing: _batteryExempted
-                                ? Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      color: c.success.withValues(alpha: 0.12),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.check_circle_rounded,
-                                      color: c.success,
-                                      size: 18,
-                                    ),
-                                  )
-                                : AppButton(
-                                    label: context.t('settings.configure'),
-                                    variant: AppButtonVariant.tonal,
-                                    onPressed: () =>
-                                        _showBatteryOptimizationDialog(context),
-                                  ),
-                            onTap: _batteryExempted
-                                ? null
-                                : () => _showBatteryOptimizationDialog(context),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  AppSectionLabel(context.t('settings.section_about')),
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        AppSettingsTile(
-                          icon: Icons.info_outline_rounded,
-                          iconColor: c.info,
-                          title: 'Ngenou',
-                          subtitle: context.t('settings.version_author', {
-                            'version': AppUpdateService.currentVersionName,
-                          }),
-                        ),
-                        Divider(height: 1, color: c.divider),
-                        AppSettingsTile(
-                          icon: Icons.system_update_rounded,
-                          iconColor: c.info,
-                          title: context.t('settings.app_update'),
-                          subtitle: context.t('settings.app_update_sub'),
-                          onTap: () => AppUpdateService.checkForUpdate(
-                            context,
-                            isManual: true,
-                          ),
-                        ),
-                        Divider(height: 1, color: c.divider),
-                        AppSettingsTile(
-                          icon: Icons.privacy_tip_outlined,
-                          iconColor: c.success,
-                          title: context.t('settings.privacy_title'),
-                          subtitle: context.t('settings.privacy_sub'),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (ctx) =>
-                                    const PrivacyPolicyPage(initialTab: 0),
-                              ),
-                            );
-                          },
-                        ),
-                        Divider(height: 1, color: c.divider),
-                        AppSettingsTile(
-                          icon: Icons.gavel_rounded,
-                          iconColor: c.primary,
-                          title: context.t('settings.terms_title'),
-                          subtitle: context.t('settings.terms_sub'),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (ctx) =>
-                                    const PrivacyPolicyPage(initialTab: 1),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  AppSectionLabel(context.t('settings.section_help')),
-                  AppCard(
-                    key: _keyHelpCard,
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        AppSettingsTile(
-                          icon: Icons.rocket_launch_rounded,
-                          iconColor: c.primary,
-                          title: context.t('settings.replay_intro'),
-                          subtitle: context.t('settings.replay_intro_sub'),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (ctx) => OnboardingPage(
-                                  onDone: () => Navigator.pop(ctx),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        Divider(height: 1, color: c.divider),
-                        AppSettingsTile(
-                          icon: Icons.checklist_rounded,
-                          iconColor: c.success,
-                          title: context.t('settings.reset_checklist'),
-                          subtitle: context.t('settings.reset_checklist_sub'),
-                          onTap: () async {
-                            final prefs = await SharedPreferences.getInstance();
-                            await prefs.remove(
-                              'ngenou_first_steps_dismissed_v1',
-                            );
-                            await prefs.remove(
-                              'ngenou_first_steps_chat_visited',
-                            );
-                            await prefs.remove(
-                              'ngenou_first_steps_progression_visited',
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppL10n.tr('settings.reset_checklist_done'),
-                                  ),
-                                  duration: const Duration(seconds: 3),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                        Divider(height: 1, color: c.divider),
-                        AppSettingsTile(
-                          icon: Icons.school_rounded,
-                          iconColor: c.warning,
-                          title: context.t('settings.reset_all_tours'),
-                          subtitle: context.t('settings.reset_all_tours_sub'),
-                          onTap: () async {
-                            await TutorialService.resetAll();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    AppL10n.tr('settings.reset_all_tours_done'),
-                                  ),
-                                  duration: const Duration(seconds: 3),
-                                ),
-                              );
-                              _startTutorial();
-                            }
-                          },
-                        ),
-                        Divider(height: 1, color: c.divider),
-                        AppSettingsTile(
-                          icon: Icons.rate_review_rounded,
-                          iconColor: c.warning,
-                          title: context.t('settings.give_feedback_full'),
-                          subtitle: context.t('settings.give_feedback_full_sub'),
-                          onTap: _openAppFeedbackSheet,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (user != null) ...[
-                    const SizedBox(height: 32),
-                    AppButton(
-                      label: context.t('settings.logout'),
-                      icon: Icons.logout_rounded,
-                      color: c.error,
-                      fullWidth: true,
-                      onPressed: _handleLogout,
-                    ),
-                    const SizedBox(height: 14),
-                    AppButton(
-                      label: context.t('settings.delete_account'),
-                      icon: Icons.delete_forever_rounded,
-                      variant: AppButtonVariant.outlined,
-                      color: c.error,
-                      fullWidth: true,
-                      onPressed: _handleDeleteAccount,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+                ),
         ),
         if (_showTutorial)
           TutorialOverlay(
@@ -1338,6 +820,1125 @@ class _ParametresPageState extends State<ParametresPage>
             onDone: _dismissTutorial,
           ),
       ],
+    );
+  }
+
+  void _scrollToSection(String id, GlobalKey key) {
+    setState(() => _activeDesktopCategory = id);
+    final ctx = key.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: AppDurations.slow,
+        curve: Curves.easeOutCubic,
+        alignment: 0.04,
+      );
+    }
+  }
+
+  Widget _buildDesktopBody({
+    required BuildContext context,
+    required ThemeProvider themeProvider,
+    required SyncService syncService,
+    required ConnectivityService connectivity,
+    required bool isDark,
+  }) {
+    final c = context.colors;
+    final user = AuthService.currentUser;
+
+    final navItems =
+        <({String id, IconData icon, String label, GlobalKey key})>[
+          (
+            id: 'account',
+            icon: Icons.person_outline_rounded,
+            label: context.t('settings.section_account'),
+            key: _secAccountKey,
+          ),
+          (
+            id: 'appearance',
+            icon: Icons.palette_outlined,
+            label: context.t('settings.section_appearance'),
+            key: _secAppearanceKey,
+          ),
+          (
+            id: 'focus',
+            icon: Icons.center_focus_strong_outlined,
+            label: context.t('settings.section_focus'),
+            key: _secFocusSocialKey,
+          ),
+          (
+            id: 'alarms',
+            icon: Icons.alarm_rounded,
+            label: context.t('settings.section_alarms'),
+            key: _secAlarmsKey,
+          ),
+          (
+            id: 'help',
+            icon: Icons.help_outline_rounded,
+            label: context.t('settings.section_help'),
+            key: _secHelpAboutKey,
+          ),
+          if (_userRole == 'admin')
+            (
+              id: 'admin',
+              icon: Icons.admin_panel_settings_outlined,
+              label: context.t('settings.section_admin'),
+              key: _secAdminKey,
+            ),
+        ];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ── Rail latéral de catégories ────────────────────────────────────────
+        Container(
+          width: 260,
+          decoration: BoxDecoration(
+            color: c.cardSurface.withValues(alpha: isDark ? 0.55 : 0.7),
+            border: Border(right: BorderSide(color: c.divider)),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      UserAvatar(
+                        name: _username,
+                        avatarUrl: _avatarUrl,
+                        radius: 22,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _username,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleSmall,
+                            ),
+                            const SizedBox(height: 4),
+                            _buildRoleBadge(),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.t('settings.edit_profile'),
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: c.primary,
+                        ),
+                        onPressed: _openEditProfile,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    context.t('settings.nav_categories').toUpperCase(),
+                    style: context.text.labelSmall?.copyWith(
+                      color: c.textSecondary,
+                      letterSpacing: 0.8,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final item in navItems)
+                  _buildDesktopNavItem(
+                    context: context,
+                    icon: item.icon,
+                    label: item.label,
+                    active: _activeDesktopCategory == item.id,
+                    onTap: () => _scrollToSection(item.id, item.key),
+                  ),
+              ],
+            ),
+          ),
+        ),
+
+        // ── Espace de travail principal (2 colonnes fluides) ──────────────────
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final useTwoCols = constraints.maxWidth >= 680;
+                  return SingleChildScrollView(
+                    controller: _desktopScrollCtrl,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(28, 24, 32, 56),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          context.t('settings.desktop_subtitle'),
+                          style: context.text.bodyMedium?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Compte (pleine largeur)
+                        Container(
+                          key: _secAccountKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppSectionLabel(
+                                context.t('settings.section_account'),
+                              ),
+                              _buildAccountCard(
+                                context: context,
+                                syncService: syncService,
+                                connectivity: connectivity,
+                                isDesktop: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Apparence & Concentration
+                        if (useTwoCols)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  key: _secAppearanceKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AppSectionLabel(
+                                        context.t(
+                                          'settings.section_appearance',
+                                        ),
+                                      ),
+                                      _buildAppearanceCard(
+                                        context: context,
+                                        themeProvider: themeProvider,
+                                        isDark: isDark,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 20),
+                              Expanded(
+                                child: Container(
+                                  key: _secFocusSocialKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AppSectionLabel(
+                                        context.t('settings.section_focus'),
+                                      ),
+                                      _buildFocusCard(
+                                        context: context,
+                                        themeProvider: themeProvider,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          Container(
+                            key: _secAppearanceKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppSectionLabel(
+                                  context.t('settings.section_appearance'),
+                                ),
+                                _buildAppearanceCard(
+                                  context: context,
+                                  themeProvider: themeProvider,
+                                  isDark: isDark,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Container(
+                            key: _secFocusSocialKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppSectionLabel(
+                                  context.t('settings.section_focus'),
+                                ),
+                                _buildFocusCard(
+                                  context: context,
+                                  themeProvider: themeProvider,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+
+                        // Social & Alarmes
+                        if (user != null && useTwoCols)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AppSectionLabel(
+                                      context.t(
+                                        'settings.section_social_focus',
+                                      ),
+                                    ),
+                                    _buildSocialCard(context),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 20),
+                              Expanded(
+                                child: Container(
+                                  key: _secAlarmsKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AppSectionLabel(
+                                        context.t('settings.section_alarms'),
+                                      ),
+                                      _buildAlarmsCard(
+                                        context: context,
+                                        themeProvider: themeProvider,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          if (user != null) ...[
+                            AppSectionLabel(
+                              context.t('settings.section_social_focus'),
+                            ),
+                            _buildSocialCard(context),
+                            const SizedBox(height: 20),
+                          ],
+                          Container(
+                            key: _secAlarmsKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppSectionLabel(
+                                  context.t('settings.section_alarms'),
+                                ),
+                                _buildAlarmsCard(
+                                  context: context,
+                                  themeProvider: themeProvider,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+
+                        // Aide & À propos
+                        if (useTwoCols)
+                          Container(
+                            key: _secHelpAboutKey,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AppSectionLabel(
+                                        context.t('settings.section_help'),
+                                      ),
+                                      _buildHelpCard(context),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 20),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AppSectionLabel(
+                                        context.t('settings.section_about'),
+                                      ),
+                                      _buildAboutCard(context),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Container(
+                            key: _secHelpAboutKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppSectionLabel(
+                                  context.t('settings.section_help'),
+                                ),
+                                _buildHelpCard(context),
+                                const SizedBox(height: 20),
+                                AppSectionLabel(
+                                  context.t('settings.section_about'),
+                                ),
+                                _buildAboutCard(context),
+                              ],
+                            ),
+                          ),
+
+                        // Administration (admin uniquement)
+                        if (_userRole == 'admin') ...[
+                          const SizedBox(height: 24),
+                          Container(
+                            key: _secAdminKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppSectionLabel(
+                                  context.t('settings.section_admin'),
+                                ),
+                                _buildAdminCard(context),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        // Session & Sécurité
+                        if (user != null) ...[
+                          const SizedBox(height: 24),
+                          AppSectionLabel(
+                            context.t('settings.section_danger_zone'),
+                          ),
+                          AppCard(
+                            padding: const EdgeInsets.all(20),
+                            highlightColor: c.error.withValues(alpha: 0.4),
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 16,
+                              runSpacing: 14,
+                              children: [
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 420,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        context.t(
+                                          'settings.section_danger_zone',
+                                        ),
+                                        style: context.text.titleSmall,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        context.t('settings.danger_zone_desc'),
+                                        style: context.text.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 10,
+                                  children: [
+                                    AppButton(
+                                      label: context.t('settings.logout'),
+                                      icon: Icons.logout_rounded,
+                                      color: c.error,
+                                      onPressed: _handleLogout,
+                                    ),
+                                    AppButton(
+                                      label: context.t(
+                                        'settings.delete_account',
+                                      ),
+                                      icon: Icons.delete_forever_rounded,
+                                      variant: AppButtonVariant.outlined,
+                                      color: c.error,
+                                      onPressed: _handleDeleteAccount,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopNavItem({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: active ? c.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: active
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border(
+                      left: BorderSide(color: c.primary, width: 3),
+                    ),
+                  )
+                : null,
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 19,
+                  color: active ? c.primary : c.textSecondary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodyMedium?.copyWith(
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? c.primary : c.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAccountCard({
+    required BuildContext context,
+    required SyncService syncService,
+    required ConnectivityService connectivity,
+    bool isDesktop = false,
+  }) {
+    final c = context.colors;
+    final user = AuthService.currentUser;
+
+    final profileRow = Row(
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            UserAvatar(name: _username, avatarUrl: _avatarUrl, radius: 28),
+            if (user != null)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 15,
+                  height: 15,
+                  decoration: BoxDecoration(
+                    color: c.success,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.cardSurface, width: 2.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_username, style: context.text.titleMedium),
+              const SizedBox(height: 3),
+              Text(
+                user != null
+                    ? (user.phone ??
+                          user.email ??
+                          context.t('settings.connected'))
+                    : context.t('settings.not_connected'),
+                style: context.text.bodySmall,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 6),
+              _buildRoleBadge(),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Material(
+          color: c.primaryContainer,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: _openEditProfile,
+            customBorder: const CircleBorder(),
+            child: Padding(
+              padding: const EdgeInsets.all(9),
+              child: Icon(Icons.edit_outlined, size: 18, color: c.primary),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final syncButton = AppButton(
+      label: syncService.isSyncing
+          ? context.t('settings.syncing')
+          : context.t('settings.sync_my_data'),
+      icon: Icons.sync_rounded,
+      loading: syncService.isSyncing,
+      color: c.success,
+      fullWidth: !isDesktop,
+      onPressed: syncService.isSyncing || !connectivity.hasConnection
+          ? null
+          : () async {
+              await SyncService.instance.syncAll();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(AppL10n.tr('settings.sync_done')),
+                    backgroundColor: c.success,
+                  ),
+                );
+              }
+            },
+    );
+
+    final loginButton = AppButton(
+      label: context.t('settings.login_or_signup'),
+      icon: Icons.login_rounded,
+      fullWidth: !isDesktop,
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      ).then((_) => _loadUsername()),
+    );
+
+    if (isDesktop) {
+      return AppCard(
+        key: _keyAccountCard,
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Expanded(child: profileRow),
+            const SizedBox(width: 24),
+            if (user != null)
+              syncButton
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      context.t('settings.guest_sync_prompt'),
+                      style: context.text.bodySmall,
+                      textAlign: TextAlign.right,
+                    ),
+                    const SizedBox(height: 10),
+                    loginButton,
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return AppCard(
+      key: _keyAccountCard,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.cardPadding),
+            child: profileRow,
+          ),
+          if (user != null) ...[
+            Divider(height: 1, color: c.divider),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 12,
+              ),
+              child: syncButton,
+            ),
+          ] else ...[
+            Divider(height: 1, color: c.divider),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.cardPadding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.t('settings.guest_sync_prompt'),
+                    style: context.text.bodyMedium,
+                  ),
+                  const SizedBox(height: 14),
+                  loginButton,
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSocialCard(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppSettingsTile(
+            icon: Icons.person_add_outlined,
+            iconColor: c.info,
+            title: context.t('settings.notif_friends'),
+            subtitle: context.t('settings.notif_friends_sub'),
+            trailing: Switch(
+              value: _notifFriends,
+              onChanged: (v) async {
+                await SocialNotificationsService.setFriendNotifEnabled(v);
+                if (mounted) setState(() => _notifFriends = v);
+              },
+            ),
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.chat_bubble_outline_rounded,
+            iconColor: c.warning,
+            title: context.t('settings.notif_interactions'),
+            subtitle: context.t('settings.notif_interactions_sub'),
+            trailing: Switch(
+              value: _notifInteractions,
+              onChanged: (v) async {
+                await SocialNotificationsService.setInteractionNotifEnabled(v);
+                if (mounted) {
+                  setState(() => _notifInteractions = v);
+                }
+              },
+            ),
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.tune_rounded,
+            iconColor: c.primary,
+            title: context.t('settings.reset_suggestions'),
+            subtitle: context.t('settings.reset_suggestions_sub'),
+            onTap: () async {
+              await AdaptiveFeedService.resetAdaptivePreferences();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppL10n.tr('settings.reset_suggestions_done'),
+                    ),
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdminCard(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppSettingsTile(
+            icon: Icons.admin_panel_settings_rounded,
+            iconColor: c.warning,
+            title: context.t('settings.admin_teachers'),
+            subtitle: context.t('settings.admin_teachers_sub'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (ctx) => const TeacherRequestsAdminPage(),
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.newspaper_rounded,
+            iconColor: c.success,
+            title: context.t('settings.admin_media'),
+            subtitle: context.t('settings.admin_media_sub'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (ctx) => const MediaSourcesAdminPage(),
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.star_rate_rounded,
+            iconColor: c.warning,
+            title: context.t('settings.admin_feedback'),
+            subtitle: context.t('settings.admin_feedback_sub'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (ctx) => const AppFeedbackAdminPage(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAppearanceCard({
+    required BuildContext context,
+    required ThemeProvider themeProvider,
+    required bool isDark,
+  }) {
+    final c = context.colors;
+    return AppCard(
+      key: _keyAppearanceCard,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppSettingsTile(
+            icon: isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+            iconColor: isDark ? c.primary : c.warning,
+            title: context.t('settings.theme'),
+            subtitle: isDark
+                ? context.t('settings.theme_dark')
+                : context.t('settings.theme_light'),
+            trailing: Switch(
+              value: isDark,
+              onChanged: (val) => themeProvider.toggleTheme(
+                val ? ThemeMode.dark : ThemeMode.light,
+              ),
+            ),
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.language_rounded,
+            iconColor: c.info,
+            title: context.t('settings.language'),
+            subtitle: context.isEn
+                ? context.t('settings.language_subtitle_en')
+                : context.t('settings.language_subtitle_fr'),
+            trailing: const LanguagePillSwitcher(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFocusCard({
+    required BuildContext context,
+    required ThemeProvider themeProvider,
+  }) {
+    final c = context.colors;
+    return AppCard(
+      key: _keyFocusCard,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppSettingsTile(
+            icon: Icons.center_focus_strong_rounded,
+            iconColor: c.info,
+            title: context.t('settings.focus_mode'),
+            subtitle: themeProvider.isFocusMode
+                ? (themeProvider.notificationsSilenced
+                      ? context.t('settings.focus_active_silenced')
+                      : context.t('settings.focus_active_no_dnd'))
+                : context.t('settings.focus_inactive'),
+            trailing: Switch(
+              value: themeProvider.isFocusMode,
+              onChanged: (val) =>
+                  _onFocusModeChanged(context, themeProvider, val),
+            ),
+          ),
+          if (Platform.isAndroid &&
+              themeProvider.isFocusMode &&
+              !themeProvider.notificationsSilenced) ...[
+            Divider(height: 1, color: c.divider),
+            AppSettingsTile(
+              icon: Icons.notifications_off_outlined,
+              iconColor: c.warning,
+              title: context.t('settings.allow_dnd'),
+              subtitle: context.t('settings.allow_dnd_sub'),
+              onTap: () => _openNotificationPermissionSettings(context),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAlarmsCard({
+    required BuildContext context,
+    required ThemeProvider themeProvider,
+  }) {
+    final c = context.colors;
+    return AppCard(
+      key: _keyAlarmsCard,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppSettingsTile(
+            icon: Icons.alarm_rounded,
+            iconColor: c.info,
+            title: context.t('settings.ringtone'),
+            subtitle: _getSoundDisplayName(themeProvider.alarmSound),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Material(
+                  color: c.primaryContainer,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _togglePreview(themeProvider.alarmSound),
+                    child: SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: Icon(
+                        _isPlaying && _playingSound == themeProvider.alarmSound
+                            ? Icons.stop_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 20,
+                        color: c.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: c.textSecondary,
+                  size: 20,
+                ),
+              ],
+            ),
+            onTap: () => _showSoundSelectorDialog(context, themeProvider),
+          ),
+          if (Platform.isAndroid) ...[
+            Divider(height: 1, color: c.divider),
+            AppSettingsTile(
+              icon: _batteryExempted
+                  ? Icons.battery_charging_full_rounded
+                  : Icons.battery_alert_rounded,
+              iconColor: _batteryExempted ? c.success : c.error,
+              title: context.t('settings.battery_opt'),
+              subtitle: _batteryExempted
+                  ? context.t('settings.battery_exempted_sub')
+                  : context.t('settings.battery_blocked_sub'),
+              trailing: _batteryExempted
+                  ? Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: c.success.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.check_circle_rounded,
+                        color: c.success,
+                        size: 18,
+                      ),
+                    )
+                  : AppButton(
+                      label: context.t('settings.configure'),
+                      variant: AppButtonVariant.tonal,
+                      onPressed: () => _showBatteryOptimizationDialog(context),
+                    ),
+              onTap: _batteryExempted
+                  ? null
+                  : () => _showBatteryOptimizationDialog(context),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAboutCard(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppSettingsTile(
+            icon: Icons.info_outline_rounded,
+            iconColor: c.info,
+            title: 'Ngenou',
+            subtitle: context.t('settings.version_author', {
+              'version': AppUpdateService.currentVersionName,
+            }),
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.system_update_rounded,
+            iconColor: c.info,
+            title: context.t('settings.app_update'),
+            subtitle: context.t('settings.app_update_sub'),
+            onTap: () =>
+                AppUpdateService.checkForUpdate(context, isManual: true),
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.privacy_tip_outlined,
+            iconColor: c.success,
+            title: context.t('settings.privacy_title'),
+            subtitle: context.t('settings.privacy_sub'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (ctx) => const PrivacyPolicyPage(initialTab: 0),
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.gavel_rounded,
+            iconColor: c.primary,
+            title: context.t('settings.terms_title'),
+            subtitle: context.t('settings.terms_sub'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (ctx) => const PrivacyPolicyPage(initialTab: 1),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHelpCard(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      key: _keyHelpCard,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppSettingsTile(
+            icon: Icons.rocket_launch_rounded,
+            iconColor: c.primary,
+            title: context.t('settings.replay_intro'),
+            subtitle: context.t('settings.replay_intro_sub'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (ctx) =>
+                      OnboardingPage(onDone: () => Navigator.pop(ctx)),
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.checklist_rounded,
+            iconColor: c.success,
+            title: context.t('settings.reset_checklist'),
+            subtitle: context.t('settings.reset_checklist_sub'),
+            onTap: () async {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.remove('ngenou_first_steps_dismissed_v1');
+              await prefs.remove('ngenou_first_steps_chat_visited');
+              await prefs.remove('ngenou_first_steps_progression_visited');
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(AppL10n.tr('settings.reset_checklist_done')),
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              }
+            },
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.school_rounded,
+            iconColor: c.warning,
+            title: context.t('settings.reset_all_tours'),
+            subtitle: context.t('settings.reset_all_tours_sub'),
+            onTap: () async {
+              await TutorialService.resetAll();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(AppL10n.tr('settings.reset_all_tours_done')),
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+                _startTutorial();
+              }
+            },
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.rate_review_rounded,
+            iconColor: c.warning,
+            title: context.t('settings.give_feedback_full'),
+            subtitle: context.t('settings.give_feedback_full_sub'),
+            onTap: _openAppFeedbackSheet,
+          ),
+        ],
+      ),
     );
   }
 

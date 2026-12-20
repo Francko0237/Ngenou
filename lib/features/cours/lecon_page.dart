@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
@@ -12,6 +13,7 @@ import '../../core/services/tutorial_service.dart';
 import '../../core/utils/lesson_content_parser.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../../modules/modules_registry.dart';
 import '../../core/widgets/extension_download_dialog.dart';
@@ -590,6 +592,16 @@ class _LeconPageState extends State<LeconPage> {
     }
 
     final combinedProgress = (_currentConceptOffset) / _totalConcepts;
+    final isDesktop = context.isDesktop;
+    final isLargeDesktop = context.isLargeDesktop;
+    final matiere = ModulesRegistry.getMatiere(widget.matiereId);
+    final notion = ModulesRegistry.getNotions(
+      widget.matiereId,
+    ).where((n) => n.id == widget.notionId).firstOrNull;
+    final exercices = ModulesRegistry.getExercicesByNotion(
+      widget.matiereId,
+      widget.notionId,
+    );
 
     return Stack(
       children: [
@@ -597,82 +609,120 @@ class _LeconPageState extends State<LeconPage> {
           backgroundColor: c.background,
           appBar: AppBar(
             elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
             backgroundColor: c.background,
             iconTheme: IconThemeData(color: c.textPrimary),
+            bottom: isDesktop
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Divider(height: 1, color: c.divider),
+                  )
+                : null,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
               tooltip: context.t('lesson_ui.back_to_course'),
               onPressed: () => context.go('/cours/${widget.matiereId}'),
             ),
-            title: Row(
-              children: [
-                // Anneau circulaire moderne avec pourcentage
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: CircularProgressIndicator(
-                        value: combinedProgress.clamp(0.0, 1.0),
-                        strokeWidth: 3.5,
-                        backgroundColor: c.border,
-                        color: primary,
-                      ),
-                    ),
-                    Text(
-                      '${(combinedProgress * 100).toInt()}%',
-                      style: context.text.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: c.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+            title: isDesktop
+                ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        _currentLecon.titre,
+                        [
+                          if (matiere != null) matiere.nom,
+                          if (notion != null) notion.titre,
+                        ].join('  •  '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: c.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        lecons.length > 1
-                            ? context.t(
-                                'lesson_ui.lesson_and_concept',
-                                {
-                                  'lesson': '${_lessonIndex + 1}',
-                                  'totalLessons': '${lecons.length}',
-                                  'concept': '${_sectionIndex + 1}',
-                                  'totalConcepts': '${_currentSections.length}',
-                                },
-                              )
-                            : context.t(
-                                'lesson_ui.concept_of',
-                                {
-                                  'current': '${_sectionIndex + 1}',
-                                  'total': '${_currentSections.length}',
-                                },
-                              ),
                         style: context.text.bodySmall?.copyWith(
                           color: c.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      const SizedBox(height: 1),
+                      Text(
+                        _currentLecon.titre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      // Anneau circulaire moderne avec pourcentage
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: CircularProgressIndicator(
+                              value: combinedProgress.clamp(0.0, 1.0),
+                              strokeWidth: 3.5,
+                              backgroundColor: c.border,
+                              color: primary,
+                            ),
+                          ),
+                          Text(
+                            '${(combinedProgress * 100).toInt()}%',
+                            style: context.text.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _currentLecon.titre,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              lecons.length > 1
+                                  ? context.t(
+                                      'lesson_ui.lesson_and_concept',
+                                      {
+                                        'lesson': '${_lessonIndex + 1}',
+                                        'totalLessons': '${lecons.length}',
+                                        'concept': '${_sectionIndex + 1}',
+                                        'totalConcepts':
+                                            '${_currentSections.length}',
+                                      },
+                                    )
+                                  : context.t(
+                                      'lesson_ui.concept_of',
+                                      {
+                                        'current': '${_sectionIndex + 1}',
+                                        'total': '${_currentSections.length}',
+                                      },
+                                    ),
+                              style: context.text.bodySmall?.copyWith(
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              ],
-            ),
             actions: [
               // ── Studio crayon (cours personnalisé uniquement) ─────────────
               if (context.read<CustomCoursesProvider>().isCustomMatiere(
@@ -683,328 +733,357 @@ class _LeconPageState extends State<LeconPage> {
                   tooltip: context.t('lesson_ui.open_in_studio'),
                   onPressed: _openStudio,
                 ),
-              // ── Bulle tuteur IA ────────────────────────────────────────────
-              Padding(
-                key: _aiTutorKey,
-                padding: const EdgeInsets.only(right: 8),
-                child: GestureDetector(
-                  onTap: _openAiTutor,
-                  child: Container(
-                    width: 45,
-                    height: 45,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppBrandPalette.coursAccent.withValues(
-                            alpha: 0.3,
+              // ── Bulle tuteur IA (mobile ou desktop compact 1024-1279) ──────
+              if (!isLargeDesktop)
+                Padding(
+                  key: _aiTutorKey,
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: _openAiTutor,
+                    child: Container(
+                      width: 45,
+                      height: 45,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppBrandPalette.coursAccent.withValues(
+                              alpha: 0.3,
+                            ),
+                            blurRadius: 8,
+                            offset: const Offset(-1, 2),
                           ),
-                          blurRadius: 8,
-                          offset: const Offset(-1, 2),
-                        ),
-                        BoxShadow(
-                          color: AppBrandPalette.progressionAccent.withValues(
-                            alpha: 0.2,
+                          BoxShadow(
+                            color: AppBrandPalette.progressionAccent.withValues(
+                              alpha: 0.2,
+                            ),
+                            blurRadius: 8,
+                            offset: const Offset(1, 2),
                           ),
-                          blurRadius: 8,
-                          offset: const Offset(1, 2),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/images/file_00000000a65471f48ca3e95692844cfe.png',
+                          fit: BoxFit.cover,
                         ),
-                      ],
-                    ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/file_00000000a65471f48ca3e95692844cfe.png',
-                        fit: BoxFit.cover,
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (widget.matiereId == 'algo')
+              if (widget.matiereId == 'algo' && !isLargeDesktop)
                 IconButton(
                   icon: const Icon(Icons.code),
                   tooltip: context.t('lesson_ui.open_terminal'),
-                  onPressed: () async {
-                    final ready = await promptExtensionDownload(
-                      context,
-                      'algo_interpreter',
-                      featureName: context.tRead('lesson_ui.terminal_feature_name'),
-                    );
-                    if (ready && context.mounted) {
-                      context.push('/terminal');
-                    }
-                  },
+                  onPressed: () => _openAlgoTerminal(context),
                 ),
+              if (isDesktop) const SizedBox(width: 8),
             ],
           ),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Barre de progression interactive par étapes ─────────────
-              if (_currentSections.isNotEmpty)
-                Padding(
-                  key: _progressBarKey,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          body: isDesktop
+              ? _buildDesktopReaderBody(
+                  context: context,
+                  combinedProgress: combinedProgress,
+                  showRightPanel: isLargeDesktop,
+                  exercicesCount: exercices.length,
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ── Barre de progression interactive par étapes ──────────
+                    if (_currentSections.isNotEmpty)
+                      Padding(
+                        key: _progressBarKey,
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                        child: Container(
+                          margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.cardSurface,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.bubble,
+                            ),
+                            boxShadow: AppShadows.cardLight(),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Sélecteur de leçons (si plusieurs leçons)
+                              if (lecons.length > 1) ...[
+                                Row(
+                                  children: [
+                                    for (var l = 0; l < lecons.length; l++) ...[
+                                      if (l > 0) const SizedBox(width: 8),
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => _goToLesson(l),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 250,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: l == _lessonIndex
+                                                  ? primary.withValues(
+                                                      alpha: isDark
+                                                          ? 0.25
+                                                          : 0.12,
+                                                    )
+                                                  : c.subtleSurface,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: l == _lessonIndex
+                                                    ? primary
+                                                    : c.border,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: Center(
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  if (l < _lessonIndex) ...[
+                                                    Icon(
+                                                      Icons
+                                                          .check_circle_rounded,
+                                                      size: 14,
+                                                      color: primary,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                  ],
+                                                  Text(
+                                                    context.t(
+                                                      'lesson_ui.lesson_n',
+                                                      {'n': '${l + 1}'},
+                                                    ),
+                                                    style: context
+                                                        .text
+                                                        .bodySmall
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              l == _lessonIndex
+                                                              ? FontWeight.bold
+                                                              : FontWeight.w500,
+                                                          color:
+                                                              l == _lessonIndex
+                                                              ? primary
+                                                              : c.textSecondary,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+
+                              // Capsules interactives des concepts
+                              Row(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < _currentSections.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0) const SizedBox(width: 6),
+                                    Expanded(
+                                      flex: i == _sectionIndex ? 3 : 1,
+                                      child: InkWell(
+                                        onTap: () => _goToSection(i),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.chip,
+                                        ),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 250,
+                                          ),
+                                          curve: Curves.easeInOut,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 7,
+                                            horizontal: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: i < _sectionIndex
+                                                ? primary.withValues(
+                                                    alpha: isDark ? 0.35 : 0.18,
+                                                  )
+                                                : (i == _sectionIndex
+                                                      ? primary
+                                                      : c.subtleSurface),
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.chip,
+                                            ),
+                                            boxShadow: i == _sectionIndex
+                                                ? [
+                                                    BoxShadow(
+                                                      color: primary.withValues(
+                                                        alpha: 0.35,
+                                                      ),
+                                                      blurRadius: 6,
+                                                      offset: const Offset(
+                                                        0,
+                                                        2,
+                                                      ),
+                                                    ),
+                                                  ]
+                                                : null,
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              if (i < _sectionIndex)
+                                                Icon(
+                                                  Icons.check_rounded,
+                                                  size: 14,
+                                                  color: c.onPrimary,
+                                                )
+                                              else if (i == _sectionIndex) ...[
+                                                Container(
+                                                  width: 6,
+                                                  height: 6,
+                                                  decoration: BoxDecoration(
+                                                    color: c.onPrimary,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Flexible(
+                                                  child: Text(
+                                                    context.t(
+                                                      'lesson_ui.concept_n',
+                                                      {'n': '${i + 1}'},
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: context
+                                                        .text
+                                                        .labelSmall
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: c.onPrimary,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ] else
+                                                Text(
+                                                  '${i + 1}',
+                                                  style: context.text.labelSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: c.textSecondary,
+                                                      ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    // PageView vertical pour lire les concepts
+                    Expanded(
+                      key: _contentKey,
+                      child: PageView.builder(
+                        key: ValueKey('lesson_$_lessonIndex'),
+                        controller: _sectionController,
+                        scrollDirection: Axis.vertical,
+                        physics: const PageScrollPhysics(),
+                        onPageChanged: (index) =>
+                            setState(() => _sectionIndex = index),
+                        itemCount: _currentSections.length,
+                        itemBuilder: (context, index) {
+                          return LessonSectionCard(
+                            key: ValueKey('${_lessonIndex}_$index'),
+                            section: _currentSections[index],
+                            contexte: notionContexte,
+                            isActive: index == _sectionIndex,
+                          );
+                        },
+                      ),
+                    ),
+                    if (_currentSections.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Center(
+                          child: Text(
+                            context.t('lesson_ui.swipe_hint'),
+                            style: context.text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+          bottomNavigationBar: isDesktop
+              ? null
+              : SafeArea(
+                  minimum: EdgeInsets.only(
+                    bottom: MediaQuery.of(context).padding.bottom > 0 ? 8 : 0,
+                  ),
                   child: Container(
-                    margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
+                    padding: EdgeInsets.only(
+                      left: 24,
+                      right: 24,
+                      top: 14,
+                      bottom: 14 + MediaQuery.of(context).viewInsets.bottom,
                     ),
                     decoration: BoxDecoration(
                       color: c.cardSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.bubble),
-                      boxShadow: AppShadows.cardLight(),
+                      boxShadow: AppShadows.bottomNav(isDark: isDark),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Sélecteur de leçons (si la notion contient plusieurs leçons)
-                        if (lecons.length > 1) ...[
-                          Row(
-                            children: [
-                              for (var l = 0; l < lecons.length; l++) ...[
-                                if (l > 0) const SizedBox(width: 8),
-                                Expanded(
-                                  child: InkWell(
-                                    onTap: () => _goToLesson(l),
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 250,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: l == _lessonIndex
-                                            ? primary.withValues(
-                                                alpha: isDark ? 0.25 : 0.12,
-                                              )
-                                            : c.subtleSurface,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: l == _lessonIndex
-                                              ? primary
-                                              : c.border,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (l < _lessonIndex) ...[
-                                              Icon(
-                                                Icons.check_circle_rounded,
-                                                size: 14,
-                                                color: primary,
-                                              ),
-                                              const SizedBox(width: 4),
-                                            ],
-                                            Text(
-                                              context.t('lesson_ui.lesson_n', {'n': '${l + 1}'}),
-                                              style: context.text.bodySmall
-                                                  ?.copyWith(
-                                                    fontWeight:
-                                                        l == _lessonIndex
-                                                        ? FontWeight.bold
-                                                        : FontWeight.w500,
-                                                    color: l == _lessonIndex
-                                                        ? primary
-                                                        : c.textSecondary,
-                                                  ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-
-                        // Capsules interactives des concepts
-                        Row(
-                          children: [
-                            for (
-                              var i = 0;
-                              i < _currentSections.length;
-                              i++
-                            ) ...[
-                              if (i > 0) const SizedBox(width: 6),
-                              Expanded(
-                                flex: i == _sectionIndex ? 3 : 1,
-                                child: InkWell(
-                                  onTap: () => _goToSection(i),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.chip,
-                                  ),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 250),
-                                    curve: Curves.easeInOut,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 7,
-                                      horizontal: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: i < _sectionIndex
-                                          ? primary.withValues(
-                                              alpha: isDark ? 0.35 : 0.18,
-                                            )
-                                          : (i == _sectionIndex
-                                                ? primary
-                                                : c.subtleSurface),
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.chip,
-                                      ),
-                                      boxShadow: i == _sectionIndex
-                                          ? [
-                                              BoxShadow(
-                                                color: primary.withValues(
-                                                  alpha: 0.35,
-                                                ),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ]
-                                          : null,
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        if (i < _sectionIndex)
-                                          Icon(
-                                            Icons.check_rounded,
-                                            size: 14,
-                                            color: c.onPrimary,
-                                          )
-                                        else if (i == _sectionIndex) ...[
-                                          Container(
-                                            width: 6,
-                                            height: 6,
-                                            decoration: BoxDecoration(
-                                              color: c.onPrimary,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            child: Text(
-                                              context.t('lesson_ui.concept_n', {'n': '${i + 1}'}),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: context.text.labelSmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: c.onPrimary,
-                                                  ),
-                                            ),
-                                          ),
-                                        ] else
-                                          Text(
-                                            '${i + 1}',
-                                            style: context.text.labelSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                  color: c.textSecondary,
-                                                ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                        if (!_isFirstSection || !_isFirstLesson)
+                          AppButton(
+                            label: context.t('lesson_ui.previous'),
+                            icon: Icons.arrow_back_rounded,
+                            variant: AppButtonVariant.text,
+                            onPressed: _handlePrevious,
+                          )
+                        else
+                          const SizedBox.shrink(),
+                        AppButton(
+                          key: _nextBtnKey,
+                          label: !_isLastSection
+                              ? context.t('lesson_ui.next_concept')
+                              : (_isLastLesson
+                                    ? context.t('lesson_ui.finish_lesson')
+                                    : context.t('lesson_ui.next_lesson')),
+                          icon: _isLastSection && _isLastLesson
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.arrow_forward_rounded,
+                          onPressed: _handleNext,
                         ),
                       ],
                     ),
                   ),
                 ),
-
-              // PageView vertical pour lire les concepts
-              Expanded(
-                key: _contentKey,
-                child: PageView.builder(
-                  key: ValueKey('lesson_$_lessonIndex'),
-                  controller: _sectionController,
-                  scrollDirection: Axis.vertical,
-                  physics: const PageScrollPhysics(),
-                  onPageChanged: (index) =>
-                      setState(() => _sectionIndex = index),
-                  itemCount: _currentSections.length,
-                  itemBuilder: (context, index) {
-                    return LessonSectionCard(
-                      key: ValueKey('${_lessonIndex}_$index'),
-                      section: _currentSections[index],
-                      contexte: notionContexte,
-                      isActive: index == _sectionIndex,
-                    );
-                  },
-                ),
-              ),
-              if (_currentSections.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Center(
-                    child: Text(
-                      context.t('lesson_ui.swipe_hint'),
-                      style: context.text.bodySmall?.copyWith(
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          bottomNavigationBar: SafeArea(
-            minimum: EdgeInsets.only(
-              bottom: MediaQuery.of(context).padding.bottom > 0 ? 8 : 0,
-            ),
-            child: Container(
-              padding: EdgeInsets.only(
-                left: 24,
-                right: 24,
-                top: 14,
-                bottom: 14 + MediaQuery.of(context).viewInsets.bottom,
-              ),
-              decoration: BoxDecoration(
-                color: c.cardSurface,
-                boxShadow: AppShadows.bottomNav(isDark: isDark),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (!_isFirstSection || !_isFirstLesson)
-                    AppButton(
-                      label: context.t('lesson_ui.previous'),
-                      icon: Icons.arrow_back_rounded,
-                      variant: AppButtonVariant.text,
-                      onPressed: _handlePrevious,
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  AppButton(
-                    key: _nextBtnKey,
-                    label: !_isLastSection
-                        ? context.t('lesson_ui.next_concept')
-                        : (_isLastLesson
-                              ? context.t('lesson_ui.finish_lesson')
-                              : context.t('lesson_ui.next_lesson')),
-                    icon: _isLastSection && _isLastLesson
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.arrow_forward_rounded,
-                    onPressed: _handleNext,
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
         // ── Tutoriel interactif ────────────────────────────────────────────────
         if (_showTutorial)
@@ -1014,6 +1093,525 @@ class _LeconPageState extends State<LeconPage> {
             onDone: _dismissTutorial,
           ),
       ],
+    );
+  }
+
+  Future<void> _openAlgoTerminal(BuildContext context) async {
+    final ready = await promptExtensionDownload(
+      context,
+      'algo_interpreter',
+      featureName: context.tRead('lesson_ui.terminal_feature_name'),
+    );
+    if (ready && context.mounted) {
+      context.push('/terminal');
+    }
+  }
+
+  Widget _buildDesktopReaderBody({
+    required BuildContext context,
+    required double combinedProgress,
+    required bool showRightPanel,
+    required int exercicesCount,
+  }) {
+    final c = context.colors;
+    final primary = c.primary;
+    final activeSection = _currentSections.isNotEmpty
+        ? _currentSections[_sectionIndex.clamp(0, _currentSections.length - 1)]
+        : null;
+
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          if (!_showTutorial) _handleNext();
+        },
+        const SingleActivator(LogicalKeyboardKey.pageDown): () {
+          if (!_showTutorial) _handleNext();
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          if (!_showTutorial && (!_isFirstSection || !_isFirstLesson)) {
+            _handlePrevious();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.pageUp): () {
+          if (!_showTutorial && (!_isFirstSection || !_isFirstLesson)) {
+            _handlePrevious();
+          }
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Colonne gauche : Sommaire interactif ──────────────────────────
+            Container(
+              key: _progressBarKey,
+              width: 288,
+              decoration: BoxDecoration(
+                color: c.cardSurface,
+                border: Border(right: BorderSide(color: c.divider)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.t('lesson_ui.outline_title'),
+                                style: context.text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.primaryContainer,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${(combinedProgress * 100).toInt()}%',
+                                style: context.text.labelSmall?.copyWith(
+                                  color: primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: combinedProgress.clamp(0.0, 1.0),
+                            minHeight: 6,
+                            backgroundColor: c.subtleSurface,
+                            color: primary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          context.t('lesson_ui.concept_of', {
+                            'current': '$_currentConceptOffset',
+                            'total': '$_totalConcepts',
+                          }),
+                          style: context.text.bodySmall?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: c.divider),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                      children: [
+                        for (var l = 0; l < lecons.length; l++) ...[
+                          if (lecons.length > 1)
+                            InkWell(
+                              onTap: () => _goToLesson(l),
+                              borderRadius: BorderRadius.circular(10),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      l < _lessonIndex
+                                          ? Icons.check_circle_rounded
+                                          : Icons.menu_book_rounded,
+                                      size: 16,
+                                      color: l <= _lessonIndex
+                                          ? primary
+                                          : c.textSecondary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        lecons[l].titre,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.text.labelMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color: l == _lessonIndex
+                                                  ? primary
+                                                  : c.textPrimary,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          for (
+                            var s = 0;
+                            s < sectionsPerLesson[l].length;
+                            s++
+                          ) ...[
+                            _buildOutlineConceptTile(
+                              context: context,
+                              title: sectionsPerLesson[l][s].title,
+                              isActive: l == _lessonIndex && s == _sectionIndex,
+                              isCompleted:
+                                  l < _lessonIndex ||
+                                  (l == _lessonIndex && s < _sectionIndex),
+                              indented: lecons.length > 1,
+                              onTap: () {
+                                if (l == _lessonIndex) {
+                                  _goToSection(s, animate: false);
+                                } else {
+                                  _goToLesson(l, sectionIndex: s);
+                                }
+                              },
+                            ),
+                          ],
+                          if (l < lecons.length - 1) const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: c.divider),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.keyboard_rounded,
+                          size: 15,
+                          color: c.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.t('lesson_ui.keyboard_nav_hint'),
+                            style: context.text.bodySmall?.copyWith(
+                              fontSize: 11.5,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Colonne centrale : Carte de lecture + navigation intégrée ────
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        key: _contentKey,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+                          child: AppCard(
+                            padding: EdgeInsets.zero,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.card,
+                              ),
+                              child: activeSection == null
+                                  ? Center(
+                                      child: Text(
+                                        context.t('lesson_ui.no_lesson_found'),
+                                        style: context.text.bodyMedium,
+                                      ),
+                                    )
+                                  : AnimatedSwitcher(
+                                      duration: AppDurations.normal,
+                                      child: LessonSectionCard(
+                                        key: ValueKey(
+                                          'desk_${_lessonIndex}_$_sectionIndex',
+                                        ),
+                                        section: activeSection,
+                                        contexte: notionContexte,
+                                        isActive: true,
+                                        isDesktopLayout: true,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Barre de navigation inférieure intégrée à la colonne de lecture
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (!_isFirstSection || !_isFirstLesson)
+                              AppButton(
+                                label: context.t('lesson_ui.previous'),
+                                icon: Icons.arrow_back_rounded,
+                                variant: AppButtonVariant.outlined,
+                                onPressed: _handlePrevious,
+                              )
+                            else
+                              const SizedBox(width: 110),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.cardSurface,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: c.border),
+                              ),
+                              child: Text(
+                                context.t('lesson_ui.concept_of', {
+                                  'current': '${_sectionIndex + 1}',
+                                  'total': '${_currentSections.length}',
+                                }),
+                                style: context.text.labelSmall?.copyWith(
+                                  color: c.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            AppButton(
+                              key: _nextBtnKey,
+                              label: !_isLastSection
+                                  ? context.t('lesson_ui.next_concept')
+                                  : (_isLastLesson
+                                        ? context.t('lesson_ui.finish_lesson')
+                                        : context.t('lesson_ui.next_lesson')),
+                              icon: _isLastSection && _isLastLesson
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.arrow_forward_rounded,
+                              onPressed: _handleNext,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // ── Panneau droit contextuel (>= 1280 px) ────────────────────────
+            if (showRightPanel)
+              SizedBox(
+                width: 300,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(0, 20, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppCard(
+                        key: _aiTutorKey,
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppBrandPalette.coursAccent
+                                            .withValues(alpha: 0.25),
+                                        blurRadius: 8,
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipOval(
+                                    child: Image.asset(
+                                      'assets/images/file_00000000a65471f48ca3e95692844cfe.png',
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    context.t('lesson_ui.ai_panel_title'),
+                                    style: context.text.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              context.t('lesson_ui.ai_panel_desc'),
+                              style: context.text.bodySmall?.copyWith(
+                                color: c.textSecondary,
+                                height: 1.45,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            AppButton(
+                              label: context.t('lesson_ui.ai_panel_cta'),
+                              icon: Icons.psychology_rounded,
+                              fullWidth: true,
+                              onPressed: _openAiTutor,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_currentLecon.explicationDetaillee != null ||
+                          exercicesCount > 0 ||
+                          widget.matiereId == 'algo') ...[
+                        const SizedBox(height: 14),
+                        AppCard(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                context.t('lesson_ui.tools_panel_title'),
+                                style: context.text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              if (_currentLecon.explicationDetaillee !=
+                                  null) ...[
+                                AppButton(
+                                  label: context.t(
+                                    'lesson_ui.detailed_explanation_btn',
+                                  ),
+                                  icon: Icons.lightbulb_outline_rounded,
+                                  variant: AppButtonVariant.tonal,
+                                  fullWidth: true,
+                                  onPressed: () => _showDetailleeContent(
+                                    _currentLecon.explicationDetaillee!,
+                                    () {},
+                                  ),
+                                ),
+                                if (exercicesCount > 0 ||
+                                    widget.matiereId == 'algo')
+                                  const SizedBox(height: 10),
+                              ],
+                              if (exercicesCount > 0) ...[
+                                AppButton(
+                                  label: context.t(
+                                    'lesson_ui.exercises_available_count',
+                                    {'count': '$exercicesCount'},
+                                  ),
+                                  icon: Icons.quiz_rounded,
+                                  variant: AppButtonVariant.outlined,
+                                  fullWidth: true,
+                                  onPressed: () => context.push(
+                                    '/exercice/${widget.matiereId}/${widget.notionId}/0',
+                                  ),
+                                ),
+                                if (widget.matiereId == 'algo')
+                                  const SizedBox(height: 10),
+                              ],
+                              if (widget.matiereId == 'algo')
+                                AppButton(
+                                  label: context.t(
+                                    'lesson_ui.open_terminal_btn',
+                                  ),
+                                  icon: Icons.code_rounded,
+                                  variant: AppButtonVariant.tonal,
+                                  fullWidth: true,
+                                  onPressed: () => _openAlgoTerminal(context),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOutlineConceptTile({
+    required BuildContext context,
+    required String title,
+    required bool isActive,
+    required bool isCompleted,
+    required bool indented,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return Padding(
+      padding: EdgeInsets.only(left: indented ? 14 : 0, bottom: 3),
+      child: Material(
+        color: isActive ? c.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: isActive
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border(
+                      left: BorderSide(color: c.primary, width: 3),
+                    ),
+                  )
+                : null,
+            child: Row(
+              children: [
+                Icon(
+                  isCompleted
+                      ? Icons.check_circle_rounded
+                      : (isActive
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.circle_outlined),
+                  size: 16,
+                  color: isCompleted
+                      ? c.success
+                      : (isActive ? c.primary : c.textDisabled),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodySmall?.copyWith(
+                      color: isActive
+                          ? c.primary
+                          : (isCompleted ? c.textPrimary : c.textSecondary),
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
