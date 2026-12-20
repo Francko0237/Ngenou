@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/models/exercice.dart';
+import '../../../core/localization/app_l10n.dart';
 
 class QcmWidget extends StatefulWidget {
   final Exercice exercice;
@@ -180,7 +181,7 @@ class _QcmWidgetState extends State<QcmWidget> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Explication",
+                        context.t('exercise_ui.explanation'),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).primaryColor,
@@ -211,7 +212,9 @@ class _QcmWidgetState extends State<QcmWidget> {
             onPressed: _selectedIndex == null ? null : _onPressed,
             icon: Icon(_hasValidated ? Icons.arrow_forward_rounded : Icons.check_circle_outline_rounded),
             label: Text(
-              _hasValidated ? 'Continuer' : 'Valider la réponse',
+              _hasValidated
+                  ? context.t('exercise_ui.continue_btn')
+                  : context.t('exercise_ui.validate_answer'),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             style: ElevatedButton.styleFrom(

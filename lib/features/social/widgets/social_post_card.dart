@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_post.dart';
 import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/auth_service.dart';
@@ -126,40 +127,77 @@ class _SocialPostCardState extends State<SocialPostCard> {
     }
   }
 
+  String _postTypeLabel(BuildContext context, PostType type) {
+    return switch (type) {
+      PostType.question => context.t('social_posts.type_question'),
+      PostType.discovery => context.t('social_posts.type_discovery'),
+      PostType.projectShowcase => context.t('social_posts.type_project_showcase'),
+      PostType.discussion => context.t('social_posts.type_discussion'),
+    };
+  }
+
+  String _postTypeLabelRead(BuildContext context, PostType type) {
+    return switch (type) {
+      PostType.question => context.tRead('social_posts.type_question'),
+      PostType.discovery => context.tRead('social_posts.type_discovery'),
+      PostType.projectShowcase => context.tRead('social_posts.type_project_showcase'),
+      PostType.discussion => context.tRead('social_posts.type_discussion'),
+    };
+  }
+
   Future<void> _reportPost() async {
     String selectedReason = 'Contenu inapproprié';
     final detailsCtrl = TextEditingController();
-    const reasons = [
-      'Contenu inapproprié',
-      'Information fausse / trompeuse',
-      'Harcèlement ou propos toxiques',
-      'Spam / Publicité',
+    final reasons = <MapEntry<String, String>>[
+      MapEntry(
+        'Contenu inapproprié',
+        context.tRead('social_posts.report_reason_inappropriate'),
+      ),
+      MapEntry(
+        'Information fausse / trompeuse',
+        context.tRead('social_posts.report_reason_misleading'),
+      ),
+      MapEntry(
+        'Harcèlement ou propos toxiques',
+        context.tRead('social_posts.report_reason_harassment'),
+      ),
+      MapEntry(
+        'Spam / Publicité',
+        context.tRead('social_posts.report_reason_spam'),
+      ),
     ];
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Signaler cette publication'),
+          title: Text(ctx.tRead('social_posts.report_title')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
                 initialValue: selectedReason,
                 items: reasons
-                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                    .map(
+                      (r) => DropdownMenuItem(
+                        value: r.key,
+                        child: Text(r.value),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) setDialogState(() => selectedReason = v);
                 },
-                decoration: const InputDecoration(labelText: 'Motif'),
+                decoration: InputDecoration(
+                  labelText: ctx.tRead('social_posts.report_reason_label'),
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: detailsCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Précisions (optionnel)',
+                decoration: InputDecoration(
+                  labelText: ctx.tRead('social_posts.report_details_label'),
                 ),
               ),
             ],
@@ -167,11 +205,11 @@ class _SocialPostCardState extends State<SocialPostCard> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+              child: Text(ctx.tRead('common.cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Signaler'),
+              child: Text(ctx.tRead('social_posts.report_action')),
             ),
           ],
         ),
@@ -191,7 +229,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
       if (mounted) {
         showUserSuccessSnackBar(
           context,
-          'Signalement envoyé. Merci pour ta vigilance.',
+          context.tRead('social_posts.report_sent_snack'),
         );
       }
     } catch (e) {
@@ -203,18 +241,18 @@ class _SocialPostCardState extends State<SocialPostCard> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Bloquer ${_post.authorName} ?'),
-        content: const Text(
-          'Vous ne verrez plus ses publications ni ses commentaires.',
+        title: Text(
+          ctx.tRead('social_posts.block_title', {'name': _post.authorName}),
         ),
+        content: Text(ctx.tRead('social_posts.block_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Bloquer'),
+            child: Text(ctx.tRead('social_posts.block_action')),
           ),
         ],
       ),
@@ -228,10 +266,10 @@ class _SocialPostCardState extends State<SocialPostCard> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Pourquoi je vois cette publication ?'),
+        title: Text(ctx.tRead('social_posts.why_title')),
         content: Text(
           widget.adaptiveReason ??
-              'Publication récente partagée dans NGENOU.',
+              ctx.tRead('social_posts.why_default_reason'),
         ),
         actions: [
           TextButton(
@@ -240,11 +278,15 @@ class _SocialPostCardState extends State<SocialPostCard> {
               if (ctx.mounted) Navigator.pop(ctx);
               widget.onLessOfTopic?.call();
             },
-            child: Text('Moins de « ${_post.postType.label} »'),
+            child: Text(
+              ctx.tRead('social_posts.less_of_topic', {
+                'topic': _postTypeLabelRead(ctx, _post.postType),
+              }),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Compris'),
+            child: Text(ctx.tRead('social_posts.understood')),
           ),
         ],
       ),
@@ -262,7 +304,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
         duration: const Duration(seconds: 3),
         content: Text(message),
         action: SnackBarAction(
-          label: 'Annuler',
+          label: AppL10n.tr('common.cancel'),
           onPressed: () {
             onUndo();
           },
@@ -281,7 +323,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
     if (mounted) {
       _showUndoSnackBar(
         messenger: messenger,
-        message: 'Publication masquée.',
+        message: context.tRead('social_posts.post_hidden_snack'),
         onUndo: () async {
           await SocialPostsService.unhidePostForMe(_post.id);
           widget.onPostRemoved?.call();
@@ -294,18 +336,16 @@ class _SocialPostCardState extends State<SocialPostCard> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer définitivement ?'),
-        content: const Text(
-          'Cette publication sera supprimée pour tout le monde.',
-        ),
+        title: Text(ctx.tRead('social_posts.delete_confirm_title')),
+        content: Text(ctx.tRead('social_posts.delete_confirm_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Supprimer'),
+            child: Text(ctx.tRead('common.delete')),
           ),
         ],
       ),
@@ -376,7 +416,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                             Row(
                               children: [
                                 Text(
-                                  _formatDate(_post.createdAt),
+                                  _formatDate(context, _post.createdAt),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: tokens.mutedText,
@@ -391,7 +431,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                                   ),
                                   const SizedBox(width: 2),
                                   Text(
-                                    'Privé',
+                                    context.t('social_posts.audience_private'),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: tokens.mutedText,
@@ -407,7 +447,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                                   ),
                                   const SizedBox(width: 2),
                                   Text(
-                                    'Amis',
+                                    context.t('social_posts.audience_friends'),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: tokens.mutedText,
@@ -441,7 +481,15 @@ class _SocialPostCardState extends State<SocialPostCard> {
                       if (mounted) {
                         _showUndoSnackBar(
                           messenger: messenger,
-                          message: 'Thème « ${_post.postType.label} » masqué.',
+                          message: context.tRead(
+                            'social_posts.topic_muted_snack',
+                            {
+                              'topic': _postTypeLabelRead(
+                                context,
+                                _post.postType,
+                              ),
+                            },
+                          ),
                           onUndo: () async {
                             await AdaptiveFeedService.unmuteTopic(
                               _post.postType.value,
@@ -459,31 +507,35 @@ class _SocialPostCardState extends State<SocialPostCard> {
                 },
                 itemBuilder: (_) => [
                   if (widget.adaptiveReason != null)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'why',
-                      child: Text('Pourquoi je vois ça ?'),
+                      child: Text(context.t('social_posts.menu_why')),
                     ),
                   PopupMenuItem(
                     value: 'less',
-                    child: Text('Moins de « ${_post.postType.label} »'),
+                    child: Text(
+                      context.t('social_posts.less_of_topic', {
+                        'topic': _postTypeLabel(context, _post.postType),
+                      }),
+                    ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'hide',
-                    child: Text('Masquer'),
+                    child: Text(context.t('social_posts.menu_hide')),
                   ),
                   if (_isMine)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
-                      child: Text('Supprimer définitivement'),
+                      child: Text(context.t('social_posts.menu_delete')),
                     ),
                   if (!_isMine) ...[
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'report',
-                      child: Text('Signaler'),
+                      child: Text(context.t('social_posts.report_action')),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'block',
-                      child: Text('Bloquer cet utilisateur'),
+                      child: Text(context.t('social_posts.menu_block_user')),
                     ),
                   ],
                 ],
@@ -521,7 +573,9 @@ class _SocialPostCardState extends State<SocialPostCard> {
               child: GestureDetector(
                 onTap: () => setState(() => _expandedBody = !_expandedBody),
                 child: Text(
-                  _expandedBody ? 'Voir moins' : 'Voir plus',
+                  _expandedBody
+                      ? context.t('social_posts.see_less')
+                      : context.t('social_posts.see_more'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -560,18 +614,22 @@ class _SocialPostCardState extends State<SocialPostCard> {
                         );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
+                            SnackBar(
                               content: Text(
-                                'Code copié ! Ouverture du Terminal...',
+                                context.tRead(
+                                  'social_posts.code_copied_terminal',
+                                ),
                               ),
-                              duration: Duration(seconds: 2),
+                              duration: const Duration(seconds: 2),
                             ),
                           );
                           context.push('/terminal');
                         }
                       },
                       icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                      label: const Text('Tester dans le Terminal'),
+                      label: Text(
+                        context.t('social_posts.test_in_terminal'),
+                      ),
                     ),
                   ),
                 ],
@@ -608,7 +666,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Charger l\'image (mode éco)',
+                          context.t('discover.load_image_eco'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -690,15 +748,23 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   'title': _post.title,
                   'body': _post.algoSnippet != null &&
                           _post.algoSnippet!.trim().isNotEmpty
-                      ? '${_post.body}\n\nCode algo :\n${_post.algoSnippet!}'
+                      ? context.tRead('social_posts.ask_ai_algo_prefix', {
+                          'body': _post.body,
+                          'snippet': _post.algoSnippet!,
+                        })
                       : _post.body,
                 },
               );
             },
             onReshare: () async {
               final prefix = _post.title != null && _post.title!.isNotEmpty
-                  ? 'Partagé depuis ${_post.authorName} — ${_post.title}\n\n'
-                  : 'Partagé depuis ${_post.authorName} :\n\n';
+                  ? context.tRead('social_posts.reshare_prefix_title', {
+                      'author': _post.authorName,
+                      'title': _post.title!,
+                    })
+                  : context.tRead('social_posts.reshare_prefix', {
+                      'author': _post.authorName,
+                    });
               final created = await Navigator.push<SocialPost>(
                 context,
                 MaterialPageRoute(
@@ -712,7 +778,10 @@ class _SocialPostCardState extends State<SocialPostCard> {
                 ),
               );
               if (created != null && context.mounted) {
-                showUserSuccessSnackBar(context, 'Publication repartagée !');
+                showUserSuccessSnackBar(
+                  context,
+                  context.tRead('social_posts.reshare_success'),
+                );
               }
             },
             onToggleSave: _toggleSave,
@@ -722,11 +791,19 @@ class _SocialPostCardState extends State<SocialPostCard> {
     );
   }
 
-  String _formatDate(DateTime d) {
+  String _formatDate(BuildContext context, DateTime d) {
     final diff = DateTime.now().difference(d);
-    if (diff.inMinutes < 1) return 'À l\'instant';
-    if (diff.inHours < 1) return 'Il y a ${diff.inMinutes} min';
-    if (diff.inDays < 1) return 'Il y a ${diff.inHours} h';
+    if (diff.inMinutes < 1) return context.t('social_posts.time_just_now');
+    if (diff.inHours < 1) {
+      return context.t('social_posts.time_minutes_ago', {
+        'count': '${diff.inMinutes}',
+      });
+    }
+    if (diff.inDays < 1) {
+      return context.t('social_posts.time_hours_ago', {
+        'count': '${diff.inHours}',
+      });
+    }
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   }
 }

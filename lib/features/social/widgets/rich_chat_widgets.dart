@@ -10,6 +10,7 @@ import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/services/chat_media_service.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import 'in_app_pdf_viewer_page.dart';
@@ -53,10 +54,12 @@ class ChatMessageModel {
 
   String get shortPreview {
     return switch (messageType) {
-      'image' => '📷 Image',
-      'document' => '📄 ${mediaName ?? 'Document'}',
-      'audio' => '🎵 ${mediaName ?? 'Audio'}',
-      'voice' => '🎤 Message vocal',
+      'image' => '📷 ${AppL10n.tr('social_chat.media_image')}',
+      'document' =>
+        '📄 ${mediaName ?? AppL10n.tr('social_chat.media_document_fallback')}',
+      'audio' =>
+        '🎵 ${mediaName ?? AppL10n.tr('social_chat.media_audio_fallback')}',
+      'voice' => '🎤 ${AppL10n.tr('social_chat.media_voice')}',
       _ => body,
     };
   }
@@ -72,31 +75,21 @@ class ChatDateDivider extends StatelessWidget {
   final DateTime date;
   const ChatDateDivider({super.key, required this.date});
 
-  String _label() {
+  String _label(BuildContext context) {
     final local = date.toLocal();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(local.year, local.month, local.day);
     final diff = today.difference(target).inDays;
 
-    if (diff == 0) return 'Aujourd\'hui';
-    if (diff == 1) return 'Hier';
+    if (diff == 0) return context.t('community.today');
+    if (diff == 1) return context.t('community.yesterday');
 
-    const months = [
-      'janv.',
-      'févr.',
-      'mars',
-      'avr.',
-      'mai',
-      'juin',
-      'juil.',
-      'août',
-      'sept.',
-      'oct.',
-      'nov.',
-      'déc.',
-    ];
-    return '${local.day} ${months[local.month - 1]} ${local.year}';
+    final months = context.t('social_chat.months_short').split(',');
+    final monthName = local.month >= 1 && local.month <= months.length
+        ? months[local.month - 1]
+        : '${local.month}';
+    return '${local.day} $monthName ${local.year}';
   }
 
   @override
@@ -112,7 +105,7 @@ class ChatDateDivider extends StatelessWidget {
                 : Colors.black.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
-          child: Text(_label(), style: context.text.labelSmall),
+          child: Text(_label(context), style: context.text.labelSmall),
         ),
       ),
     );
@@ -199,7 +192,9 @@ class ChatMessageBubble extends StatelessWidget {
                         onReply();
                       },
                       icon: const Icon(Icons.reply_rounded, size: 18),
-                      label: const Text('Répondre à ce message'),
+                      label: Text(
+                        context.tRead('social_chat.reply_to_this_message'),
+                      ),
                     ),
                   ],
                 ),
@@ -322,7 +317,8 @@ class ChatMessageBubble extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              message.replyToSenderName ?? 'Message',
+                              message.replyToSenderName ??
+                                  context.t('social_chat.notif_type_message'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -490,7 +486,9 @@ class ChatMessageBubble extends StatelessWidget {
         );
 
       case 'document':
-        final docName = message.mediaName ?? 'Document';
+        final docName =
+            message.mediaName ??
+            context.t('social_chat.media_document_fallback');
         final isPdf =
             docName.toLowerCase().endsWith('.pdf') ||
             (message.mediaUrl?.toLowerCase().contains('.pdf') ?? false);
@@ -553,8 +551,8 @@ class ChatMessageBubble extends StatelessWidget {
                       ),
                       Text(
                         isPdf
-                            ? 'Appuyer pour lire dans l\'app'
-                            : 'Appuyer pour ouvrir',
+                            ? context.t('social_chat.tap_to_read_in_app')
+                            : context.t('social_chat.tap_to_open'),
                         style: TextStyle(
                           fontSize: 11,
                           color: _isMine ? Colors.white70 : Colors.grey,
@@ -585,8 +583,9 @@ class ChatMessageBubble extends StatelessWidget {
         return _ChatAudioPlayerTile(
           url: message.mediaUrl!,
           title: message.messageType == 'voice'
-              ? 'Message vocal'
-              : (message.mediaName ?? 'Audio'),
+              ? context.t('social_chat.media_voice')
+              : (message.mediaName ??
+                    context.t('social_chat.media_audio_fallback')),
           durationMs: message.mediaDurationMs,
           isMine: _isMine,
         );
@@ -978,8 +977,10 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
       if (!hasPerm) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Permission micro requise pour le message vocal.'),
+            SnackBar(
+              content: Text(
+                context.tRead('social_chat.mic_permission_required'),
+              ),
             ),
           );
         }
@@ -1105,9 +1106,9 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
         _pendingVoiceDurationMs = 0;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Message vocal envoyé ✓'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(context.tRead('social_chat.voice_sent')),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -1143,18 +1144,24 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
       setState(() => _pendingMedia = null);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${media.fileName} envoyé ✓'),
+          content: Text(
+            context.tRead('social_chat.file_sent', {'name': media.fileName}),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
     }
   }
 
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes o';
+  String _formatBytes(BuildContext context, int bytes) {
+    if (bytes < 1024) {
+      return '$bytes ${context.t('social_chat.byte_unit')}';
+    }
     final kb = bytes / 1024;
-    if (kb < 1024) return '${kb.round()} Ko';
-    return '${(kb / 1024).toStringAsFixed(1)} Mo';
+    if (kb < 1024) {
+      return '${kb.round()} ${context.t('social_chat.kb_unit')}';
+    }
+    return '${(kb / 1024).toStringAsFixed(1)} ${context.t('social_chat.mb_unit')}';
   }
 
   void _openAttachmentSheet() {
@@ -1170,7 +1177,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 Icons.image_rounded,
                 color: Color(0xFF1877F2),
               ),
-              title: const Text('Envoyer une image'),
+              title: Text(context.tRead('social_chat.attach_image')),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickAndStage('image');
@@ -1181,7 +1188,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 Icons.insert_drive_file_rounded,
                 color: Color(0xFFF59E0B),
               ),
-              title: const Text('Envoyer un document (PDF, Word, ZIP...)'),
+              title: Text(context.tRead('social_chat.attach_document')),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickAndStage('document');
@@ -1192,7 +1199,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 Icons.audiotrack_rounded,
                 color: Color(0xFF8B5CF6),
               ),
-              title: const Text('Envoyer un fichier audio'),
+              title: Text(context.tRead('social_chat.attach_audio')),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickAndStage('audio');
@@ -1234,7 +1241,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                     const LinearProgressIndicator(minHeight: 3),
                     const SizedBox(height: 4),
                     Text(
-                      'Envoi en cours...',
+                      context.t('social_chat.sending_in_progress'),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -1263,7 +1270,9 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Réponse à ${widget.replyTo!.senderName}',
+                            context.t('social_chat.reply_to_sender', {
+                              'name': widget.replyTo!.senderName,
+                            }),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
@@ -1343,7 +1352,12 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${_formatBytes(_pendingMedia!.bytes.lengthInBytes)} • Prêt à envoyer',
+                            context.t('social_chat.ready_to_send', {
+                              'size': _formatBytes(
+                                context,
+                                _pendingMedia!.bytes.lengthInBytes,
+                              ),
+                            }),
                             style: TextStyle(
                               fontSize: 11.5,
                               color: isDark ? Colors.white60 : Colors.black54,
@@ -1353,7 +1367,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Retirer',
+                      tooltip: context.t('social_chat.remove_btn'),
                       onPressed: widget.sending
                           ? null
                           : () => setState(() => _pendingMedia = null),
@@ -1362,7 +1376,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                     FilledButton.icon(
                       onPressed: widget.sending ? null : _confirmSendMedia,
                       icon: const Icon(Icons.send_rounded, size: 16),
-                      label: const Text('Envoyer'),
+                      label: Text(context.t('common.send')),
                     ),
                   ],
                 ),
@@ -1402,15 +1416,17 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Vocal prêt ($voiceStr)',
+                            context.t('social_chat.voice_ready', {
+                              'duration': voiceStr,
+                            }),
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 13,
                             ),
                           ),
-                          const Text(
-                            'Écoutez ou confirmez l\'envoi',
-                            style: TextStyle(
+                          Text(
+                            context.t('social_chat.voice_preview_hint'),
+                            style: const TextStyle(
                               fontSize: 11.5,
                               color: Colors.grey,
                             ),
@@ -1419,7 +1435,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Supprimer le vocal',
+                      tooltip: context.t('social_chat.delete_voice_tooltip'),
                       onPressed: widget.sending
                           ? null
                           : () async {
@@ -1439,7 +1455,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                     FilledButton.icon(
                       onPressed: widget.sending ? null : _confirmSendVoice,
                       icon: const Icon(Icons.send_rounded, size: 16),
-                      label: const Text('Envoyer'),
+                      label: Text(context.t('common.send')),
                     ),
                   ],
                 ),
@@ -1454,7 +1470,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Annuler',
+                      tooltip: context.t('common.cancel'),
                       onPressed: _cancelRecording,
                       icon: const Icon(
                         Icons.delete_outline_rounded,
@@ -1491,7 +1507,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                     FilledButton.icon(
                       onPressed: widget.sending ? null : _finishToPreview,
                       icon: const Icon(Icons.stop_circle_rounded, size: 18),
-                      label: const Text('Terminer'),
+                      label: Text(context.t('common.done')),
                     ),
                   ],
                 ),
@@ -1500,7 +1516,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Joindre image, document ou audio',
+                    tooltip: context.t('social_chat.attach_tooltip'),
                     onPressed: widget.sending ? null : _openAttachmentSheet,
                     icon: const Icon(Icons.attach_file_rounded),
                   ),

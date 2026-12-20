@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/models/social_post.dart';
@@ -22,7 +23,7 @@ class EnseignantDashboardPage extends StatefulWidget {
 class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
   List<TeacherCourseItem> _myCourses = [];
   bool _isLoading = true;
-  String _teacherName = 'Enseignant';
+  String _teacherName = '';
 
   @override
   void initState() {
@@ -74,8 +75,8 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
         SnackBar(
           content: Text(
             newStatus
-                ? 'Cours publié sur le catalogue !'
-                : 'Cours retiré du catalogue (mode brouillon).',
+                ? context.tRead('teacher_ui.published_toast')
+                : context.tRead('teacher_ui.unpublished_toast'),
           ),
         ),
       );
@@ -86,19 +87,22 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer ce cours ?'),
+        title: Text(AppL10n.tr('teacher_ui.delete_course_title')),
         content: Text(
-          'Voulez-vous vraiment supprimer "${course.titre}" ? Cette action est irréversible.',
+          AppL10n.tr(
+            'teacher_ui.delete_course_body',
+            {'title': course.titre},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(AppL10n.tr('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Supprimer'),
+            child: Text(AppL10n.tr('common.delete')),
           ),
         ],
       ),
@@ -116,25 +120,25 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Renommer le cours'),
+        title: Text(AppL10n.tr('teacher_ui.rename_course')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: titreCtrl,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Titre',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppL10n.tr('teacher_ui.title_label'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: descCtrl,
               maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppL10n.tr('teacher_ui.description_label'),
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -142,11 +146,11 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(AppL10n.tr('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Enregistrer'),
+            child: Text(AppL10n.tr('common.save')),
           ),
         ],
       ),
@@ -241,9 +245,11 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ),
                   child: const Icon(Icons.edit_note_rounded, color: Color(0xFF6C63FF)),
                 ),
-                title: const Text('Modifier dans le Studio',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Éditer les leçons, sections et contenus'),
+                title: Text(
+                  AppL10n.tr('teacher_ui.edit_in_studio'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(AppL10n.tr('teacher_ui.edit_in_studio_sub')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _openStudioForCourse(course);
@@ -258,8 +264,10 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ),
                   child: const Icon(Icons.drive_file_rename_outline, color: Colors.blue),
                 ),
-                title: const Text('Renommer le cours',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(
+                  AppL10n.tr('teacher_ui.rename_course'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   _renameCourse(course);
@@ -274,8 +282,10 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ),
                   child: const Icon(Icons.visibility_outlined, color: Colors.green),
                 ),
-                title: const Text('Tester le cours',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(
+                  AppL10n.tr('teacher_ui.test_course'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   context.push('/cours/${course.matiereId}');
@@ -290,8 +300,10 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ),
                   child: const Icon(Icons.delete_outline_rounded, color: Colors.red),
                 ),
-                title: const Text('Supprimer le cours',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: Colors.red)),
+                title: Text(
+                  AppL10n.tr('teacher_ui.delete_course'),
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.red),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   _deleteCourse(course);
@@ -317,13 +329,13 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Espace Enseignant', style: context.text.titleLarge),
+        title: Text(context.t('teacher_ui.space_title'), style: context.text.titleLarge),
         elevation: 0,
         backgroundColor: Colors.transparent,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
+            tooltip: context.t('common.refresh'),
             onPressed: _loadTeacherData,
           ),
         ],
@@ -385,7 +397,14 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Bonjour, Prof. $_teacherName',
+                                    context.t(
+                                      'teacher_ui.greeting',
+                                      {
+                                        'name': _teacherName.isNotEmpty
+                                            ? _teacherName
+                                            : context.t('teacher_ui.default_name'),
+                                      },
+                                    ),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 18,
@@ -394,7 +413,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Gérez vos cours et vos partages pour vos élèves',
+                                    context.t('teacher_ui.greeting_sub'),
                                     style: TextStyle(
                                       color: Colors.white.withValues(alpha: 0.8),
                                       fontSize: 12.5,
@@ -411,14 +430,14 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                           children: [
                             Expanded(
                               child: _statPill(
-                                label: 'Cours créés',
+                                label: context.t('teacher_ui.courses_created'),
                                 value: '${_myCourses.length}',
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: _statPill(
-                                label: 'Téléchargements',
+                                label: context.t('teacher_ui.downloads'),
                                 value: '$totalDownloads',
                               ),
                             ),
@@ -435,7 +454,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                     children: [
                       Expanded(
                         child: _actionButton(
-                          label: 'Créer un cours',
+                          label: context.t('teacher_ui.create_course'),
                           icon: Icons.add_circle_outline_rounded,
                           color: const Color(0xFF6C63FF),
                           isDark: isDark,
@@ -445,7 +464,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _actionButton(
-                          label: 'Voir le catalogue',
+                          label: context.t('teacher_ui.view_catalog'),
                           icon: Icons.public_rounded,
                           color: const Color(0xFF00B4D8),
                           isDark: isDark,
@@ -461,15 +480,15 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Mes cours créés',
-                        style: TextStyle(
+                      Text(
+                        context.t('teacher_ui.my_created_courses'),
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
-                        '${_myCourses.length} cours',
+                        context.t('teacher_ui.courses_count', {'count': '${_myCourses.length}'}),
                         style: TextStyle(
                           fontSize: 13,
                           color: isDark ? Colors.white54 : Colors.black54,
@@ -492,20 +511,20 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                               color: isDark ? Colors.white24 : Colors.black26,
                             ),
                             const SizedBox(height: 12),
-                            const Text(
-                              'Vous n\'avez pas encore créé de cours',
-                              style: TextStyle(fontWeight: FontWeight.bold),
+                            Text(
+                              context.t('teacher_ui.empty_title'),
+                              style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 6),
-                            const Text(
-                              'Utilisez l\'assistant IA ou rédigez votre premier cours.',
-                              style: TextStyle(fontSize: 12.5),
+                            Text(
+                              context.t('teacher_ui.empty_sub'),
+                              style: const TextStyle(fontSize: 12.5),
                             ),
                             const SizedBox(height: 16),
                             ElevatedButton.icon(
                               onPressed: () => context.push('/course-builder'),
                               icon: const Icon(Icons.add),
-                              label: const Text('Créer mon premier cours'),
+                              label: Text(context.t('teacher_ui.create_first_course')),
                             ),
                           ],
                         ),
@@ -672,7 +691,16 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${course.schoolLevel.toUpperCase()}${course.classe != null && course.classe!.trim().isNotEmpty ? " • ${course.classe!.trim()}" : ""} · ${course.downloadsCount} téléchargements',
+                      context.t(
+                        'teacher_ui.downloads_meta',
+                        {
+                          'level': _localizedSchoolLevel(context, course.schoolLevel).toUpperCase(),
+                          'classe': course.classe != null && course.classe!.trim().isNotEmpty
+                              ? ' • ${course.classe!.trim()}'
+                              : '',
+                          'count': '${course.downloadsCount}',
+                        },
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? Colors.white60 : Colors.black54,
@@ -698,7 +726,9 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                     onChanged: (_) => _togglePublish(course),
                   ),
                   Text(
-                    course.isPublished ? 'En ligne (Public)' : 'Brouillon (Masqué)',
+                    course.isPublished
+                        ? context.t('teacher_ui.status_online')
+                        : context.t('teacher_ui.status_draft'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -719,16 +749,22 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                         MaterialPageRoute(
                           builder: (_) => PostComposerPage(
                             initialType: PostType.discovery,
-                            initialTitle: 'Nouveau cours : ${course.titre}',
+                            initialTitle: context.tRead(
+                              'teacher_ui.announce_title',
+                              {'title': course.titre},
+                            ),
                             initialBody: course.description.isNotEmpty
                                 ? course.description
-                                : 'Je viens de publier le cours Â« ${course.titre} Â» dans le catalogue NGENOU !',
+                                : context.tRead(
+                                    'teacher_ui.announce_body_fallback',
+                                    {'title': course.titre},
+                                  ),
                             linkedCourseId: course.id,
                           ),
                         ),
                       ),
                       icon: const Icon(Icons.campaign_outlined, size: 16),
-                      label: const Text('Annoncer'),
+                      label: Text(context.t('teacher_ui.announce_btn')),
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                       ),
@@ -737,7 +773,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   TextButton.icon(
                     onPressed: () => context.push('/cours/${course.matiereId}'),
                     icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Tester'),
+                    label: Text(context.t('teacher_ui.test_btn')),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                     ),
@@ -750,5 +786,18 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
       ),
     ),
   );
+  }
+}
+
+String _localizedSchoolLevel(BuildContext context, String level) {
+  switch (level.toLowerCase()) {
+    case 'primaire':
+      return context.t('catalog_ui.level_primary');
+    case 'secondaire':
+      return context.t('catalog_ui.level_secondary');
+    case 'superieur':
+      return context.t('catalog_ui.level_higher');
+    default:
+      return level;
   }
 }

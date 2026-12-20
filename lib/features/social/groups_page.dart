@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_group.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/widgets/app_card.dart';
@@ -68,10 +69,20 @@ class _GroupsPageState extends State<GroupsPage>
     final created = await GroupFormDialog.show(context);
     if (created == true) {
       if (mounted) {
-        showUserSuccessSnackBar(context, 'Groupe créé avec succès !');
+        showUserSuccessSnackBar(
+          context,
+          context.tRead('social_chat.group_created_success'),
+        );
       }
       _load();
     }
+  }
+
+  String _categoryLabel(BuildContext context, GroupCategory cat) {
+    return switch (cat) {
+      GroupCategory.community => context.t('social_chat.cat_community'),
+      GroupCategory.project => context.t('social_chat.cat_project'),
+    };
   }
 
   @override
@@ -91,9 +102,15 @@ class _GroupsPageState extends State<GroupsPage>
           ),
           child: AppTabBar(
             labels: [
-              'Mes groupes (${myGroups.length})',
-              'Découvrir (${discoverGroups.length})',
-              'Invitations (${_invitations.length})',
+              context.t('social_chat.tab_my_groups_count', {
+                'count': '${myGroups.length}',
+              }),
+              context.t('social_chat.tab_discover_count', {
+                'count': '${discoverGroups.length}',
+              }),
+              context.t('social_chat.tab_invitations_count', {
+                'count': '${_invitations.length}',
+              }),
             ],
             selectedIndex: _tabIndex,
             onChanged: (idx) {
@@ -110,11 +127,11 @@ class _GroupsPageState extends State<GroupsPage>
                   children: [
                     _buildGroupList(
                       myGroups,
-                      empty: 'Tu n\'as pas encore rejoint de groupe.',
+                      empty: context.t('social_chat.my_groups_empty'),
                     ),
                     _buildGroupList(
                       discoverGroups,
-                      empty: 'Aucun autre groupe public disponible.',
+                      empty: context.t('social_chat.discover_groups_empty'),
                     ),
                     _buildInvitationsList(),
                   ],
@@ -136,7 +153,7 @@ class _GroupsPageState extends State<GroupsPage>
               backgroundColor: context.colors.primary,
               foregroundColor: context.colors.onPrimary,
               icon: const Icon(Icons.group_add_rounded),
-              label: const Text('Créer un groupe'),
+              label: Text(context.t('community.create_group')),
             ),
           ),
         ],
@@ -147,7 +164,7 @@ class _GroupsPageState extends State<GroupsPage>
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Groupes & Communautés',
+          context.t('social_chat.groups_page_title'),
           style: context.text.titleLarge?.copyWith(fontSize: 19),
         ),
         elevation: 0,
@@ -158,7 +175,7 @@ class _GroupsPageState extends State<GroupsPage>
         backgroundColor: c.primary,
         foregroundColor: c.onPrimary,
         icon: const Icon(Icons.group_add_rounded),
-        label: const Text('Créer'),
+        label: Text(context.t('social_chat.create_short')),
       ),
       body: bodyContent,
     );
@@ -174,9 +191,9 @@ class _GroupsPageState extends State<GroupsPage>
             const SizedBox(height: 36),
             AppEmptyState(
               icon: Icons.groups_outlined,
-              title: 'Aucun groupe ici',
+              title: context.t('social_chat.no_group_here'),
               subtitle: empty,
-              actionLabel: 'Créer un groupe',
+              actionLabel: context.t('community.create_group'),
               onAction: _showCreateGroupDialog,
             ),
           ],
@@ -197,8 +214,13 @@ class _GroupsPageState extends State<GroupsPage>
         separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm + 2),
         itemBuilder: (_, idx) {
           final g = list[idx];
-          final memberLabel =
-              '${g.membersCount} membre${g.membersCount > 1 ? 's' : ''}';
+          final memberLabel = g.membersCount > 1
+              ? context.t('social_chat.member_many', {
+                  'count': '${g.membersCount}',
+                })
+              : context.t('social_chat.member_one', {
+                  'count': '${g.membersCount}',
+                });
           return AppCard(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -231,7 +253,7 @@ class _GroupsPageState extends State<GroupsPage>
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           AppBadge(
-                            label: g.category.label,
+                            label: _categoryLabel(context, g.category),
                             tone: g.category == GroupCategory.project
                                 ? AppSemanticTone.info
                                 : AppSemanticTone.primary,
@@ -263,7 +285,7 @@ class _GroupsPageState extends State<GroupsPage>
                             ),
                             const SizedBox(width: 3),
                             Text(
-                              'Privé',
+                              context.t('social_chat.vis_private'),
                               style: context.text.bodySmall?.copyWith(
                                 fontSize: 12,
                                 color: c.textSecondary,
@@ -292,10 +314,10 @@ class _GroupsPageState extends State<GroupsPage>
   Widget _buildInvitationsList() {
     final c = context.colors;
     if (_invitations.isEmpty) {
-      return const AppEmptyState(
+      return AppEmptyState(
         icon: Icons.mail_outline_rounded,
-        title: 'Aucune invitation',
-        subtitle: 'Les invitations envoyées par vos amis apparaîtront ici.',
+        title: context.t('social_chat.no_invitations_title'),
+        subtitle: context.t('social_chat.no_invitations_sub'),
       );
     }
 
@@ -315,14 +337,16 @@ class _GroupsPageState extends State<GroupsPage>
                     Text(inv.groupName, style: context.text.titleSmall),
                     const SizedBox(height: 3),
                     Text(
-                      'Invité(e) par ${inv.inviterName}',
+                      context.t('social_chat.invited_by', {
+                        'name': inv.inviterName,
+                      }),
                       style: context.text.bodySmall,
                     ),
                   ],
                 ),
               ),
               IconButton(
-                tooltip: 'Refuser',
+                tooltip: context.t('community.reject'),
                 icon: Icon(Icons.close_rounded, color: c.error),
                 onPressed: () async {
                   await SocialGroupsService.respondInvitation(
@@ -333,7 +357,7 @@ class _GroupsPageState extends State<GroupsPage>
                 },
               ),
               IconButton(
-                tooltip: 'Accepter',
+                tooltip: context.t('community.accept'),
                 icon: Icon(Icons.check_rounded, color: c.success),
                 onPressed: () async {
                   await SocialGroupsService.respondInvitation(

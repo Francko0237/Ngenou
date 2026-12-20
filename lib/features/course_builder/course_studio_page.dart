@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/models/lecon.dart';
@@ -87,7 +88,7 @@ class _CourseStudioPageState extends State<CourseStudioPage>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content:
-              Text(err == null ? '✅ Cours sauvegardé avec succès !' : '❌ $err'),
+              Text(err == null ? context.tRead('builder_ui.studio_saved') : '❌ $err'),
           backgroundColor:
               err == null ? const Color(0xFF2ECC71) : Colors.redAccent,
         ),
@@ -120,7 +121,7 @@ class _CourseStudioPageState extends State<CourseStudioPage>
                   Icon(Icons.edit_note_rounded, size: 16, color: accent),
                   const SizedBox(width: 6),
                   Text(
-                    'Studio',
+                    context.t('builder_ui.studio_badge'),
                     style: context.text.labelMedium?.copyWith(
                       color: accent,
                       fontWeight: FontWeight.w800,
@@ -154,7 +155,7 @@ class _CourseStudioPageState extends State<CourseStudioPage>
                 : TextButton.icon(
                     onPressed: _save,
                     icon: const Icon(Icons.save_rounded, size: 18),
-                    label: const Text('Sauvegarder'),
+                    label: Text(context.t('builder_ui.studio_save_btn')),
                     style: TextButton.styleFrom(
                       foregroundColor: c.success,
                       textStyle: const TextStyle(fontWeight: FontWeight.w700),
@@ -163,9 +164,9 @@ class _CourseStudioPageState extends State<CourseStudioPage>
         ],
         bottom: TabBar(
           controller: _tabCtrl,
-          tabs: const [
-            Tab(icon: Icon(Icons.list_alt_rounded), text: 'Structure'),
-            Tab(icon: Icon(Icons.visibility_rounded), text: 'Contenu'),
+          tabs: [
+            Tab(icon: const Icon(Icons.list_alt_rounded), text: context.t('builder_ui.studio_tab_structure')),
+            Tab(icon: const Icon(Icons.visibility_rounded), text: context.t('builder_ui.studio_tab_content')),
           ],
           labelColor: accent,
           unselectedLabelColor: c.textSecondary,
@@ -235,20 +236,20 @@ class _StructureTabState extends State<_StructureTab> {
     final ctrl = TextEditingController(text: widget.notions[idx].titre);
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Renommer le chapitre'),
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.t('builder_ui.rename_chapter_title')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Titre du chapitre',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: ctx.t('builder_ui.chapter_title_label'),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler')),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.t('common.cancel'))),
           ElevatedButton(
             onPressed: () {
               final n = widget.notions[idx];
@@ -262,9 +263,9 @@ class _StructureTabState extends State<_StructureTab> {
                 contexte: n.contexte,
               );
               widget.onChanged();
-              Navigator.pop(context);
+              Navigator.pop(ctx);
             },
-            child: const Text('OK'),
+            child: Text(ctx.t('builder_ui.ok')),
           ),
         ],
       ),
@@ -275,20 +276,20 @@ class _StructureTabState extends State<_StructureTab> {
     final ctrl = TextEditingController(text: widget.lecons[idx].titre);
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Renommer la leçon'),
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.t('builder_ui.rename_lesson_title')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Titre de la leçon',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: ctx.t('builder_ui.lesson_title_label'),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler')),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.t('common.cancel'))),
           ElevatedButton(
             onPressed: () {
               final l = widget.lecons[idx];
@@ -300,9 +301,9 @@ class _StructureTabState extends State<_StructureTab> {
                 explicationDetaillee: l.explicationDetaillee,
               );
               widget.onChanged();
-              Navigator.pop(context);
+              Navigator.pop(ctx);
             },
-            child: const Text('OK'),
+            child: Text(ctx.t('builder_ui.ok')),
           ),
         ],
       ),
@@ -425,18 +426,18 @@ class _ChapterRow extends StatelessWidget {
             if (onMoveUp != null)
               IconButton(
                 icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                tooltip: 'Monter',
+                tooltip: context.t('builder_ui.move_up'),
                 onPressed: onMoveUp,
               ),
             if (onMoveDown != null)
               IconButton(
                 icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                tooltip: 'Descendre',
+                tooltip: context.t('builder_ui.move_down'),
                 onPressed: onMoveDown,
               ),
             IconButton(
               icon: Icon(Icons.edit_rounded, color: accent, size: 18),
-              tooltip: 'Renommer',
+              tooltip: context.t('builder_ui.rename'),
               onPressed: onRename,
             ),
           ],
@@ -484,18 +485,18 @@ class _LessonRow extends StatelessWidget {
             if (onMoveUp != null)
               IconButton(
                 icon: const Icon(Icons.arrow_upward_rounded, size: 16),
-                tooltip: 'Monter',
+                tooltip: context.t('builder_ui.move_up'),
                 onPressed: onMoveUp,
               ),
             if (onMoveDown != null)
               IconButton(
                 icon: const Icon(Icons.arrow_downward_rounded, size: 16),
-                tooltip: 'Descendre',
+                tooltip: context.t('builder_ui.move_down'),
                 onPressed: onMoveDown,
               ),
             IconButton(
               icon: Icon(Icons.edit_rounded, color: accent, size: 16),
-              tooltip: 'Renommer',
+              tooltip: context.t('builder_ui.rename'),
               onPressed: onRename,
             ),
           ],
@@ -619,7 +620,7 @@ class _WysiwygContentTabState extends State<_WysiwygContentTab> {
   @override
   Widget build(BuildContext context) {
     if (widget.lecons.isEmpty) {
-      return const Center(child: Text('Aucune leçon disponible.'));
+      return Center(child: Text(context.t('builder_ui.no_lessons')));
     }
 
     return Column(
@@ -682,7 +683,7 @@ class _WysiwygContentTabState extends State<_WysiwygContentTab> {
                   size: 15, color: widget.accent),
               const SizedBox(width: 6),
               Text(
-                'Double-cliquez sur une section pour la modifier',
+                context.t('builder_ui.double_tap_hint'),
                 style: TextStyle(
                   fontSize: 12,
                   color: widget.accent,
@@ -696,7 +697,7 @@ class _WysiwygContentTabState extends State<_WysiwygContentTab> {
         // WYSIWYG rendered sections
         Expanded(
           child: _sections.isEmpty
-              ? const Center(child: Text('Aucun contenu trouvé.'))
+              ? Center(child: Text(context.t('builder_ui.no_content')))
               : ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: _sections.length,
@@ -783,15 +784,15 @@ class _EditableWrapperState extends State<_EditableWrapper> {
                       color: widget.accent,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit_rounded,
+                        const Icon(Icons.edit_rounded,
                             size: 12, color: Colors.white),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
-                          'Double-clic pour modifier',
-                          style: TextStyle(
+                          context.t('builder_ui.double_click_edit'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
@@ -909,16 +910,16 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
               children: [
                 Icon(Icons.edit_note_rounded, color: widget.accent),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Modifier la section',
-                    style: TextStyle(
+                    context.t('builder_ui.edit_section_title'),
+                    style: const TextStyle(
                         fontSize: 17, fontWeight: FontWeight.w800),
                   ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text('Annuler',
+                  child: Text(context.t('common.cancel'),
                       style: TextStyle(color: Colors.grey.shade500)),
                 ),
                 const SizedBox(width: 6),
@@ -946,8 +947,8 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
                     ),
                     elevation: 0,
                   ),
-                  child: const Text('Appliquer',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(context.t('builder_ui.apply'),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
@@ -964,7 +965,7 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
               style: const TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w700),
               decoration: InputDecoration(
-                labelText: 'Titre de la section',
+                labelText: context.t('builder_ui.section_title_label'),
                 prefixIcon: Icon(Icons.title_rounded, color: widget.accent),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -989,45 +990,45 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
               child: Row(
                 children: [
                   _ToolBtn(
-                    label: 'Exemple',
+                    label: context.t('builder_ui.tool_example'),
                     icon: Icons.lightbulb_outline_rounded,
                     onTap: () =>
-                        _insertSnippet('\nExemple : Votre exemple ici\n'),
+                        _insertSnippet(context.tRead('builder_ui.snippet_example')),
                     color: const Color(0xFFF39C12),
                   ),
                   _ToolBtn(
-                    label: 'Calcul',
+                    label: context.t('builder_ui.tool_calc'),
                     icon: Icons.calculate_outlined,
                     onTap: () =>
-                        _insertSnippet('\nCalcul : a + b = c\n'),
+                        _insertSnippet(context.tRead('builder_ui.snippet_calc')),
                     color: const Color(0xFF9B59B6),
                   ),
                   _ToolBtn(
-                    label: '> Note',
+                    label: context.t('builder_ui.tool_note'),
                     icon: Icons.format_quote_rounded,
                     onTap: () =>
-                        _insertSnippet('\n> Remarque importante\n'),
+                        _insertSnippet(context.tRead('builder_ui.snippet_note')),
                     color: const Color(0xFF2ECC71),
                   ),
                   _ToolBtn(
-                    label: 'Q&R',
+                    label: context.t('builder_ui.tool_qa'),
                     icon: Icons.quiz_outlined,
                     onTap: () => _insertSnippet(
-                        '\n> ? Question | Réponse\n'),
+                        context.tRead('builder_ui.snippet_qa')),
                     color: const Color(0xFF3498DB),
                   ),
                   _ToolBtn(
-                    label: 'Code',
+                    label: context.t('builder_ui.tool_code'),
                     icon: Icons.code_rounded,
                     onTap: () =>
-                        _insertSnippet('\n```\nVotre code ici\n```\n'),
+                        _insertSnippet(context.tRead('builder_ui.snippet_code')),
                     color: const Color(0xFF1ABC9C),
                   ),
                   _ToolBtn(
-                    label: '• Liste',
+                    label: context.t('builder_ui.tool_list'),
                     icon: Icons.format_list_bulleted_rounded,
                     onTap: () =>
-                        _insertSnippet('\n- Élément\n'),
+                        _insertSnippet(context.tRead('builder_ui.snippet_list')),
                     color: Colors.grey,
                   ),
                 ],
@@ -1080,7 +1081,7 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
                           : Colors.black87,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Contenu de la section…',
+                      hintText: context.t('builder_ui.section_content_hint'),
                       hintStyle: TextStyle(
                         color: widget.isDark
                             ? Colors.grey[600]
@@ -1228,8 +1229,8 @@ class _RevealsEditor extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               initial == null
-                  ? 'Ajouter un « Le savais-tu ? »'
-                  : 'Modifier',
+                  ? ctx.t('builder_ui.reveal_add_title')
+                  : ctx.t('builder_ui.reveal_edit_title'),
               style: const TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w800),
             ),
@@ -1242,8 +1243,8 @@ class _RevealsEditor extends StatelessWidget {
               controller: titleCtrl,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Question / Titre',
-                hintText: 'Ex: Le savais-tu ?',
+                labelText: ctx.t('builder_ui.reveal_question_label'),
+                hintText: ctx.t('builder_ui.reveal_question_hint'),
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12)),
                 focusedBorder: OutlineInputBorder(
@@ -1258,7 +1259,7 @@ class _RevealsEditor extends StatelessWidget {
               controller: contentCtrl,
               maxLines: 4,
               decoration: InputDecoration(
-                labelText: 'Contenu (réponse / explication)',
+                labelText: ctx.t('builder_ui.reveal_content_label'),
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12)),
                 focusedBorder: OutlineInputBorder(
@@ -1273,7 +1274,7 @@ class _RevealsEditor extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Annuler',
+            child: Text(ctx.t('common.cancel'),
                 style: TextStyle(color: Colors.grey.shade500)),
           ),
           ElevatedButton(
@@ -1297,7 +1298,7 @@ class _RevealsEditor extends StatelessWidget {
               elevation: 0,
             ),
             child: Text(
-              initial == null ? 'Ajouter' : 'Enregistrer',
+              initial == null ? ctx.t('builder_ui.reveal_add_btn') : ctx.t('common.save'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
@@ -1332,10 +1333,10 @@ class _RevealsEditor extends StatelessWidget {
                 const Icon(Icons.lightbulb_rounded,
                     color: _kRevealColor, size: 16),
                 const SizedBox(width: 6),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    '« Le savais-tu ? »',
-                    style: TextStyle(
+                    context.t('builder_ui.reveal_header'),
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: _kRevealColor,
@@ -1351,15 +1352,15 @@ class _RevealsEditor extends StatelessWidget {
                       color: _kRevealColor,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_rounded,
+                        const Icon(Icons.add_rounded,
                             size: 14, color: Colors.white),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
-                          'Ajouter',
-                          style: TextStyle(
+                          context.t('builder_ui.reveal_add_btn'),
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -1428,14 +1429,14 @@ class _RevealsEditor extends StatelessWidget {
                     IconButton(
                       icon: const Icon(Icons.edit_rounded, size: 16),
                       color: _kRevealColor,
-                      tooltip: 'Modifier',
+                      tooltip: context.t('common.edit'),
                       onPressed: () => _editReveal(context, idx),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline_rounded,
                           size: 16),
                       color: Colors.redAccent,
-                      tooltip: 'Supprimer',
+                      tooltip: context.t('common.delete'),
                       onPressed: () => _deleteReveal(idx),
                     ),
                   ],
@@ -1447,7 +1448,7 @@ class _RevealsEditor extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Text(
-                'Aucun bloc « Le savais-tu ? » — appuie sur Ajouter pour en créer un.',
+                context.t('builder_ui.reveal_empty'),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: isDark ? Colors.white38 : Colors.black38,

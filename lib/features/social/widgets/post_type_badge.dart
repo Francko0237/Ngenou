@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_post.dart';
 import '../../../core/widgets/app_chip.dart';
 
@@ -20,8 +21,15 @@ class PostTypeBadge extends StatelessWidget {
       PostType.discussion => (AppSemanticTone.primary, Icons.forum_outlined),
     };
 
+    final label = switch (postType) {
+      PostType.question => context.t('social_posts.type_question'),
+      PostType.discovery => context.t('social_posts.type_discovery'),
+      PostType.projectShowcase => context.t('social_posts.type_project_showcase'),
+      PostType.discussion => context.t('social_posts.type_discussion'),
+    };
+
     return AppBadge(
-      label: postType.label,
+      label: label,
       icon: icon,
       tone: tone,
     );

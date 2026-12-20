@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_post.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/services/auth_service.dart';
@@ -97,9 +98,15 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
           ),
           child: AppTabBar(
             labels: [
-              'Publications (${_myPosts.length})',
-              'Enregistrés (${_savedPosts.length})',
-              'Créations (${_myCourses.length})',
+              context.t('social_chat.tab_posts_count', {
+                'count': '${_myPosts.length}',
+              }),
+              context.t('social_chat.tab_saved_count', {
+                'count': '${_savedPosts.length}',
+              }),
+              context.t('social_chat.tab_creations_count', {
+                'count': '${_myCourses.length}',
+              }),
             ],
             selectedIndex: _tabIndex,
             onChanged: (idx) {
@@ -116,13 +123,11 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
                   children: [
                     _buildPostList(
                       _myPosts,
-                      emptyText:
-                          'Tu n\'as encore rien publié. Partage une découverte ou une question !',
+                      emptyText: context.t('social_chat.my_posts_empty'),
                     ),
                     _buildPostList(
                       _savedPosts,
-                      emptyText:
-                          'Aucune publication enregistrée. Les éléments enregistrés restent lisibles hors-ligne.',
+                      emptyText: context.t('social_chat.saved_posts_empty'),
                     ),
                     _buildCreationsTab(),
                   ],
@@ -144,7 +149,7 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
               backgroundColor: context.colors.primary,
               foregroundColor: context.colors.onPrimary,
               icon: const Icon(Icons.edit_rounded),
-              label: const Text('Publier'),
+              label: Text(context.t('common.publish')),
             ),
           ),
         ],
@@ -155,7 +160,7 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Mon Jardin & Contenus',
+          context.t('social_chat.personal_space_title'),
           style: context.text.titleLarge?.copyWith(fontSize: 19),
         ),
         elevation: 0,
@@ -166,7 +171,7 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
         backgroundColor: c.primary,
         foregroundColor: c.onPrimary,
         icon: const Icon(Icons.edit_rounded),
-        label: const Text('Publier'),
+        label: Text(context.t('common.publish')),
       ),
       body: content,
     );
@@ -181,9 +186,9 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
             const SizedBox(height: 36),
             AppEmptyState(
               icon: Icons.bookmarks_outlined,
-              title: 'Rien ici pour l\'instant',
+              title: context.t('social_chat.empty_here_title'),
               subtitle: emptyText,
-              actionLabel: 'Publier',
+              actionLabel: context.t('common.publish'),
               onAction: _openComposer,
             ),
           ],
@@ -251,11 +256,11 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
                     ),
                   ),
                   title: Text(
-                    'Espace Enseignant',
+                    context.t('social_chat.teacher_space_title'),
                     style: context.text.titleSmall,
                   ),
                   subtitle: Text(
-                    'Gérer mes cours publiés et annoncer de nouveaux contenus',
+                    context.t('social_chat.teacher_space_sub'),
                     style: context.text.bodySmall,
                   ),
                   trailing: Icon(
@@ -275,7 +280,7 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Text(
-                  'Tes cours publiés et créations apparaîtront ici.',
+                  context.t('social_chat.creations_empty'),
                   textAlign: TextAlign.center,
                   style: context.text.bodyMedium,
                 ),
@@ -298,16 +303,22 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
                         MaterialPageRoute(
                           builder: (_) => PostComposerPage(
                             initialType: PostType.discovery,
-                            initialTitle: 'Nouveau cours : ${course.titre}',
+                            initialTitle: context.tRead(
+                              'social_chat.announce_course_title',
+                              {'title': course.titre},
+                            ),
                             initialBody: course.description.isNotEmpty
                                 ? course.description
-                                : 'Je viens de publier le cours « ${course.titre} » dans le catalogue NGENOU !',
+                                : context.tRead(
+                                    'social_chat.announce_course_body',
+                                    {'title': course.titre},
+                                  ),
                             linkedCourseId: course.id,
                           ),
                         ),
                       ),
                       icon: const Icon(Icons.campaign_rounded, size: 18),
-                      label: const Text('Annoncer'),
+                      label: Text(context.t('social_chat.announce_btn')),
                     ),
                   ),
                 ),

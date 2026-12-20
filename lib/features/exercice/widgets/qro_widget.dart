@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/models/exercice.dart';
+import '../../../core/localization/app_l10n.dart';
 
 class QroWidget extends StatefulWidget {
   final Exercice exercice;
@@ -59,7 +60,7 @@ class _QroWidgetState extends State<QroWidget> {
             color: isDark ? Colors.white : Colors.black87,
           ),
           decoration: InputDecoration(
-            hintText: 'Saisissez votre réponse ici...',
+            hintText: context.t('exercise_ui.qro_hint'),
             filled: true,
             fillColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
             contentPadding: const EdgeInsets.all(16),
@@ -112,7 +113,9 @@ class _QroWidgetState extends State<QroWidget> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _isCorrect ? 'Excellent travail !' : 'Oups, ce n\'est pas tout à fait ça...',
+                        _isCorrect
+                            ? context.t('exercise_ui.qro_correct')
+                            : context.t('exercise_ui.qro_incorrect'),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: _isCorrect ? Colors.green : Colors.redAccent,
@@ -122,7 +125,7 @@ class _QroWidgetState extends State<QroWidget> {
                       const SizedBox(height: 8),
                       RichText(
                         text: TextSpan(
-                          text: 'Réponse attendue : ',
+                          text: context.t('exercise_ui.expected_answer_prefix'),
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: isDark ? Colors.white : Colors.black87,
@@ -187,7 +190,9 @@ class _QroWidgetState extends State<QroWidget> {
                   },
             icon: Icon(_hasValidated ? Icons.arrow_forward_rounded : Icons.check_circle_outline_rounded),
             label: Text(
-              _hasValidated ? 'Continuer' : 'Valider la réponse',
+              _hasValidated
+                  ? context.t('exercise_ui.continue_btn')
+                  : context.t('exercise_ui.validate_answer'),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             style: ElevatedButton.styleFrom(

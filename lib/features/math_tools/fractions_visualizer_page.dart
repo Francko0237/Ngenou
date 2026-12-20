@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 
 class FractionsVisualizerPage extends StatefulWidget {
   const FractionsVisualizerPage({super.key});
@@ -58,7 +59,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Atelier des Fractions',
+          context.t('math_tools_ui.frac_title'),
           style: context.text.titleLarge,
         ),
         bottom: TabBar(
@@ -67,9 +68,9 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
           unselectedLabelColor: c.textSecondary,
           indicatorColor: accentColor,
           indicatorWeight: 3,
-          tabs: const [
-            Tab(icon: Icon(Icons.pie_chart_outline_rounded), text: 'Explorer'),
-            Tab(icon: Icon(Icons.compare_arrows_rounded), text: 'Comparer'),
+          tabs: [
+            Tab(icon: const Icon(Icons.pie_chart_outline_rounded), text: context.t('math_tools_ui.frac_tab_explore')),
+            Tab(icon: const Icon(Icons.compare_arrows_rounded), text: context.t('math_tools_ui.frac_tab_compare')),
           ],
         ),
       ),
@@ -103,12 +104,12 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ChoiceChip(
-                    label: const Row(
+                    label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.pie_chart_rounded, size: 16),
-                        SizedBox(width: 6),
-                        Text('Disque (Pizza)'),
+                        const Icon(Icons.pie_chart_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Text(context.t('math_tools_ui.frac_disk')),
                       ],
                     ),
                     selected: _isPieMode,
@@ -117,12 +118,12 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                   ),
                   const SizedBox(width: 12),
                   ChoiceChip(
-                    label: const Row(
+                    label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.view_column_rounded, size: 16),
-                        SizedBox(width: 6),
-                        Text('Réglette (Barre)'),
+                        const Icon(Icons.view_column_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Text(context.t('math_tools_ui.frac_bar')),
                       ],
                     ),
                     selected: !_isPieMode,
@@ -234,9 +235,9 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                     // Numérateur (Parts prises)
                     Row(
                       children: [
-                        const Text(
-                          'Numérateur (parts prises) :',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        Text(
+                          context.t('math_tools_ui.frac_numerator'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                         ),
                         const Spacer(),
                         _stepperButton(
@@ -274,9 +275,9 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                     // Dénominateur (Parts totales)
                     Row(
                       children: [
-                        const Text(
-                          'Dénominateur (parts totales) :',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        Text(
+                          context.t('math_tools_ui.frac_denominator'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                         ),
                         const Spacer(),
                         _stepperButton(
@@ -352,9 +353,9 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Fraction irréductible',
-                            style: TextStyle(
+                          Text(
+                            context.t('math_tools_ui.frac_irreducible'),
+                            style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13.5,
                             ),
@@ -362,8 +363,14 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                           const SizedBox(height: 2),
                           Text(
                             estIrreductible
-                                ? 'Cette fraction ne peut plus être simplifiée.'
-                                : 'Simplifiée par $diviseur : $_numerateur/$_denominateur = $numSimplifie/$denSimplifie',
+                                ? context.t('math_tools_ui.frac_cannot_simplify')
+                                : context.t('math_tools_ui.frac_simplified_by', {
+                                    'gcd': '$diviseur',
+                                    'n': '$_numerateur',
+                                    'd': '$_denominateur',
+                                    'sn': '$numSimplifie',
+                                    'sd': '$denSimplifie',
+                                  }),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: isDark ? Colors.white60 : Colors.black54,
@@ -408,7 +415,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                   // Fraction A
                   Expanded(
                     child: _buildComparisonCard(
-                      label: 'Fraction A',
+                      label: context.t('math_tools_ui.frac_a'),
                       numerateur: _numA,
                       denominateur: _denA,
                       color: accentColor,
@@ -440,7 +447,7 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                   // Fraction B
                   Expanded(
                     child: _buildComparisonCard(
-                      label: 'Fraction B',
+                      label: context.t('math_tools_ui.frac_b'),
                       numerateur: _numB,
                       denominateur: _denB,
                       color: Colors.blueAccent,
@@ -484,10 +491,20 @@ class _FractionsVisualizerPageState extends State<FractionsVisualizerPage>
                     Expanded(
                       child: Text(
                         sontEgales
-                          ? 'Fractions équivalentes ! Elles représentent exactement la même proportion.'
+                          ? context.t('math_tools_ui.frac_equal')
                           : (aSuperieur
-                              ? 'Fraction A ($_numA/$_denA) est plus grande que Fraction B ($_numB/$_denB).'
-                              : 'Fraction A ($_numA/$_denA) est plus petite que Fraction B ($_numB/$_denB).'),
+                              ? context.t('math_tools_ui.frac_a_gt_b', {
+                                  'na': '$_numA',
+                                  'da': '$_denA',
+                                  'nb': '$_numB',
+                                  'db': '$_denB',
+                                })
+                              : context.t('math_tools_ui.frac_a_lt_b', {
+                                  'na': '$_numA',
+                                  'da': '$_denA',
+                                  'nb': '$_numB',
+                                  'db': '$_denB',
+                                })),
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13.5,

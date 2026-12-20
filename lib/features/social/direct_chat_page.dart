@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/chat_media_service.dart';
 import '../../core/services/direct_messages_service.dart';
@@ -136,7 +137,9 @@ class _DirectChatPageState extends State<DirectChatPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Vous êtes maintenant ami(e) avec ${widget.otherUser.username} !',
+              context.tRead('social_chat.dm_now_friends', {
+                'name': widget.otherUser.username,
+              }),
             ),
           ),
         );
@@ -196,7 +199,9 @@ class _DirectChatPageState extends State<DirectChatPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Message et invitation d\'amitié envoyés à ${widget.otherUser.username}.',
+              context.tRead('social_chat.dm_msg_and_invite_sent', {
+                'name': widget.otherUser.username,
+              }),
             ),
             duration: const Duration(seconds: 3),
           ),
@@ -228,7 +233,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
       );
       final label = switch (messageType) {
         'image' => '📷 Image',
-        'voice' => '🎤 Message vocal',
+        'voice' => '🎤 ${AppL10n.tr('social_chat.media_voice')}',
         'audio' => '🎵 $fileName',
         _ => '📄 $fileName',
       };
@@ -269,10 +274,11 @@ class _DirectChatPageState extends State<DirectChatPage> {
         }
       }
     }
+    final meLabel = context.t('social_chat.me');
     return ChatMessageModel(
       id: m.id,
       senderId: m.senderId,
-      senderName: m.senderId == _myUid ? 'Moi' : widget.otherUser.username,
+      senderName: m.senderId == _myUid ? meLabel : widget.otherUser.username,
       body: m.body,
       messageType: m.messageType,
       mediaUrl: m.mediaUrl,
@@ -281,7 +287,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
       replyToId: m.replyToId,
       replyToSenderName: parent == null
           ? null
-          : (parent.senderId == _myUid ? 'Moi' : widget.otherUser.username),
+          : (parent.senderId == _myUid ? meLabel : widget.otherUser.username),
       replyToPreview: parent == null ? null : _previewOf(parent),
       isDelivered: m.isDelivered,
       isRead: m.isRead,
@@ -292,10 +298,12 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
   String _previewOf(DirectMessage m) {
     return switch (m.messageType) {
-      'image' => '📷 Image',
-      'document' => '📄 ${m.mediaName ?? 'Document'}',
-      'audio' => '🎵 ${m.mediaName ?? 'Audio'}',
-      'voice' => '🎤 Message vocal',
+      'image' => '📷 ${context.t('social_chat.media_image')}',
+      'document' =>
+        '📄 ${m.mediaName ?? context.t('social_chat.media_document_fallback')}',
+      'audio' =>
+        '🎵 ${m.mediaName ?? context.t('social_chat.media_audio_fallback')}',
+      'voice' => '🎤 ${context.t('social_chat.media_voice')}',
       _ => m.body,
     };
   }
@@ -304,16 +312,22 @@ class _DirectChatPageState extends State<DirectChatPage> {
   Widget _friendshipChip() {
     final c = context.colors;
     final (tone, label) = switch (_friendStatus) {
-      FriendshipStatus.accepted => (AppSemanticTone.success, 'Amis'),
+      FriendshipStatus.accepted => (
+        AppSemanticTone.success,
+        context.t('community.friends_badge'),
+      ),
       FriendshipStatus.pendingSent => (
         AppSemanticTone.warning,
-        'Invitation envoyée',
+        context.t('social_chat.friend_status_sent'),
       ),
       FriendshipStatus.pendingReceived => (
         AppSemanticTone.info,
-        'Invitation reçue',
+        context.t('social_chat.friend_status_received'),
       ),
-      FriendshipStatus.none => (AppSemanticTone.primary, 'Non amis'),
+      FriendshipStatus.none => (
+        AppSemanticTone.primary,
+        context.t('social_chat.friend_status_none'),
+      ),
     };
     final accent = switch (tone) {
       AppSemanticTone.success => c.success,
@@ -425,14 +439,16 @@ class _DirectChatPageState extends State<DirectChatPage> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
-                          '${u.username} vous a écrit directement sans que vous soyez encore amis.',
+                          context.t('social_chat.dm_incoming_banner_title', {
+                            'name': u.username,
+                          }),
                           style: context.text.titleSmall?.copyWith(
                             fontSize: 13.5,
                           ),
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Fermer',
+                        tooltip: context.t('common.close'),
                         visualDensity: VisualDensity.compact,
                         onPressed: _dismissPrompt,
                         icon: const Icon(Icons.close_rounded, size: 18),
@@ -441,7 +457,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Vous pouvez accepter ou rejeter l\'amitié, ou simplement lui répondre sans accepter.',
+                    context.t('social_chat.dm_incoming_banner_sub'),
                     style: context.text.bodySmall,
                   ),
                   const SizedBox(height: AppSpacing.sm + 2),
@@ -457,7 +473,9 @@ class _DirectChatPageState extends State<DirectChatPage> {
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.check_rounded, size: 16),
-                        label: const Text('Accepter l\'amitié'),
+                        label: Text(
+                          context.t('social_chat.dm_accept_friendship'),
+                        ),
                       ),
                       OutlinedButton.icon(
                         onPressed: _actingFriend ? null : _declineFriend,
@@ -466,7 +484,9 @@ class _DirectChatPageState extends State<DirectChatPage> {
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.close_rounded, size: 16),
-                        label: const Text('Rejeter'),
+                        label: Text(
+                          context.t('social_chat.dm_decline_friendship'),
+                        ),
                       ),
                     ],
                   ),
@@ -492,7 +512,9 @@ class _DirectChatPageState extends State<DirectChatPage> {
                           ),
                           const SizedBox(height: AppSpacing.sm + 4),
                           Text(
-                            'Démarre la conversation avec ${u.username}',
+                            context.t('social_chat.dm_empty_title', {
+                              'name': u.username,
+                            }),
                             textAlign: TextAlign.center,
                             style: context.text.titleSmall?.copyWith(
                               fontSize: 15.5,
@@ -501,7 +523,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
                           if (_friendStatus == FriendshipStatus.none) ...[
                             const SizedBox(height: AppSpacing.xs + 2),
                             Text(
-                              'Une invitation d\'amitié sera envoyée automatiquement avec ton premier message.',
+                              context.t('social_chat.dm_empty_invite_hint'),
                               textAlign: TextAlign.center,
                               style: context.text.bodyMedium,
                             ),
@@ -551,7 +573,9 @@ class _DirectChatPageState extends State<DirectChatPage> {
           // ── Barre de composition ───────────────────────────────────────
           ChatComposerBar(
             controller: _msgCtrl,
-            hintText: 'Écrire un message à ${u.username}...',
+            hintText: context.t('social_chat.dm_composer_hint', {
+              'name': u.username,
+            }),
             sending: _sending,
             replyTo: _replyTo,
             onCancelReply: () => setState(() => _replyTo = null),

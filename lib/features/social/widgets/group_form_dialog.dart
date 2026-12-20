@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_group.dart';
 import '../../../core/services/social_groups_service.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
@@ -74,7 +75,7 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
       if (mounted) {
         showUserErrorSnackBar(
           context,
-          'L\'image dépasse 2 Mo. Choisis une image plus légère.',
+          context.tRead('social_chat.logo_too_large'),
         );
       }
       return;
@@ -90,7 +91,7 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
     if (_nameCtrl.text.trim().length < 3) {
       showUserErrorSnackBar(
         context,
-        'Le nom du groupe doit contenir au moins 3 caractères.',
+        context.tRead('social_chat.group_name_min_length'),
       );
       return;
     }
@@ -134,6 +135,44 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
         showUserErrorSnackBar(context, e);
       }
     }
+  }
+
+  String _iconLabel(BuildContext context, GroupIconOption opt) {
+    return switch (opt.key) {
+      'groups' => context.t('social_chat.icon_groups'),
+      'rocket' => context.t('social_chat.icon_rocket'),
+      'code' => context.t('social_chat.icon_code'),
+      'science' => context.t('social_chat.icon_science'),
+      'school' => context.t('social_chat.icon_school'),
+      'book' => context.t('social_chat.icon_book'),
+      'lightbulb' => context.t('social_chat.icon_lightbulb'),
+      'calculate' => context.t('social_chat.icon_calculate'),
+      'terminal' => context.t('social_chat.icon_terminal'),
+      'palette' => context.t('social_chat.icon_palette'),
+      _ => opt.label,
+    };
+  }
+
+  String _categoryLabel(BuildContext context, GroupCategory cat) {
+    return switch (cat) {
+      GroupCategory.community => context.t('social_chat.cat_community'),
+      GroupCategory.project => context.t('social_chat.cat_project'),
+    };
+  }
+
+  String _visibilityLabel(BuildContext context, GroupVisibility v) {
+    return switch (v) {
+      GroupVisibility.public => context.t('social_chat.vis_public'),
+      GroupVisibility.private => context.t('social_chat.vis_private'),
+    };
+  }
+
+  String _joinPolicyLabel(BuildContext context, GroupJoinPolicy j) {
+    return switch (j) {
+      GroupJoinPolicy.open => context.t('social_chat.join_open'),
+      GroupJoinPolicy.approval => context.t('social_chat.join_approval'),
+      GroupJoinPolicy.inviteOnly => context.t('social_chat.join_invite_only'),
+    };
   }
 
   InputDecoration _fieldDecor(String label, {String? hint}) {
@@ -184,7 +223,9 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      _isEdit ? 'Paramètres du groupe' : 'Créer un groupe',
+                      _isEdit
+                          ? context.t('social_chat.group_settings_title')
+                          : context.t('community.create_group'),
                       style: context.text.titleLarge?.copyWith(fontSize: 19),
                     ),
                   ),
@@ -240,7 +281,8 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                           onPressed: _saving ? null : _pickLogo,
                           icon: const Icon(Icons.image_outlined, size: 17),
                           label: Text(
-                            _logoName ?? 'Importer un logo',
+                            _logoName ??
+                                context.t('social_chat.import_logo_btn'),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -253,7 +295,7 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                                     _logoName = null;
                                     _clearLogo = true;
                                   }),
-                            child: const Text('Retirer'),
+                            child: Text(context.t('social_chat.remove_btn')),
                           ),
                       ],
                     ),
@@ -271,7 +313,7 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                     return Padding(
                       padding: const EdgeInsets.only(right: AppSpacing.xs + 2),
                       child: Tooltip(
-                        message: opt.label,
+                        message: _iconLabel(context, opt),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(AppRadius.chip),
                           onTap: () => setState(() => _iconKey = opt.key),
@@ -307,8 +349,8 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
               TextField(
                 controller: _nameCtrl,
                 decoration: _fieldDecor(
-                  'Nom du groupe',
-                  hint: 'Ex: Club Algorithme, Projet L3...',
+                  context.t('social_chat.group_name_label'),
+                  hint: context.t('social_chat.group_name_hint'),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm + 4),
@@ -316,8 +358,8 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                 controller: _descCtrl,
                 maxLines: 2,
                 decoration: _fieldDecor(
-                  'Description',
-                  hint: 'Objectif du groupe en quelques mots',
+                  context.t('social_chat.description_label'),
+                  hint: context.t('social_chat.description_hint'),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm + 4),
@@ -325,12 +367,14 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
               if (!_isEdit) ...[
                 DropdownButtonFormField<GroupCategory>(
                   initialValue: _category,
-                  decoration: _fieldDecor('Catégorie'),
+                  decoration: _fieldDecor(
+                    context.t('social_chat.category_label'),
+                  ),
                   items: GroupCategory.values
                       .map(
                         (cat) => DropdownMenuItem(
                           value: cat,
-                          child: Text(cat.label),
+                          child: Text(_categoryLabel(context, cat)),
                         ),
                       )
                       .toList(),
@@ -353,11 +397,15 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                 builder: (ctx, constraints) {
                   final visField = DropdownButtonFormField<GroupVisibility>(
                     initialValue: _visibility,
-                    decoration: _fieldDecor('Confidentialité'),
+                    decoration: _fieldDecor(
+                      context.t('social_chat.visibility_label'),
+                    ),
                     items: GroupVisibility.values
                         .map(
-                          (v) =>
-                              DropdownMenuItem(value: v, child: Text(v.label)),
+                          (v) => DropdownMenuItem(
+                            value: v,
+                            child: Text(_visibilityLabel(context, v)),
+                          ),
                         )
                         .toList(),
                     onChanged: (v) {
@@ -374,7 +422,9 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                   );
                   final joinField = DropdownButtonFormField<GroupJoinPolicy>(
                     initialValue: _joinPolicy,
-                    decoration: _fieldDecor('Adhésion'),
+                    decoration: _fieldDecor(
+                      context.t('social_chat.join_policy_label'),
+                    ),
                     items: GroupJoinPolicy.values
                         .where(
                           (j) =>
@@ -382,8 +432,10 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                               j != GroupJoinPolicy.open,
                         )
                         .map(
-                          (j) =>
-                              DropdownMenuItem(value: j, child: Text(j.label)),
+                          (j) => DropdownMenuItem(
+                            value: j,
+                            child: Text(_joinPolicyLabel(context, j)),
+                          ),
                         )
                         .toList(),
                     onChanged: (v) {
@@ -413,7 +465,9 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
               TextField(
                 controller: _rulesCtrl,
                 maxLines: 2,
-                decoration: _fieldDecor('Règles du groupe (optionnel)'),
+                decoration: _fieldDecor(
+                  context.t('social_chat.rules_optional_label'),
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
 
@@ -425,7 +479,7 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.pop(context, false),
-                    child: const Text('Annuler'),
+                    child: Text(context.t('common.cancel')),
                   ),
                   const SizedBox(width: AppSpacing.sm + 2),
                   FilledButton(
@@ -436,7 +490,11 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(_isEdit ? 'Enregistrer' : 'Créer le groupe'),
+                        : Text(
+                            _isEdit
+                                ? context.t('common.save')
+                                : context.t('community.create_group'),
+                          ),
                   ),
                 ],
               ),

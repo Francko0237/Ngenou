@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/models/exercice.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../algo_interpreter/syntax_highlighter.dart';
 import '../../../algo_interpreter/interpreter.dart';
 import '../../../algo_interpreter/debugger.dart';
@@ -62,7 +63,7 @@ class _EditeurWidgetState extends State<EditeurWidget> {
           flex: 3,
           child: AlgoCodeEditor(
             controller: _controller,
-            hintText: "Complétez l'algorithme...",
+            hintText: context.t('exercise_ui.algo_hint'),
             onRun: _runCode,
           ),
         ),
@@ -73,12 +74,12 @@ class _EditeurWidgetState extends State<EditeurWidget> {
             TextButton.icon(
               onPressed: () => _controller.clear(),
               icon: const Icon(Icons.clear),
-              label: const Text("Effacer"),
+              label: Text(context.t('exercise_ui.clear')),
             ),
             ElevatedButton.icon(
               onPressed: _runCode,
               icon: const Icon(Icons.play_arrow),
-              label: const Text("Exécuter"),
+              label: Text(context.t('exercise_ui.run')),
             )
           ],
         ),
@@ -92,14 +93,17 @@ class _EditeurWidgetState extends State<EditeurWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Terminal Output:", style: TextStyle(color: Colors.greenAccent, fontFamily: 'monospace')),
+                Text(
+                  context.t('exercise_ui.terminal_output'),
+                  style: const TextStyle(color: Colors.greenAccent, fontFamily: 'monospace'),
+                ),
                 const SizedBox(height: 4),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Text(
                       _output.isEmpty && _errors.isEmpty
                           ? "..."
-                          : "$_output${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}",
+                          : "$_output${_errors.isNotEmpty ? '\n${context.t('exercise_ui.errors_header')}\n${_errors.map((e) => e.toString()).join('\n')}' : ''}",
                       style: TextStyle(
                         color: _errors.isNotEmpty ? Colors.red[300] : Colors.white,
                         fontFamily: 'monospace',
@@ -138,7 +142,7 @@ class _EditeurWidgetState extends State<EditeurWidget> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Explication",
+                        context.t('exercise_ui.explanation'),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).primaryColor,
@@ -175,9 +179,9 @@ class _EditeurWidgetState extends State<EditeurWidget> {
                     });
                   },
             icon: const Icon(Icons.arrow_forward_rounded),
-            label: const Text(
-              'Continuer',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            label: Text(
+              context.t('exercise_ui.continue_btn'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).primaryColor,

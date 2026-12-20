@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/course_import_validator.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/providers/progression_provider.dart';
@@ -69,7 +70,10 @@ class _CourseImportPageState extends State<CourseImportPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'L\'ID attendu était ${widget.expectedMatiereId}, reçu ${pkg.matiere.id}. Import annulé.',
+            context.tRead('builder_ui.import_id_mismatch', {
+              'expected': widget.expectedMatiereId!,
+              'actual': pkg.matiere.id,
+            }),
           ),
         ),
       );
@@ -91,7 +95,11 @@ class _CourseImportPageState extends State<CourseImportPage> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Cours « ${pkg.matiere.nom} » importé !')),
+        SnackBar(
+          content: Text(
+            context.tRead('builder_ui.import_success', {'name': pkg.matiere.nom}),
+          ),
+        ),
       );
       context.go('/');
     }
@@ -104,7 +112,7 @@ class _CourseImportPageState extends State<CourseImportPage> {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Importer un cours', style: context.text.titleLarge),
+        title: Text(context.t('builder_ui.import_title'), style: context.text.titleLarge),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -115,12 +123,12 @@ class _CourseImportPageState extends State<CourseImportPage> {
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               Text(
-                'Collez le cours fourni par votre IA',
+                context.t('builder_ui.import_heading'),
                 style: context.text.headlineSmall,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Copiez-collez la réponse complète de l\'IA, l\'application extraira automatiquement le cours.',
+                context.t('builder_ui.import_subtitle'),
                 style: context.text.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -128,8 +136,8 @@ class _CourseImportPageState extends State<CourseImportPage> {
                 controller: _jsonCtrl,
                 maxLines: 14,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                decoration: const InputDecoration(
-                  hintText: 'Collez le contenu du cours ici...',
+                decoration: InputDecoration(
+                  hintText: context.t('builder_ui.import_hint'),
                   alignLabelWithHint: true,
                 ),
                 onChanged: (v) {
@@ -140,14 +148,14 @@ class _CourseImportPageState extends State<CourseImportPage> {
               Row(
                 children: [
                   AppButton(
-                    label: 'Fichier de cours',
+                    label: context.t('builder_ui.import_pick_file'),
                     icon: Icons.folder_open,
                     variant: AppButtonVariant.outlined,
                     onPressed: _pickFile,
                   ),
                   const SizedBox(width: 12),
                   AppButton(
-                    label: 'Nettoyer le contenu',
+                    label: context.t('builder_ui.import_clean'),
                     variant: AppButtonVariant.text,
                     onPressed: () {
                       final cleaned = _extractJson(_jsonCtrl.text);
@@ -170,7 +178,7 @@ class _CourseImportPageState extends State<CourseImportPage> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Structure valide — prêt à importer',
+                            context.t('builder_ui.import_valid'),
                             style: context.text.titleSmall,
                           ),
                         ),
@@ -179,7 +187,7 @@ class _CourseImportPageState extends State<CourseImportPage> {
                   )
                 else ...[
                   Text(
-                    'Erreurs (${_lastResult!.errors.length})',
+                    context.t('builder_ui.import_errors_count', {'count': '${_lastResult!.errors.length}'}),
                     style: context.text.titleSmall?.copyWith(color: c.error),
                   ),
                   ..._lastResult!.errors.map(
@@ -197,7 +205,7 @@ class _CourseImportPageState extends State<CourseImportPage> {
               ],
               const SizedBox(height: AppSpacing.lg),
               AppButton(
-                label: 'Confirmer l\'import',
+                label: context.t('builder_ui.import_confirm'),
                 icon: Icons.check,
                 fullWidth: true,
                 onPressed: _lastResult?.isValid == true ? _import : null,

@@ -1,3 +1,6 @@
+import '../localization/app_l10n.dart';
+import '../providers/locale_provider.dart';
+
 /// Modèles Ngenou disponibles dans l'application.
 enum DeepSeekModel {
   /// deepseek-chat — rapide, économique (V3).
@@ -30,9 +33,9 @@ enum DeepSeekModel {
   String get description {
     switch (this) {
       case DeepSeekModel.flash:
-        return 'Rapide & économique';
+        return AppL10n.trOr('ai_chat.model_flash_desc', 'Rapide & économique');
       case DeepSeekModel.pro:
-        return 'Plus puissant & explicatif';
+        return AppL10n.trOr('ai_chat.model_pro_desc', 'Plus puissant & explicatif');
     }
   }
 
@@ -40,6 +43,31 @@ enum DeepSeekModel {
   /// Retourne null pour Flash (pas de surcharge).
   String? get proSystemPromptSuffix {
     if (this == DeepSeekModel.flash) return null;
+    if (LocaleProvider.isEnglishGlobal) {
+      return '''
+ENHANCED QUALITY INSTRUCTIONS (PRO MODE — TOP PRIORITY):
+You are operating in high-quality mode. Your responses must follow these requirements WITHOUT EXCEPTION:
+
+1. MAXIMUM CLARITY: Explain each concept progressively, from simplest to most complex. Never assume the learner already knows the topic. Define every technical term on first use.
+
+2. COMPLETENESS: Do not cut explanations short. Each section must be complete and self-contained. Write as much detail as needed for full understanding.
+
+3. CONCRETE EXAMPLES REQUIRED: For every abstract concept, provide at least 2 concrete real-life examples, ordered from simple to more complex.
+
+4. STEP-BY-STEP PEDAGOGY: Break each process into clear numbered steps, explaining WHY each step is needed, not just WHAT to do.
+
+5. LINE-BY-LINE COMMENTED CODE: Every code snippet must comment EACH line clearly explaining what it does and why.
+
+6. CLEAN FORMATTING: Structure with clear headings (###, ####), numbered lists for steps, bullet lists for items, and **bold** for key concepts.
+
+7. COMPREHENSION CHECK: At the end of each major section, add 1–2 quick reflection questions.
+
+8. ERROR ANTICIPATION: Always highlight the 2–3 most common mistakes and how to avoid them.
+
+9. INTERDISCIPLINARY LINKS: Connect to related concepts when helpful to anchor understanding.
+
+10. JSON QUALITY (for course generation): Fill all fields thoroughly. "explicationDetaillee" must be especially rich (at least 15 sentences).''';
+    }
     return '''
 INSTRUCTIONS QUALITÉ RENFORCÉE (MODE PRO — PRIORITÉ ABSOLUE) :
 Tu opères en mode haute qualité. Tes réponses doivent respecter les exigences suivantes SANS EXCEPTION :

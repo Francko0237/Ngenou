@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 
 class ConversionUnitesPage extends StatefulWidget {
   const ConversionUnitesPage({super.key});
@@ -35,7 +36,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
 
   final Map<String, _GrandeurConfig> _grandeurs = {
     'longueur': _GrandeurConfig(
-      label: 'Longueurs',
+      label: 'math_tools_ui.conv_length',
       icon: Icons.straighten_rounded,
       uniteBase: 'm',
       unites: ['km', 'hm', 'dam', 'm', 'dm', 'cm', 'mm'],
@@ -43,7 +44,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
       colsParUnite: 1,
     ),
     'masse': _GrandeurConfig(
-      label: 'Masses',
+      label: 'math_tools_ui.conv_mass',
       icon: Icons.scale_rounded,
       uniteBase: 'g',
       unites: ['t', 'q', 'kg', 'hg', 'dag', 'g', 'dg', 'cg', 'mg'],
@@ -51,7 +52,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
       colsParUnite: 1,
     ),
     'capacite': _GrandeurConfig(
-      label: 'Capacités',
+      label: 'math_tools_ui.conv_capacity',
       icon: Icons.water_drop_rounded,
       uniteBase: 'L',
       unites: ['kL', 'hL', 'daL', 'L', 'dL', 'cL', 'mL'],
@@ -59,7 +60,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
       colsParUnite: 1,
     ),
     'aire': _GrandeurConfig(
-      label: 'Aires (m²)',
+      label: 'math_tools_ui.conv_area',
       icon: Icons.crop_square_rounded,
       uniteBase: 'm²',
       unites: ['km²', 'hm² (ha)', 'dam² (a)', 'm²', 'dm²', 'cm²', 'mm²'],
@@ -146,7 +147,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Tableau de Conversion & Décimaux',
+          context.t('math_tools_ui.conv_title'),
           style: context.text.titleLarge,
         ),
         bottom: TabBar(
@@ -155,10 +156,10 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
           unselectedLabelColor: c.textSecondary,
           indicatorColor: accentColor,
           indicatorWeight: 3,
-          tabs: const [
-            Tab(icon: Icon(Icons.table_chart_rounded), text: 'Tableau Interactif'),
-            Tab(icon: Icon(Icons.pin_rounded), text: 'Rangs Décimaux'),
-            Tab(icon: Icon(Icons.quiz_rounded), text: 'Défis & Entraînement'),
+          tabs: [
+            Tab(icon: const Icon(Icons.table_chart_rounded), text: context.t('math_tools_ui.conv_tab_table')),
+            Tab(icon: const Icon(Icons.pin_rounded), text: context.t('math_tools_ui.conv_tab_ranks')),
+            Tab(icon: const Icon(Icons.quiz_rounded), text: context.t('math_tools_ui.conv_tab_quiz')),
           ],
         ),
       ),
@@ -186,7 +187,9 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
     final double resultat = (_valeurInitiale * facteurDep) / facteurCib;
 
     final int ecartRangs = (idxCib - idxDep) * config.colsParUnite;
-    final String sensDeplacement = ecartRangs >= 0 ? 'droite' : 'gauche';
+    final String sensDeplacement = ecartRangs >= 0
+        ? context.t('math_tools_ui.conv_dir_right')
+        : context.t('math_tools_ui.conv_dir_left');
     final num facteurOperation = math.pow(10, ecartRangs.abs());
 
     return SingleChildScrollView(
@@ -207,7 +210,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
                         avatar: Icon(entry.value.icon, size: 16),
-                        label: Text(entry.value.label),
+                        label: Text(context.t(entry.value.label)),
                         selected: isSelected,
                         selectedColor: accentColor.withValues(alpha: 0.2),
                         onSelected: (_) => _onGrandeurChange(entry.key),
@@ -242,8 +245,8 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                             keyboardType: const TextInputType.numberWithOptions(
                                 decimal: true),
                             decoration: InputDecoration(
-                              labelText: 'Valeur à convertir',
-                              hintText: 'ex: 3.45',
+                              labelText: context.t('math_tools_ui.conv_value_label'),
+                              hintText: context.t('math_tools_ui.conv_value_hint'),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -265,7 +268,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                           child: DropdownButtonFormField<String>(
                             initialValue: _uniteDepart,
                             decoration: InputDecoration(
-                              labelText: 'De',
+                              labelText: context.t('math_tools_ui.conv_from'),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -290,7 +293,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                           child: DropdownButtonFormField<String>(
                             initialValue: _uniteCible,
                             decoration: InputDecoration(
-                              labelText: 'Vers',
+                              labelText: context.t('math_tools_ui.conv_to'),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -364,8 +367,17 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                         Expanded(
                           child: Text(
                             ecartRangs == 0
-                                ? 'Les deux unités sont identiques.'
-                                : 'Pour passer de $_uniteDepart à $_uniteCible, on décale la virgule de ${ecartRangs.abs()} rang(s) vers la $sensDeplacement (on ${ecartRangs >= 0 ? "multiplie par" : "divise par"} $facteurOperation).',
+                                ? context.t('math_tools_ui.conv_same_units')
+                                : context.t('math_tools_ui.conv_rule', {
+                                    'from': _uniteDepart,
+                                    'to': _uniteCible,
+                                    'places': '${ecartRangs.abs()}',
+                                    'dir': sensDeplacement,
+                                    'op': ecartRangs >= 0
+                                        ? context.t('math_tools_ui.conv_op_mul')
+                                        : context.t('math_tools_ui.conv_op_div'),
+                                    'factor': '$facteurOperation',
+                                  }),
                             style: const TextStyle(fontSize: 13.5, height: 1.4),
                           ),
                         ),
@@ -447,11 +459,11 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                           ),
                         ),
                         if (isDep)
-                          const Text('Départ',
-                              style: TextStyle(
+                          Text(context.t('math_tools_ui.conv_start_col'),
+                              style: const TextStyle(
                                   fontSize: 9.5, color: Colors.amber)),
                         if (isCib && !isDep)
-                          Text('Arrivée',
+                          Text(context.t('math_tools_ui.conv_end_col'),
                               style: TextStyle(
                                   fontSize: 9.5, color: accentColor)),
                       ],
@@ -613,8 +625,8 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: 'Entrez un nombre décimal',
-                    hintText: 'ex: 254.38',
+                    labelText: context.t('math_tools_ui.conv_decimal_label'),
+                    hintText: context.t('math_tools_ui.conv_decimal_hint'),
                     prefixIcon: const Icon(Icons.pin_rounded),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -651,13 +663,13 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.functions_rounded, color: Color(0xFF0984E3)),
-                        SizedBox(width: 8),
+                        const Icon(Icons.functions_rounded, color: Color(0xFF0984E3)),
+                        const SizedBox(width: 8),
                         Text(
-                          'Décomposition canonique',
-                          style: TextStyle(
+                          context.t('math_tools_ui.conv_canonical_title'),
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
@@ -679,8 +691,13 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                     const Divider(),
                     const SizedBox(height: 8),
                     Text(
-                      '• Partie entière : $intPart unités\n'
-                      '• Partie décimale : 0,$decPart (${decPart.length == 1 ? "$decPart dixièmes" : "$decPart centièmes"})',
+                      context.t('math_tools_ui.conv_decomp_body', {
+                        'intPart': intPart,
+                        'decPart': decPart,
+                        'desc': decPart.length == 1
+                            ? context.t('math_tools_ui.conv_decomp_tenths', {'dec': decPart})
+                            : context.t('math_tools_ui.conv_decomp_hundredths', {'dec': decPart}),
+                      }),
                       style: const TextStyle(fontSize: 13.5, height: 1.5),
                     ),
                   ],
@@ -699,8 +716,17 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
     bool isDark,
     Color accentColor,
   ) {
-    const headersEntiers = ['Milliers', 'Centaines', 'Dizaines', 'Unités'];
-    const headersDecimaux = ['Dixièmes (1/10)', 'Centièmes (1/100)', 'Millièmes (1/1000)'];
+    final headersEntiers = [
+      context.t('math_tools_ui.conv_thousands'),
+      context.t('math_tools_ui.conv_hundreds'),
+      context.t('math_tools_ui.conv_tens'),
+      context.t('math_tools_ui.conv_ones'),
+    ];
+    final headersDecimaux = [
+      context.t('math_tools_ui.conv_tenths'),
+      context.t('math_tools_ui.conv_hundredths'),
+      context.t('math_tools_ui.conv_thousandths'),
+    ];
 
     // 4 colonnes entières, 3 colonnes décimales
     final Map<int, String> colValues = {};
@@ -743,8 +769,8 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       color: const Color(0xFF0984E3).withValues(alpha: 0.15),
                       alignment: Alignment.center,
-                      child: const Text('Partie Entière (4 rangs)',
-                          style: TextStyle(
+                      child: Text(context.t('math_tools_ui.conv_whole_part'),
+                          style: const TextStyle(
                               fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ),
@@ -762,8 +788,8 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       color: accentColor.withValues(alpha: 0.15),
                       alignment: Alignment.center,
-                      child: const Text('Partie Décimale',
-                          style: TextStyle(
+                      child: Text(context.t('math_tools_ui.conv_decimal_part'),
+                          style: const TextStyle(
                               fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ),
@@ -904,14 +930,17 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Score : $_score / $_totalQuestions',
+                    context.t('math_tools_ui.conv_score', {
+                      'score': '$_score',
+                      'total': '$_totalQuestions',
+                    }),
                     style: const TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   TextButton.icon(
                     onPressed: _genererNouveauQuiz,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Passer / Suivant'),
+                    label: Text(context.t('math_tools_ui.conv_skip_next')),
                   ),
                 ],
               ),
@@ -940,7 +969,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        q.grandeurLabel,
+                        context.t(q.grandeurLabel),
                         style: TextStyle(
                             color: accentColor,
                             fontWeight: FontWeight.bold,
@@ -949,7 +978,11 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Convertis ${q.valeur} ${q.uniteDepart} en ${q.uniteCible} :',
+                      context.t('math_tools_ui.conv_question', {
+                        'val': '${q.valeur}',
+                        'from': q.uniteDepart,
+                        'to': q.uniteCible,
+                      }),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 18, fontWeight: FontWeight.bold),
@@ -967,7 +1000,7 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                             style: const TextStyle(
                                 fontSize: 20, fontWeight: FontWeight.bold),
                             decoration: InputDecoration(
-                              hintText: 'Résultat',
+                              hintText: context.t('math_tools_ui.conv_result_hint'),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -1000,8 +1033,8 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: const Text('Valider ma réponse',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text(context.t('math_tools_ui.conv_validate'),
+                            style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ],
@@ -1041,8 +1074,8 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                           children: [
                             Text(
                               _quizEstCorrect!
-                                  ? 'Bravo, c\'est exact !'
-                                  : 'Oups, ce n\'est pas tout à fait ça.',
+                                  ? context.t('math_tools_ui.conv_correct')
+                                  : context.t('math_tools_ui.conv_wrong'),
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
@@ -1053,7 +1086,10 @@ class _ConversionUnitesPageState extends State<ConversionUnitesPage>
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Réponse attendue : ${_formatResultat(q.solution)} ${q.uniteCible}',
+                              context.t('math_tools_ui.conv_expected', {
+                                'val': _formatResultat(q.solution),
+                                'unit': q.uniteCible,
+                              }),
                               style: const TextStyle(fontSize: 13),
                             ),
                           ],

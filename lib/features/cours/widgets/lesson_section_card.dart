@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../algo_interpreter/syntax_highlighter.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/utils/lesson_block_mapper.dart';
 import '../../../core/utils/lesson_content_parser.dart';
 import 'context_svg_icon.dart';
@@ -251,7 +252,9 @@ class _LessonSectionCardState extends State<LessonSectionCard>
 
   Widget _exampleBlock(String text, bool isDark, Color accent) {
     final colonIdx = text.indexOf(':');
-    final title = colonIdx != -1 ? text.substring(0, colonIdx).trim() : 'Exemple';
+    final title = colonIdx != -1
+        ? text.substring(0, colonIdx).trim()
+        : context.t('lesson_ui.example_label');
     final content = colonIdx != -1 ? text.substring(colonIdx + 1).trim() : text;
 
     return Container(

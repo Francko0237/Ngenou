@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/media_sources_service.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_empty_state.dart';
@@ -43,28 +44,34 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Nouvelle source média'),
+        title: Text(ctx.tRead('admin.media_new_source_title')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: slugCtrl,
-              decoration: const InputDecoration(labelText: 'Slug (ex: frandroid)'),
+              decoration: InputDecoration(
+                labelText: ctx.tRead('admin.media_slug_label'),
+              ),
             ),
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Nom affiché'),
+              decoration: InputDecoration(
+                labelText: ctx.tRead('admin.media_name_label'),
+              ),
             ),
             TextField(
               controller: descCtrl,
-              decoration: const InputDecoration(labelText: 'Présentation'),
+              decoration: InputDecoration(
+                labelText: ctx.tRead('admin.media_desc_label'),
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () async {
@@ -78,7 +85,7 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
               );
               if (ctx.mounted) Navigator.pop(ctx, true);
             },
-            child: const Text('Créer'),
+            child: Text(ctx.tRead('admin.media_create_action')),
           ),
         ],
       ),
@@ -96,29 +103,37 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Publier une fiche (${src.name})'),
+        title: Text(
+          ctx.tRead('admin.media_publish_title', {'name': src.name}),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Titre'),
+              decoration: InputDecoration(
+                labelText: ctx.tRead('admin.media_article_title_label'),
+              ),
             ),
             TextField(
               controller: excerptCtrl,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Court extrait'),
+              decoration: InputDecoration(
+                labelText: ctx.tRead('admin.media_article_excerpt_label'),
+              ),
             ),
             TextField(
               controller: urlCtrl,
-              decoration: const InputDecoration(labelText: 'Lien source'),
+              decoration: InputDecoration(
+                labelText: ctx.tRead('admin.media_article_url_label'),
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () async {
@@ -131,7 +146,7 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
               );
               if (ctx.mounted) Navigator.pop(ctx, true);
             },
-            child: const Text('Publier'),
+            child: Text(ctx.tRead('common.publish')),
           ),
         ],
       ),
@@ -141,7 +156,7 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
     urlCtrl.dispose();
     if (ok == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fiche média publiée dans Découvrir !')),
+        SnackBar(content: Text(context.tRead('admin.media_published_snack'))),
       );
     }
   }
@@ -153,7 +168,7 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Administration — Sources Médias',
+          context.t('admin.media_page_title'),
           style: context.text.titleLarge,
         ),
         elevation: 0,
@@ -162,7 +177,7 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _createSourceDialog,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Ajouter source'),
+        label: Text(context.t('admin.media_add_source_fab')),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -172,11 +187,10 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _sources.isEmpty
-                  ? const AppEmptyState(
+                  ? AppEmptyState(
                       icon: Icons.newspaper_rounded,
-                      title: 'Aucune source média',
-                      subtitle:
-                          'Ajoute une source partenaire pour publier des fiches.',
+                      title: context.t('admin.media_empty_title'),
+                      subtitle: context.t('admin.media_empty_sub'),
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.all(AppSpacing.md),
@@ -200,7 +214,9 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  tooltip: 'Publier une fiche test',
+                                  tooltip: context.t(
+                                    'admin.media_publish_test_tooltip',
+                                  ),
                                   icon: const Icon(Icons.post_add_rounded),
                                   onPressed: () => _publishArticleDialog(s),
                                 ),

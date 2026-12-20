@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/direct_messages_service.dart';
 import '../../core/services/social_friends_service.dart';
@@ -118,16 +119,22 @@ class _FriendsPageState extends State<FriendsPage>
 
   Widget _friendBadge(FriendshipStatus status) {
     final (tone, label) = switch (status) {
-      FriendshipStatus.accepted => (AppSemanticTone.success, 'Amis'),
+      FriendshipStatus.accepted => (
+        AppSemanticTone.success,
+        context.t('community.friends_badge'),
+      ),
       FriendshipStatus.pendingSent => (
         AppSemanticTone.warning,
-        'Invitation envoyée',
+        context.t('social_chat.friend_status_sent'),
       ),
       FriendshipStatus.pendingReceived => (
         AppSemanticTone.info,
-        'Invitation reçue',
+        context.t('social_chat.friend_status_received'),
       ),
-      FriendshipStatus.none => (AppSemanticTone.primary, 'Non amis'),
+      FriendshipStatus.none => (
+        AppSemanticTone.primary,
+        context.t('social_chat.friend_status_none'),
+      ),
     };
     return AppBadge(label: label, tone: tone);
   }
@@ -152,10 +159,18 @@ class _FriendsPageState extends State<FriendsPage>
           ),
           child: AppTabBar(
             labels: [
-              unreadTotal > 0 ? 'Messages ($unreadTotal)' : 'Messages',
-              'Amis (${friends.length})',
-              'Demandes (${requests.length})',
-              'Rechercher',
+              unreadTotal > 0
+                  ? context.t('social_chat.tab_messages_count', {
+                      'count': '$unreadTotal',
+                    })
+                  : context.t('social_chat.tab_messages'),
+              context.t('social_chat.tab_friends_count', {
+                'count': '${friends.length}',
+              }),
+              context.t('social_chat.tab_requests_count', {
+                'count': '${requests.length}',
+              }),
+              context.t('common.search'),
             ],
             selectedIndex: _tabIndex,
             scrollable: true,
@@ -187,7 +202,7 @@ class _FriendsPageState extends State<FriendsPage>
       backgroundColor: context.colors.background,
       appBar: AppBar(
         title: Text(
-          'Amis & Messages',
+          context.t('community.friends_messages'),
           style: context.text.titleLarge?.copyWith(fontSize: 19),
         ),
         elevation: 0,
@@ -207,9 +222,9 @@ class _FriendsPageState extends State<FriendsPage>
             const SizedBox(height: 36),
             AppEmptyState(
               icon: Icons.chat_bubble_outline_rounded,
-              title: 'Aucune conversation',
-              subtitle: 'Écris à un ami depuis l\'onglet Rechercher.',
-              actionLabel: 'Rechercher',
+              title: context.t('social_chat.no_conversations_title'),
+              subtitle: context.t('social_chat.no_conversations_sub'),
+              actionLabel: context.t('common.search'),
               onAction: () {
                 setState(() => _tabIndex = 3);
                 _tabController.animateTo(3);
@@ -355,10 +370,9 @@ class _FriendsPageState extends State<FriendsPage>
             const SizedBox(height: 36),
             AppEmptyState(
               icon: Icons.people_outline_rounded,
-              title: 'Aucun ami pour le moment',
-              subtitle:
-                  'Recherche tes camarades de classe ou collègues pour partager.',
-              actionLabel: 'Rechercher',
+              title: context.t('social_chat.no_friends_title'),
+              subtitle: context.t('social_chat.no_friends_sub'),
+              actionLabel: context.t('common.search'),
               onAction: () {
                 setState(() => _tabIndex = 3);
                 _tabController.animateTo(3);
@@ -413,7 +427,7 @@ class _FriendsPageState extends State<FriendsPage>
                       Text(
                         e.otherUser.bio?.isNotEmpty == true
                             ? e.otherUser.bio!
-                            : 'Apprenant NGENOU',
+                            : context.t('social_chat.ngenou_learner_bio'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.bodyMedium,
@@ -422,12 +436,12 @@ class _FriendsPageState extends State<FriendsPage>
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Écrire un message',
+                  tooltip: context.t('social_chat.write_message_tooltip'),
                   icon: Icon(Icons.chat_bubble_outline_rounded, color: primary),
                   onPressed: () => _openChat(e.otherUser),
                 ),
                 IconButton(
-                  tooltip: 'Retirer des amis',
+                  tooltip: context.t('social_chat.remove_friend_tooltip'),
                   icon: const Icon(Icons.person_remove_outlined),
                   onPressed: () async {
                     await SocialFriendsService.removeFriendship(e.friendshipId);
@@ -448,13 +462,12 @@ class _FriendsPageState extends State<FriendsPage>
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          children: const [
-            SizedBox(height: 36),
+          children: [
+            const SizedBox(height: 36),
             AppEmptyState(
               icon: Icons.mark_email_read_outlined,
-              title: 'Aucune demande en attente',
-              subtitle:
-                  'Les demandes d\'amitié reçues et envoyées s\'afficheront ici.',
+              title: context.t('social_chat.no_requests_title'),
+              subtitle: context.t('social_chat.no_requests_sub'),
             ),
           ],
         ),
@@ -488,20 +501,22 @@ class _FriendsPageState extends State<FriendsPage>
                         style: context.text.titleSmall?.copyWith(fontSize: 14),
                       ),
                       Text(
-                        e.isIncoming ? 'Demande reçue' : 'Demande envoyée',
+                        e.isIncoming
+                            ? context.t('social_chat.request_received')
+                            : context.t('social_chat.request_sent'),
                         style: context.text.bodySmall,
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Écrire',
+                  tooltip: context.t('community.message'),
                   icon: const Icon(Icons.chat_bubble_outline_rounded),
                   onPressed: () => _openChat(e.otherUser),
                 ),
                 if (e.isIncoming) ...[
                   IconButton(
-                    tooltip: 'Refuser',
+                    tooltip: context.t('community.reject'),
                     icon: Icon(
                       Icons.close_rounded,
                       color: context.colors.error,
@@ -512,7 +527,7 @@ class _FriendsPageState extends State<FriendsPage>
                     },
                   ),
                   IconButton(
-                    tooltip: 'Accepter',
+                    tooltip: context.t('community.accept'),
                     icon: Icon(
                       Icons.check_rounded,
                       color: context.colors.success,
@@ -530,7 +545,7 @@ class _FriendsPageState extends State<FriendsPage>
                       );
                       _load();
                     },
-                    child: const Text('Annuler'),
+                    child: Text(context.t('common.cancel')),
                   ),
               ],
             ),
@@ -548,7 +563,7 @@ class _FriendsPageState extends State<FriendsPage>
           padding: const EdgeInsets.all(AppSpacing.md),
           child: AppTextField(
             controller: _searchCtrl,
-            hintText: 'Rechercher un nom d\'utilisateur...',
+            hintText: context.t('social_chat.search_username_hint'),
             prefixIcon: Icons.search_rounded,
             suffixIcon: _searchCtrl.text.isNotEmpty
                 ? IconButton(
@@ -566,11 +581,10 @@ class _FriendsPageState extends State<FriendsPage>
           child: _searching
               ? const Center(child: CircularProgressIndicator())
               : _searchResults.isEmpty
-              ? const AppEmptyState(
+              ? AppEmptyState(
                   icon: Icons.person_search_rounded,
-                  title: 'Trouver des camarades',
-                  subtitle:
-                      'Saisis un nom d\'utilisateur ci-dessus pour découvrir des profils.',
+                  title: context.t('social_chat.find_classmates_title'),
+                  subtitle: context.t('social_chat.find_classmates_sub'),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(
@@ -624,8 +638,10 @@ class _FriendsPageState extends State<FriendsPage>
                                 ),
                                 Text(
                                   p.role == 'teacher'
-                                      ? 'Enseignant vérifié'
-                                      : 'Apprenant',
+                                      ? context.t(
+                                          'social_chat.role_verified_teacher',
+                                        )
+                                      : context.t('common.learner_fallback'),
                                   style: context.text.bodySmall,
                                 ),
                               ],
@@ -633,8 +649,8 @@ class _FriendsPageState extends State<FriendsPage>
                           ),
                           IconButton(
                             tooltip: fStatus == FriendshipStatus.accepted
-                                ? 'Écrire à votre ami(e)'
-                                : 'Écrire (envoie une invitation)',
+                                ? context.t('social_chat.write_friend_tooltip')
+                                : context.t('social_chat.write_invite_tooltip'),
                             icon: Icon(
                               Icons.chat_bubble_outline_rounded,
                               color: context.colors.primary,

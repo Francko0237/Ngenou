@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/ngenou_extension.dart';
 import '../terminal/terminal_page.dart';
 
@@ -138,7 +139,7 @@ class _UniversalDynamicExtensionRuntimeState
                 indicatorColor: accentColor,
                 indicatorWeight: 3,
                 tabs: _tabs.map((tab) {
-                  final label = tab['title'] as String? ?? 'Onglet';
+                  final label = tab['title'] as String? ?? context.t('extensions_ui.default_tab');
                   final iconName = tab['icon'] as String?;
                   return Tab(
                     icon: Icon(_parseIcon(iconName)),
@@ -777,9 +778,9 @@ class _UniversalDynamicExtensionRuntimeState
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _statItem('Forme irréductible', '$simpN/$simpD', accentColor),
-          _statItem('Décimal', decVal.toStringAsFixed(2), accentColor),
-          _statItem('Pourcentage', '${pct.toStringAsFixed(1)} %', accentColor),
+          _statItem(context.t('extensions_ui.stat_irreducible'), '$simpN/$simpD', accentColor),
+          _statItem(context.t('extensions_ui.stat_decimal'), decVal.toStringAsFixed(2), accentColor),
+          _statItem(context.t('extensions_ui.stat_percent'), '${pct.toStringAsFixed(1)} %', accentColor),
         ],
       ),
     );
@@ -816,19 +817,19 @@ class _UniversalDynamicExtensionRuntimeState
 
     String explication;
     if (sontEgaux) {
-      explication = 'Les deux points sont au même repère ($valA).';
+      explication = context.t('extensions_ui.rel_same_point', {'val': '$valA'});
     } else if (valA >= 0 && valB < 0) {
-      explication =
-          'Tout nombre positif ($valA) est supérieur à tout nombre négatif ($valB).';
+      explication = context.t('extensions_ui.rel_pos_gt_neg', {'a': '$valA', 'b': '$valB'});
     } else if (valA < 0 && valB >= 0) {
-      explication =
-          'Tout nombre négatif ($valA) est inférieur à tout nombre positif ($valB).';
+      explication = context.t('extensions_ui.rel_neg_lt_pos', {'a': '$valA', 'b': '$valB'});
     } else if (valA >= 0 && valB >= 0) {
-      explication =
-          'Entre deux positifs, le plus grand a la plus grande distance à zéro ($distA > $distB).';
+      explication = context.t('extensions_ui.rel_both_pos', {'da': '$distA', 'db': '$distB'});
     } else {
-      explication =
-          'Entre deux négatifs, le plus grand a la PLUS PETITE distance à zéro (le plus proche de 0 : $distA ${aSuperieur ? '<' : '>'} $distB).';
+      explication = context.t('extensions_ui.rel_both_neg', {
+        'da': '$distA',
+        'cmp': aSuperieur ? '<' : '>',
+        'db': '$distB',
+      });
     }
 
     return Container(
@@ -847,7 +848,7 @@ class _UniversalDynamicExtensionRuntimeState
                   color: accentColor, size: 20),
               const SizedBox(width: 8),
               Text(
-                'Règle mathématique appliquée',
+                context.t('extensions_ui.rel_rule_heading'),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: accentColor,
@@ -884,15 +885,21 @@ class _UniversalDynamicExtensionRuntimeState
     String detail;
     if (op == '+') {
       if ((t1 >= 0 && t2 >= 0) || (t1 <= 0 && t2 <= 0)) {
-        detail =
-            'Même signe : on garde le signe commun et on additionne les distances (${t1.abs()} + ${t2.abs()} = ${res.abs()}).';
+        detail = context.t('extensions_ui.rel_op_same_sign', {
+          'a': '${t1.abs()}',
+          'b': '${t2.abs()}',
+          'res': '${res.abs()}',
+        });
       } else {
-        detail =
-            'Signes différents : le résultat prend le signe de la plus grande distance à zéro.';
+        detail = context.t('extensions_ui.rel_op_diff_sign');
       }
     } else {
-      detail =
-          'Règle d\'or : Soustraire revient à ajouter l\'opposé !\n($t1) - ($t2) = ($t1) + (${-t2}) = $res';
+      detail = context.t('extensions_ui.rel_op_sub', {
+        'a': '$t1',
+        'b': '$t2',
+        'opp': '${-t2}',
+        'res': '$res',
+      });
     }
 
     return Container(

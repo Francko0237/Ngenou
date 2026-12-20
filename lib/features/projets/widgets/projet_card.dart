@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/models/projet.dart';
+import '../../../core/localization/app_l10n.dart';
 
 /// Carte visuelle d'un projet avec barre de progression sur 100.
 class ProjetCard extends StatelessWidget {
@@ -102,9 +103,9 @@ class ProjetCard extends StatelessWidget {
                             color: Colors.white.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: const Text(
-                            'Par défaut',
-                            style: TextStyle(
+                          child: Text(
+                            context.t('projects_ui.default_badge'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
@@ -173,7 +174,7 @@ class ProjetCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 5),
                             Text(
-                              'progression globale',
+                              context.t('projects_ui.global_progress_lower'),
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.75),
                                 fontSize: 10,
@@ -208,7 +209,9 @@ class ProjetCard extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  nbCours > 1 ? 'cours' : 'cours',
+                                  nbCours > 1
+                                      ? context.t('projects_ui.course_unit_plural')
+                                      : context.t('projects_ui.course_unit_singular'),
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.8),
                                     fontSize: 10,

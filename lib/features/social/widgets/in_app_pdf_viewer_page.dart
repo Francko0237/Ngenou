@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/widgets/app_empty_state.dart';
 
 /// Lecteur PDF intégré, épuré et multi-plateforme (Windows, Web, mobile)
@@ -49,12 +50,16 @@ class _InAppPdfViewerPageState extends State<InAppPdfViewerPage> {
           });
         }
       } else {
-        throw Exception('Impossible de charger le PDF (${res.statusCode}).');
+        throw Exception(
+          AppL10n.tr('social_chat.pdf_load_error_status', {
+            'status': '${res.statusCode}',
+          }),
+        );
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = 'Impossible de charger ce document PDF. Vérifiez votre connexion.';
+          _error = AppL10n.tr('social_chat.pdf_load_error_network');
           _loading = false;
         });
       }
@@ -78,22 +83,22 @@ class _InAppPdfViewerPageState extends State<InAppPdfViewerPage> {
         ),
       ),
       body: _loading
-          ? const Center(
+          ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 12),
-                  Text('Chargement du document PDF...'),
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 12),
+                  Text(context.t('social_chat.pdf_loading')),
                 ],
               ),
             )
           : _error != null || _pdfBytes == null
           ? AppEmptyState(
               icon: Icons.picture_as_pdf_outlined,
-              title: 'Document indisponible',
-              subtitle: _error ?? 'Document introuvable.',
-              actionLabel: 'Réessayer',
+              title: context.t('social_chat.pdf_unavailable'),
+              subtitle: _error ?? context.t('social_chat.pdf_not_found'),
+              actionLabel: context.t('common.retry'),
               onAction: _loadPdf,
             )
           : PdfPreview(

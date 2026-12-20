@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_group.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/auth_service.dart';
@@ -174,7 +175,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       } else if (_group.joinPolicy == GroupJoinPolicy.approval) {
         await SocialGroupsService.requestToJoinGroup(_group.id);
         if (mounted) {
-          showUserSuccessSnackBar(context, 'Demande d\'adhésion envoyée.');
+          showUserSuccessSnackBar(
+            context,
+            context.tRead('social_chat.join_request_sent'),
+          );
         }
       }
     } catch (e) {
@@ -195,9 +199,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Inviter un ami'),
+        title: Text(ctx.tRead('social_chat.invite_friend_title')),
         content: invitable.isEmpty
-            ? const Text('Aucun ami disponible à inviter pour le moment.')
+            ? Text(ctx.tRead('social_chat.invite_no_friends'))
             : SizedBox(
                 width: 340,
                 height: 280,
@@ -218,13 +222,16 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Invitation envoyée à ${f.username}.',
+                                  context.tRead(
+                                    'social_chat.invitation_sent_to',
+                                    {'name': f.username},
+                                  ),
                                 ),
                               ),
                             );
                           }
                         },
-                        child: const Text('Inviter'),
+                        child: Text(ctx.tRead('social_chat.invite_action')),
                       ),
                     );
                   },
@@ -233,11 +240,34 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Fermer'),
+            child: Text(ctx.tRead('common.close')),
           ),
         ],
       ),
     );
+  }
+
+  String _categoryLabel(BuildContext context, GroupCategory cat) {
+    return switch (cat) {
+      GroupCategory.community => context.t('social_chat.cat_community'),
+      GroupCategory.project => context.t('social_chat.cat_project'),
+    };
+  }
+
+  String _visibilityLabel(BuildContext context, GroupVisibility v) {
+    return switch (v) {
+      GroupVisibility.public => context.t('social_chat.vis_public'),
+      GroupVisibility.private => context.t('social_chat.vis_private'),
+    };
+  }
+
+  String _memberRoleLabel(BuildContext context, String role) {
+    return switch (role) {
+      'owner' => context.t('social_chat.role_owner'),
+      'admin' => context.t('social_chat.role_admin'),
+      'moderator' => context.t('social_chat.role_moderator'),
+      _ => context.t('social_chat.role_member'),
+    };
   }
 
   @override
@@ -259,7 +289,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               ),
               const SizedBox(height: 6),
               Text(
-                '${_group.category.label} • ${_group.visibility.label} • ${_group.membersCount} membre(s)',
+                '${_categoryLabel(context, _group.category)} • ${_visibilityLabel(context, _group.visibility)} • ${context.t('social_chat.members_short', {'count': '${_group.membersCount}'})}',
                 style: const TextStyle(color: Colors.grey),
               ),
               if (_group.description.isNotEmpty) ...[
@@ -268,24 +298,24 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               ],
               if (_group.rules.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const Text(
-                  'Règles du groupe',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                Text(
+                  context.t('social_chat.group_rules_title'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(_group.rules),
               ],
               const SizedBox(height: 24),
               if (_group.joinPolicy == GroupJoinPolicy.inviteOnly)
-                const Text('Adhésion uniquement sur invitation d\'un membre.')
+                Text(context.t('social_chat.join_invite_only_hint'))
               else
                 FilledButton.icon(
                   onPressed: _joinOrRequest,
                   icon: const Icon(Icons.group_add_rounded),
                   label: Text(
                     _group.joinPolicy == GroupJoinPolicy.open
-                        ? 'Rejoindre le groupe'
-                        : 'Demander à rejoindre',
+                        ? context.t('social_chat.join_group_btn')
+                        : context.t('social_chat.request_to_join_btn'),
                   ),
                 ),
             ],
@@ -295,11 +325,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
 
     final tabLabels = [
-      'Publications',
-      'Tchat',
-      if (_isProject) 'Projet',
-      'Membres (${_members.length})',
-      'Gouvernance',
+      context.t('social_chat.tab_posts'),
+      context.t('social_chat.tab_chat'),
+      if (_isProject) context.t('social_chat.tab_project'),
+      context.t('social_chat.tab_members_count', {
+        'count': '${_members.length}',
+      }),
+      context.t('social_chat.tab_governance'),
     ];
 
     return Scaffold(
@@ -329,12 +361,12 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         actions: [
           if (_group.canManageRoles)
             IconButton(
-              tooltip: 'Paramètres du groupe',
+              tooltip: context.t('social_chat.group_settings_title'),
               icon: const Icon(Icons.settings_outlined),
               onPressed: _editGroupInfoDialog,
             ),
           IconButton(
-            tooltip: 'Inviter un ami',
+            tooltip: context.t('social_chat.invite_friend_title'),
             icon: const Icon(Icons.person_add_outlined),
             onPressed: _inviteFriendDialog,
           ),
@@ -415,7 +447,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       );
       final label = switch (messageType) {
         'image' => '📷 Image',
-        'voice' => '🎤 Message vocal',
+        'voice' => '🎤 ${AppL10n.tr('social_chat.media_voice')}',
         'audio' => '🎵 $fileName',
         _ => '📄 $fileName',
       };
@@ -449,10 +481,12 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
     String previewOf(GroupChatMessage msg) {
       return switch (msg.messageType) {
-        'image' => '📷 Image',
-        'document' => '📄 ${msg.mediaName ?? 'Document'}',
-        'audio' => '🎵 ${msg.mediaName ?? 'Audio'}',
-        'voice' => '🎤 Message vocal',
+        'image' => '📷 ${context.t('social_chat.media_image')}',
+        'document' =>
+          '📄 ${msg.mediaName ?? context.t('social_chat.media_document_fallback')}',
+        'audio' =>
+          '🎵 ${msg.mediaName ?? context.t('social_chat.media_audio_fallback')}',
+        'voice' => '🎤 ${context.t('social_chat.media_voice')}',
         _ => msg.body,
       };
     }
@@ -483,7 +517,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       children: [
         Expanded(
           child: _messages.isEmpty
-              ? const Center(child: Text('Démarre la conversation du groupe !'))
+              ? Center(child: Text(context.t('social_chat.group_chat_empty')))
               : ListView.builder(
                   controller: _chatScrollCtrl,
                   padding: const EdgeInsets.all(14),
@@ -533,7 +567,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           Padding(
             padding: const EdgeInsets.all(AppSpacing.sm + 4),
             child: Text(
-              'Tu es temporairement en sourdine dans ce groupe.',
+              context.t('social_chat.muted_notice'),
               style: context.text.bodyMedium?.copyWith(
                 color: context.colors.warning,
               ),
@@ -542,7 +576,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         else
           ChatComposerBar(
             controller: _chatCtrl,
-            hintText: 'Écrire un message au groupe...',
+            hintText: context.t('social_chat.group_chat_hint'),
             sending: _sendingChat,
             replyTo: _replyTo,
             onCancelReply: () => setState(() => _replyTo = null),
@@ -560,13 +594,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           RefreshIndicator(
             onRefresh: _load,
             child: ListView(
-              children: const [
+              children: [
                 Padding(
-                  padding: EdgeInsets.all(32),
+                  padding: const EdgeInsets.all(32),
                   child: Center(
-                    child: Text(
-                      'Aucune publication dans ce groupe pour l\'instant.',
-                    ),
+                    child: Text(context.t('social_chat.group_posts_empty')),
                   ),
                 ),
               ],
@@ -606,7 +638,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                 }
               },
               icon: const Icon(Icons.edit_rounded),
-              label: const Text('Publier'),
+              label: Text(context.t('common.publish')),
             ),
           ),
       ],
@@ -619,7 +651,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       if (mounted) {
         showUserSuccessSnackBar(
           context,
-          'Informations et logo du groupe enregistrés !',
+          context.tRead('social_chat.group_info_saved'),
         );
       }
       _load();
@@ -641,24 +673,24 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Terminer la tâche'),
+        title: Text(ctx.tRead('social_chat.complete_task_title')),
         content: TextField(
           controller: noteCtrl,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Note de réalisation (optionnel)',
-            hintText: 'Ex: Module testé et validé, PR fusionnée...',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: ctx.tRead('social_chat.completion_note_label'),
+            hintText: ctx.tRead('social_chat.completion_note_hint'),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Valider'),
+            child: Text(ctx.tRead('social_chat.validate_btn')),
           ),
         ],
       ),
@@ -683,24 +715,26 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Nouvelle tâche'),
+          title: Text(ctx.tRead('social_chat.new_task_title')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: titleCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Titre de la tâche',
+                decoration: InputDecoration(
+                  labelText: ctx.tRead('social_chat.task_title_label'),
                 ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String?>(
                 initialValue: assignedTo,
-                decoration: const InputDecoration(labelText: 'Assigner à'),
+                decoration: InputDecoration(
+                  labelText: ctx.tRead('social_chat.assign_to_label'),
+                ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: null,
-                    child: Text('Non assignée'),
+                    child: Text(ctx.tRead('social_chat.unassigned')),
                   ),
                   ..._members.map(
                     (m) => DropdownMenuItem(
@@ -716,7 +750,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+              child: Text(ctx.tRead('common.cancel')),
             ),
             FilledButton(
               onPressed: () async {
@@ -728,7 +762,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                 );
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
-              child: const Text('Ajouter'),
+              child: Text(ctx.tRead('social_chat.add_btn')),
             ),
           ],
         ),
@@ -770,7 +804,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Avancement : $doneCount / ${_tasks.length} tâche(s) terminée(s)',
+                  context.t('social_chat.project_progress', {
+                    'done': '$doneCount',
+                    'total': '${_tasks.length}',
+                  }),
                   style: context.text.titleSmall,
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -783,17 +820,20 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Tâches collaboratives', style: context.text.titleSmall),
+            Text(
+              context.t('social_chat.collab_tasks_title'),
+              style: context.text.titleSmall,
+            ),
             TextButton.icon(
               onPressed: _addTaskDialog,
               icon: const Icon(Icons.add_task_rounded, size: 18),
-              label: const Text('Ajouter'),
+              label: Text(context.t('social_chat.add_btn')),
             ),
           ],
         ),
         if (_tasks.isEmpty)
           Text(
-            'Aucune tâche définie pour ce projet.',
+            context.t('social_chat.no_project_tasks'),
             style: context.text.bodyMedium,
           )
         else
@@ -816,10 +856,16 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (t.assignedToName != null)
-                      Text('Assignée à ${t.assignedToName}'),
+                      Text(
+                        context.t('social_chat.assigned_to', {
+                          'name': t.assignedToName!,
+                        }),
+                      ),
                     if (t.completionNote.isNotEmpty)
                       Text(
-                        'Note : ${t.completionNote}',
+                        context.t('social_chat.note_prefix', {
+                          'note': t.completionNote,
+                        }),
                         style: TextStyle(
                           fontStyle: FontStyle.italic,
                           color: context.colors.success,
@@ -835,19 +881,19 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Ressources & Fichiers privés',
+              context.t('social_chat.resources_title'),
               style: context.text.titleSmall,
             ),
             TextButton.icon(
               onPressed: _uploadProjectFile,
               icon: const Icon(Icons.upload_file_rounded, size: 18),
-              label: const Text('Partager fichier'),
+              label: Text(context.t('social_chat.share_file_btn')),
             ),
           ],
         ),
         if (_resources.isEmpty)
           Text(
-            'Aucun fichier partagé pour l\'instant.',
+            context.t('social_chat.no_shared_files'),
             style: context.text.bodyMedium,
           )
         else
@@ -856,7 +902,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               child: ListTile(
                 leading: const Icon(Icons.insert_drive_file_outlined),
                 title: Text(r.title),
-                subtitle: Text('Partagé par ${r.uploaderName}'),
+                subtitle: Text(
+                  context.t('social_chat.shared_by', {
+                    'name': r.uploaderName,
+                  }),
+                ),
                 trailing: IconButton(
                   icon: const Icon(Icons.download_rounded),
                   onPressed: () async {
@@ -891,7 +941,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       children: [
         if (_group.canModerate && _joinRequests.isNotEmpty) ...[
           Text(
-            'Demandes d\'adhésion en attente',
+            context.t('social_chat.pending_join_requests'),
             style: context.text.titleSmall,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -950,7 +1000,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
-                '${m.roleLabel}${m.status == 'muted' ? ' • En sourdine' : ''}',
+                '${_memberRoleLabel(context, m.role)}${m.status == 'muted' ? context.t('social_chat.muted_suffix') : ''}',
               ),
               onTap: () => Navigator.push(
                 context,
@@ -993,43 +1043,57 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                         }
                         _load();
                       },
-                      itemBuilder: (_) => [
+                      itemBuilder: (menuCtx) => [
                         if (_group.isOwner)
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'transfer',
-                            child: Text('Transférer le rôle de Chef'),
+                            child: Text(
+                              menuCtx.tRead(
+                                'social_chat.action_transfer_owner',
+                              ),
+                            ),
                           ),
                         if (_group.canManageRoles) ...[
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'role_admin',
-                            child: Text('Nommer Admin'),
+                            child: Text(
+                              menuCtx.tRead('social_chat.action_make_admin'),
+                            ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'role_mod',
-                            child: Text('Nommer Modérateur'),
+                            child: Text(
+                              menuCtx.tRead('social_chat.action_make_mod'),
+                            ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'role_member',
-                            child: Text('Passer Membre'),
+                            child: Text(
+                              menuCtx.tRead('social_chat.action_make_member'),
+                            ),
                           ),
                         ],
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'warn',
-                          child: Text('Avertir'),
+                          child: Text(menuCtx.tRead('social_chat.action_warn')),
                         ),
                         if (m.status != 'muted')
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'mute',
-                            child: Text('Mettre en sourdine (24h)'),
+                            child: Text(
+                              menuCtx.tRead('social_chat.action_mute_24h'),
+                            ),
                           )
                         else
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'unmute',
-                            child: Text('Lever la sourdine'),
+                            child: Text(
+                              menuCtx.tRead('social_chat.action_unmute'),
+                            ),
                           ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'ban',
-                          child: Text('Exclure du groupe'),
+                          child: Text(menuCtx.tRead('social_chat.action_ban')),
                         ),
                       ],
                     )
@@ -1047,19 +1111,22 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Règles du groupe', style: context.text.titleSmall),
+        Text(
+          context.t('social_chat.group_rules_title'),
+          style: context.text.titleSmall,
+        ),
         const SizedBox(height: AppSpacing.xs + 2),
         Text(
           _group.rules.isNotEmpty
               ? _group.rules
-              : 'Bienveillance, entraide et respect mutuel.',
+              : context.t('social_chat.default_group_rules'),
         ),
         const SizedBox(height: 16),
         if (_group.canManageRoles) ...[
           FilledButton.tonalIcon(
             onPressed: _editGroupInfoDialog,
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Modifier les infos et le logo du groupe'),
+            label: Text(context.t('social_chat.edit_group_info_btn')),
           ),
           const SizedBox(height: 12),
         ],
@@ -1070,7 +1137,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               if (mounted) Navigator.pop(context);
             },
             icon: const Icon(Icons.exit_to_app_rounded),
-            label: const Text('Quitter le groupe'),
+            label: Text(context.t('social_chat.leave_group_btn')),
           ),
         if (ownerInactive &&
             (_group.myRole == 'admin' || _group.myRole == 'moderator')) ...[
@@ -1081,15 +1148,18 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               _load();
             },
             icon: const Icon(Icons.admin_panel_settings_rounded),
-            label: const Text('Reprendre la direction (chef inactif > 30j)'),
+            label: Text(context.t('social_chat.claim_ownership_btn')),
           ),
         ],
         if (_group.canModerate) ...[
           const SizedBox(height: 20),
-          Text('Journal de modération', style: context.text.titleSmall),
+          Text(
+            context.t('social_chat.moderation_log_title'),
+            style: context.text.titleSmall,
+          ),
           const SizedBox(height: 8),
           if (_auditLogs.isEmpty)
-            const Text('Aucune action enregistrée.')
+            Text(context.t('social_chat.no_audit_logs'))
           else
             ..._auditLogs.map(
               (log) => ListTile(

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/services/pdf_export_service.dart';
 import '../../core/utils/course_context_mapper.dart';
@@ -41,7 +42,7 @@ class _ProgressionPageState extends State<ProgressionPage> {
       child: Scaffold(
         backgroundColor: c.background,
         appBar: AppBar(
-          title: Text('Bilan & Progression', style: context.text.titleLarge),
+          title: Text(context.t('courses.progress_report'), style: context.text.titleLarge),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).maybePop(),
@@ -90,14 +91,14 @@ class _ProgressionPageState extends State<ProgressionPage> {
                         dividerColor: Colors.transparent,
                         labelStyle: context.text.labelLarge,
                         unselectedLabelStyle: context.text.bodyMedium,
-                        tabs: const [
+                        tabs: [
                           Tab(
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.analytics_rounded, size: 16),
-                                SizedBox(width: 6),
-                                Text('Statistiques'),
+                                const Icon(Icons.analytics_rounded, size: 16),
+                                const SizedBox(width: 6),
+                                Text(context.t('progression_ui.tab_stats')),
                               ],
                             ),
                           ),
@@ -105,9 +106,9 @@ class _ProgressionPageState extends State<ProgressionPage> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.emoji_events_rounded, size: 16),
-                                SizedBox(width: 6),
-                                Text('Badges'),
+                                const Icon(Icons.emoji_events_rounded, size: 16),
+                                const SizedBox(width: 6),
+                                Text(context.t('progression_ui.tab_badges')),
                               ],
                             ),
                           ),
@@ -141,7 +142,7 @@ class _CoursesProgressionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final matieres = ModulesRegistry.matieres;
     if (matieres.isEmpty) {
-      return const Center(child: Text('Aucune matière pour le moment'));
+      return Center(child: Text(context.t('progression_ui.no_subjects')));
     }
 
     return DefaultTabController(
@@ -169,7 +170,7 @@ class _CoursesProgressionView extends StatelessWidget {
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             tabs: [
-              const Tab(text: 'Vue globale'),
+              Tab(text: context.t('progression_ui.tab_global')),
               ...matieres.map((m) => Tab(text: m.nom)),
             ],
           ),
@@ -260,10 +261,16 @@ class _GlobalView extends StatelessWidget {
               // â”€â”€ Hero card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               _HeroCard(
                 percent: overallPct,
-                label: 'Maîtrise générale',
+                label: context.t('progression_ui.overall_mastery'),
                 subLabel: inProgressNotions > 0
-                    ? '$completedNotions terminées • $inProgressNotions en cours'
-                    : '$completedNotions / $totalNotions notions terminées',
+                    ? context.t('progression_ui.sub_in_progress', {
+                        'done': '$completedNotions',
+                        'inProg': '$inProgressNotions',
+                      })
+                    : context.t('progression_ui.sub_completed_total', {
+                        'done': '$completedNotions',
+                        'total': '$totalNotions',
+                      }),
                 isDark: isDark,
                 primary: primary,
               ),
@@ -276,7 +283,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.play_circle_rounded,
                     color: primary,
                     value: inProgressNotions.toString(),
-                    label: 'En cours',
+                    label: context.t('courses.in_progress'),
                     isDark: isDark,
                   ),
                   const SizedBox(width: 8),
@@ -284,7 +291,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.check_circle_rounded,
                     color: const Color(0xFF2ECC71),
                     value: completedNotions.toString(),
-                    label: 'Complétées',
+                    label: context.t('progression_ui.kpi_completed_f'),
                     isDark: isDark,
                   ),
                   const SizedBox(width: 8),
@@ -292,7 +299,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.menu_book_rounded,
                     color: const Color(0xFF3498DB),
                     value: '$activeMatieres/${matieres.length}',
-                    label: 'Matières actives',
+                    label: context.t('progression_ui.kpi_active_subjects'),
                     isDark: isDark,
                   ),
                   const SizedBox(width: 8),
@@ -300,7 +307,7 @@ class _GlobalView extends StatelessWidget {
                     icon: Icons.emoji_events_rounded,
                     color: const Color(0xFFE67E22),
                     value: '$successRate%',
-                    label: 'Taux réussite',
+                    label: context.t('progression_ui.kpi_success_rate'),
                     isDark: isDark,
                   ),
                 ],
@@ -319,10 +326,10 @@ class _GlobalView extends StatelessWidget {
 
               // â”€â”€ Courbe de progression â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               if (recentScores.isNotEmpty) ...[
-                _SectionLabel(label: 'Courbe de progression', isDark: isDark),
+                _SectionLabel(label: context.t('progression_ui.score_curve'), isDark: isDark),
                 const SizedBox(height: 4),
                 Text(
-                  'Évolution des ${recentScores.length} derniers scores',
+                  context.t('progression_ui.recent_scores_sub', {'count': '${recentScores.length}'}),
                   style: TextStyle(
                     fontSize: 12,
                     color: isDark ? Colors.white38 : Colors.black38,
@@ -338,7 +345,7 @@ class _GlobalView extends StatelessWidget {
               ],
 
               // ── Progression par matière ──────────────────────────────────
-              _SectionLabel(label: 'Par matière', isDark: isDark),
+              _SectionLabel(label: context.t('progression_ui.by_subject'), isDark: isDark),
               const SizedBox(height: 10),
               ...matiereProgressList.map(
                 (item) => _MatiereProgressRow(
@@ -403,10 +410,16 @@ class _MatiereView extends StatelessWidget {
           // Hero card
           _HeroCard(
             percent: globPct,
-            label: 'Progression globale',
+            label: context.t('progression_ui.global_progress'),
             subLabel: inProgressNotions > 0
-                ? '$completedNotions complétées • $inProgressNotions en cours'
-                : '$completedNotions/${notions.length} notions complétées',
+                ? context.t('progression_ui.subject_sub_in_progress', {
+                    'done': '$completedNotions',
+                    'inProg': '$inProgressNotions',
+                  })
+                : context.t('progression_ui.subject_sub_completed_total', {
+                    'done': '$completedNotions',
+                    'total': '${notions.length}',
+                  }),
             isDark: isDark,
             primary: primary,
             trailing: GestureDetector(
@@ -442,7 +455,7 @@ class _MatiereView extends StatelessWidget {
                 icon: Icons.check_circle_rounded,
                 color: const Color(0xFF2ECC71),
                 value: completedNotions.toString(),
-                label: 'Complétés',
+                label: context.t('progression_ui.kpi_completed_m'),
                 isDark: isDark,
               ),
               const SizedBox(width: 10),
@@ -450,7 +463,7 @@ class _MatiereView extends StatelessWidget {
                 icon: Icons.play_circle_rounded,
                 color: primary,
                 value: inProgressNotions.toString(),
-                label: 'En cours',
+                label: context.t('courses.in_progress'),
                 isDark: isDark,
               ),
               const SizedBox(width: 10),
@@ -458,7 +471,7 @@ class _MatiereView extends StatelessWidget {
                 icon: Icons.emoji_events_rounded,
                 color: const Color(0xFFE67E22),
                 value: '$successRate%',
-                label: 'Taux réussite',
+                label: context.t('progression_ui.kpi_success_rate'),
                 isDark: isDark,
               ),
             ],
@@ -484,7 +497,7 @@ class _MatiereView extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Liste des notions
-          _SectionLabel(label: 'Détail par chapitre', isDark: isDark),
+          _SectionLabel(label: context.t('progression_ui.chapter_detail'), isDark: isDark),
           const SizedBox(height: 10),
           ...notions.asMap().entries.map((entry) {
             final notion = entry.value;
@@ -511,9 +524,9 @@ class _MatiereView extends StatelessWidget {
                 color: Colors.red,
                 size: 18,
               ),
-              label: const Text(
-                'Réinitialiser ma progression',
-                style: TextStyle(color: Colors.red, fontSize: 13),
+              label: Text(
+                context.t('progression_ui.reset_progress_btn'),
+                style: const TextStyle(color: Colors.red, fontSize: 13),
               ),
             ),
           ),
@@ -528,17 +541,17 @@ class _MatiereView extends StatelessWidget {
       builder: (c) => AlertDialog(
         backgroundColor: context.colors.cardSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Réinitialiser ?',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          c.t('progression_ui.reset_title'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        content: const Text(
-          'Toute votre progression dans cette matière sera perdue.',
+        content: Text(
+          c.t('progression_ui.reset_body'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Annuler'),
+            child: Text(c.t('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
@@ -546,7 +559,7 @@ class _MatiereView extends StatelessWidget {
               provider.resetProgression(matiereId);
               Navigator.pop(c);
             },
-            child: const Text('Réinitialiser'),
+            child: Text(c.t('progression_ui.reset_confirm')),
           ),
         ],
       ),
@@ -564,7 +577,7 @@ class _MatiereView extends StatelessWidget {
   ) async {
     final matiere = ModulesRegistry.getMatiere(matiereId);
     await PdfExportService.shareProgressCard(
-      matiereName: matiere?.nom ?? 'Matière inconnue',
+      matiereName: matiere?.nom ?? AppL10n.tr('progression_ui.unknown_subject'),
       progressPercent: globPct,
       completedNotions: completedNotions,
       totalNotions: totalNotions,
@@ -587,13 +600,13 @@ class _BadgesTabState extends State<_BadgesTab> {
   String _selectedCategory = 'all';
 
   final Map<String, String> _categories = {
-    'all': 'Tous',
-    'streak': '🔥 Défis',
-    'learning': '🎓 Cours',
-    'algo': '💻 Code',
-    'excellence': '⭐ Élite',
-    'creative': '🎨 Création',
-    'activity': '🌅 Activité',
+    'all': 'progression_ui.cat_all',
+    'streak': 'progression_ui.cat_streak',
+    'learning': 'progression_ui.cat_learning',
+    'algo': 'progression_ui.cat_algo',
+    'excellence': 'progression_ui.cat_excellence',
+    'creative': 'progression_ui.cat_creative',
+    'activity': 'progression_ui.cat_activity',
   };
 
   @override
@@ -670,7 +683,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                               ),
                             ),
                             child: Text(
-                              entry.value,
+                              context.t(entry.value),
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: isSelected
@@ -697,7 +710,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Center(
                       child: Text(
-                        'Aucun badge dans cette catégorie.',
+                        context.t('progression_ui.no_badges_in_cat'),
                         style: TextStyle(
                           color: isDark ? Colors.white38 : Colors.black38,
                         ),
@@ -1004,8 +1017,8 @@ class _MatiereProgressRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   inProgress > 0
-                      ? '$completed terminées sur $total'
-                      : '$completed sur $total notions terminées',
+                      ? context.t('progression_ui.row_completed_of', {'done': '$completed', 'total': '$total'})
+                      : context.t('progression_ui.row_completed_total', {'done': '$completed', 'total': '$total'}),
                   style: TextStyle(
                     fontSize: 11,
                     color: isDark ? Colors.white38 : Colors.black38,
@@ -1025,7 +1038,7 @@ class _MatiereProgressRow extends StatelessWidget {
                       Icon(Icons.play_circle_fill_rounded, size: 10, color: primary),
                       const SizedBox(width: 3),
                       Text(
-                        '$inProgress en cours',
+                        context.t('progression_ui.row_in_progress_badge', {'count': '$inProgress'}),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -1081,14 +1094,14 @@ class _NotionTile extends StatelessWidget {
               color: const Color(0xFF2ECC71).withValues(alpha: 0.3),
             ),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF2ECC71)),
-              SizedBox(width: 4),
+              const Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF2ECC71)),
+              const SizedBox(width: 4),
               Text(
-                'Terminé',
-                style: TextStyle(
+                context.t('courses.completed'),
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF2ECC71),
@@ -1098,8 +1111,8 @@ class _NotionTile extends StatelessWidget {
           ),
         );
         subtitleText = total > 0
-            ? 'Complété • $reussis/$total exercices'
-            : 'Leçon complétée • 100%';
+            ? context.t('progression_ui.tile_completed_exos', {'done': '$reussis', 'total': '$total'})
+            : context.t('progression_ui.tile_completed_100');
         break;
 
       case 'en_cours':
@@ -1118,7 +1131,7 @@ class _NotionTile extends StatelessWidget {
               Icon(Icons.play_circle_fill_rounded, size: 12, color: primary),
               const SizedBox(width: 4),
               Text(
-                'En cours',
+                context.t('courses.in_progress'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1129,8 +1142,8 @@ class _NotionTile extends StatelessWidget {
           ),
         );
         subtitleText = total > 0
-            ? 'En cours de lecture • $reussis/$total exercices'
-            : 'En cours de lecture (50%)';
+            ? context.t('progression_ui.tile_in_progress_exos', {'done': '$reussis', 'total': '$total'})
+            : context.t('progression_ui.tile_in_progress_50');
         break;
 
       default:
@@ -1143,7 +1156,7 @@ class _NotionTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            'À faire',
+            context.t('progression_ui.status_todo'),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -1152,8 +1165,8 @@ class _NotionTile extends StatelessWidget {
           ),
         );
         subtitleText = total > 0
-            ? '$total exercices disponibles'
-            : 'Pas encore commencé';
+            ? context.t('progression_ui.tile_todo_exos', {'total': '$total'})
+            : context.t('progression_ui.tile_not_started');
     }
 
     final contexte = notion.contexte;
@@ -1393,7 +1406,7 @@ class _SubjectLineChartCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Aucun historique de scores',
+              context.t('progression_ui.no_score_history'),
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
@@ -1402,7 +1415,7 @@ class _SubjectLineChartCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Complétez des exercices pour voir votre évolution.',
+              context.t('progression_ui.no_score_history_sub'),
               style: TextStyle(
                 fontSize: 12,
                 color: isDark ? Colors.white38 : Colors.black38,
@@ -1421,7 +1434,7 @@ class _SubjectLineChartCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionLabel(label: 'Évolution des résultats', isDark: isDark),
+        _SectionLabel(label: context.t('progression_ui.results_evolution'), isDark: isDark),
         const SizedBox(height: 10),
         _LineChartCard(scores: display, isDark: isDark, primary: primary),
       ],
@@ -1462,7 +1475,7 @@ class _DonutCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SectionLabel(label: 'Statut des chapitres', isDark: isDark),
+          _SectionLabel(label: context.t('progression_ui.chapter_status'), isDark: isDark),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -1524,7 +1537,7 @@ class _DonutCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _LegendDot(
-                      label: 'Complétés',
+                      label: context.t('progression_ui.legend_completed'),
                       color: const Color(0xFF2ECC71),
                       count: completed,
                       total: total,
@@ -1532,7 +1545,7 @@ class _DonutCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _LegendDot(
-                      label: 'En cours',
+                      label: context.t('progression_ui.legend_in_progress'),
                       color: primary,
                       count: inProgress,
                       total: total,
@@ -1540,7 +1553,7 @@ class _DonutCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _LegendDot(
-                      label: 'Non commencés',
+                      label: context.t('progression_ui.legend_not_started'),
                       color: isDark ? Colors.white38 : Colors.black26,
                       count: notStarted,
                       total: total,
@@ -1645,7 +1658,10 @@ class _BadgeSummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$unlockedCount / $totalCount badges débloqués',
+                  context.t('progression_ui.badges_unlocked_count', {
+                    'done': '$unlockedCount',
+                    'total': '$totalCount',
+                  }),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -1666,7 +1682,9 @@ class _BadgeSummaryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '${(unlockRatio * 100).toStringAsFixed(0)}% obtenus',
+                  context.t('progression_ui.badges_obtained_pct', {
+                    'pct': (unlockRatio * 100).toStringAsFixed(0),
+                  }),
                   style: TextStyle(
                     fontSize: 11.5,
                     color: isDark ? Colors.white54 : Colors.black45,
@@ -1856,8 +1874,8 @@ class _BadgeItem extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     badge.isUnlocked
-                        ? 'Débloqué le $dateStr'
-                        : 'Badge verrouillé',
+                        ? context.tRead('progression_ui.badge_unlocked_on', {'date': dateStr})
+                        : context.tRead('progression_ui.badge_locked'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -1901,9 +1919,9 @@ class _BadgeItem extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: const Text(
-                  'Fermer',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                child: Text(
+                  context.tRead('common.close'),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
               ),
             ),

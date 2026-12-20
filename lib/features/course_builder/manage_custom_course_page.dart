@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_empty_state.dart';
@@ -18,11 +19,11 @@ class ManageCustomCoursePage extends StatelessWidget {
     if (matiere == null) {
       return Scaffold(
         backgroundColor: c.background,
-        appBar: AppBar(title: Text('Erreur', style: context.text.titleLarge)),
-        body: const AppEmptyState(
+        appBar: AppBar(title: Text(context.t('common.error'), style: context.text.titleLarge)),
+        body: AppEmptyState(
           icon: Icons.menu_book_outlined,
-          title: 'Cours introuvable',
-          subtitle: 'Ce cours personnalisé n\'existe plus.',
+          title: context.t('builder_ui.course_not_found_title'),
+          subtitle: context.t('builder_ui.course_not_found_sub'),
         ),
       );
     }
@@ -32,7 +33,7 @@ class ManageCustomCoursePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Gérer — ${matiere.nom}', style: context.text.titleLarge),
+        title: Text(context.t('builder_ui.manage_title', {'name': matiere.nom}), style: context.text.titleLarge),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -44,21 +45,21 @@ class ManageCustomCoursePage extends StatelessWidget {
             children: [
               TextField(
                 controller: nomCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nom du cours',
+                decoration: InputDecoration(
+                  labelText: context.t('builder_ui.course_name_label'),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: descCtrl,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
+                decoration: InputDecoration(
+                  labelText: context.t('builder_ui.description_label'),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
               AppButton(
-                label: 'Enregistrer',
+                label: context.t('common.save'),
                 icon: Icons.save,
                 fullWidth: true,
                 onPressed: () async {
@@ -69,7 +70,7 @@ class ManageCustomCoursePage extends StatelessWidget {
                   );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Cours mis à jour')),
+                      SnackBar(content: Text(context.tRead('builder_ui.course_updated'))),
                     );
                     Navigator.pop(context);
                   }
@@ -77,7 +78,7 @@ class ManageCustomCoursePage extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xl),
               AppButton(
-                label: 'Supprimer ce cours',
+                label: context.t('builder_ui.delete_course_btn'),
                 icon: Icons.delete_outline,
                 variant: AppButtonVariant.outlined,
                 color: c.error,
@@ -96,18 +97,18 @@ class ManageCustomCoursePage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer le cours ?'),
-        content: const Text(
-          'Le cours et sa progression seront supprimés. Cette action est irréversible.',
+        title: Text(ctx.t('builder_ui.delete_course_title')),
+        content: Text(
+          ctx.t('builder_ui.delete_course_body'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.t('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Supprimer', style: TextStyle(color: c.error)),
+            child: Text(ctx.t('common.delete'), style: TextStyle(color: c.error)),
           ),
         ],
       ),

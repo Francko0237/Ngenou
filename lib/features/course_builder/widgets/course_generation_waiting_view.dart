@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/models/deep_seek_model.dart';
+import '../../../core/localization/app_l10n.dart';
 
 /// Écran d'attente interactif, dynamique et animé pendant la génération d'un cours par l'IA.
 /// Comprend une variation cyclique de 12 illustrations SVG avec messages contextuels,
@@ -54,97 +55,85 @@ class _CourseGenerationWaitingViewState
   static const List<_StageInfo> _stages = [
     _StageInfo(
       svgAsset: 'assets/icons/outline/bulb.svg',
-      title: 'Exploration des concepts',
-      subtitle:
-          "Analyse du sujet, cadrage didactique et identification des fondamentaux à maîtriser...",
+      title: 'builder_ui.stage_0_title',
+      subtitle: 'builder_ui.stage_0_sub',
       accentColor: Color(0xFFF59E0B), // Ambre éclatant
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/book.svg',
-      title: 'Architecture pédagogique',
-      subtitle:
-          "Structuration méthodique des chapitres et découpage en modules progressifs...",
+      title: 'builder_ui.stage_1_title',
+      subtitle: 'builder_ui.stage_1_sub',
       accentColor: Color(0xFF3B82F6), // Bleu royal
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/brain.svg',
-      title: 'Adaptation cognitive',
-      subtitle:
-          "Calibrage précis du niveau de difficulté et du vocabulaire selon la classe cible...",
+      title: 'builder_ui.stage_2_title',
+      subtitle: 'builder_ui.stage_2_sub',
       accentColor: Color(0xFF8B5CF6), // Violet profond
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/notes.svg',
-      title: 'Rédaction des leçons',
-      subtitle:
-          "Formulation d'explications claires, de définitions rigoureuses et de synthèses digestes...",
+      title: 'builder_ui.stage_3_title',
+      subtitle: 'builder_ui.stage_3_sub',
       accentColor: Color(0xFF10B981), // Émeraude
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/checklist.svg',
-      title: 'Formulation des notions clés',
-      subtitle:
-          "Mise en relief ciblée des formules, règles essentielles et fiches mémo indispensables...",
+      title: 'builder_ui.stage_4_title',
+      subtitle: 'builder_ui.stage_4_sub',
       accentColor: Color(0xFF06B6D4), // Cyan
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/puzzle.svg',
-      title: 'Conception des exercices',
-      subtitle:
-          "Élaboration de QCM interactifs, d'exercices d'application et de défis stimulants...",
+      title: 'builder_ui.stage_5_title',
+      subtitle: 'builder_ui.stage_5_sub',
       accentColor: Color(0xFFEC4899), // Rose vif
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/flask.svg',
-      title: 'Cas pratiques & exemples',
-      subtitle:
-          "Enrichissement par des scénarios concrets reliant la théorie au monde réel...",
+      title: 'builder_ui.stage_6_title',
+      subtitle: 'builder_ui.stage_6_sub',
       accentColor: Color(0xFF14B8A6), // Turquoise
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/code.svg',
-      title: 'Enrichissement interactif',
-      subtitle:
-          "Intégration d'exemples pas-à-pas et d'outils interactifs d'apprentissage...",
+      title: 'builder_ui.stage_7_title',
+      subtitle: 'builder_ui.stage_7_sub',
       accentColor: Color(0xFF6366F1), // Indigo
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/target.svg',
-      title: 'Alignement des objectifs',
-      subtitle:
-          "Vérification de la parfaite adéquation avec le programme et les objectifs fixés...",
+      title: 'builder_ui.stage_8_title',
+      subtitle: 'builder_ui.stage_8_sub',
       accentColor: Color(0xFFF97316), // Orange vibrant
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/school.svg',
-      title: 'Relecture didactique',
-      subtitle:
-          "Harmonisation de la rigueur académique, de l'accessibilité et de la fluidité...",
+      title: 'builder_ui.stage_9_title',
+      subtitle: 'builder_ui.stage_9_sub',
       accentColor: Color(0xFF0284C7), // Bleu ciel profond
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/star.svg',
-      title: "Finitions d'excellence",
-      subtitle:
-          "Optimisation de l'ergonomie, des indices progressifs et des métadonnées du cours...",
+      title: 'builder_ui.stage_10_title',
+      subtitle: 'builder_ui.stage_10_sub',
       accentColor: Color(0xFFEAB308), // Or doré
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/rocket.svg',
-      title: 'Assemblage & finalisation',
-      subtitle:
-          "Compilation du package de cours complet, prêt pour une étude immédiate !",
+      title: 'builder_ui.stage_11_title',
+      subtitle: 'builder_ui.stage_11_sub',
       accentColor: Color(0xFFEF4444), // Corail éclatant
     ),
   ];
 
   static const List<String> _tips = [
-    "💡 L'IA structure chaque cours en leçons courtes pour optimiser la mémorisation active.",
-    "🧩 Les exercices intègrent des indices progressifs pour guider sans donner la solution brute.",
-    "📱 Vos cours générés sont sauvegardés localement et restent consultables 100% hors-ligne.",
-    "✏️ Vous pourrez modifier chaque texte, notion et exercice dans le Studio après la génération.",
-    "🎯 L'algorithme adapte le niveau d'exigence et le ton en fonction de la classe sélectionnée.",
-    "🚀 Vous pouvez générer autant de cours que souhaité pour explorer de nouveaux sujets.",
+    'builder_ui.tip_0',
+    'builder_ui.tip_1',
+    'builder_ui.tip_2',
+    'builder_ui.tip_3',
+    'builder_ui.tip_4',
+    'builder_ui.tip_5',
   ];
 
   @override
@@ -239,7 +228,7 @@ class _CourseGenerationWaitingViewState
                         children: [
                           // Bouton d'annulation en haut à gauche
                           Tooltip(
-                            message: 'Annuler la génération',
+                            message: context.t('builder_ui.cancel_generation'),
                             child: Material(
                               color: Colors.transparent,
                               child: InkWell(
@@ -502,7 +491,10 @@ class _CourseGenerationWaitingViewState
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          'Étape ${_currentStageIndex + 1} / ${_stages.length}',
+                          context.t('builder_ui.step_of', {
+                            'current': '${_currentStageIndex + 1}',
+                            'total': '${_stages.length}',
+                          }),
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -518,7 +510,7 @@ class _CourseGenerationWaitingViewState
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 350),
                         child: Text(
-                          stage.title,
+                          context.t(stage.title),
                           key: ValueKey<String>(stage.title),
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -538,7 +530,7 @@ class _CourseGenerationWaitingViewState
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 350),
                           child: Text(
-                            stage.subtitle,
+                            context.t(stage.subtitle),
                             key: ValueKey<String>(stage.subtitle),
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -625,7 +617,7 @@ class _CourseGenerationWaitingViewState
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 300),
                                   child: Text(
-                                    _tips[_tipIndex],
+                                    context.t(_tips[_tipIndex]),
                                     key: ValueKey<int>(_tipIndex),
                                     style: TextStyle(
                                       fontSize: 12,
@@ -658,9 +650,9 @@ class _CourseGenerationWaitingViewState
                             size: 19,
                             color: Colors.redAccent,
                           ),
-                          label: const Text(
-                            'Annuler la génération',
-                            style: TextStyle(
+                          label: Text(
+                            context.t('builder_ui.cancel_generation'),
+                            style: const TextStyle(
                               color: Colors.redAccent,
                               fontWeight: FontWeight.w700,
                               fontSize: 14.5,

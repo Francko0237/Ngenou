@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/services/auth_service.dart';
@@ -157,10 +158,12 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
     }
   }
 
-  String _roleLabel(PublicProfile p) {
-    if (p.role == 'admin') return 'Administrateur';
-    if (p.role == 'teacher') return 'Enseignant vérifié';
-    return 'Apprenant';
+  String _roleLabel(BuildContext context, PublicProfile p) {
+    if (p.role == 'admin') return context.t('social_chat.role_platform_admin');
+    if (p.role == 'teacher') {
+      return context.t('social_chat.role_verified_teacher');
+    }
+    return context.t('common.learner_fallback');
   }
 
   Color _roleColor(PublicProfile p, AppColorTokens c) {
@@ -172,7 +175,10 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final displayName = _profile?.username ?? widget.initialName ?? 'Profil';
+    final displayName =
+        _profile?.username ??
+        widget.initialName ??
+        context.t('social_chat.profile_fallback');
 
     return Scaffold(
       backgroundColor: c.background,
@@ -186,7 +192,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
           : _profile == null
           ? Center(
               child: Text(
-                'Profil introuvable ou hors-ligne sans cache.',
+                context.t('social_chat.profile_not_found'),
                 style: context.text.bodyMedium,
               ),
             )
@@ -233,7 +239,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              _roleLabel(_profile!),
+                              _roleLabel(context, _profile!),
                               style: context.text.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: _roleColor(_profile!, c),
@@ -243,10 +249,13 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                _statItem('Abonnés', _profile!.followersCount),
+                                _statItem(
+                                  context.t('social_chat.followers_label'),
+                                  _profile!.followersCount,
+                                ),
                                 const SizedBox(width: 28),
                                 _statItem(
-                                  'Abonnements',
+                                  context.t('social_chat.following_label'),
                                   _profile!.followingCount,
                                 ),
                               ],
@@ -264,7 +273,9 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                   if (updated == true) _loadData();
                                 },
                                 icon: const Icon(Icons.edit_outlined, size: 18),
-                                label: const Text('Modifier mon profil'),
+                                label: Text(
+                                  context.t('social_chat.edit_my_profile'),
+                                ),
                               )
                             else
                               Wrap(
@@ -285,7 +296,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                       Icons.chat_bubble_outline_rounded,
                                       size: 18,
                                     ),
-                                    label: const Text('Écrire'),
+                                    label: Text(context.t('community.message')),
                                   ),
                                   FilledButton.icon(
                                     onPressed: _followLoading
@@ -298,7 +309,9 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                       size: 18,
                                     ),
                                     label: Text(
-                                      _isFollowing ? 'Suivi' : 'Suivre',
+                                      _isFollowing
+                                          ? context.t('social_chat.followed_btn')
+                                          : context.t('social_chat.follow_btn'),
                                     ),
                                   ),
                                   OutlinedButton.icon(
@@ -316,12 +329,19 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                         Icons.person_add_outlined,
                                     }, size: 18),
                                     label: Text(switch (_friendStatus) {
-                                      FriendshipStatus.accepted => 'Ami(e)',
-                                      FriendshipStatus.pendingSent =>
-                                        'Demande envoyée',
+                                      FriendshipStatus.accepted => context.t(
+                                        'social_chat.friend_btn_accepted',
+                                      ),
+                                      FriendshipStatus.pendingSent => context.t(
+                                        'social_chat.friend_btn_pending_sent',
+                                      ),
                                       FriendshipStatus.pendingReceived =>
-                                        'Accepter l\'ami',
-                                      FriendshipStatus.none => 'Ajouter en ami',
+                                        context.t(
+                                          'social_chat.friend_btn_pending_received',
+                                        ),
+                                      FriendshipStatus.none => context.t(
+                                        'social_chat.friend_btn_add',
+                                      ),
                                     }),
                                   ),
                                 ],
@@ -339,7 +359,10 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('À propos', style: context.text.titleSmall),
+                              Text(
+                                context.t('social_chat.about_section'),
+                                style: context.text.titleSmall,
+                              ),
                               const SizedBox(height: AppSpacing.sm),
                               Text(
                                 _profile!.bio!,
@@ -359,7 +382,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Centres d\'intérêt',
+                                context.t('social_chat.interests_section'),
                                 style: context.text.titleSmall,
                               ),
                               const SizedBox(height: AppSpacing.sm),
@@ -391,13 +414,16 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Cours publiés (${_courses.length})',
+                                context.t(
+                                  'social_chat.published_courses_count',
+                                  {'count': '${_courses.length}'},
+                                ),
                                 style: context.text.titleSmall,
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               if (_courses.isEmpty)
                                 Text(
-                                  'Aucun cours publié pour le moment.',
+                                  context.t('social_chat.no_published_courses'),
                                   style: context.text.bodyMedium,
                                 )
                               else
@@ -431,7 +457,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                       ),
                                     ),
                                     subtitle: Text(
-                                      '${course.matiereNom} • ${course.schoolLevel} • ${course.downloadsCount} téléch.',
+                                      '${course.matiereNom} • ${course.schoolLevel} • ${context.t('social_chat.downloads_short', {'count': '${course.downloadsCount}'})}',
                                       style: context.text.bodySmall,
                                     ),
                                     trailing: isOpening

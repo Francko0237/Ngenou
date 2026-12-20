@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:confetti/confetti.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/score.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/services/resultat_cache.dart';
@@ -50,13 +51,13 @@ class _ResultatPageState extends State<ResultatPage> {
     final String mention;
     final Color mentionColor;
     if (widget.score.pourcentage >= 80) {
-      mention = "Excellent !";
+      mention = context.t('exercise_ui.mention_excellent');
       mentionColor = c.success;
     } else if (widget.score.pourcentage >= 50) {
-      mention = "Bien joué !";
+      mention = context.t('exercise_ui.mention_good');
       mentionColor = c.warning;
     } else {
-      mention = "À revoir";
+      mention = context.t('exercise_ui.mention_review');
       mentionColor = c.error;
     }
 
@@ -70,10 +71,10 @@ class _ResultatPageState extends State<ResultatPage> {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Résultats', style: context.text.titleLarge),
+        title: Text(context.t('exercise_ui.results_title'), style: context.text.titleLarge),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          tooltip: 'Retour au cours',
+          tooltip: context.t('lesson_ui.back_to_course'),
           onPressed: () => context.go('/cours/${widget.score.matiereId}'),
         ),
       ),
@@ -144,7 +145,10 @@ class _ResultatPageState extends State<ResultatPage> {
                     // ─── 1. Leçon suivante (si disponible) ──────────────────────
                     if (nextNotion != null) ...[
                       AppButton(
-                        label: 'Leçon suivante : ${nextNotion.titre}',
+                        label: context.t(
+                          'lesson_ui.next_lesson_title',
+                          {'title': nextNotion.titre},
+                        ),
                         icon: Icons.arrow_forward_rounded,
                         fullWidth: true,
                         onPressed: () => context.go(
@@ -156,7 +160,7 @@ class _ResultatPageState extends State<ResultatPage> {
 
                     // ─── 2. Retour à la page du cours ──────────────────────────
                     AppButton(
-                      label: 'Retour à la liste des leçons',
+                      label: context.t('lesson_ui.back_to_lessons_list'),
                       icon: Icons.menu_book_rounded,
                       variant: AppButtonVariant.outlined,
                       fullWidth: true,
@@ -174,13 +178,13 @@ class _ResultatPageState extends State<ResultatPage> {
                             '/exercice/${widget.score.matiereId}/${widget.score.notionId}/0',
                           ),
                           icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('Recommencer'),
+                          label: Text(context.t('exercise_ui.restart')),
                         ),
                         const SizedBox(width: 20),
                         TextButton.icon(
                           onPressed: () => context.go('/'),
                           icon: const Icon(Icons.dashboard_rounded, size: 18),
-                          label: const Text('Tableau de bord'),
+                          label: Text(context.t('exercise_ui.dashboard')),
                         ),
                       ],
                     ),

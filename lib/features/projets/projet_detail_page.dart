@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/projet.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/providers/projets_provider.dart';
@@ -55,12 +56,12 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
       return Scaffold(
         backgroundColor: context.colors.background,
         appBar: AppBar(
-          title: Text('Projet introuvable', style: context.text.titleLarge),
+          title: Text(context.t('projects_ui.project_not_found'), style: context.text.titleLarge),
         ),
-        body: const AppEmptyState(
+        body: AppEmptyState(
           icon: Icons.folder_off_outlined,
-          title: 'Projet introuvable',
-          subtitle: 'Ce projet n\'existe plus.',
+          title: context.t('projects_ui.project_not_found'),
+          subtitle: context.t('projects_ui.project_deleted_sub'),
         ),
       );
     }
@@ -182,7 +183,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Cours du projet',
+                        context.t('projects_ui.project_courses_title'),
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -190,7 +191,10 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
                         ),
                       ),
                       Text(
-                        '${projet.matiereIds.length} cours',
+                        context.t(
+                          'projects_ui.courses_count_label',
+                          {'count': '${projet.matiereIds.length}'},
+                        ),
                         style: TextStyle(
                           fontSize: 14,
                           color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -242,8 +246,10 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
         backgroundColor: color,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Ajouter un cours',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        label: Text(
+          context.t('projects_ui.add_course'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }
@@ -314,7 +320,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Progression globale',
+                  context.t('projects_ui.global_progress'),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -323,8 +329,8 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${projet.matiereIds.length} cours · '
-                  '${progression == 100 ? "Terminé 🎉" : progression > 0 ? "En cours" : "Non commencé"}',
+                  '${context.t('projects_ui.courses_count_label', {'count': '${projet.matiereIds.length}'})} · '
+                  '${progression == 100 ? context.t('projects_ui.completed_party') : progression > 0 ? context.t('courses.in_progress') : context.t('courses.not_started')}',
                   style: TextStyle(
                     fontSize: 13,
                     color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -337,7 +343,10 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
                       Icon(Icons.schedule_rounded, size: 13, color: color),
                       const SizedBox(width: 4),
                       Text(
-                        'Durée totale : ${DurationUtils.format(totalMinutes)}',
+                        context.t(
+                          'projects_ui.total_duration',
+                          {'duration': DurationUtils.format(totalMinutes)},
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -525,7 +534,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
               size: 56, color: isDark ? Colors.grey[600] : Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            'Aucun cours dans ce projet',
+            context.t('projects_ui.empty_project_title'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -534,7 +543,7 @@ class _ProjetDetailPageState extends State<ProjetDetailPage>
           ),
           const SizedBox(height: 8),
           Text(
-            'Appuyez sur le bouton "Ajouter un cours" pour créer votre premier cours.',
+            context.t('projects_ui.empty_project_sub'),
             style: TextStyle(
               fontSize: 13,
               color: isDark ? Colors.grey[400] : Colors.grey[600],

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/ngenou_extension.dart';
 import '../../core/services/extensions_service.dart';
 import '../../core/services/extension_validator.dart';
@@ -103,8 +104,8 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
                 const SizedBox(width: 10),
                 Text(
                   result.isValid
-                      ? 'Extension Certifiée Conforme'
-                      : 'Anomalies de conformité',
+                      ? ctx.t('extensions_ui.certified_title')
+                      : ctx.t('extensions_ui.anomalies_title'),
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -114,7 +115,7 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Spécification standard Ngenou v1.0 • ${ext.id}',
+              ctx.t('extensions_ui.spec_subtitle', {'id': ext.id}),
               style: TextStyle(
                 fontSize: 12.5,
                 color: Colors.grey.shade600,
@@ -122,11 +123,9 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
             ),
             const SizedBox(height: 16),
             if (result.isValid) ...[
-              const Text(
-                '✓ Identifiant valide et sécurisé\n'
-                '✓ Schéma et métadonnées conformes\n'
-                '✓ Intégration autonome validée',
-                style: TextStyle(height: 1.6, fontSize: 13.5),
+              Text(
+                ctx.t('extensions_ui.valid_checks'),
+                style: const TextStyle(height: 1.6, fontSize: 13.5),
               ),
             ] else ...[
               ...result.errors.map(
@@ -174,7 +173,7 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Fermer'),
+                child: Text(ctx.t('common.close')),
               ),
             ),
           ],
@@ -197,11 +196,11 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
     if (ext == null) {
       return Scaffold(
         backgroundColor: context.colors.background,
-        appBar: AppBar(title: Text('Extension', style: context.text.titleLarge)),
+        appBar: AppBar(title: Text(context.t('extensions_ui.extension_label'), style: context.text.titleLarge)),
         body: AppEmptyState(
           icon: Icons.extension_off_rounded,
-          title: 'Extension introuvable',
-          subtitle: 'Extension "${widget.extensionId}" introuvable.',
+          title: context.t('extensions_ui.not_found_title'),
+          subtitle: context.t('extensions_ui.not_found_sub', {'id': widget.extensionId}),
         ),
       );
     }
@@ -224,7 +223,7 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Taille : ${ext.taille} • Par ${ext.auteur}',
+                  context.t('extensions_ui.size_author', {'size': ext.taille, 'author': ext.auteur}),
                   style: const TextStyle(color: Colors.grey),
                 ),
                 const SizedBox(height: 20),
@@ -240,7 +239,7 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
                     }
                   },
                   icon: const Icon(Icons.download_rounded),
-                  label: Text('Télécharger (${ext.taille})'),
+                  label: Text(context.t('extensions_ui.download_size', {'size': ext.taille})),
                 ),
               ],
             ),
@@ -261,15 +260,15 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
               children: [
                 const Icon(Icons.error_outline_rounded, size: 48, color: Colors.red),
                 const SizedBox(height: 12),
-                const Text(
-                  'Extension non conforme aux spécifications',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                Text(
+                  context.t('extensions_ui.non_compliant'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: () => _showConformityReport(ext),
                   icon: const Icon(Icons.rule_rounded),
-                  label: const Text('Voir le rapport de validation'),
+                  label: Text(context.t('extensions_ui.view_validation_report')),
                 ),
               ],
             ),
@@ -346,10 +345,10 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'L\'extension nécessite une mise à jour pour fonctionner correctement.',
+              Text(
+                context.t('extensions_ui.needs_update'),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
+                style: const TextStyle(color: Colors.grey),
               ),
               const SizedBox(height: 20),
               FilledButton.icon(
@@ -359,7 +358,7 @@ class _ExtensionHostPageState extends State<ExtensionHostPage> {
                   if (mounted) await _validateAndInit();
                 },
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Mettre à jour'),
+                label: Text(context.t('extensions_ui.update_btn')),
               ),
             ],
           ),

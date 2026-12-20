@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_post.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import 'post_comments_sheet.dart';
@@ -39,7 +40,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
     return Scaffold(
       backgroundColor: context.colors.background,
       appBar: AppBar(
-        title: Text('Publication', style: context.text.titleLarge),
+        title: Text(
+          context.t('social_posts.post_detail_title'),
+          style: context.text.titleLarge,
+        ),
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),

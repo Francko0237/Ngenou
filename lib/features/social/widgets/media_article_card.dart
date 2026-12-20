@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/services/media_sources_service.dart';
 
 class MediaArticleCard extends StatelessWidget {
@@ -32,10 +33,10 @@ class MediaArticleCard extends StatelessWidget {
                           padding: const EdgeInsets.all(14),
                           child: Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Discussions de la communauté',
-                                  style: TextStyle(
+                                  ctx.t('social_posts.media_comments_title'),
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -48,11 +49,11 @@ class MediaArticleCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 14),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           child: Text(
-                            'Source externe en lecture seule — seuls les membres NGENOU participent à la discussion.',
-                            style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                            ctx.t('social_posts.media_readonly_notice'),
+                            style: const TextStyle(fontSize: 11.5, color: Colors.grey),
                           ),
                         ),
                         const Divider(),
@@ -60,8 +61,10 @@ class MediaArticleCard extends StatelessWidget {
                           child: snap.connectionState == ConnectionState.waiting
                               ? const Center(child: CircularProgressIndicator())
                               : comments.isEmpty
-                                  ? const Center(
-                                      child: Text('Lance la discussion !'),
+                                  ? Center(
+                                      child: Text(
+                                        ctx.t('social_posts.media_comments_empty'),
+                                      ),
                                     )
                                   : ListView.builder(
                                       padding: const EdgeInsets.all(14),
@@ -88,9 +91,9 @@ class MediaArticleCard extends StatelessWidget {
                               Expanded(
                                 child: TextField(
                                   controller: ctrl,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Partager ton avis...',
-                                    border: OutlineInputBorder(),
+                                  decoration: InputDecoration(
+                                    hintText: ctx.t('social_posts.media_comment_hint'),
+                                    border: const OutlineInputBorder(),
                                     isDense: true,
                                   ),
                                 ),
@@ -169,7 +172,9 @@ class MediaArticleCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'Média • ${article.domainTag}',
+                  context.t('social_posts.media_badge', {
+                    'tag': article.domainTag,
+                  }),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -207,15 +212,15 @@ class MediaArticleCard extends StatelessWidget {
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: const Text('Lire la source'),
+                label: Text(context.t('social_posts.media_read_source')),
               ),
               TextButton.icon(
                 onPressed: () => _openCommentsSheet(context),
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
-                label: const Text('Discuter'),
+                label: Text(context.t('social_posts.media_discuss')),
               ),
               IconButton(
-                tooltip: 'Expliquer avec Ngenou IA',
+                tooltip: context.t('social_posts.media_explain_ai_tooltip'),
                 onPressed: () => context.push(
                   '/ngenou-chat',
                   extra: <String, String?>{

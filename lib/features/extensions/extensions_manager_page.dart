@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/ngenou_extension.dart';
 import '../../core/services/extensions_service.dart';
 import '../../core/widgets/connection_status_indicator.dart';
@@ -56,8 +57,8 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
               Expanded(
                 child: Text(
                   success
-                      ? 'Simulateur "${ext.nom}" installé avec succès !'
-                      : 'Échec du téléchargement de "${ext.nom}".',
+                      ? context.tRead('extensions_ui.install_success', {'name': ext.nom})
+                      : context.tRead('extensions_ui.install_failed', {'name': ext.nom}),
                 ),
               ),
             ],
@@ -89,16 +90,16 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                 child: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 22),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Désinstaller',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  ctx.t('extensions_ui.uninstall_title'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                 ),
               ),
             ],
           ),
           content: Text(
-            'Voulez-vous supprimer "${ext.nom}" de la mémoire locale de votre appareil ? Vous pourrez le réinstaller à tout moment.',
+            ctx.t('extensions_ui.uninstall_body', {'name': ext.nom}),
             style: TextStyle(
               fontSize: 14,
               height: 1.4,
@@ -109,7 +110,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler', style: TextStyle(fontWeight: FontWeight.w600)),
+              child: Text(ctx.t('common.cancel'), style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -117,7 +118,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Désinstaller', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(ctx.t('extensions_ui.uninstall_title'), style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         );
@@ -137,8 +138,8 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           content: Text(
             success
-                ? 'Atelier "${ext.nom}" désinstallé.'
-                : 'Erreur lors de la désinstallation.',
+                ? context.tRead('extensions_ui.uninstall_success', {'name': ext.nom})
+                : context.tRead('extensions_ui.uninstall_error'),
           ),
         ),
       );
@@ -223,7 +224,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
 
               // Description complète
               Text(
-                'Description & Objectif pédagogique',
+                ctx.t('extensions_ui.details_description_heading'),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -244,7 +245,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
 
               // Niveaux académiques
               Text(
-                'Niveaux recommandés',
+                ctx.t('extensions_ui.details_levels_heading'),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -298,22 +299,22 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                   children: [
                     _buildInfoColumn(
                       icon: Icons.person_outline_rounded,
-                      label: 'Auteur',
+                      label: ctx.t('extensions_ui.meta_author'),
                       value: ext.auteur,
                       isDark: isDark,
                     ),
                     _buildDivider(isDark),
                     _buildInfoColumn(
                       icon: Icons.data_usage_rounded,
-                      label: 'Taille',
+                      label: ctx.t('extensions_ui.meta_size'),
                       value: ext.taille,
                       isDark: isDark,
                     ),
                     _buildDivider(isDark),
                     _buildInfoColumn(
                       icon: Icons.offline_bolt_rounded,
-                      label: 'Exécution',
-                      value: '100% Hors-ligne',
+                      label: ctx.t('extensions_ui.meta_execution'),
+                      value: ctx.t('extensions_ui.meta_offline'),
                       isDark: isDark,
                     ),
                   ],
@@ -335,7 +336,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                         foregroundColor: Colors.redAccent,
                       ),
                       icon: const Icon(Icons.delete_outline_rounded),
-                      tooltip: 'Désinstaller',
+                      tooltip: ctx.t('extensions_ui.uninstall_title'),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -352,9 +353,9 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                           context.push('/extensions/host/${ext.id}');
                         },
                         icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                        label: const Text(
-                          'Lancer l\'atelier',
-                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                        label: Text(
+                          ctx.t('extensions_ui.launch_lab'),
+                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
@@ -376,7 +377,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                               },
                         icon: const Icon(Icons.download_rounded, size: 20),
                         label: Text(
-                          'Installer le simulateur (${ext.taille})',
+                          ctx.t('extensions_ui.install_sim_size', {'size': ext.taille}),
                           style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -466,9 +467,9 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
     return Scaffold(
       backgroundColor: context.colors.background,
       appBar: AppBar(
-        title: const Text(
-          'Boîte à outils',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          context.t('extensions_ui.toolbox_title'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -493,7 +494,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                     ),
                   )
                 : const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
+            tooltip: context.t('common.refresh'),
           ),
           const SizedBox(width: 6),
         ],
@@ -530,7 +531,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                       ),
                       decoration: InputDecoration(
                         isDense: true,
-                        hintText: 'Rechercher un outil, un concept…',
+                        hintText: context.t('extensions_ui.search_hint'),
                         hintStyle: TextStyle(
                           color: isDark ? Colors.white38 : Colors.black38,
                           fontSize: 13,
@@ -572,14 +573,14 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                       children: [
                         _buildFilterPill(
                           id: 'all',
-                          label: 'Tous (${service.extensions.length})',
+                          label: context.t('extensions_ui.filter_all', {'count': '${service.extensions.length}'}),
                           isDark: isDark,
                           primary: primary,
                         ),
                         const SizedBox(width: 8),
                         _buildFilterPill(
                           id: 'installed',
-                          label: 'Installés ($installedCount)',
+                          label: context.t('extensions_ui.filter_installed', {'count': '$installedCount'}),
                           isDark: isDark,
                           primary: primary,
                         ),
@@ -683,10 +684,10 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
     if (lower.contains('développement') ||
         lower.contains('informatique') ||
         lower.contains('algo')) {
-      return 'Algorithme';
+      return AppL10n.tr('extensions_ui.cat_algo');
     }
     if (lower.contains('math') || lower.contains('science')) {
-      return 'Maths';
+      return AppL10n.tr('extensions_ui.cat_maths');
     }
     return cat;
   }
@@ -756,7 +757,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Aucun outil trouvé',
+              context.t('extensions_ui.empty_title'),
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w800,
@@ -765,7 +766,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Modifiez votre recherche ou sélectionnez une autre catégorie.',
+              context.t('extensions_ui.empty_sub'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
@@ -779,7 +780,7 @@ class _ExtensionsManagerPageState extends State<ExtensionsManagerPage> {
                 _searchController.clear();
                 setState(() => _selectedFilter = 'all');
               },
-              child: const Text('Réinitialiser les filtres'),
+              child: Text(context.t('extensions_ui.reset_filters')),
             ),
           ],
         ),
@@ -895,18 +896,18 @@ class _ToolCard extends StatelessWidget {
                                     color: const Color(0xFF2ECC71).withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
+                                      const Icon(
                                         Icons.check_circle_rounded,
                                         size: 11,
                                         color: Color(0xFF2ECC71),
                                       ),
-                                      SizedBox(width: 3),
+                                      const SizedBox(width: 3),
                                       Text(
-                                        'Prêt',
-                                        style: TextStyle(
+                                        context.t('extensions_ui.status_ready'),
+                                        style: const TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
                                           color: Color(0xFF2ECC71),
@@ -1043,26 +1044,26 @@ class _ToolCard extends StatelessWidget {
                         }
                       },
                       itemBuilder: (ctx) => [
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'details',
                           height: 38,
                           child: Row(
                             children: [
-                              Icon(Icons.info_outline_rounded, size: 16),
-                              SizedBox(width: 8),
-                              Text('Détails & Auteur', style: TextStyle(fontSize: 13)),
+                              const Icon(Icons.info_outline_rounded, size: 16),
+                              const SizedBox(width: 8),
+                              Text(ctx.t('extensions_ui.menu_details'), style: const TextStyle(fontSize: 13)),
                             ],
                           ),
                         ),
                         if (isInstalled) ...[
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'reinstall',
                             height: 38,
                             child: Row(
                               children: [
-                                Icon(Icons.sync_rounded, size: 16),
-                                SizedBox(width: 8),
-                                Text('Réinstaller', style: TextStyle(fontSize: 13)),
+                                const Icon(Icons.sync_rounded, size: 16),
+                                const SizedBox(width: 8),
+                                Text(ctx.t('extensions_ui.menu_reinstall'), style: const TextStyle(fontSize: 13)),
                               ],
                             ),
                           ),
@@ -1079,7 +1080,7 @@ class _ToolCard extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'Désinstaller',
+                                  ctx.t('extensions_ui.uninstall_title'),
                                   style: TextStyle(
                                     fontSize: 13,
                                     color: Colors.redAccent.shade200,
@@ -1098,9 +1099,9 @@ class _ToolCard extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: onOpen,
                         icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                        label: const Text(
-                          'Lancer',
-                          style: TextStyle(
+                        label: Text(
+                          context.t('extensions_ui.btn_launch'),
+                          style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1132,7 +1133,7 @@ class _ToolCard extends StatelessWidget {
                               )
                             : const Icon(Icons.download_rounded, size: 15),
                         label: Text(
-                          isPending ? 'En cours…' : 'Installer',
+                          isPending ? context.t('extensions_ui.btn_installing') : context.t('extensions_ui.btn_install'),
                           style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -1165,15 +1166,34 @@ class _ToolCard extends StatelessWidget {
   static List<String> _getHighlights(String id) {
     switch (id) {
       case 'algo_interpreter':
-        return ['Console interactive', 'Pas-à-pas', 'Variables'];
+        return [
+          AppL10n.tr('extensions_ui.hl_algo_1'),
+          AppL10n.tr('extensions_ui.hl_algo_2'),
+          AppL10n.tr('extensions_ui.hl_algo_3'),
+        ];
       case 'math_fractions_visualizer':
-        return ['Disques & Réglettes', 'Équivalences', 'Calculs visuels'];
+        return [
+          AppL10n.tr('extensions_ui.hl_frac_1'),
+          AppL10n.tr('extensions_ui.hl_frac_2'),
+          AppL10n.tr('extensions_ui.hl_frac_3'),
+        ];
       case 'math_nombres_relatifs':
-        return ['Droite graduée', 'Thermomètre', 'Opérations guidées'];
+        return [
+          AppL10n.tr('extensions_ui.hl_rel_1'),
+          AppL10n.tr('extensions_ui.hl_rel_2'),
+          AppL10n.tr('extensions_ui.hl_rel_3'),
+        ];
       case 'math_conversion_unites':
-        return ['Longueurs & Masses', 'Aires & Capacités', 'Puissances de 10'];
+        return [
+          AppL10n.tr('extensions_ui.hl_conv_1'),
+          AppL10n.tr('extensions_ui.hl_conv_2'),
+          AppL10n.tr('extensions_ui.hl_conv_3'),
+        ];
       default:
-        return ['Simulateur interactif', 'Pratique autonome'];
+        return [
+          AppL10n.tr('extensions_ui.hl_def_1'),
+          AppL10n.tr('extensions_ui.hl_def_2'),
+        ];
     }
   }
 }
@@ -1241,11 +1261,11 @@ class _ExtensionSquircleIcon extends StatelessWidget {
 
 String _formatNiveau(String lvl) {
   return switch (lvl.toLowerCase()) {
-    'primaire' => 'Primaire',
-    'college' => 'Collège',
-    'lycee' => 'Lycée',
-    'superieur' => 'Supérieur',
-    'secondaire' => 'Secondaire',
+    'primaire' => AppL10n.tr('extensions_ui.level_primary'),
+    'college' => AppL10n.tr('extensions_ui.level_middle'),
+    'lycee' => AppL10n.tr('extensions_ui.level_high'),
+    'superieur' => AppL10n.tr('extensions_ui.level_higher'),
+    'secondaire' => AppL10n.tr('extensions_ui.level_secondary'),
     _ => lvl,
   };
 }

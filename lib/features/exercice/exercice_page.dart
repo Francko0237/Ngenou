@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/exercice.dart';
 import '../../core/models/score.dart';
 import '../../core/providers/progression_provider.dart';
@@ -125,7 +126,7 @@ class _ExercicePageState extends State<ExercicePage> {
       return Scaffold(
         backgroundColor: c.background,
         appBar: AppBar(
-          title: Text('Exercices', style: context.text.titleLarge),
+          title: Text(context.t('courses.exercises'), style: context.text.titleLarge),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => context.go('/cours/${widget.matiereId}'),
@@ -133,9 +134,9 @@ class _ExercicePageState extends State<ExercicePage> {
         ),
         body: AppEmptyState(
           icon: Icons.quiz_outlined,
-          title: 'Aucun exercice disponible',
-          subtitle: 'Aucun exercice disponible pour cette notion.',
-          actionLabel: 'Retour aux leçons du cours',
+          title: context.t('exercise_ui.no_exercises_title'),
+          subtitle: context.t('exercise_ui.no_exercises_sub'),
+          actionLabel: context.t('lesson_ui.back_to_lessons_list'),
           onAction: () => context.go('/cours/${widget.matiereId}'),
         ),
       );
@@ -152,14 +153,20 @@ class _ExercicePageState extends State<ExercicePage> {
         iconTheme: IconThemeData(color: c.textPrimary),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          tooltip: 'Retour au cours',
+          tooltip: context.t('lesson_ui.back_to_course'),
           onPressed: () => context.go('/cours/${widget.matiereId}'),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Exercice ${_currentIndex + 1} / ${_exercices.length}',
+              context.t(
+                'exercise_ui.exercise_progress',
+                {
+                  'current': '${_currentIndex + 1}',
+                  'total': '${_exercices.length}',
+                },
+              ),
               style: context.text.bodySmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),

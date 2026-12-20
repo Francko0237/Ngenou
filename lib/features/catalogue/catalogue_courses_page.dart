@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/providers/custom_courses_provider.dart';
@@ -30,11 +31,11 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   String? _errorMessage;
   final Set<String> _downloadingCourseIds = {};
 
-  final List<_LevelFilter> _levels = const [
-    _LevelFilter('all', 'Tous les niveaux'),
-    _LevelFilter('primaire', 'Primaire'),
-    _LevelFilter('secondaire', 'Secondaire'),
-    _LevelFilter('superieur', 'Supérieur'),
+  List<_LevelFilter> _levels(BuildContext context) => [
+    _LevelFilter('all', context.t('catalog_ui.level_all')),
+    _LevelFilter('primaire', context.t('catalog_ui.level_primary')),
+    _LevelFilter('secondaire', context.t('catalog_ui.level_secondary')),
+    _LevelFilter('superieur', context.t('catalog_ui.level_higher')),
   ];
 
   @override
@@ -72,8 +73,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
         setState(() {
           _courses = [];
           _isLoading = false;
-          _errorMessage =
-              "Impossible de contacter le serveur.\nVérifiez votre connexion Internet.";
+          _errorMessage = context.tRead('catalog_ui.network_error_body');
         });
       }
     }
@@ -84,8 +84,8 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     final customProvider = context.read<CustomCoursesProvider>();
     if (customProvider.modules.any((m) => m.matiere.id == course.matiereId)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ce cours est déjà installé sur votre appareil.'),
+        SnackBar(
+          content: Text(context.tRead('catalog_ui.already_installed')),
         ),
       );
       return;
@@ -111,9 +111,14 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
-            content: Text('Cours "${course.titre}" téléchargé avec succès !'),
+            content: Text(
+              context.tRead(
+                'catalog_ui.downloaded_success',
+                {'title': course.titre},
+              ),
+            ),
             action: SnackBarAction(
-              label: 'Ouvrir',
+              label: context.tRead('catalog_ui.open'),
               textColor: c.onPrimary,
               onPressed: () => context.push('/cours/${course.matiereId}'),
             ),
@@ -126,7 +131,9 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: c.error,
-            content: Text('Erreur lors du téléchargement : $e'),
+            content: Text(
+              context.tRead('catalog_ui.download_error', {'error': '$e'}),
+            ),
           ),
         );
       }
@@ -145,7 +152,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Cours publics', style: context.text.titleLarge),
+        title: Text(context.t('catalog_ui.public_courses_title'), style: context.text.titleLarge),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).maybePop(),
@@ -155,7 +162,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
+            tooltip: context.t('common.refresh'),
             onPressed: _loadCatalog,
           ),
           const SizedBox(width: 4),
@@ -173,7 +180,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                   // Champ de recherche
                   AppTextField(
                     controller: _searchController,
-                    hintText: 'Rechercher un cours…',
+                    hintText: context.t('catalog_ui.search_hint'),
                     prefixIcon: Icons.search_rounded,
                     onSubmitted: (_) => _loadCatalog(),
                     onChanged: (_) => setState(() {}),
@@ -198,10 +205,10 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                     height: 38,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      itemCount: _levels.length,
+                      itemCount: _levels(context).length,
                       separatorBuilder: (_, __) => const SizedBox(width: 8),
                       itemBuilder: (_, i) {
-                        final lvl = _levels[i];
+                        final lvl = _levels(context)[i];
                         return AppChip(
                           label: lvl.label,
                           selected: _selectedLevel == lvl.key,
@@ -225,17 +232,16 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                   : _errorMessage != null
                   ? AppEmptyState(
                       icon: Icons.wifi_off_rounded,
-                      title: 'Connexion impossible',
+                      title: context.t('catalog_ui.connection_failed'),
                       subtitle: _errorMessage!,
-                      actionLabel: 'Réessayer',
+                      actionLabel: context.t('common.retry'),
                       onAction: _loadCatalog,
                     )
                   : _courses.isEmpty
-                  ? const AppEmptyState(
+                  ? AppEmptyState(
                       icon: Icons.menu_book_rounded,
-                      title: 'Aucun cours trouvé',
-                      subtitle:
-                          'Les cours publiés par les enseignants apparaîtront ici.',
+                      title: context.t('catalog_ui.no_courses_found'),
+                      subtitle: context.t('catalog_ui.no_courses_sub'),
                     )
                   : LayoutBuilder(
                       builder: (context, constraints) {
@@ -388,7 +394,7 @@ class _CourseCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    'Par ${course.teacherName}',
+                    context.t('catalog_ui.by_teacher', {'name': course.teacherName}),
                     overflow: TextOverflow.ellipsis,
                     style: context.text.bodySmall?.copyWith(
                       fontSize: 11.5,
@@ -437,7 +443,7 @@ class _CourseCard extends StatelessWidget {
         // Bouton
         if (isInstalled)
           AppButton(
-            label: 'Installé — Ouvrir',
+            label: context.t('catalog_ui.installed_open'),
             icon: Icons.check_circle_rounded,
             variant: AppButtonVariant.outlined,
             color: c.success,
@@ -446,7 +452,9 @@ class _CourseCard extends StatelessWidget {
           )
         else
           AppButton(
-            label: isDownloading ? 'En cours…' : 'Télécharger',
+            label: isDownloading
+                ? context.t('catalog_ui.downloading')
+                : context.t('catalog_ui.download'),
             icon: Icons.download_rounded,
             loading: isDownloading,
             fullWidth: true,
@@ -496,7 +504,7 @@ class _CourseCard extends StatelessWidget {
                       child: Row(
                         children: [
                           _Tag(
-                            label: course.schoolLevel.toUpperCase(),
+                            label: _localizedLevel(context, course.schoolLevel).toUpperCase(),
                             color: c.warning,
                           ),
                           if (course.classe != null &&
@@ -530,7 +538,7 @@ class _CourseCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 3),
                             Text(
-                              'Public',
+                              context.t('catalog_ui.public_badge'),
                               style: context.text.labelSmall?.copyWith(
                                 fontSize: 9.5,
                                 color: AppBrandPalette.onGradient,
@@ -678,6 +686,19 @@ class _Cover extends StatelessWidget {
 }
 
 // ── Widgets utilitaires ───────────────────────────────────────────────────────
+
+String _localizedLevel(BuildContext context, String level) {
+  switch (level.toLowerCase()) {
+    case 'primaire':
+      return context.t('catalog_ui.level_primary');
+    case 'secondaire':
+      return context.t('catalog_ui.level_secondary');
+    case 'superieur':
+      return context.t('catalog_ui.level_higher');
+    default:
+      return level;
+  }
+}
 
 class _LevelFilter {
   final String key, label;

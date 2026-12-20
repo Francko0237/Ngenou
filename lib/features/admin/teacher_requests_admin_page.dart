@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_empty_state.dart';
@@ -52,7 +53,8 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
 
   Future<void> _openDocument(Map<String, dynamic> req) async {
     final path = req['document_path'] as String?;
-    final name = req['document_name'] as String? ?? 'justificatif';
+    final name = req['document_name'] as String? ??
+        context.tRead('admin.teacher_default_doc_name');
     if (path == null || path.isEmpty) return;
 
     try {
@@ -79,7 +81,7 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                   automaticallyImplyLeading: false,
                   actions: [
                     IconButton(
-                      tooltip: 'Ouvrir dans le navigateur',
+                      tooltip: ctx.tRead('admin.teacher_open_browser_tooltip'),
                       icon: const Icon(Icons.open_in_new_rounded),
                       onPressed: () => launchUrl(
                         Uri.parse(signedUrl),
@@ -97,8 +99,10 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                     child: Image.network(
                       signedUrl,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Center(
-                        child: Text('Impossible d\'afficher l\'image.'),
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Text(
+                          ctx.tRead('admin.teacher_image_load_error'),
+                        ),
                       ),
                     ),
                   ),
@@ -122,24 +126,30 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          approve ? 'Approuver l\'enseignant ?' : 'Refuser la demande ?',
+          approve
+              ? ctx.tRead('admin.teacher_approve_title')
+              : ctx.tRead('admin.teacher_reject_title'),
         ),
         content: TextField(
           controller: noteController,
-          decoration: const InputDecoration(
-            labelText: 'Note (optionnel)',
-            hintText: 'Commentaire interne ou motif...',
+          decoration: InputDecoration(
+            labelText: ctx.tRead('admin.teacher_note_label'),
+            hintText: ctx.tRead('admin.teacher_note_hint'),
           ),
           maxLines: 2,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(approve ? 'Approuver' : 'Refuser'),
+            child: Text(
+              approve
+                  ? ctx.tRead('admin.teacher_approve_action')
+                  : ctx.tRead('admin.teacher_reject_action'),
+            ),
           ),
         ],
       ),
@@ -160,8 +170,8 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
           SnackBar(
             content: Text(
               approve
-                  ? 'Compte promu enseignant avec succès.'
-                  : 'Demande refusée.',
+                  ? context.tRead('admin.teacher_approved_snack')
+                  : context.tRead('admin.teacher_rejected_snack'),
             ),
             backgroundColor: approve ? const Color(0xFF2ECC71) : Colors.orange,
           ),
@@ -180,20 +190,24 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
         .where((r) => _filter == 'all' || r['status'] == _filter)
         .toList();
     const filterKeys = ['pending', 'approved', 'rejected'];
-    const filterLabels = ['En attente', 'Approuvées', 'Refusées'];
+    final filterLabels = [
+      context.t('admin.teacher_filter_pending'),
+      context.t('admin.teacher_filter_approved'),
+      context.t('admin.teacher_filter_rejected'),
+    ];
 
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Administration — Enseignants',
+          context.t('admin.teacher_page_title'),
           style: context.text.titleLarge,
         ),
         elevation: 0,
         backgroundColor: Colors.transparent,
         actions: [
           IconButton(
-            tooltip: 'Actualiser',
+            tooltip: context.t('common.refresh'),
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadRequests,
           ),
@@ -224,11 +238,10 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                     : _error != null
                         ? NgenouErrorView(error: _error!, onRetry: _loadRequests)
                         : filtered.isEmpty
-                            ? const AppEmptyState(
+                            ? AppEmptyState(
                                 icon: Icons.verified_user_outlined,
-                                title: 'Aucune demande',
-                                subtitle:
-                                    'Aucune demande de statut enseignant dans cette catégorie.',
+                                title: context.t('admin.teacher_empty_title'),
+                                subtitle: context.t('admin.teacher_empty_sub'),
                               )
                             : ListView.separated(
                                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -255,7 +268,9 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                       children: [
                                         Text(
                                           req['full_name'] as String? ??
-                                              'Utilisateur',
+                                              context.t(
+                                                'admin.teacher_default_user',
+                                              ),
                                         style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
@@ -265,7 +280,10 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                           subjects.isNotEmpty) ...[
                                         const SizedBox(height: 4),
                                         Text(
-                                          'Matières : $subjects',
+                                          context.t(
+                                            'admin.teacher_subjects_line',
+                                            {'subjects': subjects},
+                                          ),
                                           style: context.text.bodyMedium,
                                         ),
                                       ],
@@ -280,7 +298,15 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                             Icons.attachment_rounded,
                                           ),
                                           label: Text(
-                                            'Voir justificatif (${docName ?? 'fichier'})',
+                                            context.t(
+                                              'admin.teacher_view_doc',
+                                              {
+                                                'name': docName ??
+                                                    context.t(
+                                                      'admin.teacher_default_file',
+                                                    ),
+                                              },
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -295,7 +321,11 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                                 req,
                                                 approve: false,
                                               ),
-                                              child: const Text('Refuser'),
+                                              child: Text(
+                                                context.t(
+                                                  'admin.teacher_reject_action',
+                                                ),
+                                              ),
                                             ),
                                             const SizedBox(width: 10),
                                             FilledButton(
@@ -303,7 +333,11 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                                 req,
                                                 approve: true,
                                               ),
-                                              child: const Text('Approuver'),
+                                              child: Text(
+                                                context.t(
+                                                  'admin.teacher_approve_action',
+                                                ),
+                                              ),
                                             ),
                                           ],
                                         ),

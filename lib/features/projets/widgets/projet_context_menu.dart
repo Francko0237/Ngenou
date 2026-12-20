@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/projet.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/providers/projets_provider.dart';
 
 /// Affiche un menu contextuel (bottom sheet) au long-press sur une carte projet.
@@ -77,7 +78,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
             const Divider(),
             _MenuItem(
               icon: Icons.edit_rounded,
-              label: 'Renommer le projet',
+              label: context.t('projects_ui.rename_project'),
               color: Theme.of(context).primaryColor,
               onTap: () {
                 Navigator.pop(context);
@@ -87,7 +88,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
             if (!projet.isSystem)
               _MenuItem(
                 icon: Icons.flag_outlined,
-                label: 'Modifier l\'objectif',
+                label: context.t('projects_ui.edit_objective'),
                 color: Colors.orange,
                 onTap: () {
                   Navigator.pop(context);
@@ -96,7 +97,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
               ),
             _MenuItem(
               icon: Icons.palette_rounded,
-              label: 'Changer icône & couleur',
+              label: context.t('projects_ui.change_icon_color'),
               color: Colors.purple,
               onTap: () {
                 Navigator.pop(context);
@@ -106,7 +107,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
             if (!projet.isSystem)
               _MenuItem(
                 icon: Icons.delete_forever_rounded,
-                label: 'Supprimer le projet',
+                label: context.t('projects_ui.delete_project'),
                 color: Colors.red.shade700,
                 onTap: () {
                   Navigator.pop(context);
@@ -125,19 +126,19 @@ class _ProjetContextMenuContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Renommer le projet'),
+        title: Text(AppL10n.tr('projects_ui.rename_project')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Nouveau nom',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: AppL10n.tr('projects_ui.new_name_label'),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(AppL10n.tr('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -147,7 +148,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
               await projetsProvider.updateProjet(projet.copyWith(nom: nom));
               onRefresh();
             },
-            child: const Text('Renommer'),
+            child: Text(AppL10n.tr('projects_ui.rename')),
           ),
         ],
       ),
@@ -159,20 +160,20 @@ class _ProjetContextMenuContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Modifier l\'objectif'),
+        title: Text(AppL10n.tr('projects_ui.edit_objective')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Objectif du projet',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: AppL10n.tr('projects_ui.project_objective_label'),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(AppL10n.tr('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -181,7 +182,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
                   .updateProjet(projet.copyWith(objectif: ctrl.text.trim()));
               onRefresh();
             },
-            child: const Text('Enregistrer'),
+            child: Text(AppL10n.tr('common.save')),
           ),
         ],
       ),
@@ -210,9 +211,9 @@ class _ProjetContextMenuContent extends StatelessWidget {
               child: ListView(
                 controller: scrollCtrl,
                 children: [
-                  const Text(
-                    'Icône',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  Text(
+                    AppL10n.tr('projects_ui.icon_label'),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -249,9 +250,9 @@ class _ProjetContextMenuContent extends StatelessWidget {
                     }).toList(),
                   ),
                   const SizedBox(height: 20),
-                  const Text(
-                    'Couleur',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  Text(
+                    AppL10n.tr('projects_ui.color_label'),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -303,7 +304,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
                       );
                       onRefresh();
                     },
-                    child: const Text('Appliquer'),
+                    child: Text(AppL10n.tr('projects_ui.apply')),
                   ),
                 ],
               ),
@@ -321,27 +322,27 @@ class _ProjetContextMenuContent extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.warning_rounded, color: Colors.red, size: 22),
-              SizedBox(width: 8),
-              Text('Supprimer le projet'),
+              const Icon(Icons.warning_rounded, color: Colors.red, size: 22),
+              const SizedBox(width: 8),
+              Expanded(child: Text(AppL10n.tr('projects_ui.delete_project'))),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Le projet sera supprimé. Que faire de ses cours ?',
+              Text(
+                AppL10n.tr('projects_ui.delete_project_question'),
               ),
               const SizedBox(height: 12),
               if (projet.matiereIds.isEmpty)
-                const Text('Aucun cours dans ce projet.')
+                Text(AppL10n.tr('projects_ui.no_courses_in_project'))
               else ...[
-                const Text(
-                  'Cochez les cours à supprimer définitivement :',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                Text(
+                  AppL10n.tr('projects_ui.check_courses_to_delete'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 8),
                 ConstrainedBox(
@@ -368,7 +369,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Les cours non cochés resteront disponibles dans "Mes cours".',
+                  AppL10n.tr('projects_ui.unchecked_courses_kept'),
                   style: TextStyle(fontSize: 11, color: Colors.grey[600]),
                 ),
               ],
@@ -377,7 +378,7 @@ class _ProjetContextMenuContent extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Annuler'),
+              child: Text(AppL10n.tr('common.cancel')),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -389,9 +390,9 @@ class _ProjetContextMenuContent extends StatelessWidget {
                 await projetsProvider.deleteProjet(projet.id);
                 onRefresh();
               },
-              child: const Text(
-                'Supprimer',
-                style: TextStyle(color: Colors.white),
+              child: Text(
+                AppL10n.tr('common.delete'),
+                style: const TextStyle(color: Colors.white),
               ),
             ),
           ],

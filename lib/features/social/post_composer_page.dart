@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/app_card.dart';
@@ -81,7 +82,9 @@ class _PostComposerPageState extends State<PostComposerPage> {
     if (bytes.lengthInBytes > 5 * 1024 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Image limitée à 5 Mo maximum.')),
+          SnackBar(
+            content: Text(context.tRead('social_posts.composer_image_max_5mb')),
+          ),
         );
       }
       return;
@@ -135,6 +138,15 @@ class _PostComposerPageState extends State<PostComposerPage> {
     }
   }
 
+  String _postTypeLabel(BuildContext context, PostType type) {
+    return switch (type) {
+      PostType.question => context.t('social_posts.type_question'),
+      PostType.discovery => context.t('social_posts.type_discovery'),
+      PostType.projectShowcase => context.t('social_posts.type_project_showcase'),
+      PostType.discussion => context.t('social_posts.type_discussion'),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -143,7 +155,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Nouvelle publication',
+          context.t('social_posts.composer_title'),
           style: context.text.titleLarge?.copyWith(fontSize: 19),
         ),
         elevation: 0,
@@ -159,7 +171,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Publier'),
+                  : Text(context.t('common.publish')),
             ),
           ),
         ],
@@ -180,10 +192,15 @@ class _PostComposerPageState extends State<PostComposerPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Intention', style: context.text.titleSmall),
+                      Text(
+                        context.t('social_posts.composer_intention'),
+                        style: context.text.titleSmall,
+                      ),
                       const SizedBox(height: AppSpacing.sm + 2),
                       AppTabBar(
-                        labels: PostType.values.map((t) => t.label).toList(),
+                        labels: PostType.values
+                            .map((t) => _postTypeLabel(context, t))
+                            .toList(),
                         selectedIndex: _postType.index,
                         scrollable: true,
                         onChanged: (idx) =>
@@ -211,7 +228,15 @@ class _PostComposerPageState extends State<PostComposerPage> {
                               const SizedBox(width: AppSpacing.sm),
                               Flexible(
                                 child: Text(
-                                  'Publication dans : ${widget.groupName ?? 'Groupe'}',
+                                  context.t(
+                                    'social_posts.composer_group_prefix',
+                                    {
+                                      'name': widget.groupName ??
+                                          context.t(
+                                            'social_posts.composer_group_fallback',
+                                          ),
+                                    },
+                                  ),
                                   style: context.text.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: c.primary,
@@ -222,10 +247,17 @@ class _PostComposerPageState extends State<PostComposerPage> {
                           ),
                         )
                       else ...[
-                        Text('Audience', style: context.text.titleSmall),
+                        Text(
+                          context.t('social_posts.composer_audience'),
+                          style: context.text.titleSmall,
+                        ),
                         const SizedBox(height: AppSpacing.sm + 2),
                         AppTabBar(
-                          labels: const ['Public', 'Amis', 'Privé'],
+                          labels: [
+                            context.t('social_posts.audience_public'),
+                            context.t('social_posts.audience_friends'),
+                            context.t('social_posts.audience_private'),
+                          ],
                           selectedIndex: switch (_audience) {
                             PostAudience.public => 0,
                             PostAudience.friends => 1,
@@ -242,7 +274,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
                         if (_audience == PostAudience.friends) ...[
                           const SizedBox(height: AppSpacing.sm),
                           Text(
-                            'Visible uniquement par vos amis — non repartageable.',
+                            context.t('social_posts.audience_friends_hint'),
                             style: context.text.bodySmall,
                           ),
                         ],
@@ -256,7 +288,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
                 TextFormField(
                   controller: _titleCtrl,
                   decoration: InputDecoration(
-                    labelText: 'Titre (optionnel)',
+                    labelText: context.t('social_posts.composer_title_label'),
                     filled: true,
                     fillColor: c.subtleSurface,
                     border: OutlineInputBorder(
@@ -280,7 +312,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
                   controller: _bodyCtrl,
                   maxLines: 5,
                   decoration: InputDecoration(
-                    labelText: 'Partage une idée, question ou découverte...',
+                    labelText: context.t('social_posts.composer_body_label'),
                     alignLabelWithHint: true,
                     filled: true,
                     fillColor: c.subtleSurface,
@@ -299,7 +331,9 @@ class _PostComposerPageState extends State<PostComposerPage> {
                   ),
                   validator: (v) {
                     if (v == null || v.trim().length < 3) {
-                      return 'Écris au moins quelques mots.';
+                      return context.tRead(
+                        'social_posts.composer_body_min_error',
+                      );
                     }
                     return null;
                   },
@@ -314,7 +348,10 @@ class _PostComposerPageState extends State<PostComposerPage> {
                     OutlinedButton.icon(
                       onPressed: _pickImage,
                       icon: const Icon(Icons.image_outlined, size: 18),
-                      label: Text(_imageName ?? 'Ajouter une image'),
+                      label: Text(
+                        _imageName ??
+                            context.t('social_posts.composer_add_image'),
+                      ),
                     ),
                     OutlinedButton.icon(
                       onPressed: () =>
@@ -322,8 +359,8 @@ class _PostComposerPageState extends State<PostComposerPage> {
                       icon: const Icon(Icons.code_rounded, size: 18),
                       label: Text(
                         _showAlgoField
-                            ? 'Masquer le code algo'
-                            : 'Joindre un extrait algo',
+                            ? context.t('social_posts.composer_hide_algo')
+                            : context.t('social_posts.composer_attach_algo'),
                       ),
                     ),
                   ],
@@ -354,7 +391,9 @@ class _PostComposerPageState extends State<PostComposerPage> {
                             FilledButton.icon(
                               onPressed: _editCurrentImage,
                               icon: const Icon(Icons.edit_rounded, size: 16),
-                              label: const Text('Éditer / Annoter'),
+                              label: Text(
+                                context.t('social_posts.composer_edit_annotate'),
+                              ),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.black.withValues(
                                   alpha: 0.65,
@@ -395,7 +434,7 @@ class _PostComposerPageState extends State<PostComposerPage> {
                     maxLines: 4,
                     style: const TextStyle(fontFamily: 'monospace'),
                     decoration: InputDecoration(
-                      labelText: 'Extrait de code / pseudo-code',
+                      labelText: context.t('social_posts.composer_algo_label'),
                       filled: true,
                       fillColor: c.subtleSurface,
                       border: OutlineInputBorder(

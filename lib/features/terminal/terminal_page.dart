@@ -12,6 +12,7 @@ import '../../core/providers/fichiers_provider.dart';
 import '../../core/services/extensions_service.dart';
 import '../../core/services/local_file_storage.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/algo_code_editor.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 
@@ -60,16 +61,16 @@ class _TerminalPageState extends State<TerminalPage> {
       setState(() => _isInstallingExt = false);
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Extension installée ! Bienvenue dans le terminal."),
-            backgroundColor: Color(0xFF2ECC71),
+          SnackBar(
+            content: Text(context.tRead('terminal_ui.ext_installed')),
+            backgroundColor: const Color(0xFF2ECC71),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Échec du téléchargement. Vérifiez votre connexion."),
-            backgroundColor: Color(0xFFE74C3C),
+          SnackBar(
+            content: Text(context.tRead('terminal_ui.ext_download_failed')),
+            backgroundColor: const Color(0xFFE74C3C),
           ),
         );
       }
@@ -201,6 +202,19 @@ Début
 Fin''',
   };
 
+  String _exampleDisplayLabel(BuildContext context, String key) {
+    return switch (key) {
+      'Hello World' => context.t('terminal_ui.ex_hello'),
+      'Factorielle' => context.t('terminal_ui.ex_factorial'),
+      'Tri à bulles' => context.t('terminal_ui.ex_bubble'),
+      'Recherche dichotomique' => context.t('terminal_ui.ex_binary'),
+      'Fonction (Carré & Somme)' => context.t('terminal_ui.ex_function'),
+      'Procédure (Échange)' => context.t('terminal_ui.ex_procedure'),
+      'Fichiers (Clients)' => context.t('terminal_ui.ex_files'),
+      _ => key,
+    };
+  }
+
   void _loadCodeString(
     String codeText, {
     int? projectId,
@@ -234,7 +248,7 @@ Fin''',
         setState(() => _outputController.text += "$out\n");
       },
       (promptMsg) async {
-        String prompt = promptMsg ?? "Saisie attendue";
+        String prompt = promptMsg ?? AppL10n.tr("terminal_ui.input_expected");
         String type = "texte";
         if (promptMsg != null && promptMsg.contains('|')) {
           final parts = promptMsg.split('|');
@@ -255,14 +269,14 @@ Fin''',
                   final val = tCtrl.text.trim();
                   if (val.isEmpty) {
                     setDialogState(
-                      () => errorText = 'La valeur ne peut pas être vide',
+                      () => errorText = context.tRead('terminal_ui.input_empty'),
                     );
                     return false;
                   }
                   if (type == 'entier') {
                     if (int.tryParse(val) == null) {
                       setDialogState(
-                        () => errorText = 'Veuillez saisir un entier valide',
+                        () => errorText = context.tRead('terminal_ui.input_invalid_int'),
                       );
                       return false;
                     }
@@ -270,7 +284,7 @@ Fin''',
                     if (double.tryParse(val) == null) {
                       setDialogState(
                         () =>
-                            errorText = 'Veuillez saisir un nombre réel valide',
+                            errorText = context.tRead('terminal_ui.input_invalid_real'),
                       );
                       return false;
                     }
@@ -281,7 +295,7 @@ Fin''',
                         lower != 'true' &&
                         lower != 'false') {
                       setDialogState(
-                        () => errorText = 'Veuillez saisir vrai ou faux',
+                        () => errorText = context.tRead('terminal_ui.input_invalid_bool'),
                       );
                       return false;
                     }
@@ -304,7 +318,7 @@ Fin''',
                         : TextInputType.text,
                     decoration: InputDecoration(
                       errorText: errorText,
-                      hintText: 'Entrez une valeur',
+                      hintText: context.t('terminal_ui.input_hint'),
                       border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) {
@@ -320,7 +334,7 @@ Fin''',
                           Navigator.pop(context);
                         }
                       },
-                      child: const Text("Valider"),
+                      child: Text(context.t('terminal_ui.validate')),
                     ),
                   ],
                 );
@@ -365,15 +379,15 @@ Fin''',
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
             return AppBottomSheet(
-              title: 'Mes Scripts & Exemples',
+              title: context.t('terminal_ui.scripts_title'),
               heightFactor: 0.72,
               child: ListView(
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.all(16.0),
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
                     child: Text(
-                              "Exemples",
-                              style: TextStyle(
+                              context.t('terminal_ui.examples_section'),
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: Colors.grey,
                               ),
@@ -382,7 +396,7 @@ Fin''',
                           ...exemples.keys.map(
                             (k) => ListTile(
                               leading: const Icon(Icons.code),
-                              title: Text(k),
+                              title: Text(_exampleDisplayLabel(context, k)),
                               onTap: () {
                                 Navigator.pop(context);
                                 _loadCodeString(exemples[k]!, isExample: true);
@@ -391,11 +405,11 @@ Fin''',
                           ),
                           if (_savedCodes.isNotEmpty) ...[
                             const Divider(),
-                            const Padding(
-                              padding: EdgeInsets.all(16.0),
+                            Padding(
+                              padding: const EdgeInsets.all(16.0),
                               child: Text(
-                                "Mes Sauvegardes",
-                                style: TextStyle(
+                                context.t('terminal_ui.saved_section'),
+                                style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.grey,
                                 ),
@@ -414,22 +428,22 @@ Fin''',
                                     bool? confirm = await showDialog<bool>(
                                       context: context,
                                       builder: (c) => AlertDialog(
-                                        title: const Text("Supprimer"),
+                                        title: Text(c.t('terminal_ui.delete_script_title')),
                                         content: Text(
-                                          "Voulez-vous vraiment supprimer '${s['nom']}' ?",
+                                          c.t('terminal_ui.delete_script_body', {'name': '${s['nom']}'}),
                                         ),
                                         actions: [
                                           TextButton(
                                             onPressed: () =>
                                                 Navigator.pop(c, false),
-                                            child: const Text("Annuler"),
+                                            child: Text(c.t('common.cancel')),
                                           ),
                                           TextButton(
                                             onPressed: () =>
                                                 Navigator.pop(c, true),
-                                            child: const Text(
-                                              "Supprimer",
-                                              style: TextStyle(
+                                            child: Text(
+                                              c.t('common.delete'),
+                                              style: const TextStyle(
                                                 color: Colors.red,
                                               ),
                                             ),
@@ -450,7 +464,7 @@ Fin''',
                                         ).showSnackBar(
                                           SnackBar(
                                             content: Text(
-                                              "${s['nom']} supprimé",
+                                              context.tRead('terminal_ui.script_deleted', {'name': '${s['nom']}'}),
                                             ),
                                           ),
                                         );
@@ -487,7 +501,7 @@ Fin''',
     if (!isExtInstalled) {
       final ext = extService.getExtensionById('algo_interpreter');
       return Scaffold(
-        appBar: AppBar(title: const Text('Terminal Algo')),
+        appBar: AppBar(title: Text(context.t('terminal_ui.terminal_title'))),
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -531,9 +545,9 @@ Fin''',
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const Text(
-                        "Extension requise",
-                        style: TextStyle(
+                      Text(
+                        context.t('terminal_ui.ext_required_title'),
+                        style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                           letterSpacing: -0.3,
@@ -541,7 +555,7 @@ Fin''',
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        "L'interpréteur de pseudo-code algorithmique doit être téléchargé pour exécuter, déboguer et tester vos programmes.",
+                        context.t('terminal_ui.ext_required_body'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.5,
@@ -573,17 +587,17 @@ Fin''',
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Icons.folder_zip_rounded,
                                       size: 18,
                                       color: Color(0xFF2ECC71),
                                     ),
-                                    SizedBox(width: 8),
+                                    const SizedBox(width: 8),
                                     Text(
-                                      "Taille :",
-                                      style: TextStyle(
+                                      context.t('terminal_ui.size_label'),
+                                      style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -626,9 +640,9 @@ Fin''',
                                           : Colors.black45,
                                     ),
                                     const SizedBox(width: 8),
-                                    const Text(
-                                      "Auteur :",
-                                      style: TextStyle(
+                                    Text(
+                                      context.t('terminal_ui.author_label'),
+                                      style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -667,8 +681,8 @@ Fin''',
                               : const Icon(Icons.download_rounded),
                           label: Text(
                             _isInstallingExt
-                                ? "Téléchargement en cours..."
-                                : "Télécharger l'interpréteur (${ext?.taille ?? '48 Ko'})",
+                                ? context.t('terminal_ui.downloading')
+                                : context.t('terminal_ui.download_interpreter', {'size': ext?.taille ?? '48 Ko'}),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 14,
@@ -685,7 +699,7 @@ Fin''',
                       const SizedBox(height: 10),
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text("Retour au cours"),
+                        child: Text(context.t('terminal_ui.back_to_course')),
                       ),
                     ],
                   ),
@@ -719,9 +733,9 @@ Fin''',
               child: Icon(Icons.terminal_rounded, size: 18, color: accent),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'Terminal Algo',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            Text(
+              context.t('terminal_ui.terminal_title'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
             ),
           ],
         ),
@@ -731,7 +745,7 @@ Fin''',
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.folder_copy_rounded, size: 17),
-                label: const Text('Fichiers'),
+                label: Text(context.t('terminal_ui.files_btn')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: accent,
                   side: BorderSide(color: accent.withValues(alpha: 0.4)),
@@ -747,17 +761,17 @@ Fin''',
           ] else
             IconButton(
               icon: const Icon(Icons.folder_copy_rounded),
-              tooltip: 'Gestionnaire de fichiers',
+              tooltip: context.t('terminal_ui.files_manager_tooltip'),
               onPressed: () => context.push('/fichiers'),
             ),
           IconButton(
             icon: const Icon(Icons.library_books_rounded),
-            tooltip: 'Mes Scripts & Exemples',
+            tooltip: context.t('terminal_ui.scripts_title'),
             onPressed: _showScriptsModal,
           ),
           IconButton(
             icon: const Icon(Icons.save_rounded),
-            tooltip: 'Sauvegarder (Ctrl+S)',
+            tooltip: context.t('terminal_ui.save_shortcut_tooltip'),
             onPressed: _saveWithCtrlS,
           ),
           const SizedBox(width: 6),
@@ -823,23 +837,23 @@ Fin''',
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text("Sauvegarder ce script"),
+          title: Text(context.t('terminal_ui.save_dialog_title')),
           content: TextField(
             controller: tCtrl,
             autofocus: true,
-            decoration: const InputDecoration(hintText: "Nom du script"),
+            decoration: InputDecoration(hintText: context.t('terminal_ui.script_name_hint')),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text("Annuler"),
+              child: Text(context.t('common.cancel')),
             ),
             FilledButton(
               onPressed: () {
                 nom = tCtrl.text;
                 Navigator.pop(context);
               },
-              child: const Text("Enregistrer"),
+              child: Text(context.t('common.save')),
             ),
           ],
         );
@@ -862,7 +876,7 @@ Fin''',
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            content: Text("${nom.trim()} enregistré avec succès"),
+            content: Text(context.tRead('terminal_ui.script_saved', {'name': nom.trim()})),
           ),
         );
       }
@@ -891,18 +905,18 @@ Fin''',
               borderRadius: BorderRadius.circular(10),
             ),
             duration: const Duration(seconds: 2),
-            content: const Row(
+            content: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.check_circle_rounded,
                   color: Color(0xFF2ECC71),
                   size: 16,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Text(
-                  "Enregistrement effectué avec succès",
-                  style: TextStyle(fontSize: 13),
+                  context.tRead('terminal_ui.save_silent_success'),
+                  style: const TextStyle(fontSize: 13),
                 ),
               ],
             ),
@@ -978,7 +992,7 @@ Fin''',
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '$lines ligne${lines > 1 ? 's' : ''}',
+                        context.t(lines > 1 ? 'terminal_ui.lines_many' : 'terminal_ui.lines_one', {'count': '$lines'}),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1009,7 +1023,7 @@ Fin''',
                         : context.colors.textSecondary,
                   ),
                   label: Text(
-                    'Effacer',
+                    context.t('terminal_ui.clear'),
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark
@@ -1031,7 +1045,7 @@ Fin''',
               child: AlgoCodeEditor(
                 key: _editorKey,
                 controller: _controller,
-                hintText: "Tapez votre algorithme ici...",
+                hintText: context.t('terminal_ui.editor_hint'),
                 onRun: _isRunning ? null : _runCode,
                 onSave: _saveWithCtrlS,
               ),
@@ -1087,7 +1101,7 @@ Fin''',
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    'Ctrl + Entrée',
+                    context.t('terminal_ui.run_shortcut'),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
@@ -1113,7 +1127,7 @@ Fin''',
                   )
                 : const Icon(Icons.play_arrow_rounded, size: 20),
             label: Text(
-              _isRunning ? 'Exécution...' : 'Exécuter',
+              _isRunning ? context.t('terminal_ui.running') : context.t('terminal_ui.run'),
               style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.bold,
@@ -1144,10 +1158,10 @@ Fin''',
         ? accent
         : (hasErrors ? context.colors.error : context.colors.success);
     final statusLabel = _isRunning
-        ? 'En cours'
+        ? context.t('terminal_ui.status_running')
         : (hasErrors
-              ? '${_errors.length} erreur${_errors.length > 1 ? 's' : ''}'
-              : 'Prêt');
+              ? context.t(_errors.length > 1 ? 'terminal_ui.errors_many' : 'terminal_ui.errors_one', {'count': '${_errors.length}'})
+              : context.t('terminal_ui.status_ready'));
 
     return Container(
       width: double.infinity,
@@ -1181,9 +1195,9 @@ Fin''',
                   color: hasErrors ? context.colors.error : context.colors.success,
                 ),
                 const SizedBox(width: 8),
-                const Text(
-                  'Sortie Terminal',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                Text(
+                  context.t('terminal_ui.output_title'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -1213,7 +1227,7 @@ Fin''',
                         ? context.colors.textSecondary
                         : context.colors.textSecondary,
                   ),
-                  tooltip: 'Vider la console',
+                  tooltip: context.t('terminal_ui.clear_console_tooltip'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     setState(() {
@@ -1239,8 +1253,8 @@ Fin''',
                         builder: (context, value, child) {
                           final isEmpty = value.text.isEmpty && _errors.isEmpty;
                           final textToShow = isEmpty
-                              ? "Exécutez votre algorithme pour afficher le résultat ici..."
-                              : "${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}";
+                              ? context.t('terminal_ui.output_empty_hint')
+                              : "${value.text}${_errors.isNotEmpty ? '\n${context.t('terminal_ui.errors_header')}\n${_errors.map((e) => e.toString()).join('\n')}' : ''}";
 
                           return SelectableText(
                             textToShow,
@@ -1282,7 +1296,7 @@ Fin''',
                                       : Colors.red[800],
                                 ),
                                 label: Text(
-                                  'Aller à la ligne ${e.line}',
+                                  context.t('terminal_ui.go_to_line', {'line': '${e.line}'}),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
@@ -1318,11 +1332,11 @@ Fin''',
   String _modeLabel(FileOpenMode mode) {
     switch (mode) {
       case FileOpenMode.lecture:
-        return 'Lecture';
+        return AppL10n.tr('terminal_ui.mode_read');
       case FileOpenMode.ecriture:
-        return 'Écriture';
+        return AppL10n.tr('terminal_ui.mode_write');
       case FileOpenMode.ajout:
-        return 'Ajout';
+        return AppL10n.tr('terminal_ui.mode_append');
     }
   }
 
@@ -1364,7 +1378,7 @@ Fin''',
             color: isClosed ? Colors.grey : accent,
           ),
           Text(
-            'Canal ${ev.channel} · ${ev.fileName}',
+            context.t('terminal_ui.channel_label', {'channel': '${ev.channel}', 'file': ev.fileName}),
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -1378,7 +1392,7 @@ Fin''',
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              isClosed ? 'Fermé' : _modeLabel(ev.mode),
+              isClosed ? context.t('terminal_ui.closed') : _modeLabel(ev.mode),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -1387,7 +1401,7 @@ Fin''',
             ),
           ),
           Text(
-            'Ligne ${ev.linePosition} / ${ev.totalLines}',
+            context.t('terminal_ui.line_pos', {'pos': '${ev.linePosition}', 'total': '${ev.totalLines}'}),
             style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
           ),
           if (ev.isEof)
@@ -1435,7 +1449,12 @@ Fin''',
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 260),
                       child: Text(
-                        '${ev.type == FileEventType.write ? 'Écrit' : 'Lu'} : $recordText',
+                        context.t(
+                          ev.type == FileEventType.write
+                              ? 'terminal_ui.record_written'
+                              : 'terminal_ui.record_read',
+                          {'data': recordText},
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

@@ -3,6 +3,7 @@ import "../../core/widgets/premium_loader.dart";
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/projet.dart';
 import '../../core/models/deep_seek_model.dart';
 import '../../core/providers/projets_provider.dart';
@@ -232,7 +233,11 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final titles = ['Nouveau projet', 'Programme', 'Génération'];
+    final titles = [
+      context.t('projects_ui.step_new_project'),
+      context.t('projects_ui.step_program'),
+      context.t('projects_ui.step_generation'),
+    ];
 
     return Scaffold(
       backgroundColor: context.colors.background,
@@ -277,7 +282,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
       padding: const EdgeInsets.all(24),
       children: [
         Text(
-          'Quel est votre projet ?',
+          context.t('projects_ui.what_is_project'),
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
@@ -286,34 +291,33 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
         ),
         const SizedBox(height: 8),
         Text(
-          'L\'IA générera un programme complet de cours adapté à votre projet.',
+          context.t('projects_ui.ai_program_intro'),
           style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600]),
         ),
         const SizedBox(height: 28),
         TextField(
           controller: _nomCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Nom du projet *',
-            hintText: 'Ex : Réseau & Télécom',
-            border: OutlineInputBorder(),
-            prefixIcon: Icon(Icons.folder_rounded),
+          decoration: InputDecoration(
+            labelText: context.t('projects_ui.project_name_label'),
+            hintText: context.t('projects_ui.project_name_hint'),
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.folder_rounded),
           ),
         ),
         const SizedBox(height: 16),
         TextField(
           controller: _objectifCtrl,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Objectif / Description (facultatif)',
-            hintText:
-                'Ex : Maîtriser les fondamentaux des réseaux informatiques',
-            border: OutlineInputBorder(),
-            prefixIcon: Icon(Icons.flag_outlined),
+          decoration: InputDecoration(
+            labelText: context.t('projects_ui.objective_label'),
+            hintText: context.t('projects_ui.objective_hint'),
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.flag_outlined),
           ),
         ),
         const SizedBox(height: 16),
         Text(
-          'Langue du contenu',
+          context.t('projects_ui.content_language'),
           style: TextStyle(
             fontWeight: FontWeight.w600,
             color: isDark ? Colors.white : Colors.black87,
@@ -361,8 +365,8 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
                   : const Icon(Icons.auto_awesome_rounded),
               label: Text(
                 _isGeneratingProgram
-                    ? 'Génération du programme...'
-                    : 'Générer le programme IA',
+                    ? context.t('projects_ui.generating_program')
+                    : context.t('projects_ui.generate_ai_program'),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 52),
@@ -401,7 +405,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
               ),
               const SizedBox(width: 10),
               Text(
-                'Modèle d\'IA',
+                context.t('lesson_ui.ai_model_title'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -430,7 +434,9 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            _selectedModel.description,
+            _selectedModel == DeepSeekModel.flash
+                ? context.t('lesson_ui.model_flash_desc')
+                : context.t('lesson_ui.model_pro_desc'),
             style: TextStyle(
               fontSize: 12,
               color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -505,7 +511,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
       padding: const EdgeInsets.all(24),
       children: [
         Text(
-          'Programme généré',
+          context.t('projects_ui.generated_program_title'),
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
@@ -514,7 +520,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Modifiez le programme avant de lancer la génération des cours.',
+          context.t('projects_ui.generated_program_sub'),
           style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600]),
         ),
         const SizedBox(height: 20),
@@ -525,7 +531,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
 
         // Liste des matières
         Text(
-          'Matières (${_subjects.length})',
+          context.t('projects_ui.subjects_count', {'count': '${_subjects.length}'}),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 16,
@@ -619,7 +625,9 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
         ElevatedButton.icon(
           onPressed: _subjects.isEmpty ? null : _generateAllCourses,
           icon: const Icon(Icons.rocket_launch_rounded),
-          label: Text('Générer ${_subjects.length} cours avec l\'IA'),
+          label: Text(
+            context.t('projects_ui.generate_n_courses', {'count': '${_subjects.length}'}),
+          ),
           style: ElevatedButton.styleFrom(
             minimumSize: const Size(double.infinity, 52),
             backgroundColor: Projet.colorFromHex(_selectedCouleur),
@@ -685,7 +693,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
               TextButton.icon(
                 onPressed: () => _showPickerSheet(),
                 icon: const Icon(Icons.tune_rounded, size: 16),
-                label: const Text('Modifier'),
+                label: Text(context.t('common.edit')),
               ),
             ],
           ),
@@ -696,7 +704,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
 
   Widget _buildAddSubjectTile(bool isDark) {
     return ExpansionTile(
-      title: const Text('Ajouter une matière manuellement'),
+      title: Text(context.t('projects_ui.add_subject_manual')),
       leading: const Icon(Icons.add_circle_outline_rounded),
       children: [
         Padding(
@@ -705,17 +713,17 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
             children: [
               TextField(
                 controller: _subjectCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nom de la matière',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.t('projects_ui.subject_name_label'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _subjectDescCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Description (facultatif)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.t('projects_ui.desc_optional_label'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -737,7 +745,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
                       _subjectDescCtrl.clear();
                     });
                   },
-                  child: const Text('Ajouter'),
+                  child: Text(context.t('projects_ui.add')),
                 ),
               ),
             ],
@@ -767,9 +775,9 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
             child: ListView(
               controller: ctrl,
               children: [
-                const Text(
-                  'Icône',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                Text(
+                  context.tRead('projects_ui.icon_label'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -807,9 +815,9 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
                   }).toList(),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Couleur',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                Text(
+                  context.tRead('projects_ui.color_label'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -859,7 +867,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
                     });
                     Navigator.pop(context);
                   },
-                  child: const Text('Appliquer'),
+                  child: Text(context.tRead('projects_ui.apply')),
                 ),
               ],
             ),
@@ -883,13 +891,26 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
           children: [
             if (!done) ...[
               PremiumLoader(
-                customText: 'Génération en cours...',
+                customText: context.t('projects_ui.generating_in_progress'),
                 customLoadingTexts: _subjects.isNotEmpty
                     ? [
-                        "Cours ${_generationIndex + 1} / ${_subjects.length} : ${_subjects[_generationIndex.clamp(0, _subjects.length - 1)].nom}",
-                        "Rédaction du contenu pédagogique...",
-                        "Préparation des exercices interactifs...",
-                        "${_generatedMatiereIds.length} cours terminé${_generatedMatiereIds.length > 1 ? 's' : ''} sur ${_subjects.length}",
+                        context.t(
+                          'projects_ui.gen_step_course',
+                          {
+                            'current': '${_generationIndex + 1}',
+                            'total': '${_subjects.length}',
+                            'name': _subjects[_generationIndex.clamp(0, _subjects.length - 1)].nom,
+                          },
+                        ),
+                        context.t('projects_ui.gen_step_writing'),
+                        context.t('projects_ui.gen_step_exercises'),
+                        context.t(
+                          'projects_ui.gen_step_done_count',
+                          {
+                            'done': '${_generatedMatiereIds.length}',
+                            'total': '${_subjects.length}',
+                          },
+                        ),
                       ]
                     : null,
               ),
@@ -905,8 +926,20 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
               const SizedBox(height: 16),
               Text(
                 _generatedMatiereIds.isEmpty
-                    ? 'Génération du cours ${_generationIndex + 1} sur ${_subjects.length}...'
-                    : '${_generatedMatiereIds.length} / ${_subjects.length} cours générés',
+                    ? context.t(
+                        'projects_ui.gen_progress_initial',
+                        {
+                          'current': '${_generationIndex + 1}',
+                          'total': '${_subjects.length}',
+                        },
+                      )
+                    : context.t(
+                        'projects_ui.gen_progress_count',
+                        {
+                          'done': '${_generatedMatiereIds.length}',
+                          'total': '${_subjects.length}',
+                        },
+                      ),
                 style: TextStyle(color: color, fontWeight: FontWeight.w600),
               ),
             ] else ...[
@@ -920,7 +953,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
               ),
               const SizedBox(height: 24),
               Text(
-                'Projet créé avec succès !',
+                context.t('projects_ui.project_created_title'),
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
@@ -930,7 +963,13 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${_generatedMatiereIds.length} cours générés sur ${_subjects.length} matières.',
+                context.t(
+                  'projects_ui.project_created_sub',
+                  {
+                    'done': '${_generatedMatiereIds.length}',
+                    'total': '${_subjects.length}',
+                  },
+                ),
                 style: TextStyle(
                   fontSize: 15,
                   color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -941,7 +980,7 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
               ElevatedButton.icon(
                 onPressed: () => Navigator.pop(context, _createdProjetId),
                 icon: const Icon(Icons.arrow_forward_rounded),
-                label: const Text('Ouvrir le projet'),
+                label: Text(context.t('projects_ui.open_project')),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 52),
                   backgroundColor: color,

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/utils/course_context_mapper.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_network_image.dart';
@@ -106,7 +107,7 @@ class MatiereCard extends StatelessWidget {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      'Progression',
+                                      context.t('social_posts.matiere_progress'),
                                       style: context.text.bodySmall?.copyWith(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w500,
@@ -149,7 +150,7 @@ class MatiereCard extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Commencer',
+                                  context.t('social_posts.matiere_start'),
                                   style: context.text.labelSmall?.copyWith(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
@@ -160,7 +161,7 @@ class MatiereCard extends StatelessWidget {
                             ),
                           ] else ...[
                             Text(
-                              'Bientôt disponible',
+                              context.t('social_posts.matiere_coming_soon'),
                               style: context.text.bodySmall?.copyWith(
                                 fontSize: 10,
                                 color: c.textDisabled,
@@ -205,7 +206,9 @@ class MatiereCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 3),
                         Text(
-                          isPublic ? 'Public' : 'Perso',
+                          isPublic
+                              ? context.t('social_posts.matiere_badge_public')
+                              : context.t('social_posts.matiere_badge_custom'),
                           style: context.text.labelSmall?.copyWith(
                             fontSize: 9,
                             color: Colors.white,

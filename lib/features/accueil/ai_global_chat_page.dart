@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/ai_config.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
+import '../../core/providers/locale_provider.dart';
 import '../../core/services/ai_tutor_history_service.dart';
 import '../../core/services/ai_tutor_service.dart';
 import '../../core/services/ocr_service.dart';
@@ -78,12 +80,12 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   Map<String, List<TutorMessage>> _allHistories = {};
   bool _isLoadingHistories = true;
 
-  static const _suggestions = [
-    "Conseille-moi une méthode de révision",
-    "Qu'est-ce qu'on apprend dans cette application ?",
-    "Explique-moi les bases d'une notion au choix",
-    "Donne-moi un quiz rapide",
-  ];
+  List<String> _buildSuggestions(BuildContext context) => [
+        context.t('ai_chat.sug_1'),
+        context.t('ai_chat.sug_2'),
+        context.t('ai_chat.sug_3'),
+        context.t('ai_chat.sug_4'),
+      ];
 
   @override
   void initState() {
@@ -291,25 +293,40 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     buf.writeln('\n=== DÉFIS QUOTIDIENS (PERFORMANCE) ===');
     buf.writeln(defisSummary);
 
+    final isEn = LocaleProvider.isEnglishGlobal;
     return LessonContext(
-      matiereNom: 'Tous les projets et cours',
-      notionNom: 'Général',
-      sectionTitre: 'Assistant Global Ngenou',
-      sectionContenu:
-          'Tu es Ngenou, un assistant pédagogique bienveillant intégré dans l\'application d\'apprentissage Ngenou.\n'
-          'Tu parles à un apprenant depuis l\'écran d\'accueil.\n\n'
-          'CONTEXTE DE L\'APPRENANT :\n'
-          '---\n'
-          '${buf.toString().trim()}\n'
-          '---\n\n'
-          'TON RÔLE :\n'
-          '- Tu es avant tout un compagnon d\'apprentissage. Tu peux discuter librement avec l\'utilisateur.\n'
-          '- Tu peux parler de n\'importe quel sujet éducatif : sciences, maths, histoire, langues, programmation, culture générale, etc.\n'
-          '- Tu peux aussi apporter du soutien moral, de la motivation et de l\'encouragement quand l\'utilisateur en a besoin.\n'
-          '- Si l\'utilisateur parle de ses difficultés scolaires ou personnelles liées à l\'apprentissage, écoute-le et aide-le.\n'
-          '- Tu utilises les cours et projets ci-dessus comme contexte de référence, mais tu n\'es pas limité à ces seuls sujets.\n'
-          '- Reste toujours dans le cadre éducatif et bienveillant — n\'aborde pas les sujets sans lien avec l\'apprentissage, le développement personnel ou les études.\n'
-          '- Réponds dans la langue de l\'utilisateur. Sois chaleureux, encourageant et pédagogique.',
+      matiereNom: isEn ? 'All projects and courses' : 'Tous les projets et cours',
+      notionNom: isEn ? 'General' : 'Général',
+      sectionTitre: isEn ? 'Ngenou Global Assistant' : 'Assistant Global Ngenou',
+      sectionContenu: isEn
+          ? 'You are Ngenou, a friendly educational assistant built into the Ngenou learning app.\n'
+              'You are speaking to a learner from the home screen.\n\n'
+              'LEARNER CONTEXT:\n'
+              '---\n'
+              '${buf.toString().trim()}\n'
+              '---\n\n'
+              'YOUR ROLE:\n'
+              '- You are primarily a learning companion. You can chat freely with the learner.\n'
+              '- You can discuss any educational topic: science, math, history, languages, programming, general knowledge, etc.\n'
+              '- You can also provide moral support, motivation, and encouragement when needed.\n'
+              '- If the learner mentions school or study difficulties, listen empathetically and help them.\n'
+              '- Use the courses and projects above as reference context, without limiting yourself to them.\n'
+              '- Stay within an educational and supportive scope.\n'
+              '- ALWAYS respond in English unless the learner writes to you in another language. Be warm, encouraging, and pedagogical.'
+          : 'Tu es Ngenou, un assistant pédagogique bienveillant intégré dans l\'application d\'apprentissage Ngenou.\n'
+              'Tu parles à un apprenant depuis l\'écran d\'accueil.\n\n'
+              'CONTEXTE DE L\'APPRENANT :\n'
+              '---\n'
+              '${buf.toString().trim()}\n'
+              '---\n\n'
+              'TON RÔLE :\n'
+              '- Tu es avant tout un compagnon d\'apprentissage. Tu peux discuter librement avec l\'utilisateur.\n'
+              '- Tu peux parler de n\'importe quel sujet éducatif : sciences, maths, histoire, langues, programmation, culture générale, etc.\n'
+              '- Tu peux aussi apporter du soutien moral, de la motivation et de l\'encouragement quand l\'utilisateur en a besoin.\n'
+              '- Si l\'utilisateur parle de ses difficultés scolaires ou personnelles liées à l\'apprentissage, écoute-le et aide-le.\n'
+              '- Tu utilises les cours et projets ci-dessus comme contexte de référence, mais tu n\'es pas limité à ces seuls sujets.\n'
+              '- Reste toujours dans le cadre éducatif et bienveillant — n\'aborde pas les sujets sans lien avec l\'apprentissage, le développement personnel ou les études.\n'
+              '- Réponds dans la langue de l\'utilisateur. Sois chaleureux, encourageant et pédagogique.',
     );
   }
 
@@ -354,8 +371,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     if (currentAtt != null && currentAtt.status == _AttachmentStatus.error) {
       setState(() => _isLoading = false);
       _showAttachmentErrorSnack(
-        currentAtt.errorMessage ??
-            'Impossible d\'envoyer cette pièce jointe. Veuillez la retirer.',
+        currentAtt.errorMessage ?? AppL10n.tr('ai_chat.att_cannot_send'),
       );
       return;
     }
@@ -369,14 +385,20 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         currentAtt.extractedText != null) {
       final effectiveQuestion = rawQuestion.isNotEmpty
           ? rawQuestion
-          : 'Analyse ce document et explique-moi les points essentiels.';
+          : AppL10n.tr('ai_chat.att_default_q');
       final metaParts = <String>[
         if (currentAtt.pageCount != null)
-          '${currentAtt.pageCount} page${currentAtt.pageCount! > 1 ? 's' : ''}',
+          currentAtt.pageCount! > 1
+              ? AppL10n.tr('ai_chat.att_page_many', {'count': '${currentAtt.pageCount}'})
+              : AppL10n.tr('ai_chat.att_page_one', {'count': '${currentAtt.pageCount}'}),
         if (currentAtt.kind == _AttachmentKind.text && currentAtt.lineCount > 0)
-          '${currentAtt.lineCount} ligne${currentAtt.lineCount > 1 ? 's' : ''}'
+          currentAtt.lineCount > 1
+              ? AppL10n.tr('ai_chat.att_line_many', {'count': '${currentAtt.lineCount}'})
+              : AppL10n.tr('ai_chat.att_line_one', {'count': '${currentAtt.lineCount}'})
         else
-          '${currentAtt.wordCount} mot${currentAtt.wordCount > 1 ? 's' : ''}',
+          currentAtt.wordCount > 1
+              ? AppL10n.tr('ai_chat.att_word_many', {'count': '${currentAtt.wordCount}'})
+              : AppL10n.tr('ai_chat.att_word_one', {'count': '${currentAtt.wordCount}'}),
       ];
       final metaLabel = metaParts.join(' · ');
       displayContent =
@@ -397,11 +419,16 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     } else if (hasQuote) {
       final effectiveQuestion = rawQuestion.isNotEmpty
           ? rawQuestion
-          : 'Explique-moi cette publication simplement.';
+          : AppL10n.tr('ai_chat.quote_default_q');
       final quoteHeader =
           _quotedTitle != null && _quotedTitle!.trim().isNotEmpty
-          ? '${_quotedTitle!.trim()} (par ${_quotedAuthor ?? 'Membre'})'
-          : 'Publication de ${_quotedAuthor ?? 'Membre'}';
+          ? AppL10n.tr('ai_chat.quote_title_by', {
+              'title': _quotedTitle!.trim(),
+              'author': _quotedAuthor ?? AppL10n.tr('ai_chat.quote_member'),
+            })
+          : AppL10n.tr('ai_chat.quote_post_of', {
+              'author': _quotedAuthor ?? AppL10n.tr('ai_chat.quote_member'),
+            });
       displayContent = '[$quoteHeader]\n$effectiveQuestion';
       attachmentPayload =
           '--- PUBLICATION CITÉE ($quoteHeader) ---\n'
@@ -724,7 +751,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       _startBackgroundExtraction(pickedFile, isImage: true);
     } catch (e) {
       _showAttachmentErrorSnack(
-        'Impossible de sélectionner cette image : ${formatUserError(e)}',
+        AppL10n.tr('ai_chat.pick_img_err', {'error': formatUserError(e)}),
       );
     }
   }
@@ -744,7 +771,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       _startBackgroundExtraction(file, isImage: false);
     } catch (e) {
       _showAttachmentErrorSnack(
-        'Impossible de sélectionner ce fichier : ${formatUserError(e)}',
+        AppL10n.tr('ai_chat.pick_file_err', {'error': formatUserError(e)}),
       );
     }
   }
@@ -842,8 +869,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             if (isMobile) ...[
               ListTile(
                 leading: Icon(Icons.photo_camera_rounded, color: primary),
-                title: const Text('Prendre une photo'),
-                subtitle: const Text('Photo de cours ou exercice (OCR auto)'),
+                title: Text(context.t('ai_chat.take_photo')),
+                subtitle: Text(context.t('ai_chat.take_photo_sub')),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageAttachment(mobileSource: ImageSource.camera);
@@ -851,8 +878,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               ),
               ListTile(
                 leading: Icon(Icons.image_rounded, color: primary),
-                title: const Text('Photo depuis la galerie'),
-                subtitle: const Text('Extraction du texte en arrière-plan'),
+                title: Text(context.t('ai_chat.photo_gallery')),
+                subtitle: Text(context.t('ai_chat.photo_gallery_sub')),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageAttachment(mobileSource: ImageSource.gallery);
@@ -861,10 +888,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             ] else
               ListTile(
                 leading: Icon(Icons.image_rounded, color: primary),
-                title: const Text('Photo / Image de cours'),
-                subtitle: const Text(
-                  'Extraction locale du texte en arrière-plan',
-                ),
+                title: Text(context.t('ai_chat.photo_course')),
+                subtitle: Text(context.t('ai_chat.photo_course_sub')),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageAttachment();
@@ -872,9 +897,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               ),
             ListTile(
               leading: Icon(Icons.attach_file_rounded, color: primary),
-              title: const Text('Fichier (PDF, texte, code)'),
-              subtitle: const Text(
-                'PDF limité à ${AiConfig.maxPdfPages} pages max · .txt, .algo, .py…',
+              title: Text(context.t('ai_chat.file_title')),
+              subtitle: Text(
+                context.t('ai_chat.file_sub', {'pages': '${AiConfig.maxPdfPages}'}),
               ),
               onTap: () {
                 Navigator.pop(context);
@@ -968,7 +993,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                   ),
                 ),
                 Text(
-                  'Tuteur IA • En ligne',
+                  context.t('ai_chat.status_online'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -999,9 +1024,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               _loadAllHistories();
             }
           },
-          tabs: const [
-            Tab(text: "Discuter"),
-            Tab(text: "Historiques"),
+          tabs: [
+            Tab(text: context.t('ai_chat.tab_chat')),
+            Tab(text: context.t('ai_chat.tab_histories')),
           ],
         ),
       ),
@@ -1254,11 +1279,11 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                       },
                       onStop: _stop,
                       hintText: _pendingAttachment != null
-                          ? 'Pose ta question sur ce document…'
+                          ? context.t('ai_chat.hint_doc')
                           : (_quotedBody != null &&
                                 _quotedBody!.trim().isNotEmpty)
-                          ? 'Pose ta question sur cette publication…'
-                          : 'Demande quelque chose à Ngenou…',
+                          ? context.t('ai_chat.hint_post')
+                          : context.t('ai_chat.hint_default'),
                       maxLines: null,
                     ),
                   ),
@@ -1274,7 +1299,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   Widget _buildQuotedPostBanner(bool isDark, Color primary) {
     final title = _quotedTitle != null && _quotedTitle!.trim().isNotEmpty
         ? _quotedTitle!.trim()
-        : 'Publication de ${_quotedAuthor ?? 'la communauté'}';
+        : context.t('ai_chat.quote_post_of', {
+            'author': _quotedAuthor ?? context.t('ai_chat.quote_community'),
+          });
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1316,7 +1343,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             ),
           ),
           IconButton(
-            tooltip: 'Retirer la citation',
+            tooltip: context.t('ai_chat.quote_remove'),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.close_rounded, size: 17),
             onPressed: () => setState(() {
@@ -1349,7 +1376,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               ),
               const SizedBox(height: 16),
               Text(
-                'Aucune conversation trouvée',
+                context.t('ai_chat.no_hist_title'),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
@@ -1358,7 +1385,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               ),
               const SizedBox(height: 8),
               Text(
-                'Commence à discuter avec Ngenou à l\'intérieur d\'une leçon pour voir l\'historique apparaître ici.',
+                context.t('ai_chat.no_hist_sub'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -1396,8 +1423,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           }
         }
 
-        String matiereNom = "Matière";
-        String notionTitre = "Leçon";
+        String matiereNom = context.t('ai_chat.subject_fallback');
+        String notionTitre = context.t('ai_chat.lesson_fallback');
         IconData lessonIcon = Icons.class_rounded;
         Color lessonColor = primary;
 
@@ -1428,7 +1455,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
         final lastMessage = messages.isNotEmpty
             ? messages.last.content
-            : "Aucun message";
+            : context.t('ai_chat.no_message');
 
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
@@ -1516,23 +1543,23 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Supprimer l\'historique ?'),
+        title: Text(context.t('ai_chat.del_hist_title')),
         content: Text(
-          'Es-tu sûr de vouloir supprimer définitivement la discussion associée à "$title" ?',
+          context.t('ai_chat.del_hist_body', {'title': title}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(context.t('common.cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
               await AiTutorHistoryService.deleteHistory(key);
-              Navigator.pop(context);
+              if (context.mounted) Navigator.pop(context);
               _loadAllHistories();
             },
-            child: const Text('Supprimer'),
+            child: Text(context.t('common.delete')),
           ),
         ],
       ),
@@ -1545,15 +1572,13 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     return '$h:$m';
   }
 
-  IconData _getSuggestionIcon(String text) {
-    if (text.contains('révision') || text.contains('méthode')) {
-      return Icons.lightbulb_outline_rounded;
-    }
-    if (text.contains('quiz')) return Icons.quiz_outlined;
-    if (text.contains('notion') || text.contains('Explique')) {
-      return Icons.menu_book_rounded;
-    }
-    return Icons.explore_outlined;
+  IconData _getSuggestionIcon(int index) {
+    return switch (index) {
+      0 => Icons.lightbulb_outline_rounded,
+      2 => Icons.menu_book_rounded,
+      3 => Icons.quiz_outlined,
+      _ => Icons.explore_outlined,
+    };
   }
 
   Widget _buildWelcome(bool isDark, Color primary) {
@@ -1602,7 +1627,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           ),
           const SizedBox(height: 22),
           Text(
-            'Comment puis-je t\'aider ?',
+            context.t('ai_chat.welcome_title'),
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 21,
@@ -1613,7 +1638,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           ),
           const SizedBox(height: 10),
           Text(
-            'Je connais toutes les matières et notions de ton programme. Pose-moi une question ou demande-moi de t\'expliquer un cours pas à pas.',
+            context.t('ai_chat.welcome_sub'),
             style: TextStyle(
               fontSize: 14,
               color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -1629,7 +1654,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                 Icon(Icons.auto_awesome_rounded, size: 15, color: primary),
                 const SizedBox(width: 6),
                 Text(
-                  'Suggestions rapides',
+                  context.t('ai_chat.quick_suggestions'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -1644,8 +1669,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           Wrap(
             spacing: 8,
             runSpacing: 10,
-            children: _suggestions
-                .map((s) => _buildSuggestionChip(s, primary, isDark))
+            children: _buildSuggestions(context)
+                .asMap()
+                .entries
+                .map((e) => _buildSuggestionChip(e.key, e.value, primary, isDark))
                 .toList(),
           ),
         ],
@@ -1653,8 +1680,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     );
   }
 
-  Widget _buildSuggestionChip(String text, Color primary, bool isDark) {
-    final icon = _getSuggestionIcon(text);
+  Widget _buildSuggestionChip(int index, String text, Color primary, bool isDark) {
+    final icon = _getSuggestionIcon(index);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1874,7 +1901,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    'Tuteur IA',
+                    context.t('ai_chat.ai_tutor_badge'),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
@@ -1917,15 +1944,15 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                 ),
                 const SizedBox(width: 4),
                 Tooltip(
-                  message: 'Copier',
+                  message: context.t('common.copy'),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: () {
                       _copyToClipboard(msg.content);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Réponse copiée'),
-                          duration: Duration(seconds: 1),
+                        SnackBar(
+                          content: Text(AppL10n.tr('ai_chat.reply_copied')),
+                          duration: const Duration(seconds: 1),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );
@@ -1981,7 +2008,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             const SizedBox(height: 16),
             ListTile(
               leading: Icon(Icons.edit_rounded, color: primary),
-              title: const Text('Modifier et renvoyer'),
+              title: Text(ctx.t('ai_chat.edit_resend')),
               onTap: () {
                 Navigator.pop(ctx);
                 _editAndResend(msg, index);
@@ -1989,7 +2016,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             ),
             ListTile(
               leading: Icon(Icons.copy_rounded, color: primary),
-              title: const Text('Copier'),
+              title: Text(ctx.t('common.copy')),
               onTap: () {
                 Navigator.pop(ctx);
                 _copyToClipboard(msg.content);
@@ -2007,7 +2034,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Modifier le message'),
+        title: Text(ctx.t('ai_chat.edit_msg_title')),
         content: TextField(
           controller: controller,
           maxLines: null,
@@ -2017,7 +2044,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(ctx.t('common.cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -2030,7 +2057,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               });
               _send(newText);
             },
-            child: const Text('Envoyer'),
+            child: Text(ctx.t('common.send')),
           ),
         ],
       ),
@@ -2053,7 +2080,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     Color subtitleColor;
     switch (att.status) {
       case _AttachmentStatus.extracting:
-        subtitleText = 'Extraction…';
+        subtitleText = context.t('ai_chat.att_extracting');
         subtitleColor = isDark ? Colors.grey[400]! : Colors.grey[600]!;
         break;
       case _AttachmentStatus.ready:
@@ -2062,12 +2089,12 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         } else if (att.kind == _AttachmentKind.text && att.lineCount > 0) {
           subtitleText = '${att.lineCount} l.';
         } else {
-          subtitleText = '${att.wordCount} mots';
+          subtitleText = context.t('ai_chat.att_words_short', {'count': '${att.wordCount}'});
         }
         subtitleColor = isDark ? Colors.grey[400]! : Colors.grey[600]!;
         break;
       case _AttachmentStatus.error:
-        subtitleText = 'Erreur';
+        subtitleText = context.t('common.error');
         subtitleColor = AppColors.error;
         break;
     }
@@ -2595,7 +2622,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     if (!fileExists &&
         (preview.extractedText == null || preview.extractedText!.isEmpty)) {
       _showAttachmentErrorSnack(
-        'Le fichier local n\'est plus disponible sur cet appareil.',
+        AppL10n.tr('ai_chat.local_file_gone'),
       );
       return;
     }
@@ -2687,7 +2714,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                             Platform.isLinux ||
                             Platform.isMacOS))
                       IconButton(
-                        tooltip: 'Ouvrir dans l\'application par défaut',
+                        tooltip: ctx.t('ai_chat.open_default_app'),
                         icon: const Icon(Icons.open_in_new_rounded, size: 20),
                         onPressed: () async {
                           await launchUrl(Uri.file(filePath));
@@ -2788,7 +2815,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             ),
             const SizedBox(width: 10),
             Text(
-              'Ngenou prépare une réponse…',
+              context.t('ai_chat.typing'),
               style: TextStyle(
                 fontSize: 13,
                 color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -2837,7 +2864,7 @@ class _PdfRawPagesViewerState extends State<_PdfRawPagesViewer> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Impossible d\'afficher ce PDF : $e');
+        setState(() => _error = AppL10n.tr('ai_chat.pdf_error', {'error': '$e'}));
       }
     }
   }
@@ -2886,7 +2913,10 @@ class _PdfRawPagesViewerState extends State<_PdfRawPagesViewer> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Page ${index + 1} / ${_pages!.length}',
+              context.t('ai_chat.page_of', {
+                'current': '${index + 1}',
+                'total': '${_pages!.length}',
+              }),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,
@@ -3003,7 +3033,7 @@ class _ChatModelPickerSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'Modèle d\'IA',
+            context.t('ai_chat.model_picker_title'),
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
@@ -3012,7 +3042,7 @@ class _ChatModelPickerSheet extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Choisissez le modèle pour cette conversation',
+            context.t('ai_chat.model_picker_sub'),
             style: TextStyle(
               fontSize: 13,
               color: isDark ? Colors.grey[400] : Colors.grey[600],

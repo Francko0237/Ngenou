@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/localization/app_l10n.dart';
 
 /// Détecte si une ligne représente une opération mathématique ou une équation à mettre en valeur
 bool isMathOperationLine(String line) {
@@ -215,7 +216,7 @@ class MathOperationCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    prefix ?? 'Opération / Calcul',
+                    prefix ?? context.t('lesson_ui.math_op_fallback'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,

@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/database/database_helper.dart';
@@ -263,14 +264,14 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                       _detailRow(
                         context,
                         icon: Icons.calendar_today_rounded,
-                        label: 'Date',
+                        label: ctx.t('schedule_detail.date'),
                         value: TaskFormat.longDate(task.scheduledAt),
                       ),
                       const Divider(height: 16),
                       _detailRow(
                         context,
                         icon: Icons.schedule_rounded,
-                        label: 'Horaire',
+                        label: ctx.t('schedule_detail.time_slot'),
                         value: TaskFormat.timeRange(
                           task.scheduledAt,
                           task.durationMinutes,
@@ -280,8 +281,10 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                       _detailRow(
                         context,
                         icon: Icons.check_circle_outline_rounded,
-                        label: 'Statut',
-                        value: isDone ? 'Terminé' : 'À faire',
+                        label: ctx.t('schedule_detail.status'),
+                        value: isDone
+                            ? ctx.t('schedule_detail.done')
+                            : ctx.t('schedule_detail.todo'),
                         valueColor: isDone ? c.success : c.warning,
                       ),
                     ],
@@ -292,8 +295,9 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                   children: [
                     Expanded(
                       child: AppButton(
-                        label:
-                            isDone ? 'Remettre en cours' : 'Marquer comme fait',
+                        label: isDone
+                            ? ctx.t('schedule_detail.reopen')
+                            : ctx.t('schedule_detail.mark_done'),
                         icon: isDone
                             ? Icons.replay_rounded
                             : Icons.check_circle_rounded,
@@ -309,7 +313,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                         task.matiereId != StudyTask.lifeRhythmMatiereId) ...[
                       const SizedBox(width: 12),
                       AppButton(
-                        label: 'Ouvrir cours',
+                        label: ctx.t('schedule_detail.open_course'),
                         icon: Icons.school_rounded,
                         color: accent,
                         onPressed: () {
@@ -500,7 +504,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                               ),
                             ),
                             child: pw.Text(
-                              'SEMAINE ${wIdx + 1}',
+                              AppL10n.tr('schedule_detail.pdf_week', {'num': '${wIdx + 1}'}),
                               style: pw.TextStyle(
                                 color: PdfColors.white,
                                 fontWeight: pw.FontWeight.bold,
@@ -519,7 +523,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                           ),
                           pw.SizedBox(width: 8),
                           pw.Text(
-                            '($startStr au $endStr)',
+                            AppL10n.tr('schedule_detail.pdf_range', {'start': startStr, 'end': endStr}),
                             style: pw.TextStyle(
                               color: PdfColor.fromHex('CBD5E1'),
                               fontSize: 9,
@@ -538,7 +542,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                             ),
                           ),
                           pw.Text(
-                            ' | Planning d\'apprentissage',
+                            AppL10n.tr('schedule_detail.pdf_subtitle'),
                             style: pw.TextStyle(
                               color: PdfColor.fromHex('94A3B8'),
                               fontSize: 8.5,
@@ -578,7 +582,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                           height: 27,
                           alignment: pw.Alignment.center,
                           child: pw.Text(
-                            'HEURE',
+                            AppL10n.tr('schedule_detail.pdf_hour'),
                             style: pw.TextStyle(
                               fontWeight: pw.FontWeight.bold,
                               fontSize: 8,
@@ -792,33 +796,33 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                       pw.Row(
                         children: [
                           _pdfLegendItem(
-                            'Cours/Travail',
+                            AppL10n.tr('schedule_detail.pdf_leg_study'),
                             PdfColor.fromHex('4F46E5'),
                           ),
                           pw.SizedBox(width: 10),
                           _pdfLegendItem(
-                            'Révision/Pause',
+                            AppL10n.tr('schedule_detail.pdf_leg_break'),
                             PdfColor.fromHex('059669'),
                           ),
                           pw.SizedBox(width: 10),
                           _pdfLegendItem(
-                            'Repas',
+                            AppL10n.tr('schedule_detail.pdf_leg_meal'),
                             PdfColor.fromHex('DB2777'),
                           ),
                           pw.SizedBox(width: 10),
                           _pdfLegendItem(
-                            'Détente',
+                            AppL10n.tr('schedule_detail.pdf_leg_relax'),
                             PdfColor.fromHex('D97706'),
                           ),
                           pw.SizedBox(width: 10),
                           _pdfLegendItem(
-                            'Sommeil',
+                            AppL10n.tr('schedule_detail.pdf_leg_sleep'),
                             PdfColor.fromHex('2563EB'),
                           ),
                         ],
                       ),
                       pw.Text(
-                        'Semaine ${wIdx + 1}/${weeks.length} - Ngenou',
+                        AppL10n.tr('schedule_detail.pdf_footer', {'num': '${wIdx + 1}', 'total': '${weeks.length}'}),
                         style: pw.TextStyle(
                           fontSize: 7.5,
                           color: PdfColor.fromHex('64748B'),
@@ -867,12 +871,12 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.picture_as_pdf_rounded, color: Colors.white),
-            tooltip: 'Exporter en PDF / Imprimer',
+            tooltip: context.t('schedule_detail.pdf_tooltip'),
             onPressed: _loading ? null : _exportPdf,
           ),
           IconButton(
             icon: const Icon(Icons.edit_rounded, color: Colors.white),
-            tooltip: 'Modifier',
+            tooltip: context.t('common.edit'),
             onPressed: _openEdit,
           ),
           IconButton(
@@ -886,7 +890,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
           : weeks.isEmpty
               ? Center(
                   child: Text(
-                    'Aucune période définie dans cet emploi du temps',
+                    context.t('schedule_detail.no_period'),
                     style: TextStyle(
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
                     ),
@@ -1154,7 +1158,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            'Semaine ${widget.weekIndex + 1}',
+                            context.t('schedule_detail.week_label', {'num': '${widget.weekIndex + 1}'}),
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w800,
@@ -1168,7 +1172,10 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Du ${TaskFormat.shortDate(startDay)} au ${TaskFormat.shortDate(endDay)}',
+                                context.t('schedule_detail.week_range', {
+                                  'start': TaskFormat.shortDate(startDay),
+                                  'end': TaskFormat.shortDate(endDay),
+                                }),
                                 style: TextStyle(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w700,
@@ -1176,7 +1183,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                                 ),
                               ),
                               Text(
-                                '${allWeekTasks.length} créneaux planifiés',
+                                context.t('schedule_detail.slots_planned', {'count': '${allWeekTasks.length}'}),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: textMuted,
@@ -1211,7 +1218,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                           _zoomIconBtn(
                             Icons.remove_circle_outline_rounded,
                             () => _zoom(0.8),
-                            tooltip: 'Dézoomer',
+                            tooltip: context.t('schedule_detail.zoom_out'),
                           ),
                           const SizedBox(width: 4),
                           // Badge pourcentage (statique, pas d'onTap parasite)
@@ -1240,7 +1247,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                           _zoomIconBtn(
                             Icons.add_circle_outline_rounded,
                             () => _zoom(1.25),
-                            tooltip: 'Zoomer',
+                            tooltip: context.t('schedule_detail.zoom_in'),
                           ),
                           const Spacer(),
                           // Séparateur
@@ -1251,14 +1258,14 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                             Icons.fit_screen_rounded,
                             () => _fitToWidth(availableWidth, tableWidth),
                             color: widget.primary,
-                            tooltip: 'Ajuster à l\'écran',
+                            tooltip: context.t('schedule_detail.fit_screen'),
                           ),
                           // Bouton reset 100%
                           _zoomIconBtn(
                             Icons.crop_free_rounded,
                             _resetZoom,
                             color: textMuted ?? Colors.grey,
-                            tooltip: 'Taille 100%',
+                            tooltip: context.t('schedule_detail.reset_zoom'),
                           ),
                           // Bouton Plein Écran
                           _zoomIconBtn(
@@ -1270,7 +1277,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                               hourRowsCount,
                             ),
                             color: widget.primary,
-                            tooltip: 'Plein écran',
+                            tooltip: context.t('schedule_detail.fullscreen'),
                           ),
                         ],
                       ),
@@ -1295,7 +1302,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Pincez pour zoomer • Glissez pour explorer • 2x tap pour basculer',
+                        context.t('schedule_detail.gesture_hint'),
                         style: TextStyle(
                           fontSize: 11,
                           color: textMuted,
@@ -1344,7 +1351,7 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
                               Row(
                                 children: [
                                   _headerCell(
-                                    text: 'Heure',
+                                    text: context.t('schedule_detail.hour_col'),
                                     width: _hourColWidth,
                                     isDark: widget.isDark,
                                     borderColor: borderColor,
@@ -1753,7 +1760,7 @@ class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
           widget.isDark ? const Color(0xFF121212) : const Color(0xFFF4F6F9),
       appBar: AppBar(
         title: Text(
-          'Semaine ${widget.weekIndex + 1} (${TaskFormat.shortDate(startDay)} - ${TaskFormat.shortDate(endDay)})',
+          '${context.t('schedule_detail.week_label', {'num': '${widget.weekIndex + 1}'})} (${TaskFormat.shortDate(startDay)} - ${TaskFormat.shortDate(endDay)})',
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
@@ -1768,7 +1775,7 @@ class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.zoom_out_rounded, color: Colors.white),
-            tooltip: 'Dézoomer',
+            tooltip: context.t('schedule_detail.zoom_out'),
             onPressed: () => _zoom(0.8),
           ),
           Container(
@@ -1785,12 +1792,12 @@ class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
           ),
           IconButton(
             icon: const Icon(Icons.zoom_in_rounded, color: Colors.white),
-            tooltip: 'Zoomer',
+            tooltip: context.t('schedule_detail.zoom_in'),
             onPressed: () => _zoom(1.25),
           ),
           IconButton(
             icon: const Icon(Icons.fit_screen_rounded, color: Colors.white),
-            tooltip: 'Ajuster',
+            tooltip: context.t('schedule_detail.fit_short'),
             onPressed: () {
               final size = MediaQuery.of(context).size;
               final target =
@@ -1837,7 +1844,7 @@ class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
                         border: Border.all(color: borderColor, width: 0.8),
                       ),
                       child: Text(
-                        'Heure',
+                        context.t('schedule_detail.hour_col'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,

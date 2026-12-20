@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/lecon.dart';
 import '../../core/models/notion.dart';
 import '../../core/providers/custom_courses_provider.dart';
@@ -169,14 +170,14 @@ class _LeconPageState extends State<LeconPage> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                "Besoin d'aller plus loin ?",
+                context.tRead('lesson_ui.go_deeper_title'),
                 style: context.text.titleLarge,
               ),
             ),
           ],
         ),
         content: Text(
-          "Un concept te semble un peu flou ? Veux-tu une explication plus concrète avec un exemple de la vie courante ?",
+          context.tRead('lesson_ui.go_deeper_body'),
           style: context.text.bodyMedium?.copyWith(color: c.textSecondary),
         ),
         actions: [
@@ -186,7 +187,7 @@ class _LeconPageState extends State<LeconPage> {
               onPass();
             },
             child: Text(
-              "J'ai déjà compris",
+              context.tRead('lesson_ui.already_understood'),
               style: context.text.labelLarge?.copyWith(color: c.textSecondary),
             ),
           ),
@@ -203,7 +204,7 @@ class _LeconPageState extends State<LeconPage> {
               _showDetailleeContent(lecon.explicationDetaillee!, onPass);
             },
             child: Text(
-              "Oui, explique-moi !",
+              context.tRead('lesson_ui.explain_me'),
               style: context.text.labelLarge?.copyWith(color: c.onPrimary),
             ),
           ),
@@ -218,7 +219,7 @@ class _LeconPageState extends State<LeconPage> {
     showAppModalBottomSheet(
       context: context,
       builder: (_) => AppBottomSheet(
-        title: 'Explication simplifiée',
+        title: context.tRead('lesson_ui.simplified_explanation'),
         heightFactor: 0.72,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -236,7 +237,7 @@ class _LeconPageState extends State<LeconPage> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Explication simplifiée',
+                      context.tRead('lesson_ui.simplified_explanation'),
                       style: context.text.titleLarge,
                     ),
                   ),
@@ -257,7 +258,7 @@ class _LeconPageState extends State<LeconPage> {
               ),
               const SizedBox(height: AppSpacing.md),
               AppButton(
-                label: "Génial, j'ai compris ! Continuer",
+                label: context.tRead('lesson_ui.got_it_continue'),
                 fullWidth: true,
                 onPressed: () {
                   Navigator.pop(context);
@@ -323,7 +324,7 @@ class _LeconPageState extends State<LeconPage> {
     showAppModalBottomSheet(
       context: context,
       builder: (sheetCtx) => AppBottomSheet(
-        title: 'Leçon terminée ! 🎉',
+        title: context.tRead('lesson_ui.lesson_completed_title'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -361,17 +362,17 @@ class _LeconPageState extends State<LeconPage> {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Leçon terminée ! 🎉',
+                context.tRead('lesson_ui.lesson_completed_title'),
                 style: context.text.titleLarge,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 exercices.isNotEmpty
-                    ? 'Tu as parcouru tous les concepts !\nPrêt à tester tes connaissances ?'
+                    ? context.tRead('lesson_ui.lesson_done_with_exos')
                     : (nextNotion != null
-                          ? 'Tu as maîtrisé cette notion.\nPrêt pour la suite ?'
-                          : 'Tu as terminé toutes les notions\nde ce cours. Bravo !'),
+                          ? context.tRead('lesson_ui.lesson_done_next')
+                          : context.tRead('lesson_ui.lesson_done_all')),
                 textAlign: TextAlign.center,
                 style: context.text.bodyMedium?.copyWith(
                   height: 1.4,
@@ -382,8 +383,10 @@ class _LeconPageState extends State<LeconPage> {
               // ── 1. Bouton Exercices (si existants) ──────────────────────
               if (exercices.isNotEmpty) ...[
                 AppButton(
-                  label:
-                      'S\'entraîner avec les exercices (${exercices.length})',
+                  label: context.tRead(
+                    'lesson_ui.practice_exercises_count',
+                    {'count': '${exercices.length}'},
+                  ),
                   icon: Icons.quiz_rounded,
                   fullWidth: true,
                   onPressed: () {
@@ -398,7 +401,10 @@ class _LeconPageState extends State<LeconPage> {
               // ── 2. Bouton Leçon suivante (si existante) ─────────────────
               if (nextNotion != null) ...[
                 AppButton(
-                  label: 'Leçon suivante : ${nextNotion.titre}',
+                  label: context.tRead(
+                    'lesson_ui.next_lesson_title',
+                    {'title': nextNotion.titre},
+                  ),
                   icon: Icons.arrow_forward_rounded,
                   variant: AppButtonVariant.tonal,
                   fullWidth: true,
@@ -413,7 +419,7 @@ class _LeconPageState extends State<LeconPage> {
               ],
               // ── 3. Bouton Retour au cours ──────────────────────────────
               AppButton(
-                label: 'Retour à la liste des leçons',
+                label: context.tRead('lesson_ui.back_to_lessons_list'),
                 icon: Icons.menu_book_rounded,
                 variant: AppButtonVariant.outlined,
                 fullWidth: true,
@@ -426,7 +432,7 @@ class _LeconPageState extends State<LeconPage> {
               // ── 4. Revoir la leçon ────────────────────────────────────
               TextButton.icon(
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Revoir cette leçon depuis le début'),
+                label: Text(context.tRead('lesson_ui.review_from_start')),
                 onPressed: () {
                   Navigator.pop(sheetCtx);
                   _goToLesson(0, sectionIndex: 0);
@@ -504,30 +510,28 @@ class _LeconPageState extends State<LeconPage> {
         spotShape: SpotShape.roundedRect,
         spotRadius: 16,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        category: 'PROGRESSION',
+        category: context.tRead('lesson_ui.ltut_prog_cat'),
         icon: Icons.timeline_rounded,
-        title: 'Tes concepts en un coup d\'œil',
-        description:
-            'Cette barre affiche tous les concepts de la leçon. Clique sur un concept pour y accéder directement, ou navigue avec les boutons en bas.',
-        highlights: const [
-          'Navigation rapide',
-          'Concept actif mis en avant',
-          'Concepts complétés cochés',
+        title: context.tRead('lesson_ui.ltut_prog_title'),
+        description: context.tRead('lesson_ui.ltut_prog_desc'),
+        highlights: [
+          context.tRead('lesson_ui.ltut_prog_hl1'),
+          context.tRead('lesson_ui.ltut_prog_hl2'),
+          context.tRead('lesson_ui.ltut_prog_hl3'),
         ],
       ),
       TutorialStep(
         targetKey: _aiTutorKey,
         spotShape: SpotShape.circle,
         spotRadius: 30,
-        category: 'TUTEUR IA',
+        category: context.tRead('lesson_ui.ltut_ai_cat'),
         icon: Icons.psychology_rounded,
-        title: 'Ton tuteur IA personnel',
-        description:
-            'Quelque chose n\'est pas clair ? Tape sur cette icône pour ouvrir le tuteur IA. Il connaît exactement la leçon que tu lis et peut t\'expliquer n\'importe quel point.',
-        highlights: const [
-          'Contextuel à ta leçon',
-          'Explication simplifiée',
-          'Disponible à tout moment',
+        title: context.tRead('lesson_ui.ltut_ai_title'),
+        description: context.tRead('lesson_ui.ltut_ai_desc'),
+        highlights: [
+          context.tRead('lesson_ui.ltut_ai_hl1'),
+          context.tRead('lesson_ui.ltut_ai_hl2'),
+          context.tRead('lesson_ui.ltut_ai_hl3'),
         ],
       ),
       TutorialStep(
@@ -535,15 +539,14 @@ class _LeconPageState extends State<LeconPage> {
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.all(12),
-        category: 'CONTENU',
+        category: context.tRead('lesson_ui.ltut_content_cat'),
         icon: Icons.menu_book_rounded,
-        title: 'Le contenu de la leçon',
-        description:
-            'Lis le concept actuel ici. Si la leçon contient plusieurs concepts, glisse vers le haut ou le bas pour naviguer entre eux.',
-        highlights: const [
-          'Glisse haut/bas',
-          'Contenu enrichi',
-          'Exemples interactifs',
+        title: context.tRead('lesson_ui.ltut_content_title'),
+        description: context.tRead('lesson_ui.ltut_content_desc'),
+        highlights: [
+          context.tRead('lesson_ui.ltut_content_hl1'),
+          context.tRead('lesson_ui.ltut_content_hl2'),
+          context.tRead('lesson_ui.ltut_content_hl3'),
         ],
       ),
       TutorialStep(
@@ -551,15 +554,14 @@ class _LeconPageState extends State<LeconPage> {
         spotShape: SpotShape.roundedRect,
         spotRadius: 14,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        category: 'NAVIGATION',
+        category: context.tRead('lesson_ui.ltut_nav_cat'),
         icon: Icons.arrow_forward_rounded,
-        title: 'Avancer dans la leçon',
-        description:
-            'Appuie sur ce bouton pour passer au concept suivant. À la fin de la leçon, tu pourras faire des exercices ou passer à la notion suivante.',
-        highlights: const [
-          'Concept suivant',
-          'Leçon suivante',
-          'Exercices à la fin',
+        title: context.tRead('lesson_ui.ltut_nav_title'),
+        description: context.tRead('lesson_ui.ltut_nav_desc'),
+        highlights: [
+          context.tRead('lesson_ui.ltut_nav_hl1'),
+          context.tRead('lesson_ui.ltut_nav_hl2'),
+          context.tRead('lesson_ui.ltut_nav_hl3'),
         ],
       ),
     ];
@@ -575,11 +577,14 @@ class _LeconPageState extends State<LeconPage> {
       return Scaffold(
         backgroundColor: c.background,
         appBar: AppBar(
-          title: Text('Erreur', style: context.text.titleLarge),
+          title: Text(context.t('common.error'), style: context.text.titleLarge),
           backgroundColor: c.background,
         ),
         body: Center(
-          child: Text('Aucune leçon trouvée', style: context.text.bodyMedium),
+          child: Text(
+            context.t('lesson_ui.no_lesson_found'),
+            style: context.text.bodyMedium,
+          ),
         ),
       );
     }
@@ -596,7 +601,7 @@ class _LeconPageState extends State<LeconPage> {
             iconTheme: IconThemeData(color: c.textPrimary),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
-              tooltip: 'Retour au cours',
+              tooltip: context.t('lesson_ui.back_to_course'),
               onPressed: () => context.go('/cours/${widget.matiereId}'),
             ),
             title: Row(
@@ -642,8 +647,22 @@ class _LeconPageState extends State<LeconPage> {
                       const SizedBox(height: 1),
                       Text(
                         lecons.length > 1
-                            ? 'Leçon ${_lessonIndex + 1}/${lecons.length} · Concept ${_sectionIndex + 1}/${_currentSections.length}'
-                            : 'Concept ${_sectionIndex + 1} sur ${_currentSections.length}',
+                            ? context.t(
+                                'lesson_ui.lesson_and_concept',
+                                {
+                                  'lesson': '${_lessonIndex + 1}',
+                                  'totalLessons': '${lecons.length}',
+                                  'concept': '${_sectionIndex + 1}',
+                                  'totalConcepts': '${_currentSections.length}',
+                                },
+                              )
+                            : context.t(
+                                'lesson_ui.concept_of',
+                                {
+                                  'current': '${_sectionIndex + 1}',
+                                  'total': '${_currentSections.length}',
+                                },
+                              ),
                         style: context.text.bodySmall?.copyWith(
                           color: c.textSecondary,
                           fontWeight: FontWeight.w500,
@@ -661,7 +680,7 @@ class _LeconPageState extends State<LeconPage> {
               ))
                 IconButton(
                   icon: const Icon(Icons.edit_note_rounded),
-                  tooltip: 'Ouvrir dans le Studio',
+                  tooltip: context.t('lesson_ui.open_in_studio'),
                   onPressed: _openStudio,
                 ),
               // ── Bulle tuteur IA ────────────────────────────────────────────
@@ -704,12 +723,12 @@ class _LeconPageState extends State<LeconPage> {
               if (widget.matiereId == 'algo')
                 IconButton(
                   icon: const Icon(Icons.code),
-                  tooltip: 'Ouvrir le terminal',
+                  tooltip: context.t('lesson_ui.open_terminal'),
                   onPressed: () async {
                     final ready = await promptExtensionDownload(
                       context,
                       'algo_interpreter',
-                      featureName: 'Terminal Algorithmique',
+                      featureName: context.tRead('lesson_ui.terminal_feature_name'),
                     );
                     if (ready && context.mounted) {
                       context.push('/terminal');
@@ -784,7 +803,7 @@ class _LeconPageState extends State<LeconPage> {
                                               const SizedBox(width: 4),
                                             ],
                                             Text(
-                                              'Leçon ${l + 1}',
+                                              context.t('lesson_ui.lesson_n', {'n': '${l + 1}'}),
                                               style: context.text.bodySmall
                                                   ?.copyWith(
                                                     fontWeight:
@@ -876,7 +895,7 @@ class _LeconPageState extends State<LeconPage> {
                                           const SizedBox(width: 6),
                                           Flexible(
                                             child: Text(
-                                              'Concept ${i + 1}',
+                                              context.t('lesson_ui.concept_n', {'n': '${i + 1}'}),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: context.text.labelSmall
@@ -934,7 +953,7 @@ class _LeconPageState extends State<LeconPage> {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Center(
                     child: Text(
-                      'Glisse vers le haut ou le bas pour naviguer',
+                      context.t('lesson_ui.swipe_hint'),
                       style: context.text.bodySmall?.copyWith(
                         color: c.textSecondary,
                       ),
@@ -963,7 +982,7 @@ class _LeconPageState extends State<LeconPage> {
                 children: [
                   if (!_isFirstSection || !_isFirstLesson)
                     AppButton(
-                      label: 'Précédent',
+                      label: context.t('lesson_ui.previous'),
                       icon: Icons.arrow_back_rounded,
                       variant: AppButtonVariant.text,
                       onPressed: _handlePrevious,
@@ -973,10 +992,10 @@ class _LeconPageState extends State<LeconPage> {
                   AppButton(
                     key: _nextBtnKey,
                     label: !_isLastSection
-                        ? 'Concept suivant'
+                        ? context.t('lesson_ui.next_concept')
                         : (_isLastLesson
-                              ? 'Terminer la leçon 🎉'
-                              : 'Leçon suivante'),
+                              ? context.t('lesson_ui.finish_lesson')
+                              : context.t('lesson_ui.next_lesson')),
                     icon: _isLastSection && _isLastLesson
                         ? Icons.check_circle_outline_rounded
                         : Icons.arrow_forward_rounded,

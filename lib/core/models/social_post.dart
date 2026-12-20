@@ -1,12 +1,17 @@
+import '../localization/app_l10n.dart';
+
 enum PostType {
-  discovery('discovery', 'Découverte'),
-  question('question', 'Question'),
-  projectShowcase('project_showcase', 'Projet / Création'),
-  discussion('discussion', 'Discussion');
+  discovery('discovery', 'social_models.type_discovery', 'Découverte'),
+  question('question', 'social_models.type_question', 'Question'),
+  projectShowcase('project_showcase', 'social_models.type_project', 'Projet / Création'),
+  discussion('discussion', 'social_models.type_discussion', 'Discussion');
 
   final String value;
-  final String label;
-  const PostType(this.value, this.label);
+  final String _l10nKey;
+  final String _fallback;
+  const PostType(this.value, this._l10nKey, this._fallback);
+
+  String get label => AppL10n.trOr(_l10nKey, _fallback);
 
   static PostType fromValue(String? raw) {
     return PostType.values.firstWhere(
@@ -17,14 +22,17 @@ enum PostType {
 }
 
 enum PostAudience {
-  public('public', 'Public'),
-  friends('friends', 'Amis'),
-  private('private', 'Privé'),
-  group('group', 'Groupe');
+  public('public', 'social_models.aud_public', 'Public'),
+  friends('friends', 'social_models.aud_friends', 'Amis'),
+  private('private', 'social_models.aud_private', 'Privé'),
+  group('group', 'social_models.aud_group', 'Groupe');
 
   final String value;
-  final String label;
-  const PostAudience(this.value, this.label);
+  final String _l10nKey;
+  final String _fallback;
+  const PostAudience(this.value, this._l10nKey, this._fallback);
+
+  String get label => AppL10n.trOr(_l10nKey, _fallback);
 
   static PostAudience fromValue(String? raw) {
     return PostAudience.values.firstWhere(
@@ -35,13 +43,16 @@ enum PostAudience {
 }
 
 enum ReactionType {
-  useful('useful', 'Utile'),
-  like('like', 'J\'aime'),
-  bravo('bravo', 'Bravo');
+  useful('useful', 'social_models.react_useful', 'Utile'),
+  like('like', 'social_models.react_like', 'J\'aime'),
+  bravo('bravo', 'social_models.react_bravo', 'Bravo');
 
   final String value;
-  final String label;
-  const ReactionType(this.value, this.label);
+  final String _l10nKey;
+  final String _fallback;
+  const ReactionType(this.value, this._l10nKey, this._fallback);
+
+  String get label => AppL10n.trOr(_l10nKey, _fallback);
 
   static ReactionType? fromValue(String? raw) {
     if (raw == null) return null;

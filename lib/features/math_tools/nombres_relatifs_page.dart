@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 
 class NombresRelatifsPage extends StatefulWidget {
   const NombresRelatifsPage({super.key});
@@ -44,7 +45,7 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Droite Graduée & Relatifs',
+          context.t('math_tools_ui.rel_title'),
           style: context.text.titleLarge,
         ),
         bottom: TabBar(
@@ -53,9 +54,9 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
           unselectedLabelColor: c.textSecondary,
           indicatorColor: accentColor,
           indicatorWeight: 3,
-          tabs: const [
-            Tab(icon: Icon(Icons.linear_scale_rounded), text: 'Repérer & Comparer'),
-            Tab(icon: Icon(Icons.calculate_rounded), text: 'Calculer pas-à-pas'),
+          tabs: [
+            Tab(icon: const Icon(Icons.linear_scale_rounded), text: context.t('math_tools_ui.rel_tab_explore')),
+            Tab(icon: const Icon(Icons.calculate_rounded), text: context.t('math_tools_ui.rel_tab_calc')),
           ],
         ),
       ),
@@ -78,19 +79,28 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
 
     String explicationComparaison;
     if (sontEgaux) {
-      explicationComparaison = 'Les deux points sont confondus ($pointStr(_pointValA)).';
+      explicationComparaison = context.t('math_tools_ui.rel_same_point', {'a': pointStr(_pointValA)});
     } else if (_pointValA >= 0 && _pointValB < 0) {
-      explicationComparaison =
-          'Tout nombre positif (${pointStr(_pointValA)}) est supérieur à tout nombre négatif (${pointStr(_pointValB)}).';
+      explicationComparaison = context.t('math_tools_ui.rel_pos_gt_neg', {
+        'a': pointStr(_pointValA),
+        'b': pointStr(_pointValB),
+      });
     } else if (_pointValA < 0 && _pointValB >= 0) {
-      explicationComparaison =
-          'Tout nombre négatif (${pointStr(_pointValA)}) est inférieur à tout nombre positif (${pointStr(_pointValB)}).';
+      explicationComparaison = context.t('math_tools_ui.rel_neg_lt_pos', {
+        'a': pointStr(_pointValA),
+        'b': pointStr(_pointValB),
+      });
     } else if (_pointValA >= 0 && _pointValB >= 0) {
-      explicationComparaison =
-          'Entre deux nombres positifs, le plus grand est celui qui a la plus grande distance à zéro ($distA > $distB).';
+      explicationComparaison = context.t('math_tools_ui.rel_both_pos', {
+        'da': '$distA',
+        'db': '$distB',
+      });
     } else {
-      explicationComparaison =
-          'Entre deux nombres négatifs, le plus grand est celui qui a la PLUS PETITE distance à zéro (le plus proche de zéro : $distA ${aSuperieur ? '<' : '>'} $distB).';
+      explicationComparaison = context.t('math_tools_ui.rel_both_neg', {
+        'da': '$distA',
+        'cmp': aSuperieur ? '<' : '>',
+        'db': '$distB',
+      });
     }
 
     return SingleChildScrollView(
@@ -105,12 +115,12 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ChoiceChip(
-                    label: const Row(
+                    label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.trending_flat_rounded, size: 16),
-                        SizedBox(width: 6),
-                        Text('Droite graduée (Axe)'),
+                        const Icon(Icons.trending_flat_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Text(context.t('math_tools_ui.rel_axis')),
                       ],
                     ),
                     selected: !_isVerticalThermometer,
@@ -120,12 +130,12 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                   ),
                   const SizedBox(width: 12),
                   ChoiceChip(
-                    label: const Row(
+                    label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.thermostat_rounded, size: 16),
-                        SizedBox(width: 6),
-                        Text('Thermomètre (°C)'),
+                        const Icon(Icons.thermostat_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Text(context.t('math_tools_ui.rel_thermometer')),
                       ],
                     ),
                     selected: _isVerticalThermometer,
@@ -199,7 +209,7 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                   children: [
                     // Curseur Point A
                     _buildPointSlider(
-                      label: 'Point A (bleu)',
+                      label: context.t('math_tools_ui.rel_point_a'),
                       value: _pointValA,
                       color: const Color(0xFF3498DB),
                       onChanged: (v) => setState(() => _pointValA = v),
@@ -207,7 +217,7 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                     const Divider(height: 20),
                     // Curseur Point B
                     _buildPointSlider(
-                      label: 'Point B (orange)',
+                      label: context.t('math_tools_ui.rel_point_b'),
                       value: _pointValB,
                       color: const Color(0xFFE67E22),
                       onChanged: (v) => setState(() => _pointValB = v),
@@ -301,16 +311,24 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
     String regleDetaillee;
     if (_operateur == '+') {
       if ((_terme1 >= 0 && _terme2 >= 0) || (_terme1 <= 0 && _terme2 <= 0)) {
-        regleDetaillee =
-            'Même signe : on garde le signe et on additionne les distances à zéro (${_terme1.abs()} + ${_terme2.abs()} = ${arrivee.abs()}).';
+        regleDetaillee = context.t('math_tools_ui.rel_op_same_sign', {
+          'a': '${_terme1.abs()}',
+          'b': '${_terme2.abs()}',
+          'res': '${arrivee.abs()}',
+        });
       } else {
         final int plusGrand = _terme1.abs() >= _terme2.abs() ? _terme1 : _terme2;
-        regleDetaillee =
-            'Signes contraires : le résultat prend le signe de $plusGrand (le plus éloigné de zéro).';
+        regleDetaillee = context.t('math_tools_ui.rel_op_diff_sign', {
+          'bigger': '$plusGrand',
+        });
       }
     } else {
-      regleDetaillee =
-          'Règle d\'or : Soustraire un nombre relatif revient à ajouter son opposé !\n(${pointStr(_terme1)}) - (${pointStr(_terme2)}) = (${pointStr(_terme1)}) + (${pointStr(opposeTerme2)}) = ${pointStr(arrivee)}';
+      regleDetaillee = context.t('math_tools_ui.rel_op_sub', {
+        'a': pointStr(_terme1),
+        'b': pointStr(_terme2),
+        'opp': pointStr(opposeTerme2),
+        'res': pointStr(arrivee),
+      });
     }
 
     return SingleChildScrollView(
@@ -349,7 +367,7 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                     const SizedBox(height: 12),
                     // Affichage de l'opération en grand
                     Text(
-                      '($pointStr(_terme1)) $_operateur ($pointStr(_terme2)) = $pointStr(arrivee)',
+                      '(${pointStr(_terme1)}) $_operateur (${pointStr(_terme2)}) = ${pointStr(arrivee)}',
                       style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -377,7 +395,7 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                 child: Column(
                   children: [
                     _buildPointSlider(
-                      label: 'Premier terme',
+                      label: context.t('math_tools_ui.rel_term_1'),
                       value: _terme1,
                       color: const Color(0xFF3498DB),
                       onChanged: (v) => setState(() => _terme1 = v),
@@ -388,14 +406,14 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         ChoiceChip(
-                          label: const Text('+ Addition', style: TextStyle(fontWeight: FontWeight.bold)),
+                          label: Text(context.t('math_tools_ui.rel_addition'), style: const TextStyle(fontWeight: FontWeight.bold)),
                           selected: _operateur == '+',
                           selectedColor: const Color(0xFF2ECC71).withValues(alpha: 0.2),
                           onSelected: (val) => setState(() => _operateur = '+'),
                         ),
                         const SizedBox(width: 14),
                         ChoiceChip(
-                          label: const Text('− Soustraction', style: TextStyle(fontWeight: FontWeight.bold)),
+                          label: Text(context.t('math_tools_ui.rel_subtraction'), style: const TextStyle(fontWeight: FontWeight.bold)),
                           selected: _operateur == '-',
                           selectedColor: const Color(0xFFE74C3C).withValues(alpha: 0.2),
                           onSelected: (val) => setState(() => _operateur = '-'),
@@ -404,7 +422,7 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                     ),
                     const SizedBox(height: 10),
                     _buildPointSlider(
-                      label: 'Second terme',
+                      label: context.t('math_tools_ui.rel_term_2'),
                       value: _terme2,
                       color: const Color(0xFFE67E22),
                       onChanged: (v) => setState(() => _terme2 = v),
@@ -443,9 +461,9 @@ class _NombresRelatifsPageState extends State<NombresRelatifsPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Règle du cours (5ème) :',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                          Text(
+                            context.t('math_tools_ui.rel_rule_title'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                           ),
                           const SizedBox(height: 4),
                           Text(

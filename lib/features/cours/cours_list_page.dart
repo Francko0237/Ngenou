@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/notion.dart';
 import '../../core/models/lecon.dart';
 import '../../core/models/progression.dart';
@@ -57,12 +58,14 @@ class _CoursListPageState extends State<CoursListPage> {
     return [
       TutorialStep(
         targetKey: _keyFirstChapter,
-        category: 'PARCOURS DU COURS',
+        category: context.tRead('lesson_ui.tut_chapters_cat'),
         icon: Icons.auto_stories_rounded,
-        title: 'Vos chapitres pas à pas',
-        description:
-            'Chaque notion est découpée en chapitres progressifs. Terminez chaque leçon pour débloquer la suite de votre parcours en toute sérénité.',
-        highlights: ['Progression guidée', 'Déblocage pas à pas'],
+        title: context.tRead('lesson_ui.tut_chapters_title'),
+        description: context.tRead('lesson_ui.tut_chapters_desc'),
+        highlights: [
+          context.tRead('lesson_ui.tut_chapters_hl1'),
+          context.tRead('lesson_ui.tut_chapters_hl2'),
+        ],
         spotShape: SpotShape.roundedRect,
         spotRadius: 16,
         padding: const EdgeInsets.all(4),
@@ -70,12 +73,14 @@ class _CoursListPageState extends State<CoursListPage> {
       TutorialStep(
         targetKey: _keySharePdf,
         targetKey2: _keyPdfExport,
-        category: 'SUPPORTS DE RÉVISION',
+        category: context.tRead('lesson_ui.tut_pdf_cat'),
         icon: Icons.picture_as_pdf_rounded,
-        title: 'Partage & Téléchargement PDF',
-        description:
-            'Partagez ou téléchargez tout le cours sous forme de PDF soigné pour réviser hors-ligne, sur papier ou sur votre tablette.',
-        highlights: ['Partager & Télécharger', 'Disponible hors-ligne'],
+        title: context.tRead('lesson_ui.tut_pdf_title'),
+        description: context.tRead('lesson_ui.tut_pdf_desc'),
+        highlights: [
+          context.tRead('lesson_ui.tut_pdf_hl1'),
+          context.tRead('lesson_ui.tut_pdf_hl2'),
+        ],
         spotShape: SpotShape.roundedRect,
         spotRadius: 14,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -83,24 +88,28 @@ class _CoursListPageState extends State<CoursListPage> {
       if (hasTerminal)
         TutorialStep(
           targetKey: _keyTerminalFab,
-          category: 'PRATIQUE & CODE',
+          category: context.tRead('lesson_ui.tut_term_cat'),
           icon: Icons.code_rounded,
-          title: 'Terminal interactif',
-          description:
-              'Lancez le terminal algorithmique pour tester et exécuter vos algorithmes directement dans l’application.',
-          highlights: ['Interpréteur en direct', 'Pratique immédiate'],
+          title: context.tRead('lesson_ui.tut_term_title'),
+          description: context.tRead('lesson_ui.tut_term_desc'),
+          highlights: [
+            context.tRead('lesson_ui.tut_term_hl1'),
+            context.tRead('lesson_ui.tut_term_hl2'),
+          ],
           spotShape: SpotShape.roundedRect,
           spotRadius: 24,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         ),
       TutorialStep(
         targetKey: _keyTutorialBtn,
-        category: 'AIDE RAPIDE',
+        category: context.tRead('lesson_ui.tut_help_cat'),
         icon: Icons.lightbulb_rounded,
-        title: 'Besoin d’un rappel ?',
-        description:
-            'Touchez cette ampoule à tout moment pour revoir les explications et vous orienter dans vos cours.',
-        highlights: ['Accessible 24h/24', 'Relecture du guide'],
+        title: context.tRead('lesson_ui.tut_help_title'),
+        description: context.tRead('lesson_ui.tut_help_desc'),
+        highlights: [
+          context.tRead('lesson_ui.tut_help_hl1'),
+          context.tRead('lesson_ui.tut_help_hl2'),
+        ],
         spotShape: SpotShape.circle,
         spotRadius: 22,
         padding: const EdgeInsets.all(4),
@@ -116,13 +125,13 @@ class _CoursListPageState extends State<CoursListPage> {
       return Scaffold(
         backgroundColor: c.background,
         appBar: AppBar(
-          title: Text('Erreur', style: context.text.titleLarge),
+          title: Text(context.t('common.error'), style: context.text.titleLarge),
           backgroundColor: c.background,
         ),
-        body: const AppEmptyState(
+        body: AppEmptyState(
           icon: Icons.error_outline_rounded,
-          title: 'Cours introuvable',
-          subtitle: 'Cette matière n’existe pas ou n’est plus disponible.',
+          title: context.t('lesson_ui.course_not_found'),
+          subtitle: context.t('lesson_ui.course_unavailable'),
         ),
       );
     }
@@ -148,14 +157,14 @@ class _CoursListPageState extends State<CoursListPage> {
               // Bouton ampoule réutilisable pour revoir le tutoriel
               TutorialLightbulbButton(
                 buttonKey: _keyTutorialBtn,
-                tooltip: 'Guide du cours',
+                tooltip: context.t('lesson_ui.course_guide_tooltip'),
                 onTap: _startTutorial,
               ),
               // Bouton de partage (partager le cours en PDF)
               IconButton(
                 key: _keySharePdf,
                 icon: const Icon(Icons.share_rounded, size: 20),
-                tooltip: 'Partager le cours',
+                tooltip: context.t('lesson_ui.share_course_tooltip'),
                 onPressed: () =>
                     _exportCourseToPdf(context, widget.matiereId, share: true),
               ),
@@ -163,7 +172,7 @@ class _CoursListPageState extends State<CoursListPage> {
               IconButton(
                 key: _keyPdfExport,
                 icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
-                tooltip: 'Télécharger le PDF',
+                tooltip: context.t('lesson_ui.download_pdf_tooltip'),
                 onPressed: () =>
                     _exportCourseToPdf(context, widget.matiereId, share: false),
               ),
@@ -177,7 +186,7 @@ class _CoursListPageState extends State<CoursListPage> {
                     final ready = await promptExtensionDownload(
                       context,
                       'algo_interpreter',
-                      featureName: 'Terminal Algorithmique',
+                      featureName: context.tRead('lesson_ui.terminal_feature_name'),
                     );
                     if (ready && context.mounted) {
                       context.push('/terminal');
@@ -185,7 +194,7 @@ class _CoursListPageState extends State<CoursListPage> {
                   },
                   icon: const Icon(Icons.code_rounded),
                   label: Text(
-                    'Terminal',
+                    context.t('lesson_ui.terminal_label'),
                     style: context.text.labelLarge?.copyWith(
                       color: c.onPrimary,
                     ),
@@ -234,10 +243,10 @@ class _CoursListPageState extends State<CoursListPage> {
                   } catch (_) {}
 
                   final niveauLabel = notion.niveau == NiveauNotion.debutant
-                      ? 'Débutant'
+                      ? context.t('lesson_ui.level_beginner')
                       : (notion.niveau == NiveauNotion.intermediaire
-                            ? 'Intermédiaire'
-                            : 'Avancé');
+                            ? context.t('lesson_ui.level_intermediate')
+                            : context.t('lesson_ui.level_advanced'));
                   final niveauTone = notion.niveau == NiveauNotion.debutant
                       ? AppSemanticTone.success
                       : (notion.niveau == NiveauNotion.intermediaire
@@ -311,9 +320,9 @@ class _CoursListPageState extends State<CoursListPage> {
                             }
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
+                              SnackBar(
                                 content: Text(
-                                  "Terminez la leçon précédente d'abord.",
+                                  context.tRead('lesson_ui.complete_previous_first'),
                                 ),
                               ),
                             );
@@ -397,15 +406,15 @@ class _CoursListPageState extends State<CoursListPage> {
                                         ),
                                         if (isTermine) ...[
                                           const SizedBox(width: 6),
-                                          const AppBadge(
-                                            label: 'Terminé',
+                                          AppBadge(
+                                            label: context.t('courses.completed'),
                                             icon: Icons.check_circle_rounded,
                                             tone: AppSemanticTone.success,
                                           ),
                                         ] else if (isEnCours) ...[
                                           const SizedBox(width: 6),
-                                          const AppBadge(
-                                            label: 'En cours',
+                                          AppBadge(
+                                            label: context.t('courses.in_progress'),
                                             icon: Icons
                                                 .play_circle_filled_rounded,
                                             tone: AppSemanticTone.primary,
@@ -512,9 +521,9 @@ class _CoursListPageState extends State<CoursListPage> {
     final matiere = ModulesRegistry.getMatiere(matiereId);
     if (matiere == null) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Cours introuvable')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tRead('lesson_ui.course_not_found'))),
+        );
       }
       return;
     }
@@ -543,11 +552,11 @@ class _CoursListPageState extends State<CoursListPage> {
         Navigator.pop(context);
 
         String message = share
-            ? 'Partage lancé avec succès !'
-            : 'PDF enregistré avec succès !';
+            ? context.tRead('lesson_ui.share_launched')
+            : context.tRead('lesson_ui.pdf_saved');
         if (!share && savedPath != null) {
           final name = savedPath.split('/').last;
-          message = 'Téléchargé : $name';
+          message = context.tRead('lesson_ui.downloaded_file', {'name': name});
         }
 
         ScaffoldMessenger.of(

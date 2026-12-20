@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/app_feedback_service.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
@@ -52,22 +53,34 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
     }
   }
 
-  String _categoryLabel(String cat) {
+  String _categoryLabel(BuildContext context, String cat) {
     return switch (cat) {
-      'ui_ux' => 'Design & UX',
-      'feature' => 'Nouvelle idée',
-      'bug' => 'Bug',
-      'performance' => 'Performance',
-      _ => 'Général',
+      'ui_ux' => context.t('admin.feedback_cat_ui'),
+      'feature' => context.t('admin.feedback_cat_feature'),
+      'bug' => context.t('admin.feedback_cat_bug'),
+      'performance' => context.t('admin.feedback_cat_perf'),
+      _ => context.t('admin.feedback_cat_general'),
     };
   }
 
-  (String, AppSemanticTone) _statusStyle(String status) {
+  (String, AppSemanticTone) _statusStyle(BuildContext context, String status) {
     return switch (status) {
-      'reviewed' => ('Examiné', AppSemanticTone.info),
-      'planned' => ('Planifié', AppSemanticTone.primary),
-      'resolved' => ('Résolu', AppSemanticTone.success),
-      _ => ('Nouveau', AppSemanticTone.warning),
+      'reviewed' => (
+        context.t('admin.feedback_status_reviewed'),
+        AppSemanticTone.info,
+      ),
+      'planned' => (
+        context.t('admin.feedback_status_planned'),
+        AppSemanticTone.primary,
+      ),
+      'resolved' => (
+        context.t('admin.feedback_status_resolved'),
+        AppSemanticTone.success,
+      ),
+      _ => (
+        context.t('admin.feedback_status_new'),
+        AppSemanticTone.warning,
+      ),
     };
   }
 
@@ -84,18 +97,21 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
         : _items.fold<int>(0, (s, i) => s + i.rating) / _items.length;
 
     const filterKeys = ['all', 'new', 'reviewed', 'planned', 'resolved'];
-    const filterLabels = [
-      'Tous',
-      'Nouveaux',
-      'Examinés',
-      'Planifiés',
-      'Résolus',
+    final filterLabels = [
+      context.t('admin.feedback_filter_all'),
+      context.t('admin.feedback_filter_new'),
+      context.t('admin.feedback_filter_reviewed'),
+      context.t('admin.feedback_filter_planned'),
+      context.t('admin.feedback_filter_resolved'),
     ];
 
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Avis & Satisfaction', style: context.text.titleLarge),
+        title: Text(
+          context.t('admin.feedback_title'),
+          style: context.text.titleLarge,
+        ),
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),
@@ -141,7 +157,12 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
                               style: context.text.titleLarge,
                             ),
                             Text(
-                              'Basé sur ${_items.length} avis utilisateur${_items.length > 1 ? 's' : ''}',
+                              _items.length == 1
+                                  ? context.t('admin.feedback_based_on_one')
+                                  : context.t(
+                                      'admin.feedback_based_on_many',
+                                      {'count': '${_items.length}'},
+                                    ),
                               style: context.text.bodySmall,
                             ),
                           ],
@@ -168,11 +189,10 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : filtered.isEmpty
-                    ? const AppEmptyState(
+                    ? AppEmptyState(
                         icon: Icons.rate_review_outlined,
-                        title: 'Aucun avis dans ce filtre',
-                        subtitle:
-                            'Les avis et notes de satisfaction envoyés par les utilisateurs apparaîtront ici.',
+                        title: context.t('admin.feedback_empty_title'),
+                        subtitle: context.t('admin.feedback_empty_sub'),
                       )
                     : RefreshIndicator(
                         color: c.primary,
@@ -184,7 +204,10 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
                               const SizedBox(height: 10),
                           itemBuilder: (_, idx) {
                             final item = filtered[idx];
-                            final (stLabel, stTone) = _statusStyle(item.status);
+                            final (stLabel, stTone) = _statusStyle(
+                              context,
+                              item.status,
+                            );
                             final d = item.createdAt.toLocal();
                             final dateStr =
                                 '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
@@ -220,7 +243,10 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
                                       ),
                                       const SizedBox(width: AppSpacing.sm),
                                       AppBadge(
-                                        label: _categoryLabel(item.category),
+                                        label: _categoryLabel(
+                                          context,
+                                          item.category,
+                                        ),
                                         tone: AppSemanticTone.primary,
                                       ),
                                       const Spacer(),
@@ -246,19 +272,31 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
                                         OutlinedButton(
                                           onPressed: () =>
                                               _setStatus(item, 'reviewed'),
-                                          child: const Text('Examiné'),
+                                          child: Text(
+                                            context.t(
+                                              'admin.feedback_status_reviewed',
+                                            ),
+                                          ),
                                         ),
                                       if (item.status != 'planned')
                                         OutlinedButton(
                                           onPressed: () =>
                                               _setStatus(item, 'planned'),
-                                          child: const Text('Planifié'),
+                                          child: Text(
+                                            context.t(
+                                              'admin.feedback_status_planned',
+                                            ),
+                                          ),
                                         ),
                                       if (item.status != 'resolved')
                                         FilledButton.tonal(
                                           onPressed: () =>
                                               _setStatus(item, 'resolved'),
-                                          child: const Text('Résolu'),
+                                          child: Text(
+                                            context.t(
+                                              'admin.feedback_status_resolved',
+                                            ),
+                                          ),
                                         ),
                                     ],
                                   ),

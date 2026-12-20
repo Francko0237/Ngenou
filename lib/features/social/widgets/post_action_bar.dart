@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
 
 /// Barre d'actions d'une publication avec zones de tap confortables (>= 40 px)
@@ -41,7 +42,9 @@ class PostActionBar extends StatelessWidget {
           icon: isUsefulActive
               ? Icons.lightbulb_rounded
               : Icons.lightbulb_outline_rounded,
-          label: 'Utile ($reactionsCount)',
+          label: context.t('social_posts.action_useful_count', {
+            'count': '$reactionsCount',
+          }),
           active: isUsefulActive,
           activeColor: scheme.primary,
           isDark: isDark,
@@ -59,7 +62,7 @@ class PostActionBar extends StatelessWidget {
         const SizedBox(width: 8),
         _AnimatedActionPill(
           icon: Icons.psychology_outlined,
-          label: 'IA',
+          label: context.t('social_posts.action_ai_label'),
           active: false,
           activeColor: scheme.primary,
           isDark: isDark,
@@ -71,7 +74,7 @@ class PostActionBar extends StatelessWidget {
             width: 40,
             height: 40,
             child: IconButton(
-              tooltip: 'Modifier et repartager',
+              tooltip: context.t('social_posts.action_reshare_tooltip'),
               padding: EdgeInsets.zero,
               onPressed: onReshare,
               icon: Icon(
@@ -88,8 +91,8 @@ class PostActionBar extends StatelessWidget {
           height: 42,
           child: IconButton(
             tooltip: isSaved
-                ? 'Retirer des enregistrés'
-                : 'Enregistrer hors-ligne',
+                ? context.t('social_posts.action_unsave_tooltip')
+                : context.t('social_posts.action_save_offline_tooltip'),
             padding: EdgeInsets.zero,
             onPressed: onToggleSave,
             icon: AnimatedSwitcher(

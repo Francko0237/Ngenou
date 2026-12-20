@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../core/localization/app_l10n.dart';
 import '../../core/utils/image_compression_helper.dart';
 
 enum _EditorTool { draw, text, crop }
@@ -166,24 +167,24 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ajouter une note'),
+        title: Text(ctx.tRead('social_posts.editor_add_note_title')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           maxLines: 3,
           minLines: 1,
-          decoration: const InputDecoration(
-            hintText: 'Écris ta note sur l\'image...',
+          decoration: InputDecoration(
+            hintText: ctx.tRead('social_posts.editor_add_note_hint'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Ajouter'),
+            child: Text(ctx.tRead('social_posts.editor_add_action')),
           ),
         ],
       ),
@@ -209,7 +210,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
     final action = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Modifier la note'),
+        title: Text(ctx.tRead('social_posts.editor_edit_note_title')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -220,15 +221,15 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'delete'),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Supprimer'),
+            child: Text(ctx.tRead('common.delete')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(ctx.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'save'),
-            child: const Text('Enregistrer'),
+            child: Text(ctx.tRead('common.save')),
           ),
         ],
       ),
@@ -285,8 +286,8 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
       if (mounted) {
         setState(() => _saving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Impossible d\'exporter l\'image modifiée.'),
+          SnackBar(
+            content: Text(context.tRead('social_posts.editor_export_error')),
           ),
         );
       }
@@ -360,19 +361,19 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF151821),
         foregroundColor: Colors.white,
-        title: const Text(
-          'Éditer l\'image',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        title: Text(
+          context.t('social_posts.editor_title'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         actions: [
           if (_strokes.isNotEmpty)
             IconButton(
-              tooltip: 'Annuler le dernier trait',
+              tooltip: context.t('social_posts.editor_undo_tooltip'),
               onPressed: () => setState(() => _strokes.removeLast()),
               icon: const Icon(Icons.undo_rounded),
             ),
           IconButton(
-            tooltip: 'Pivoter 90°',
+            tooltip: context.t('social_posts.editor_rotate_tooltip'),
             onPressed: _rotate90,
             icon: const Icon(Icons.rotate_right_rounded),
           ),
@@ -389,7 +390,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Valider'),
+                  : Text(context.t('social_posts.editor_validate')),
             ),
           ),
         ],
@@ -612,7 +613,7 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _RatioChip(
-                          label: 'Libre',
+                          label: context.t('social_posts.editor_ratio_free'),
                           selected: _cropAspectRatio == null,
                           onTap: () => _setAspectRatio(null),
                         ),
@@ -638,7 +639,9 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                         FilledButton.icon(
                           onPressed: _applyCropAndRotation,
                           icon: const Icon(Icons.check_rounded, size: 16),
-                          label: const Text('Rogner'),
+                          label: Text(
+                            context.t('social_posts.editor_crop_action'),
+                          ),
                         ),
                       ],
                     ),
@@ -677,15 +680,24 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                               fontSize: 12,
                             ),
                             underline: const SizedBox.shrink(),
-                            items: const [
-                              DropdownMenuItem(value: 2.5, child: Text('Fin')),
+                            items: [
+                              DropdownMenuItem(
+                                value: 2.5,
+                                child: Text(
+                                  context.t('social_posts.editor_stroke_thin'),
+                                ),
+                              ),
                               DropdownMenuItem(
                                 value: 4.0,
-                                child: Text('Moyen'),
+                                child: Text(
+                                  context.t('social_posts.editor_stroke_medium'),
+                                ),
                               ),
                               DropdownMenuItem(
                                 value: 8.0,
-                                child: Text('Épais'),
+                                child: Text(
+                                  context.t('social_posts.editor_stroke_thick'),
+                                ),
                               ),
                             ],
                             onChanged: (v) {
@@ -701,25 +713,25 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                     children: [
                       _ToolTab(
                         icon: Icons.brush_rounded,
-                        label: 'Dessiner',
+                        label: context.t('social_posts.editor_tool_draw'),
                         selected: _tool == _EditorTool.draw,
                         onTap: () => setState(() => _tool = _EditorTool.draw),
                       ),
                       _ToolTab(
                         icon: Icons.text_fields_rounded,
-                        label: 'Noter',
+                        label: context.t('social_posts.editor_tool_note'),
                         selected: _tool == _EditorTool.text,
                         onTap: _addTextNote,
                       ),
                       _ToolTab(
                         icon: Icons.crop_rounded,
-                        label: 'Recadrer',
+                        label: context.t('social_posts.editor_tool_crop'),
                         selected: _tool == _EditorTool.crop,
                         onTap: () => setState(() => _tool = _EditorTool.crop),
                       ),
                       _ToolTab(
                         icon: Icons.rotate_right_rounded,
-                        label: 'Pivoter',
+                        label: context.t('social_posts.editor_tool_rotate'),
                         selected: false,
                         onTap: _rotate90,
                       ),

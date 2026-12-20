@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/projet.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/matiere.dart';
 import '../../../core/providers/projets_provider.dart';
 import '../../../core/providers/custom_courses_provider.dart';
@@ -61,9 +62,9 @@ class _CoursContextMenuContent extends StatelessWidget {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const ListTile(
-                leading: Icon(Icons.help_rounded),
-                title: Text('Inconnue'),
+              ListTile(
+                leading: const Icon(Icons.help_rounded),
+                title: Text(context.t('projects_ui.unknown')),
               ),
             ],
           ),
@@ -122,7 +123,7 @@ class _CoursContextMenuContent extends StatelessWidget {
             if (isCustom) ...[
               _MenuItem(
                 icon: Icons.edit_note_rounded,
-                label: 'Modifier le contenu (Studio)',
+                label: context.t('projects_ui.edit_content_studio'),
                 color: const Color(0xFF6C63FF),
                 onTap: () {
                   Navigator.pop(context);
@@ -137,7 +138,7 @@ class _CoursContextMenuContent extends StatelessWidget {
               ),
               _MenuItem(
                 icon: Icons.edit_rounded,
-                label: 'Renommer le cours',
+                label: context.t('projects_ui.rename_course'),
                 color: Theme.of(context).primaryColor,
                 onTap: () {
                   Navigator.pop(context);
@@ -146,7 +147,7 @@ class _CoursContextMenuContent extends StatelessWidget {
               ),
               _MenuItem(
                 icon: Icons.description_rounded,
-                label: 'Modifier la description',
+                label: context.t('projects_ui.edit_description'),
                 color: Colors.orange,
                 onTap: () {
                   Navigator.pop(context);
@@ -156,7 +157,7 @@ class _CoursContextMenuContent extends StatelessWidget {
             ],
             _MenuItem(
               icon: Icons.add_circle_outline_rounded,
-              label: 'Ajouter à un autre projet',
+              label: context.t('projects_ui.add_to_other_project'),
               color: Colors.green,
               onTap: () {
                 Navigator.pop(context);
@@ -165,7 +166,7 @@ class _CoursContextMenuContent extends StatelessWidget {
             ),
             _MenuItem(
               icon: Icons.swap_horiz_rounded,
-              label: 'Transférer vers un autre projet',
+              label: context.t('projects_ui.transfer_to_other_project'),
               color: Colors.blue,
               onTap: () {
                 Navigator.pop(context);
@@ -174,7 +175,7 @@ class _CoursContextMenuContent extends StatelessWidget {
             ),
             _MenuItem(
               icon: Icons.remove_circle_outline_rounded,
-              label: 'Retirer de ce projet',
+              label: context.t('projects_ui.remove_from_project'),
               color: Colors.redAccent,
               onTap: () async {
                 Navigator.pop(context);
@@ -185,7 +186,7 @@ class _CoursContextMenuContent extends StatelessWidget {
             if (isCustom)
               _MenuItem(
                 icon: Icons.delete_forever_rounded,
-                label: 'Supprimer définitivement',
+                label: context.t('projects_ui.delete_permanently'),
                 color: Colors.red.shade700,
                 onTap: () {
                   Navigator.pop(context);
@@ -208,19 +209,19 @@ class _CoursContextMenuContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Renommer le cours'),
+        title: Text(AppL10n.tr('projects_ui.rename_course')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Nouveau nom',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: AppL10n.tr('projects_ui.new_name_label'),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(AppL10n.tr('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -234,7 +235,7 @@ class _CoursContextMenuContent extends StatelessWidget {
               );
               onRefresh();
             },
-            child: const Text('Renommer'),
+            child: Text(AppL10n.tr('projects_ui.rename')),
           ),
         ],
       ),
@@ -250,20 +251,20 @@ class _CoursContextMenuContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Modifier la description'),
+        title: Text(AppL10n.tr('projects_ui.edit_description')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Description',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: AppL10n.tr('projects_ui.description_label'),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(AppL10n.tr('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -275,7 +276,7 @@ class _CoursContextMenuContent extends StatelessWidget {
               );
               onRefresh();
             },
-            child: const Text('Enregistrer'),
+            child: Text(AppL10n.tr('common.save')),
           ),
         ],
       ),
@@ -293,9 +294,9 @@ class _CoursContextMenuContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ajouter à un projet'),
+        title: Text(AppL10n.tr('projects_ui.add_to_project_title')),
         content: projetsCibles.isEmpty
-            ? const Text('Ce cours appartient déjà à tous vos projets.')
+            ? Text(AppL10n.tr('projects_ui.already_in_all_projects'))
             : SizedBox(
                 width: double.maxFinite,
                 child: ListView.builder(
@@ -321,7 +322,7 @@ class _CoursContextMenuContent extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Fermer'),
+            child: Text(AppL10n.tr('common.close')),
           ),
         ],
       ),
@@ -339,9 +340,9 @@ class _CoursContextMenuContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Transférer vers un projet'),
+        title: Text(AppL10n.tr('projects_ui.transfer_to_project_title')),
         content: projetsCibles.isEmpty
-            ? const Text('Aucun autre projet disponible pour le transfert.')
+            ? Text(AppL10n.tr('projects_ui.no_other_project_transfer'))
             : SizedBox(
                 width: double.maxFinite,
                 child: ListView.builder(
@@ -371,7 +372,7 @@ class _CoursContextMenuContent extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Fermer'),
+            child: Text(AppL10n.tr('common.close')),
           ),
         ],
       ),
@@ -385,20 +386,20 @@ class _CoursContextMenuContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.warning_rounded, color: Colors.red, size: 22),
-            SizedBox(width: 8),
-            Text('Supprimer définitivement'),
+            const Icon(Icons.warning_rounded, color: Colors.red, size: 22),
+            const SizedBox(width: 8),
+            Expanded(child: Text(AppL10n.tr('projects_ui.delete_permanently'))),
           ],
         ),
-        content: const Text(
-          'Ce cours et sa progression seront supprimés de tous les projets et de votre bibliothèque. Cette action est irréversible.',
+        content: Text(
+          AppL10n.tr('projects_ui.delete_course_warning'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(AppL10n.tr('common.cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -407,9 +408,9 @@ class _CoursContextMenuContent extends StatelessWidget {
               await customProvider.deleteCourse(matiereId);
               onRefresh();
             },
-            child: const Text(
-              'Supprimer',
-              style: TextStyle(color: Colors.white),
+            child: Text(
+              AppL10n.tr('common.delete'),
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         ],

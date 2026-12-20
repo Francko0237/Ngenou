@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/app_chip.dart';
@@ -10,13 +11,13 @@ import 'post_detail_page.dart';
 import 'public_profile_page.dart';
 
 enum _NotifFilter {
-  all('Toutes'),
-  unread('Non lues'),
-  interactions('Commentaires & Likes'),
-  friends('Amis');
+  all('social_chat.notif_filter_all'),
+  unread('social_chat.notif_filter_unread'),
+  interactions('social_chat.notif_filter_interactions'),
+  friends('community.friends');
 
-  final String label;
-  const _NotifFilter(this.label);
+  final String labelKey;
+  const _NotifFilter(this.labelKey);
 }
 
 class NotificationsPage extends StatefulWidget {
@@ -111,39 +112,46 @@ class _NotificationsPageState extends State<NotificationsPage> {
     };
   }
 
-  (IconData, AppSemanticTone, String) _styleFor(String type) {
+  (IconData, AppSemanticTone, String) _styleFor(
+    BuildContext context,
+    String type,
+  ) {
     return switch (type) {
       'friend_request' => (
         Icons.person_add_alt_1_rounded,
         AppSemanticTone.info,
-        'Invitation',
+        context.t('social_chat.notif_type_invite'),
       ),
       'friend_accepted' => (
         Icons.how_to_reg_rounded,
         AppSemanticTone.success,
-        'Amitié',
+        context.t('social_chat.notif_type_friendship'),
       ),
       'post_comment' => (
         Icons.chat_bubble_rounded,
         AppSemanticTone.primary,
-        'Commentaire',
+        context.t('social_chat.notif_type_comment'),
       ),
       'post_reaction' => (
         Icons.lightbulb_rounded,
         AppSemanticTone.question,
-        'Réaction',
+        context.t('social_chat.notif_type_reaction'),
       ),
       'teacher_approved' => (
         Icons.verified_rounded,
         AppSemanticTone.info,
-        'Certification',
+        context.t('social_chat.notif_type_certification'),
       ),
       'direct_message' => (
         Icons.mark_chat_unread_rounded,
         AppSemanticTone.success,
-        'Message',
+        context.t('social_chat.notif_type_message'),
       ),
-      _ => (Icons.notifications_rounded, AppSemanticTone.primary, 'Alerte'),
+      _ => (
+        Icons.notifications_rounded,
+        AppSemanticTone.primary,
+        context.t('social_chat.notif_type_alert'),
+      ),
     };
   }
 
@@ -157,13 +165,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
         AppSemanticTone.question => c.questionBadge,
       };
 
-  String _relativeTime(DateTime dt) {
+  String _relativeTime(BuildContext context, DateTime dt) {
     final diff = DateTime.now().difference(dt);
-    if (diff.inMinutes < 1) return 'À l\'instant';
-    if (diff.inMinutes < 60) return 'Il y a ${diff.inMinutes} min';
-    if (diff.inHours < 24) return 'Il y a ${diff.inHours} h';
-    if (diff.inDays == 1) return 'Hier';
-    if (diff.inDays < 7) return 'Il y a ${diff.inDays} j';
+    if (diff.inMinutes < 1) return context.t('social_chat.time_just_now');
+    if (diff.inMinutes < 60) {
+      return context.t('social_chat.time_minutes_ago', {
+        'count': '${diff.inMinutes}',
+      });
+    }
+    if (diff.inHours < 24) {
+      return context.t('social_chat.time_hours_ago', {
+        'count': '${diff.inHours}',
+      });
+    }
+    if (diff.inDays == 1) return context.t('community.yesterday');
+    if (diff.inDays < 7) {
+      return context.t('social_chat.time_days_ago', {
+        'count': '${diff.inDays}',
+      });
+    }
     return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
   }
 
@@ -186,10 +206,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
       Navigator.pop(context);
       if (post == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Cette publication est introuvable ou a été supprimée.',
-            ),
+          SnackBar(
+            content: Text(context.tRead('social_chat.post_not_found')),
           ),
         );
         _load();
@@ -256,7 +274,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         title: Row(
           children: [
             Text(
-              'Notifications',
+              context.t('nav.notifications'),
               style: context.text.titleLarge?.copyWith(fontSize: 19),
             ),
             if (unreadCount > 0) ...[
@@ -282,7 +300,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             TextButton.icon(
               onPressed: _markAllRead,
               icon: const Icon(Icons.done_all_rounded, size: 18),
-              label: const Text('Tout lire'),
+              label: Text(context.t('social_chat.mark_all_read')),
             ),
         ],
       ),
@@ -302,11 +320,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Vérifiez votre connexion internet (notifications en cache).',
+                      context.t('social_chat.notif_offline_banner'),
                       style: context.text.bodySmall,
                     ),
                   ),
-                  TextButton(onPressed: _load, child: const Text('Réessayer')),
+                  TextButton(
+                    onPressed: _load,
+                    child: Text(context.t('common.retry')),
+                  ),
                 ],
               ),
             ),
@@ -318,7 +339,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
               AppSpacing.sm,
             ),
             child: AppTabBar(
-              labels: _NotifFilter.values.map((f) => f.label).toList(),
+              labels: _NotifFilter.values
+                  .map((f) => context.t(f.labelKey))
+                  .toList(),
               selectedIndex: _filter.index,
               scrollable: true,
               onChanged: (idx) =>
@@ -329,11 +352,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                ? const AppEmptyState(
+                ? AppEmptyState(
                     icon: Icons.notifications_none_rounded,
-                    title: 'Aucune notification',
-                    subtitle:
-                        'Vous serez alerté ici lors de demandes d\'amitié, commentaires ou réactions.',
+                    title: context.t('social_chat.no_notifications_title'),
+                    subtitle: context.t('social_chat.no_notifications_sub'),
                   )
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -346,15 +368,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       ),
                       children: [
                         if (today.isNotEmpty) ...[
-                          _sectionLabel('Aujourd\'hui'),
+                          _sectionLabel(context.t('community.today')),
                           ...today.map(_buildNotifCard),
                         ],
                         if (thisWeek.isNotEmpty) ...[
-                          _sectionLabel('Cette semaine'),
+                          _sectionLabel(
+                            context.t('social_chat.section_this_week'),
+                          ),
                           ...thisWeek.map(_buildNotifCard),
                         ],
                         if (older.isNotEmpty) ...[
-                          _sectionLabel('Plus ancien'),
+                          _sectionLabel(context.t('social_chat.section_older')),
                           ...older.map(_buildNotifCard),
                         ],
                       ],
@@ -383,7 +407,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Widget _buildNotifCard(SocialNotificationItem n) {
     final c = context.colors;
-    final (icon, tone, tag) = _styleFor(n.type);
+    final (icon, tone, tag) = _styleFor(context, n.type);
     final accent = _accentForTone(tone, c);
     final isActionable =
         n.type == 'post_comment' ||
@@ -439,7 +463,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         AppBadge(label: tag, tone: tone),
                         const Spacer(),
                         Text(
-                          _relativeTime(n.createdAt),
+                          _relativeTime(context, n.createdAt),
                           style: context.text.bodySmall,
                         ),
                         if (!n.isRead) ...[

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_posts_service.dart';
@@ -147,11 +148,19 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     }
   }
 
-  String _formatDate(DateTime d) {
+  String _formatDate(BuildContext context, DateTime d) {
     final diff = DateTime.now().difference(d);
-    if (diff.inMinutes < 1) return 'À l\'instant';
-    if (diff.inHours < 1) return '${diff.inMinutes} min';
-    if (diff.inDays < 1) return '${diff.inHours} h';
+    if (diff.inMinutes < 1) return context.t('social_posts.time_just_now');
+    if (diff.inHours < 1) {
+      return context.t('social_posts.time_minutes_short', {
+        'count': '${diff.inMinutes}',
+      });
+    }
+    if (diff.inDays < 1) {
+      return context.t('social_posts.time_hours_short', {
+        'count': '${diff.inHours}',
+      });
+    }
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
   }
 
@@ -175,7 +184,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
         if (!didPop) Navigator.pop(context, _comments.length);
       },
       child: AppBottomSheet(
-        title: 'Commentaires (${_comments.length})',
+        title: context.t('social_posts.comments_title_count', {
+          'count': '${_comments.length}',
+        }),
         heightFactor: 0.80,
         onClose: () => Navigator.pop(context, _comments.length),
         child: Column(
@@ -196,15 +207,15 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                       color: tokens.mutedText,
                     ),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Vérifiez votre connexion internet (données en cache).',
-                        style: TextStyle(fontSize: 12),
+                        context.t('social_posts.comments_offline_cached'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                     TextButton(
                       onPressed: _load,
-                      child: const Text('Réessayer'),
+                      child: Text(context.t('common.retry')),
                     ),
                   ],
                 ),
@@ -213,11 +224,11 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : roots.isEmpty
-                      ? const NgenouEmptyState(
+                      ? NgenouEmptyState(
                           icon: Icons.chat_bubble_outline_rounded,
-                          title: 'Aucun commentaire',
+                          title: context.t('social_posts.comments_empty_title'),
                           subtitle:
-                              'Sois le premier à réagir ou poser une question !',
+                              context.t('social_posts.comments_empty_sub'),
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
@@ -285,8 +296,11 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                         const SizedBox(width: 4),
                         Text(
                           children.length == 1
-                              ? 'Voir 1 réponse'
-                              : 'Voir les ${children.length} réponses',
+                              ? context.t('social_posts.comments_view_one_reply')
+                              : context.t(
+                                  'social_posts.comments_view_replies',
+                                  {'count': '${children.length}'},
+                                ),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -321,7 +335,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                       vertical: 4,
                     ),
                     child: Text(
-                      'Masquer les réponses',
+                      context.t('social_posts.comments_hide_replies'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -424,7 +438,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            _formatDate(c.createdAt),
+                            _formatDate(context, c.createdAt),
                             style: TextStyle(
                               fontSize: 11.5,
                               color: isDark ? Colors.white54 : Colors.black54,
@@ -433,7 +447,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                           GestureDetector(
                             onTap: () => _toggleLike(c),
                             child: Text(
-                              c.isLikedByMe ? 'Aimé' : 'J\'aime',
+                              c.isLikedByMe
+                                  ? context.t('social_posts.comments_liked')
+                                  : context.t('social_posts.comments_like'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -452,7 +468,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                               _focusNode.requestFocus();
                             },
                             child: Text(
-                              'Répondre',
+                              context.t('social_posts.comments_reply'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -471,7 +487,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                                 _focusNode.requestFocus();
                               },
                               child: Text(
-                                'Modifier',
+                                context.t('common.edit'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -522,9 +538,11 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   Widget _buildComposerBar(bool isDark, Color primary) {
     final tokens = context.ngenouTokens;
     final activeBannerTitle = _editingComment != null
-        ? 'Modification de votre commentaire'
+        ? context.t('social_posts.comments_editing_banner')
         : _replyTo != null
-            ? 'Réponse à ${_replyTo!.authorName}'
+            ? context.t('social_posts.comments_replying_banner', {
+                'name': _replyTo!.authorName,
+              })
             : null;
     final activeBannerBody = _editingComment?.body ?? _replyTo?.body;
 
@@ -597,10 +615,12 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                     filled: true,
                     fillColor: tokens.subtleSurface,
                     hintText: _editingComment != null
-                        ? 'Modifier le commentaire...'
+                        ? context.t('social_posts.comments_edit_hint')
                         : _replyTo != null
-                            ? 'Répondre à ${_replyTo!.authorName}...'
-                            : 'Écrire un commentaire...',
+                            ? context.t('social_posts.comments_reply_hint', {
+                                'name': _replyTo!.authorName,
+                              })
+                            : context.t('social_posts.comments_write_hint'),
                     hintStyle: TextStyle(color: tokens.mutedText),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,

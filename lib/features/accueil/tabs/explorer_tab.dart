@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/localization/app_l10n.dart';
 
 class ExplorerTab extends StatelessWidget {
   const ExplorerTab({
@@ -32,7 +33,7 @@ class ExplorerTab extends StatelessWidget {
             children: [
               // ─── En-tête de section ─────────────────────────────────────────
               Text(
-                'Explorer & Créer 🪄',
+                context.t('social_posts.explorer_title'),
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
@@ -42,7 +43,7 @@ class ExplorerTab extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                'Catalogue partagé, studio de création IA et extensions interactives',
+                context.t('social_posts.explorer_subtitle'),
                 style: TextStyle(
                   fontSize: 13,
                   color: isDark ? Colors.white60 : Colors.black54,
@@ -55,14 +56,14 @@ class ExplorerTab extends StatelessWidget {
               _buildFeatureCard(
                 context: context,
                 cardKey: catalogueKey,
-                title: 'Catalogue de Cours Publics',
-                badgeText: 'Partage',
+                title: context.t('social_posts.explorer_catalog_title'),
+                badgeText: context.t('social_posts.explorer_catalog_badge'),
                 badgeColor: const Color(0xFF2ECC71),
                 description:
-                    'Explorez et inscrivez-vous aux cours créés par les professeurs certifiés et la communauté.',
+                    context.t('social_posts.explorer_catalog_desc'),
                 icon: Icons.public_rounded,
                 gradientColors: const [Color(0xFF0D9488), Color(0xFF14B8A6)],
-                actionLabel: 'Explorer le catalogue',
+                actionLabel: context.t('social_posts.explorer_catalog_cta'),
                 onTap: () => context.push('/catalogue'),
                 isDark: isDark,
               ),
@@ -72,14 +73,14 @@ class ExplorerTab extends StatelessWidget {
               _buildFeatureCard(
                 context: context,
                 cardKey: createurKey,
-                title: 'Créateur de Cours IA',
-                badgeText: 'Studio IA',
+                title: context.t('social_posts.explorer_ai_title'),
+                badgeText: context.t('social_posts.explorer_ai_badge'),
                 badgeColor: const Color(0xFFF59E0B),
                 description:
-                    'Un assistant intelligent génère un programme complet de leçons, cours et quiz sur mesure.',
+                    context.t('social_posts.explorer_ai_desc'),
                 icon: Icons.auto_awesome_rounded,
                 gradientColors: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                actionLabel: 'Créer un cours',
+                actionLabel: context.t('social_posts.explorer_ai_cta'),
                 onTap: () => context.push('/course-builder'),
                 isDark: isDark,
               ),
@@ -89,14 +90,14 @@ class ExplorerTab extends StatelessWidget {
               _buildFeatureCard(
                 context: context,
                 cardKey: extensionsKey,
-                title: 'Boîte à Outils & Extensions',
-                badgeText: 'Interactif',
+                title: context.t('social_posts.explorer_ext_title'),
+                badgeText: context.t('social_posts.explorer_ext_badge'),
                 badgeColor: const Color(0xFFEC4899),
                 description:
-                    'Visualiseur de fractions, tableau interactif de conversion des unités, nombres relatifs...',
+                    context.t('social_posts.explorer_ext_desc'),
                 icon: Icons.extension_rounded,
                 gradientColors: const [Color(0xFFE11D48), Color(0xFFF43F5E)],
-                actionLabel: 'Ouvrir les extensions',
+                actionLabel: context.t('social_posts.explorer_ext_cta'),
                 onTap: () => context.push('/extensions'),
                 isDark: isDark,
               ),
@@ -106,14 +107,14 @@ class ExplorerTab extends StatelessWidget {
               _buildFeatureCard(
                 context: context,
                 cardKey: progressionKey,
-                title: 'Bilan & Progression Détaillée',
-                badgeText: 'Statistiques',
+                title: context.t('social_posts.explorer_prog_title'),
+                badgeText: context.t('social_posts.explorer_prog_badge'),
                 badgeColor: const Color(0xFF3B82F6),
                 description:
-                    'Consultez vos courbes d\'apprentissage, scores récents et badges débloqués.',
+                    context.t('social_posts.explorer_prog_desc'),
                 icon: Icons.insights_rounded,
                 gradientColors: const [Color(0xFF2563EB), Color(0xFF3B82F6)],
-                actionLabel: 'Voir mes progrès',
+                actionLabel: context.t('social_posts.explorer_prog_cta'),
                 onTap: () => context.push('/progression'),
                 isDark: isDark,
               ),

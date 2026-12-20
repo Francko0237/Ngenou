@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
+import '../../../core/providers/locale_provider.dart';
 import '../../../core/services/ai_tutor_history_service.dart';
 import '../../../core/utils/error_formatter.dart';
 import '../../../core/services/ai_tutor_service.dart';
@@ -50,12 +52,12 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
   /// → la réponse de l'IA sera lue automatiquement
   bool _lastInputWasVoice = false;
 
-  static const _suggestions = [
-    "Explique-moi ce concept simplement",
-    "Donne-moi un exemple concret",
-    "Je ne comprends pas, reformule",
-    "Quelle est l'utilité pratique ?",
-  ];
+  List<String> _suggestions(BuildContext context) => [
+        context.t('lesson_ui.tutor_suggestion_1'),
+        context.t('lesson_ui.tutor_suggestion_2'),
+        context.t('lesson_ui.tutor_suggestion_3'),
+        context.t('lesson_ui.tutor_suggestion_4'),
+      ];
 
   @override
   void initState() {
@@ -142,8 +144,17 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     await AiTutorHistoryService.saveHistory(widget.historyKey, _messages);
 
     try {
+      final effectiveContext = LocaleProvider.isEnglishGlobal
+          ? LessonContext(
+              matiereNom: widget.lessonContext.matiereNom,
+              notionNom: widget.lessonContext.notionNom,
+              sectionTitre: widget.lessonContext.sectionTitre,
+              sectionContenu:
+                  '${widget.lessonContext.sectionContenu}\n\n[Language instruction: Respond in English. Keep French algorithm pseudocode keywords (Algorithme, Var, Début, Fin, Si, Alors, Sinon, Pour, TantQue, Répéter, Ecrire, Lire, etc.) intact.]',
+            )
+          : widget.lessonContext;
       final tutorResponse = await AiTutorService.ask(
-        context: widget.lessonContext,
+        context: effectiveContext,
         history: _messages,
         model: _selectedModel,
       );
@@ -451,7 +462,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                               Text(
                                 widget.lessonContext.sectionTitre.isNotEmpty
                                     ? widget.lessonContext.sectionTitre
-                                    : 'Tuteur de cours • En ligne',
+                                    : context.t('lesson_ui.tutor_online_subtitle'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: primary,
@@ -610,7 +621,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                   _send(text);
                 },
                 onStop: _stop,
-                hintText: 'Pose ta question à Ngenou…',
+                hintText: context.t('lesson_ui.tutor_input_hint'),
               ),
             ),
           ],
@@ -770,7 +781,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
           ),
           const SizedBox(height: 18),
           Text(
-            'Bonjour ! Je suis Ngenou 👋🏾',
+            context.t('lesson_ui.tutor_welcome_title'),
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 20,
@@ -783,7 +794,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Je suis à ta disposition pour répondre à tes questions sur cette section en temps réel.',
+              context.t('lesson_ui.tutor_welcome_body'),
               style: TextStyle(
                 fontSize: 14,
                 color: subColor,
@@ -803,7 +814,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  'Suggestions rapides',
+                  context.t('lesson_ui.tutor_quick_suggestions'),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -824,7 +835,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             spacing: 8,
             runSpacing: 10,
             alignment: WrapAlignment.center,
-            children: _suggestions.map((s) {
+            children: _suggestions(context).map((s) {
               return _buildSuggestionChip(s, primary, isDark, cardBg, cardBorder);
             }).toList(),
           ),
@@ -1070,7 +1081,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          'Tuteur IA',
+                          context.t('lesson_ui.tutor_badge'),
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
@@ -1117,7 +1128,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                       ),
                       const SizedBox(width: 4),
                       Tooltip(
-                        message: 'Copier',
+                        message: context.t('common.copy'),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(8),
                           onTap: () => _copyToClipboard(msg.content),
@@ -1145,9 +1156,9 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
   void _copyToClipboard(String text) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Message copié !'),
-        duration: Duration(seconds: 1),
+      SnackBar(
+        content: Text(context.tRead('lesson_ui.tutor_message_copied')),
+        duration: const Duration(seconds: 1),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -1182,7 +1193,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             const SizedBox(height: 16),
             ListTile(
               leading: Icon(Icons.edit_rounded, color: primary),
-              title: const Text('Modifier et renvoyer'),
+              title: Text(context.tRead('lesson_ui.tutor_edit_resend')),
               onTap: () {
                 Navigator.pop(ctx);
                 _editAndResend(msg, index);
@@ -1190,7 +1201,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             ),
             ListTile(
               leading: Icon(Icons.copy_rounded, color: primary),
-              title: const Text('Copier'),
+              title: Text(context.tRead('common.copy')),
               onTap: () {
                 Navigator.pop(ctx);
                 _copyToClipboard(msg.content);
@@ -1208,7 +1219,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Modifier le message'),
+        title: Text(context.tRead('lesson_ui.tutor_edit_message_title')),
         content: TextField(
           controller: controller,
           maxLines: null,
@@ -1218,7 +1229,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(context.tRead('common.cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -1231,7 +1242,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
               });
               _send(newText);
             },
-            child: const Text('Envoyer'),
+            child: Text(context.tRead('common.send')),
           ),
         ],
       ),
@@ -1293,7 +1304,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  'Ngenou réfléchit',
+                  context.t('lesson_ui.tutor_thinking'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -1427,7 +1438,7 @@ class _LessonModelPickerSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'Modèle d\'IA',
+            context.t('lesson_ui.ai_model_title'),
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
@@ -1436,7 +1447,7 @@ class _LessonModelPickerSheet extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Choisissez le modèle pour ce chat de leçon',
+            context.t('lesson_ui.ai_model_sheet_sub'),
             style: TextStyle(
               fontSize: 13,
               color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -1516,7 +1527,9 @@ class _LessonModelPickerSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    model.description,
+                    model == DeepSeekModel.flash
+                        ? context.t('lesson_ui.model_flash_desc')
+                        : context.t('lesson_ui.model_pro_desc'),
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
