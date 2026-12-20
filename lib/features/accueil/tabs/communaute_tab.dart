@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_section_header.dart';
@@ -36,16 +37,16 @@ class _CommunauteTabState extends State<CommunauteTab> {
         ),
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
                 AppSpacing.md,
                 AppSpacing.md,
                 AppSpacing.sm,
               ),
               child: AppSectionHeader(
-                title: 'Communauté',
-                subtitle: 'Groupes, camarades et ton jardin de savoir',
+                title: context.t('community.title'),
+                subtitle: context.t('community.subtitle'),
               ),
             ),
             Padding(
@@ -57,7 +58,11 @@ class _CommunauteTabState extends State<CommunauteTab> {
                 key: widget.segmentedKey,
                 width: double.infinity,
                 child: AppTabBar(
-                  labels: const ['Groupes', 'Amis', 'Mon Jardin'],
+                  labels: [
+                    context.t('community.groups'),
+                    context.t('community.friends'),
+                    context.t('community.my_garden'),
+                  ],
                   selectedIndex: _section,
                   scrollable: true,
                   onChanged: (idx) => setState(() => _section = idx),
@@ -104,11 +109,10 @@ class _CommunauteTabState extends State<CommunauteTab> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: AppSectionHeader(
-                            title: 'Communauté',
-                            subtitle:
-                                'Groupes, camarades et ton jardin de savoir',
+                            title: context.t('community.title'),
+                            subtitle: context.t('community.subtitle'),
                           ),
                         ),
                         if (!showSidePanel) ...[
@@ -116,7 +120,11 @@ class _CommunauteTabState extends State<CommunauteTab> {
                           SizedBox(
                             key: widget.segmentedKey,
                             child: AppTabBar(
-                              labels: const ['Groupes', 'Amis', 'Mon Jardin'],
+                              labels: [
+                                context.t('community.groups'),
+                                context.t('community.friends'),
+                                context.t('community.my_garden'),
+                              ],
                               selectedIndex: _section,
                               scrollable: true,
                               onChanged: (idx) =>
@@ -179,30 +187,30 @@ class _CommunauteTabState extends State<CommunauteTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Espaces Communauté',
+                          context.t('community.spaces'),
                           style: context.text.titleSmall,
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         _DesktopSectionTile(
                           icon: Icons.groups_rounded,
-                          title: 'Groupes',
-                          subtitle: 'Salons, entraide et projets',
+                          title: context.t('community.groups'),
+                          subtitle: context.t('community.groups_sub'),
                           selected: _section == 0,
                           onTap: () => setState(() => _section = 0),
                         ),
                         const SizedBox(height: AppSpacing.xs + 2),
                         _DesktopSectionTile(
                           icon: Icons.people_alt_rounded,
-                          title: 'Amis & Messages',
-                          subtitle: 'Discussions directes et camarades',
+                          title: context.t('community.friends_messages'),
+                          subtitle: context.t('community.friends_messages_sub'),
                           selected: _section == 1,
                           onTap: () => setState(() => _section = 1),
                         ),
                         const SizedBox(height: AppSpacing.xs + 2),
                         _DesktopSectionTile(
                           icon: Icons.local_florist_rounded,
-                          title: 'Mon Jardin',
-                          subtitle: 'Notes, favoris et espace personnel',
+                          title: context.t('community.my_garden'),
+                          subtitle: context.t('community.my_garden_sub'),
                           selected: _section == 2,
                           onTap: () => setState(() => _section = 2),
                         ),
@@ -234,7 +242,7 @@ class _CommunauteTabState extends State<CommunauteTab> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Créer un groupe',
+                                context.t('community.create_group'),
                                 style: context.text.titleSmall,
                               ),
                             ),
@@ -242,12 +250,12 @@ class _CommunauteTabState extends State<CommunauteTab> {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         Text(
-                          'Lance un groupe d\'étude ou un salon d\'entraide avec tes camarades.',
+                          context.t('community.create_group_desc'),
                           style: context.text.bodySmall,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppButton(
-                          label: 'Nouveau groupe',
+                          label: context.t('community.new_group'),
                           icon: Icons.add_rounded,
                           fullWidth: true,
                           onPressed: () => GroupFormDialog.show(context),

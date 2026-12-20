@@ -139,7 +139,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
           final c = ctx.colors;
 
           return AppBottomSheet(
-            title: 'Préférences du fil Découvrir',
+            title: ctx.t('discover.prefs_title'),
             onClose: () => Navigator.pop(ctx),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
@@ -152,9 +152,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                       final themeProvider = sheetCtx.watch<ThemeProvider>();
                       return AppSwitchTile(
                         icon: Icons.center_focus_strong_rounded,
-                        title: 'Mode Focus',
-                        subtitle:
-                            'Plein écran, silence des distractions et pause du fil social',
+                        title: sheetCtx.t('settings.focus_mode'),
+                        subtitle: sheetCtx.t('discover.focus_mode_sub'),
                         value: themeProvider.isFocusMode,
                         onChanged: (v) => themeProvider.toggleFocusMode(v),
                       );
@@ -163,8 +162,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   const SizedBox(height: 10),
                   AppSwitchTile(
                     icon: Icons.data_saver_on_rounded,
-                    title: 'Économie de data',
-                    subtitle: 'Charger les images à la demande',
+                    title: ctx.t('discover.eco_mode'),
+                    subtitle: ctx.t('discover.eco_mode_sub'),
                     value: _dataSaver,
                     onChanged: (v) async {
                       await SocialPostsService.setDataSaverEnabled(v);
@@ -175,9 +174,9 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   const SizedBox(height: 18),
                   Divider(height: 1, color: c.border),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Thèmes affichés dans « Pour toi »',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  Text(
+                    ctx.t('discover.prefs_themes'),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -208,8 +207,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                       Expanded(
                         child: Text(
                           _hiddenPostIds.isEmpty
-                              ? 'Aucune publication masquée.'
-                              : '${_hiddenPostIds.length} publication(s) masquée(s)',
+                              ? ctx.t('discover.hidden_none')
+                              : ctx.t('discover.hidden_count', {'count': '${_hiddenPostIds.length}'}),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: c.textSecondary,
@@ -225,7 +224,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                             _loadFeed();
                           },
                           icon: const Icon(Icons.visibility_rounded, size: 18),
-                          label: const Text('Tout réafficher'),
+                          label: Text(ctx.t('discover.unhide_all')),
                         ),
                     ],
                   ),
@@ -309,13 +308,13 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   color: primary,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Mode Focus actif',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                Text(
+                  context.t('discover.focus_active_title'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Les notifications sont réduites et le fil social est en pause pour te laisser te concentrer sur tes cours, tes tâches et le Tuteur IA.',
+                  context.t('discover.focus_active_desc'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: tokens.textSecondary),
                 ),
@@ -329,11 +328,11 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                       FilledButton.icon(
                         onPressed: widget.onExploreCourses,
                         icon: const Icon(Icons.auto_stories_rounded, size: 18),
-                        label: const Text('Aller à mes cours'),
+                        label: Text(context.t('discover.go_to_courses')),
                       ),
                     OutlinedButton(
                       onPressed: _toggleFocusMode,
-                      child: const Text('Désactiver le mode Focus'),
+                      child: Text(context.t('discover.disable_focus')),
                     ),
                   ],
                 ),
@@ -363,7 +362,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                       border: Border.all(color: tokens.border),
                     ),
                     child: Text(
-                      'Partager une découverte ou poser une question...',
+                      context.t('discover.composer_hint'),
                       style: TextStyle(
                         fontSize: 13.5,
                         color: tokens.textSecondary,
@@ -401,13 +400,12 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
             padding: const EdgeInsets.all(16),
             child: NgenouEmptyState(
               icon: Icons.explore_outlined,
-              title: 'Aucune publication pour le moment',
-              subtitle:
-                  'Partage une découverte, une question ou réactive tes thèmes masqués.',
+              title: context.t('discover.empty_title'),
+              subtitle: context.t('discover.empty_sub'),
               actionLabel:
                   (_mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty)
-                  ? 'Gérer mes filtres'
-                  : 'Publier',
+                  ? context.t('discover.manage_filters')
+                  : context.t('nav.publish'),
               onAction: (_mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty)
                   ? _openFeedPreferencesSheet
                   : _openComposer,
@@ -420,12 +418,12 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
             child: NgenouEmptyState(
               icon: Icons.explore_outlined,
               title: _filter == _FeedFilter.following
-                  ? 'Aucun post de tes abonnements'
-                  : 'Aucune publication dans ce filtre',
+                  ? context.t('discover.empty_following')
+                  : context.t('discover.empty_filter_title'),
               subtitle: _filter == _FeedFilter.following
-                  ? 'Abonne-toi à des enseignants ou créateurs pour suivre leurs nouveautés.'
-                  : 'Sois le premier à lancer la discussion !',
-              actionLabel: 'Publier',
+                  ? context.t('discover.empty_following_sub')
+                  : context.t('discover.empty_filter_sub'),
+              actionLabel: context.t('nav.publish'),
               onAction: _openComposer,
               accentColor: primary,
             ),
@@ -527,7 +525,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                         const SizedBox(width: 8),
                         IconButton(
                           key: widget.optionsKey,
-                          tooltip: 'Options & préférences du fil',
+                          tooltip: context.t('discover.options_tooltip'),
                           constraints: const BoxConstraints(
                             minWidth: 44,
                             minHeight: 44,
@@ -646,7 +644,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                               ),
                               IconButton(
                                 key: widget.optionsKey,
-                                tooltip: 'Options & préférences du fil',
+                                tooltip: context.t('discover.options_tooltip'),
                                 constraints: const BoxConstraints(
                                   minWidth: 40,
                                   minHeight: 40,

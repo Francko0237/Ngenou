@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../localization/app_l10n.dart';
 import '../services/tutorial_service.dart';
 
 // ── Forme du spotlight ────────────────────────────────────────────────────────
@@ -365,7 +366,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    "Passer l'intro",
+                                    context.t('tutorials.skip_intro'),
                                     style: GoogleFonts.plusJakartaSans(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w600,
@@ -488,7 +489,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        step.category ?? 'FONCTIONNALITÉ',
+                        step.category ?? context.t('tutorials.default_category'),
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
@@ -508,7 +509,10 @@ class _TutorialOverlayState extends State<TutorialOverlay>
                       ),
                       const SizedBox(width: 9),
                       Text(
-                        'Étape ${_current + 1} / ${widget.steps.length}',
+                        context.t('tutorials.step_of', {
+                          'current': '${_current + 1}',
+                          'total': '${widget.steps.length}',
+                        }),
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -652,7 +656,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
                           ),
                         ),
                         child: Text(
-                          'Retour',
+                          context.t('common.back'),
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -680,7 +684,9 @@ class _TutorialOverlayState extends State<TutorialOverlay>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            isLast ? "C'est parti ! 🚀" : 'Suivant',
+                            isLast
+                                ? context.t('tutorials.lets_go')
+                                : context.t('common.next'),
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w800,
                               fontSize: 14,

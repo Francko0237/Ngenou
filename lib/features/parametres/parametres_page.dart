@@ -139,72 +139,55 @@ class _ParametresPageState extends State<ParametresPage>
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.all(8),
-        category: 'PROFIL & COMPTE',
+        category: context.tRead('tutorials.set_cat_acc'),
         icon: Icons.account_circle_rounded,
-        title: 'Gère ton compte & profil',
-        description:
-            'Retrouve ton profil, ton niveau scolaire et le statut de synchronisation cloud Supabase pour ne jamais perdre tes données.',
-        highlights: const [
-          'Niveau scolaire',
-          'Modifier le profil',
-          'Synchronisation Supabase',
-        ],
+        title: context.tRead('tutorials.set_title_acc'),
+        description: context.tRead('tutorials.set_desc_acc'),
+        highlights: context.tRead('tutorials.set_hl_acc').split('|'),
       ),
       TutorialStep(
         targetKey: _keyAppearanceCard,
         spotShape: SpotShape.roundedRect,
         spotRadius: 18,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        category: 'APPARENCE',
+        category: context.tRead('tutorials.set_cat_app'),
         icon: Icons.palette_rounded,
-        title: 'Choisis ton thème',
-        description:
-            'Bascule instantanément entre le mode sombre et le mode clair pour un confort visuel adapté à tes conditions de révision.',
-        highlights: const ['Mode sombre', 'Mode clair', 'Confort visuel'],
+        title: context.tRead('tutorials.set_title_app'),
+        description: context.tRead('tutorials.set_desc_app'),
+        highlights: context.tRead('tutorials.set_hl_app').split('|'),
       ),
       TutorialStep(
         targetKey: _keyFocusCard,
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.all(8),
-        category: 'CONCENTRATION',
+        category: context.tRead('tutorials.set_cat_focus'),
         icon: Icons.center_focus_strong_rounded,
-        title: 'Mode Focus sans distractions',
-        description:
-            'Active le Mode Focus pour neutraliser les notifications et rester concentré à 100% sur ton apprentissage.',
-        highlights: const ['Mode Focus', 'Ne pas déranger', 'Zéro distraction'],
+        title: context.tRead('tutorials.set_title_focus'),
+        description: context.tRead('tutorials.set_desc_focus'),
+        highlights: context.tRead('tutorials.set_hl_focus').split('|'),
       ),
       TutorialStep(
         targetKey: _keyAlarmsCard,
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.all(8),
-        category: 'ALARMES & RAPPELS',
+        category: context.tRead('tutorials.set_cat_alarm'),
         icon: Icons.alarm_rounded,
-        title: 'Personnalise tes sonneries',
-        description:
-            'Choisis le son qui te réveille pour tes cours : mélodies intégrées ou fichiers MP3/WAV personnalisés avec aperçu audio.',
-        highlights: const [
-          'Sonneries personnalisées',
-          'Aperçu audio',
-          'Rappels réguliers',
-        ],
+        title: context.tRead('tutorials.set_title_alarm'),
+        description: context.tRead('tutorials.set_desc_alarm'),
+        highlights: context.tRead('tutorials.set_hl_alarm').split('|'),
       ),
       TutorialStep(
         targetKey: _keyHelpCard,
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.all(8),
-        category: 'AIDE & DÉCOUVERTE',
+        category: context.tRead('tutorials.set_cat_help'),
         icon: Icons.explore_rounded,
-        title: 'Guides & visites guidées',
-        description:
-            'Revois l\'introduction de Ngenou, réinitialise la checklist des premiers pas ou relance les tutoriels guidés de toute l\'application.',
-        highlights: const [
-          'Revoir l\'introduction',
-          'Réinitialiser checklist',
-          'Relancer visites guidées',
-        ],
+        title: context.tRead('tutorials.set_title_help'),
+        description: context.tRead('tutorials.set_desc_help'),
+        highlights: context.tRead('tutorials.set_hl_help').split('|'),
       ),
     ];
   }
@@ -212,13 +195,13 @@ class _ParametresPageState extends State<ParametresPage>
   String get _schoolLevelLabel {
     switch (_schoolLevel) {
       case 'primaire':
-        return 'Primaire';
+        return context.tRead('settings.level_primary');
       case 'secondaire':
-        return 'Secondaire (6e - Tle)';
+        return context.tRead('settings.level_secondary_full');
       case 'superieur':
-        return 'Supérieur';
+        return context.tRead('settings.level_higher');
       default:
-        return 'Secondaire';
+        return context.tRead('settings.level_secondary');
     }
   }
 
@@ -267,14 +250,12 @@ class _ParametresPageState extends State<ParametresPage>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Se déconnecter ?'),
-        content: const Text(
-          'Vos données locales seront effacées. Elles seront restaurées à la prochaine connexion.',
-        ),
+        title: Text(ctx.t('settings.logout_confirm_title')),
+        content: Text(ctx.t('settings.logout_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.t('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -282,7 +263,7 @@ class _ParametresPageState extends State<ParametresPage>
               foregroundColor: c.onPrimary,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Déconnecter'),
+            child: Text(ctx.t('settings.logout_action')),
           ),
         ],
       ),
@@ -303,16 +284,14 @@ class _ParametresPageState extends State<ParametresPage>
           children: [
             Icon(Icons.warning_amber_rounded, color: c.error, size: 28),
             const SizedBox(width: 10),
-            const Expanded(child: Text('Supprimer définitivement le compte ?')),
+            Expanded(child: Text(ctx.t('settings.delete_title'))),
           ],
         ),
-        content: const Text(
-          'Attention : Cette action effacera immédiatement et définitivement toutes vos données d\'apprentissage (historique du tuteur IA, progression, cours et codes) de votre appareil et de nos serveurs.\n\nCette opération est IRRÉVERSIBLE.',
-        ),
+        content: Text(ctx.t('settings.delete_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text(ctx.t('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -320,7 +299,7 @@ class _ParametresPageState extends State<ParametresPage>
               foregroundColor: c.onPrimary,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Oui, continuer'),
+            child: Text(ctx.t('settings.delete_continue')),
           ),
         ],
       ),
@@ -331,14 +310,12 @@ class _ParametresPageState extends State<ParametresPage>
     final confirmFinal = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Dernière confirmation'),
-        content: const Text(
-          'Êtes-vous absolument certain ? Toutes vos données seront perdues et ne pourront jamais être récupérées.',
-        ),
+        title: Text(ctx.t('settings.delete_final_title')),
+        content: Text(ctx.t('settings.delete_final_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abandonner'),
+            child: Text(ctx.t('settings.delete_abort')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -346,7 +323,7 @@ class _ParametresPageState extends State<ParametresPage>
               foregroundColor: c.onPrimary,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Supprimer pour toujours'),
+            child: Text(ctx.t('settings.delete_forever')),
           ),
         ],
       ),
@@ -367,11 +344,9 @@ class _ParametresPageState extends State<ParametresPage>
           Navigator.of(context, rootNavigator: true).pop(); // dismiss loading
           context.go('/login');
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Votre compte et toutes vos données ont été définitivement supprimés.',
-              ),
-              duration: Duration(seconds: 4),
+            SnackBar(
+              content: Text(AppL10n.tr('settings.delete_done')),
+              duration: const Duration(seconds: 4),
             ),
           );
         }
@@ -380,7 +355,7 @@ class _ParametresPageState extends State<ParametresPage>
           Navigator.of(context, rootNavigator: true).pop(); // dismiss loading
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Erreur lors de la suppression : $e'),
+              content: Text(AppL10n.tr('settings.delete_error', {'error': '$e'})),
               backgroundColor: c.error,
             ),
           );
@@ -455,10 +430,8 @@ class _ParametresPageState extends State<ParametresPage>
           debugPrint('Sound file does not exist: $path');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Fichier audio introuvable. Sélectionnez un autre son.',
-                ),
+              SnackBar(
+                content: Text(AppL10n.tr('settings.audio_not_found')),
               ),
             );
           }
@@ -476,7 +449,7 @@ class _ParametresPageState extends State<ParametresPage>
       debugPrint('Error playing preview: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Impossible de lire ce fichier audio : $e')),
+          SnackBar(content: Text(AppL10n.tr('settings.audio_play_error', {'error': '$e'}))),
         );
       }
     }
@@ -495,8 +468,8 @@ class _ParametresPageState extends State<ParametresPage>
         if (!await pickedFile.exists()) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Le fichier sélectionné est inaccessible.'),
+              SnackBar(
+                content: Text(AppL10n.tr('settings.audio_inaccessible')),
               ),
             );
           }
@@ -523,8 +496,8 @@ class _ParametresPageState extends State<ParametresPage>
         if (!await savedFile.exists()) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Erreur lors de la copie du fichier audio.'),
+              SnackBar(
+                content: Text(AppL10n.tr('settings.audio_copy_error')),
               ),
             );
           }
@@ -539,7 +512,7 @@ class _ParametresPageState extends State<ParametresPage>
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Sonnerie définie : ${path_helper.basename(savedFile.path)}',
+                  AppL10n.tr('settings.ringtone_set', {'name': path_helper.basename(savedFile.path)}),
                 ),
               ),
             );
@@ -553,7 +526,7 @@ class _ParametresPageState extends State<ParametresPage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Impossible de charger ce fichier audio : $e'),
+            content: Text(AppL10n.tr('settings.audio_load_error', {'error': '$e'})),
           ),
         );
       }
@@ -561,12 +534,12 @@ class _ParametresPageState extends State<ParametresPage>
   }
 
   String _getSoundDisplayName(String soundPath) {
-    if (soundPath == 'alarm_classic') return 'Classique (Bip bip)';
-    if (soundPath == 'alarm_digital') return 'Numérique (Rapide)';
-    if (soundPath == 'alarm_gentle') return 'Doux (Mélodie)';
-    if (soundPath == 'system') return 'Sonnerie système par défaut';
+    if (soundPath == 'alarm_classic') return context.tRead('settings.sound_classic');
+    if (soundPath == 'alarm_digital') return context.tRead('settings.sound_digital');
+    if (soundPath == 'alarm_gentle') return context.tRead('settings.sound_gentle');
+    if (soundPath == 'system') return context.tRead('settings.sound_system');
     if (soundPath.startsWith('/') || soundPath.startsWith('file://')) {
-      return 'Perso : ${path_helper.basename(soundPath)}';
+      return context.tRead('settings.sound_custom_prefix', {'name': path_helper.basename(soundPath)});
     }
     return soundPath;
   }
@@ -594,7 +567,7 @@ class _ParametresPageState extends State<ParametresPage>
           builder: (ctx, setSheetState) {
             final currentSound = themeProvider.alarmSound;
             return AppBottomSheet(
-              title: 'Choisir une sonnerie',
+              title: ctx.t('settings.choose_ringtone'),
               onClose: () => closeSheet(ctx),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -620,25 +593,25 @@ class _ParametresPageState extends State<ParametresPage>
                       _buildSoundOption(
                         ctx,
                         'alarm_classic',
-                        '🔔 Classique (Bip bip)',
+                        '🔔 ${ctx.t('settings.sound_classic')}',
                         setSheetState,
                       ),
                       _buildSoundOption(
                         ctx,
                         'alarm_digital',
-                        '⚡ Numérique (Rapide)',
+                        '⚡ ${ctx.t('settings.sound_digital')}',
                         setSheetState,
                       ),
                       _buildSoundOption(
                         ctx,
                         'alarm_gentle',
-                        '🍃 Doux (Mélodie)',
+                        '🍃 ${ctx.t('settings.sound_gentle')}',
                         setSheetState,
                       ),
                       _buildSoundOption(
                         ctx,
                         'system',
-                        '🎵 Par défaut du système',
+                        '🎵 ${ctx.t('settings.sound_system_short')}',
                         setSheetState,
                       ),
                       Divider(height: 1, color: c.divider),
@@ -647,7 +620,7 @@ class _ParametresPageState extends State<ParametresPage>
                           Icons.file_open_rounded,
                           color: c.primary,
                         ),
-                        title: const Text('Choisir un fichier (.mp3, .wav)...'),
+                        title: Text(ctx.t('settings.choose_audio_file')),
                         onTap: () {
                           Navigator.pop(ctx);
                           _pickCustomSound(themeProvider);
@@ -719,12 +692,12 @@ class _ParametresPageState extends State<ParametresPage>
             scrolledUnderElevation: 0,
             surfaceTintColor: Colors.transparent,
             titleSpacing: 20,
-            title: Text('Paramètres', style: context.text.headlineMedium),
+            title: Text(context.t('settings.title'), style: context.text.headlineMedium),
             centerTitle: false,
             actions: [
               IconButton(
                 key: _keyGuideBtn,
-                tooltip: 'Visite guidée des paramètres',
+                tooltip: context.t('settings.guide_tooltip'),
                 icon: Icon(
                   Icons.lightbulb_outline_rounded,
                   size: 22,
@@ -752,7 +725,7 @@ class _ParametresPageState extends State<ParametresPage>
                   48,
                 ),
                 children: [
-                  const AppSectionLabel('Compte'),
+                  AppSectionLabel(context.t('settings.section_account')),
                   AppCard(
                     key: _keyAccountCard,
                     padding: EdgeInsets.zero,
@@ -805,8 +778,8 @@ class _ParametresPageState extends State<ParametresPage>
                                       user != null
                                           ? (user.phone ??
                                                 user.email ??
-                                                'Connecté')
-                                          : 'Non connecté',
+                                                context.t('settings.connected'))
+                                          : context.t('settings.not_connected'),
                                       style: context.text.bodySmall,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -844,8 +817,8 @@ class _ParametresPageState extends State<ParametresPage>
                             ),
                             child: AppButton(
                               label: syncService.isSyncing
-                                  ? 'Synchronisation en cours...'
-                                  : 'Synchroniser mes données',
+                                  ? context.t('settings.syncing')
+                                  : context.t('settings.sync_my_data'),
                               icon: Icons.sync_rounded,
                               loading: syncService.isSyncing,
                               color: c.success,
@@ -861,8 +834,8 @@ class _ParametresPageState extends State<ParametresPage>
                                           context,
                                         ).showSnackBar(
                                           SnackBar(
-                                            content: const Text(
-                                              'Synchronisation terminée !',
+                                            content: Text(
+                                              AppL10n.tr('settings.sync_done'),
                                             ),
                                             backgroundColor: c.success,
                                           ),
@@ -881,12 +854,12 @@ class _ParametresPageState extends State<ParametresPage>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Créez un compte pour synchroniser vos cours et votre progression.',
+                                  context.t('settings.guest_sync_prompt'),
                                   style: context.text.bodyMedium,
                                 ),
                                 const SizedBox(height: 14),
                                 AppButton(
-                                  label: 'Se connecter / Créer un compte',
+                                  label: context.t('settings.login_or_signup'),
                                   icon: Icons.login_rounded,
                                   fullWidth: true,
                                   onPressed: () => Navigator.push(
@@ -905,7 +878,7 @@ class _ParametresPageState extends State<ParametresPage>
                   ),
                   if (user != null) ...[
                     const SizedBox(height: 20),
-                    const AppSectionLabel('Préférences sociales & Focus'),
+                    AppSectionLabel(context.t('settings.section_social_focus')),
                     AppCard(
                       padding: EdgeInsets.zero,
                       child: Column(
@@ -913,8 +886,8 @@ class _ParametresPageState extends State<ParametresPage>
                           AppSettingsTile(
                             icon: Icons.person_add_outlined,
                             iconColor: c.info,
-                            title: 'Alertes demandes d\'amitié',
-                            subtitle: 'Être notifié des nouvelles demandes',
+                            title: context.t('settings.notif_friends'),
+                            subtitle: context.t('settings.notif_friends_sub'),
                             trailing: Switch(
                               value: _notifFriends,
                               onChanged: (v) async {
@@ -929,8 +902,8 @@ class _ParametresPageState extends State<ParametresPage>
                           AppSettingsTile(
                             icon: Icons.chat_bubble_outline_rounded,
                             iconColor: c.warning,
-                            title: 'Alertes commentaires & réactions',
-                            subtitle: 'Être notifié des échanges sur vos posts',
+                            title: context.t('settings.notif_interactions'),
+                            subtitle: context.t('settings.notif_interactions_sub'),
                             trailing: Switch(
                               value: _notifInteractions,
                               onChanged: (v) async {
@@ -947,16 +920,15 @@ class _ParametresPageState extends State<ParametresPage>
                           AppSettingsTile(
                             icon: Icons.tune_rounded,
                             iconColor: c.primary,
-                            title: 'Réinitialiser mes suggestions',
-                            subtitle:
-                                'Remettre à zéro les thèmes masqués et affinités',
+                            title: context.t('settings.reset_suggestions'),
+                            subtitle: context.t('settings.reset_suggestions_sub'),
                             onTap: () async {
                               await AdaptiveFeedService.resetAdaptivePreferences();
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Préférences d\'adaptation réinitialisées !',
+                                      AppL10n.tr('settings.reset_suggestions_done'),
                                     ),
                                   ),
                                 );
@@ -969,7 +941,7 @@ class _ParametresPageState extends State<ParametresPage>
                   ],
                   if (_userRole == 'admin') ...[
                     const SizedBox(height: 20),
-                    const AppSectionLabel('Administration'),
+                    AppSectionLabel(context.t('settings.section_admin')),
                     AppCard(
                       padding: EdgeInsets.zero,
                       child: Column(
@@ -977,8 +949,8 @@ class _ParametresPageState extends State<ParametresPage>
                           AppSettingsTile(
                             icon: Icons.admin_panel_settings_rounded,
                             iconColor: c.warning,
-                            title: 'Validation des enseignants',
-                            subtitle: 'Examiner les demandes et justificatifs',
+                            title: context.t('settings.admin_teachers'),
+                            subtitle: context.t('settings.admin_teachers_sub'),
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -993,8 +965,8 @@ class _ParametresPageState extends State<ParametresPage>
                           AppSettingsTile(
                             icon: Icons.newspaper_rounded,
                             iconColor: c.success,
-                            title: 'Sources Médias & Curation',
-                            subtitle: 'Gérer les médias partenaires et fiches',
+                            title: context.t('settings.admin_media'),
+                            subtitle: context.t('settings.admin_media_sub'),
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -1009,8 +981,8 @@ class _ParametresPageState extends State<ParametresPage>
                           AppSettingsTile(
                             icon: Icons.star_rate_rounded,
                             iconColor: c.warning,
-                            title: 'Avis & Satisfaction utilisateurs',
-                            subtitle: 'Consulter les notes et suggestions reçues',
+                            title: context.t('settings.admin_feedback'),
+                            subtitle: context.t('settings.admin_feedback_sub'),
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -1103,7 +1075,7 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const AppSectionLabel('Alarmes'),
+                  AppSectionLabel(context.t('settings.section_alarms')),
                   AppCard(
                     key: _keyAlarmsCard,
                     padding: EdgeInsets.zero,
@@ -1112,7 +1084,7 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.alarm_rounded,
                           iconColor: c.info,
-                          title: 'Sonnerie',
+                          title: context.t('settings.ringtone'),
                           subtitle: _getSoundDisplayName(
                             themeProvider.alarmSound,
                           ),
@@ -1160,10 +1132,10 @@ class _ParametresPageState extends State<ParametresPage>
                                 ? Icons.battery_charging_full_rounded
                                 : Icons.battery_alert_rounded,
                             iconColor: _batteryExempted ? c.success : c.error,
-                            title: 'Optimisation batterie',
+                            title: context.t('settings.battery_opt'),
                             subtitle: _batteryExempted
-                                ? 'Non bloquée par la batterie ✓'
-                                : 'Désactiver pour que les alarmes sonnent',
+                                ? context.t('settings.battery_exempted_sub')
+                                : context.t('settings.battery_blocked_sub'),
                             trailing: _batteryExempted
                                 ? Container(
                                     padding: const EdgeInsets.all(4),
@@ -1178,7 +1150,7 @@ class _ParametresPageState extends State<ParametresPage>
                                     ),
                                   )
                                 : AppButton(
-                                    label: 'Configurer',
+                                    label: context.t('settings.configure'),
                                     variant: AppButtonVariant.tonal,
                                     onPressed: () =>
                                         _showBatteryOptimizationDialog(context),
@@ -1192,7 +1164,7 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const AppSectionLabel('À propos & Légal'),
+                  AppSectionLabel(context.t('settings.section_about')),
                   AppCard(
                     padding: EdgeInsets.zero,
                     child: Column(
@@ -1201,15 +1173,16 @@ class _ParametresPageState extends State<ParametresPage>
                           icon: Icons.info_outline_rounded,
                           iconColor: c.info,
                           title: 'Ngenou',
-                          subtitle:
-                              'Version ${AppUpdateService.currentVersionName} • Par Yamga Mokube Franck Daniel',
+                          subtitle: context.t('settings.version_author', {
+                            'version': AppUpdateService.currentVersionName,
+                          }),
                         ),
                         Divider(height: 1, color: c.divider),
                         AppSettingsTile(
                           icon: Icons.system_update_rounded,
                           iconColor: c.info,
-                          title: 'Mise à jour de l\'application',
-                          subtitle: 'Vérifier les nouvelles versions',
+                          title: context.t('settings.app_update'),
+                          subtitle: context.t('settings.app_update_sub'),
                           onTap: () => AppUpdateService.checkForUpdate(
                             context,
                             isManual: true,
@@ -1219,8 +1192,8 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.privacy_tip_outlined,
                           iconColor: c.success,
-                          title: 'Politique de Confidentialité',
-                          subtitle: 'Traitement des données, IA, RGPD & Stores',
+                          title: context.t('settings.privacy_title'),
+                          subtitle: context.t('settings.privacy_sub'),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -1235,9 +1208,8 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.gavel_rounded,
                           iconColor: c.primary,
-                          title: "Conditions Générales d'Utilisation (CGU)",
-                          subtitle:
-                              "Règles d'utilisation du tuteur et services Ngenou",
+                          title: context.t('settings.terms_title'),
+                          subtitle: context.t('settings.terms_sub'),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -1252,7 +1224,7 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const AppSectionLabel('Aide & Découverte'),
+                  AppSectionLabel(context.t('settings.section_help')),
                   AppCard(
                     key: _keyHelpCard,
                     padding: EdgeInsets.zero,
@@ -1261,9 +1233,8 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.rocket_launch_rounded,
                           iconColor: c.primary,
-                          title: "Revoir l'introduction",
-                          subtitle:
-                              "Relancer la visite guidée et les conseils Ngenou",
+                          title: context.t('settings.replay_intro'),
+                          subtitle: context.t('settings.replay_intro_sub'),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -1279,9 +1250,8 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.checklist_rounded,
                           iconColor: c.success,
-                          title: "Réinitialiser la checklist 'Premiers pas'",
-                          subtitle:
-                              "Réafficher la carte des objectifs sur le tableau de bord",
+                          title: context.t('settings.reset_checklist'),
+                          subtitle: context.t('settings.reset_checklist_sub'),
                           onTap: () async {
                             final prefs = await SharedPreferences.getInstance();
                             await prefs.remove(
@@ -1295,11 +1265,11 @@ class _ParametresPageState extends State<ParametresPage>
                             );
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
-                                    "Checklist 'Premiers pas' réinitialisée sur votre tableau de bord !",
+                                    AppL10n.tr('settings.reset_checklist_done'),
                                   ),
-                                  duration: Duration(seconds: 3),
+                                  duration: const Duration(seconds: 3),
                                 ),
                               );
                             }
@@ -1309,18 +1279,17 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.school_rounded,
                           iconColor: c.warning,
-                          title: "Relancer toutes les visites guidées",
-                          subtitle:
-                              "Réactiver les bulles d'aide interactives sur tous les écrans",
+                          title: context.t('settings.reset_all_tours'),
+                          subtitle: context.t('settings.reset_all_tours_sub'),
                           onTap: () async {
                             await TutorialService.resetAll();
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
-                                    "Toutes les visites guidées ont été réinitialisées !",
+                                    AppL10n.tr('settings.reset_all_tours_done'),
                                   ),
-                                  duration: Duration(seconds: 3),
+                                  duration: const Duration(seconds: 3),
                                 ),
                               );
                               _startTutorial();
@@ -1331,9 +1300,8 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.rate_review_rounded,
                           iconColor: c.warning,
-                          title: "Donner mon avis sur l'application",
-                          subtitle:
-                              "Notez Ngenou et partagez vos idées d'amélioration",
+                          title: context.t('settings.give_feedback_full'),
+                          subtitle: context.t('settings.give_feedback_full_sub'),
                           onTap: _openAppFeedbackSheet,
                         ),
                       ],
@@ -1342,7 +1310,7 @@ class _ParametresPageState extends State<ParametresPage>
                   if (user != null) ...[
                     const SizedBox(height: 32),
                     AppButton(
-                      label: 'Se déconnecter',
+                      label: context.t('settings.logout'),
                       icon: Icons.logout_rounded,
                       color: c.error,
                       fullWidth: true,
@@ -1350,7 +1318,7 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                     const SizedBox(height: 14),
                     AppButton(
-                      label: 'Supprimer définitivement mon compte',
+                      label: context.t('settings.delete_account'),
                       icon: Icons.delete_forever_rounded,
                       variant: AppButtonVariant.outlined,
                       color: c.error,
@@ -1387,10 +1355,10 @@ class _ParametresPageState extends State<ParametresPage>
         ? Icons.cast_for_education_rounded
         : Icons.school_rounded;
     final label = isAdmin
-        ? 'Admin'
+        ? context.t('settings.role_admin')
         : isTeacher
-        ? 'Enseignant'
-        : 'Élève • $_schoolLevelLabel';
+        ? context.t('settings.role_teacher')
+        : context.t('settings.role_student_level', {'level': _schoolLevelLabel});
     return AppBadge(label: label, icon: icon, tone: tone);
   }
 
@@ -1407,20 +1375,16 @@ class _ParametresPageState extends State<ParametresPage>
       final grant = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Silence des notifications'),
-          content: const Text(
-            'Pour bloquer WhatsApp, Facebook et les autres distractions, '
-            'autorisez Ngenou à gérer le mode « Ne pas déranger ».\n\n'
-            'Votre réglage précédent sera restauré à la désactivation du mode Focus.',
-          ),
+          title: Text(ctx.t('settings.dnd_title')),
+          content: Text(ctx.t('settings.dnd_body')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Plus tard'),
+              child: Text(ctx.t('settings.battery_later')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Autoriser'),
+              child: Text(ctx.t('settings.dnd_allow')),
             ),
           ],
         ),
@@ -1435,9 +1399,9 @@ class _ParametresPageState extends State<ParametresPage>
       ).showSnackBar(SnackBar(content: Text(result.message!)));
     } else if (enabled && result.notificationsBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Mode Focus actif — notifications silencieuses'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(AppL10n.tr('settings.focus_active_toast')),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -1449,11 +1413,9 @@ class _ParametresPageState extends State<ParametresPage>
     if (!context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Activez Ngenou dans les paramètres, puis revenez dans l\'app.',
-        ),
-        duration: Duration(seconds: 4),
+      SnackBar(
+        content: Text(AppL10n.tr('settings.dnd_return_toast')),
+        duration: const Duration(seconds: 4),
       ),
     );
   }
@@ -1486,9 +1448,9 @@ class _ParametresPageState extends State<ParametresPage>
               ),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Alarmes bloquées ?',
+                ctx.t('settings.battery_dialog_title'),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -1500,7 +1462,7 @@ class _ParametresPageState extends State<ParametresPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Ton téléphone ($brand) peut bloquer les alarmes pour économiser la batterie.',
+                ctx.t('settings.battery_dialog_intro', {'brand': brand}),
                 style: Theme.of(ctx).textTheme.bodyMedium,
               ),
               const SizedBox(height: 14),
@@ -1508,8 +1470,8 @@ class _ParametresPageState extends State<ParametresPage>
               _guideStep(
                 ctx,
                 '1',
-                'Exemption Android',
-                'Appuie sur "Désactiver l\'optimisation" ci-dessous pour que Android autorise les alarmes en veille.',
+                ctx.t('settings.battery_step1_title'),
+                ctx.t('settings.battery_step1_body'),
                 c.primary,
               ),
               if (guide != null) ...[
@@ -1528,11 +1490,11 @@ class _ParametresPageState extends State<ParametresPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Plus tard'),
+            child: Text(ctx.t('settings.battery_later')),
           ),
           FilledButton.icon(
             icon: const Icon(Icons.battery_charging_full_rounded, size: 18),
-            label: const Text('Désactiver l\'optimisation'),
+            label: Text(ctx.t('settings.battery_disable_cta')),
             onPressed: () async {
               Navigator.pop(ctx);
               await ScheduleNotificationService.requestBatteryOptimizationExemption();
@@ -1609,56 +1571,46 @@ class _ParametresPageState extends State<ParametresPage>
         brand.contains('redmi') ||
         brand.contains('poco')) {
       return {
-        'title': 'Xiaomi / MIUI — Autostart',
-        'steps':
-            'Paramètres → Applications → Ngenou → Autostart : Activer.\n'
-            'Paramètres → Batterie → Économiseur de batterie → Ngenou → Sans restriction.',
+        'title': AppL10n.tr('settings.battery_xiaomi_title'),
+        'steps': AppL10n.tr('settings.battery_xiaomi_steps'),
       };
     }
     if (brand.contains('samsung')) {
       return {
-        'title': 'Samsung — Gestion batterie',
-        'steps':
-            'Paramètres → Applications → Ngenou → Batterie → Sans restriction.\n'
-            'Ou : Paramètres → Maintenance de l\'appareil → Batterie → Ngenou → Sans restriction.',
+        'title': AppL10n.tr('settings.battery_samsung_title'),
+        'steps': AppL10n.tr('settings.battery_samsung_steps'),
       };
     }
     if (brand.contains('huawei') || brand.contains('honor')) {
       return {
-        'title': 'Huawei / Honor — Lancement appli',
-        'steps':
-            'Paramètres → Applications → Ngenou → Lancement appli : Désactiver la gestion automatique, puis activer Exécution en arrière-plan + Démarrage automatique.',
+        'title': AppL10n.tr('settings.battery_huawei_title'),
+        'steps': AppL10n.tr('settings.battery_huawei_steps'),
       };
     }
     if (brand.contains('oppo') ||
         brand.contains('realme') ||
         brand.contains('oneplus')) {
       return {
-        'title': 'OPPO / Realme / OnePlus',
-        'steps':
-            'Paramètres → Gestion applis → Ngenou → Consommation batterie → Ne pas restreindre.\n'
-            'Aussi : Paramètres → Batterie → Optimisation batterie → Ngenou → Non optimisé.',
+        'title': AppL10n.tr('settings.battery_oppo_title'),
+        'steps': AppL10n.tr('settings.battery_oppo_steps'),
       };
     }
     if (brand.contains('vivo')) {
       return {
-        'title': 'Vivo — Accès arrière-plan',
-        'steps':
-            'Paramètres iManager → Gestionnaire appli → Consommation batterie → Ngenou → Autoriser l\'exécution en arrière-plan.',
+        'title': AppL10n.tr('settings.battery_vivo_title'),
+        'steps': AppL10n.tr('settings.battery_vivo_steps'),
       };
     }
     if (brand.contains('nokia')) {
       return {
-        'title': 'Nokia — Économie batterie',
-        'steps':
-            'Paramètres → Applications → Ngenou → Batterie → Non restreint.',
+        'title': AppL10n.tr('settings.battery_nokia_title'),
+        'steps': AppL10n.tr('settings.battery_nokia_steps'),
       };
     }
     // Autres marques : guide générique
     return {
-      'title': 'Réglage manuel recommandé',
-      'steps':
-          'Paramètres → Applications → Ngenou → Batterie → Sélectionner "Sans restriction" ou "Non optimisé".',
+      'title': AppL10n.tr('settings.battery_generic_title'),
+      'steps': AppL10n.tr('settings.battery_generic_steps'),
     };
   }
 
@@ -1668,20 +1620,20 @@ class _ParametresPageState extends State<ParametresPage>
     final commentCtrl = TextEditingController();
     bool submitting = false;
 
-    const categories = {
-      'general': 'Général',
-      'ui_ux': 'Design & UX',
-      'feature': 'Nouvelle idée',
-      'bug': 'Bug',
-      'performance': 'Performance',
+    final categories = {
+      'general': context.tRead('settings.fb_cat_general'),
+      'ui_ux': context.tRead('settings.fb_cat_ui'),
+      'feature': context.tRead('settings.fb_cat_feature'),
+      'bug': context.tRead('settings.fb_cat_bug'),
+      'performance': context.tRead('settings.fb_cat_perf'),
     };
 
     String ratingLabel(int r) => switch (r) {
-      1 => 'Très insatisfait',
-      2 => 'Peut mieux faire',
-      3 => 'Correct',
-      4 => 'Très bien',
-      _ => 'Excellent !',
+      1 => AppL10n.tr('settings.fb_rate_1'),
+      2 => AppL10n.tr('settings.fb_rate_2'),
+      3 => AppL10n.tr('settings.fb_rate_3'),
+      4 => AppL10n.tr('settings.fb_rate_4'),
+      _ => AppL10n.tr('settings.fb_rate_5'),
     };
 
     await showAppModalBottomSheet<void>(
@@ -1690,7 +1642,7 @@ class _ParametresPageState extends State<ParametresPage>
         builder: (ctx, setSheetState) {
           final c = ctx.colors;
           return AppBottomSheet(
-            title: 'Votre avis compte !',
+            title: ctx.t('settings.fb_title'),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
@@ -1703,7 +1655,7 @@ class _ParametresPageState extends State<ParametresPage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Notez votre expérience et proposez des améliorations pour Ngenou.',
+                    ctx.t('settings.fb_subtitle'),
                     style: ctx.text.bodyMedium,
                   ),
                   const SizedBox(height: 14),
@@ -1737,7 +1689,7 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('Catégorie', style: ctx.text.titleSmall),
+                  Text(ctx.t('settings.fb_category'), style: ctx.text.titleSmall),
                   const SizedBox(height: AppSpacing.sm),
                   Wrap(
                     spacing: AppSpacing.sm,
@@ -1755,13 +1707,14 @@ class _ParametresPageState extends State<ParametresPage>
                     controller: commentCtrl,
                     minLines: 3,
                     maxLines: 5,
-                    labelText: 'Votre commentaire ou suggestion',
-                    hintText:
-                        'Dites-nous ce que vous aimez ou ce que nous pouvons améliorer...',
+                    labelText: ctx.t('settings.fb_comment_label'),
+                    hintText: ctx.t('settings.fb_comment_hint'),
                   ),
                   const SizedBox(height: 16),
                   AppButton(
-                    label: submitting ? 'Envoi en cours...' : 'Envoyer mon avis',
+                    label: submitting
+                        ? ctx.t('settings.fb_sending')
+                        : ctx.t('settings.fb_send'),
                     icon: Icons.send_rounded,
                     loading: submitting,
                     fullWidth: true,
@@ -1778,9 +1731,9 @@ class _ParametresPageState extends State<ParametresPage>
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Merci pour votre avis ! Il a bien été transmis à l\'équipe.',
+                                      AppL10n.tr('settings.fb_sent'),
                                     ),
                                   ),
                                 );

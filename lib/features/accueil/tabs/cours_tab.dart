@@ -158,12 +158,12 @@ class _CoursTabState extends State<CoursTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Bonjour ${widget.username} 👋🏾 ',
+                                context.t('courses.greeting', {'name': widget.username}),
                                 style: context.text.headlineMedium,
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                "Prêt pour votre apprentissage aujourd'hui ?",
+                                context.t('courses.ready_sub'),
                                 style: context.text.bodySmall,
                               ),
                             ],
@@ -200,7 +200,7 @@ class _CoursTabState extends State<CoursTab> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Espace Prof',
+                                    context.t('courses.teacher_space'),
                                     style: context.text.labelSmall?.copyWith(
                                       color: primary,
                                     ),
@@ -222,7 +222,7 @@ class _CoursTabState extends State<CoursTab> {
                             icon: Icons.menu_book_rounded,
                             iconColor: c.info,
                             value: '${matieres.length}',
-                            label: 'Matières',
+                            label: context.t('courses.subjects'),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -232,7 +232,7 @@ class _CoursTabState extends State<CoursTab> {
                             icon: Icons.check_circle_rounded,
                             iconColor: c.success,
                             value: '${avgProg.toStringAsFixed(0)}%',
-                            label: 'Maîtrisé',
+                            label: context.t('courses.mastered'),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -241,8 +241,8 @@ class _CoursTabState extends State<CoursTab> {
                             context: context,
                             icon: Icons.local_fire_department_rounded,
                             iconColor: c.warning,
-                            value: streak > 0 ? '$streak j' : 'Actif',
-                            label: 'Série',
+                            value: streak > 0 ? context.t('courses.streak_days', {'count': '$streak'}) : context.t('courses.streak_active'),
+                            label: context.t('courses.streak'),
                           ),
                         ),
                       ],
@@ -257,7 +257,7 @@ class _CoursTabState extends State<CoursTab> {
                           child: _quickToolChip(
                             context: context,
                             icon: Icons.public_rounded,
-                            label: 'Catalogue public',
+                            label: context.t('courses.public_catalog'),
                             color: c.info,
                             onTap: () => context.push('/catalogue'),
                           ),
@@ -267,7 +267,7 @@ class _CoursTabState extends State<CoursTab> {
                           child: _quickToolChip(
                             context: context,
                             icon: Icons.apps_rounded,
-                            label: 'Outils & Bilan',
+                            label: context.t('courses.tools_and_report'),
                             color: primary,
                             onTap: () => _openToolsSheet(context),
                           ),
@@ -319,7 +319,7 @@ class _CoursTabState extends State<CoursTab> {
                                     children: [
                                       Expanded(
                                         child: _SubTabButton(
-                                          label: 'Mes cours',
+                                          label: context.t('courses.my_courses_tab'),
                                           icon: Icons.auto_stories_rounded,
                                           selected: widget.selectedSubTab == 0,
                                           onTap: () =>
@@ -328,7 +328,7 @@ class _CoursTabState extends State<CoursTab> {
                                       ),
                                       Expanded(
                                         child: _SubTabButton(
-                                          label: 'Projets',
+                                          label: context.t('courses.projects_tab'),
                                           icon: Icons.folder_special_rounded,
                                           selected: widget.selectedSubTab == 1,
                                           onTap: () =>
@@ -427,12 +427,12 @@ class _CoursTabState extends State<CoursTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Bonjour ${widget.username} 👋🏾',
+                                context.t('courses.greeting', {'name': widget.username}),
                                 style: context.text.headlineMedium,
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                "Prêt pour votre apprentissage aujourd'hui ?",
+                                context.t('courses.ready_sub'),
                                 style: context.text.bodySmall,
                               ),
                             ],
@@ -442,7 +442,7 @@ class _CoursTabState extends State<CoursTab> {
                           _quickToolChip(
                             context: context,
                             icon: Icons.public_rounded,
-                            label: 'Catalogue',
+                            label: context.t('courses.catalog_short'),
                             color: c.info,
                             onTap: () => context.push('/catalogue'),
                           ),
@@ -450,7 +450,7 @@ class _CoursTabState extends State<CoursTab> {
                           _quickToolChip(
                             context: context,
                             icon: Icons.apps_rounded,
-                            label: 'Outils',
+                            label: context.t('courses.tools_short'),
                             color: primary,
                             onTap: () => _openToolsSheet(context),
                           ),
@@ -461,7 +461,7 @@ class _CoursTabState extends State<CoursTab> {
                           _quickToolChip(
                             context: context,
                             icon: Icons.co_present_rounded,
-                            label: 'Espace Prof',
+                            label: context.t('courses.teacher_space'),
                             color: primary,
                             onTap: () => context
                                 .push('/enseignant')
@@ -479,7 +479,7 @@ class _CoursTabState extends State<CoursTab> {
                               icon: Icons.menu_book_rounded,
                               iconColor: c.info,
                               value: '${matieres.length}',
-                              label: 'Matières',
+                              label: context.t('courses.subjects'),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -489,7 +489,7 @@ class _CoursTabState extends State<CoursTab> {
                               icon: Icons.check_circle_rounded,
                               iconColor: c.success,
                               value: '${avgProg.toStringAsFixed(0)}%',
-                              label: 'Maîtrisé',
+                              label: context.t('courses.mastered'),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -542,7 +542,7 @@ class _CoursTabState extends State<CoursTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Vue d\'ensemble',
+                          context.t('courses.overview'),
                           style: context.text.titleSmall,
                         ),
                         const SizedBox(height: AppSpacing.sm + 4),
@@ -550,7 +550,7 @@ class _CoursTabState extends State<CoursTab> {
                           context: context,
                           icon: Icons.menu_book_rounded,
                           color: c.info,
-                          label: 'Matières suivies',
+                          label: context.t('courses.subjects_followed'),
                           value: '${matieres.length}',
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -558,7 +558,7 @@ class _CoursTabState extends State<CoursTab> {
                           context: context,
                           icon: Icons.check_circle_rounded,
                           color: c.success,
-                          label: 'Progression moyenne',
+                          label: context.t('courses.avg_progress'),
                           value: '${avgProg.toStringAsFixed(0)}%',
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -566,8 +566,8 @@ class _CoursTabState extends State<CoursTab> {
                           context: context,
                           icon: Icons.local_fire_department_rounded,
                           color: c.warning,
-                          label: 'Série active',
-                          value: streak > 0 ? '$streak j' : 'Actif',
+                          label: context.t('courses.active_streak'),
+                          value: streak > 0 ? context.t('courses.streak_days', {'count': '$streak'}) : context.t('courses.streak_active'),
                         ),
                       ],
                     ),
@@ -732,7 +732,7 @@ class _CoursTabState extends State<CoursTab> {
     showAppModalBottomSheet<void>(
       context: context,
       builder: (ctx) => AppBottomSheet(
-        title: 'Outils & Ressources',
+        title: context.t('courses.resources_tools'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -759,11 +759,11 @@ class _CoursTabState extends State<CoursTab> {
                   ),
                 ),
                 title: Text(
-                  'Créateur de cours IA',
+                  context.t('courses.ai_builder'),
                   style: context.text.titleSmall,
                 ),
                 subtitle: Text(
-                  'Générer un programme complet sur mesure',
+                  context.t('courses.ai_builder_sheet_sub'),
                   style: context.text.bodySmall,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -787,11 +787,11 @@ class _CoursTabState extends State<CoursTab> {
                   ),
                 ),
                 title: Text(
-                  'Extensions interactives',
+                  context.t('courses.extensions'),
                   style: context.text.titleSmall,
                 ),
                 subtitle: Text(
-                  'Fractions, conversions, droite graduée...',
+                  context.t('courses.extensions_sheet_sub'),
                   style: context.text.bodySmall,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -811,11 +811,11 @@ class _CoursTabState extends State<CoursTab> {
                   child: Icon(Icons.bar_chart_rounded, color: c.info, size: 20),
                 ),
                 title: Text(
-                  'Bilan & Progression',
+                  context.t('courses.progress_report'),
                   style: context.text.titleSmall,
                 ),
                 subtitle: Text(
-                  'Courbes de progression, scores et badges',
+                  context.t('courses.progress_sheet_sub'),
                   style: context.text.bodySmall,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1016,8 +1016,8 @@ class _CoursPage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const AppBadge(
-                        label: 'EN COURS',
+                      AppBadge(
+                        label: context.t('courses.in_progress').toUpperCase(),
                         tone: AppSemanticTone.primary,
                       ),
                       const SizedBox(width: 6),
@@ -1051,7 +1051,7 @@ class _CoursPage extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             AppButton(
-              label: 'Reprendre',
+              label: context.t('courses.resume'),
               icon: Icons.arrow_forward_rounded,
               variant: AppButtonVariant.tonal,
               onPressed: () =>
@@ -1173,7 +1173,7 @@ class _ProjetsPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Nouveau projet',
+                    context.t('courses.new_project'),
                     style: context.text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: AppBrandPalette.onGradient,
@@ -1181,7 +1181,7 @@ class _ProjetsPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    "L'IA génère un programme de cours personnalisé",
+                    context.t('courses.new_project_sub'),
                     style: context.text.bodySmall?.copyWith(
                       color: AppBrandPalette.onGradientMuted,
                     ),
@@ -1201,12 +1201,12 @@ class _ProjetsPage extends StatelessWidget {
   }
 
   Widget _buildEmptyProjetState(BuildContext context) {
-    return const AppCard(
+    return AppCard(
       padding: EdgeInsets.zero,
       child: AppEmptyState(
         icon: Icons.folder_open_rounded,
-        title: 'Aucun projet pour le moment',
-        subtitle: 'Créez un projet pour organiser vos matières par objectif.',
+        title: context.t('courses.no_projects_title'),
+        subtitle: context.t('courses.no_projects_sub'),
       ),
     );
   }
