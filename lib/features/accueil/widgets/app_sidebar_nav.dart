@@ -47,207 +47,217 @@ class AppSidebarNav extends StatelessWidget {
       ),
       child: SafeArea(
         right: false,
-        child: Column(
-          children: [
-            // ── Logo + Nom + bouton réduire/agrandir ─────────────────────────
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 0 : 18,
-                16,
-                compact ? 0 : 10,
-                compact ? 8 : 16,
-              ),
-              child: compact
-                  ? Column(
-                      children: [
-                        Tooltip(
-                          message: context.t('nav.expand_sidebar'),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            mouseCursor: SystemMouseCursors.click,
-                            onTap: onToggleCompact,
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Image.asset(
+        child: ClipRect(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final showCompact = compact || constraints.maxWidth < 170;
+
+              return Column(
+                children: [
+                  // ── Logo + Nom + bouton réduire/agrandir ───────────────────
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      showCompact ? 0 : 18,
+                      16,
+                      showCompact ? 0 : 10,
+                      showCompact ? 8 : 16,
+                    ),
+                    child: showCompact
+                        ? Column(
+                            children: [
+                              Tooltip(
+                                message: context.t('nav.expand_sidebar'),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  mouseCursor: SystemMouseCursors.click,
+                                  onTap: onToggleCompact,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Image.asset(
+                                      'assets/images/logo.png',
+                                      height: 36,
+                                      width: 36,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (onToggleCompact != null) ...[
+                                const SizedBox(height: 6),
+                                Tooltip(
+                                  message: context.t('nav.expand_sidebar'),
+                                  child: IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                      minHeight: 32,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: onToggleCompact,
+                                    icon: Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 20,
+                                      color: tokens.mutedText,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Image.asset(
                                 'assets/images/logo.png',
                                 height: 36,
                                 width: 36,
                               ),
-                            ),
-                          ),
-                        ),
-                        if (onToggleCompact != null) ...[
-                          const SizedBox(height: 6),
-                          Tooltip(
-                            message: context.t('nav.expand_sidebar'),
-                            child: IconButton(
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(
-                                minWidth: 32,
-                                minHeight: 32,
-                              ),
-                              padding: EdgeInsets.zero,
-                              onPressed: onToggleCompact,
-                              icon: Icon(
-                                Icons.chevron_right_rounded,
-                                size: 20,
-                                color: tokens.mutedText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        Image.asset(
-                          'assets/images/logo.png',
-                          height: 36,
-                          width: 36,
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            'Ngenou',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.4,
-                              fontSize: 20,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (onToggleCompact != null)
-                          Tooltip(
-                            message: context.t('nav.collapse_sidebar'),
-                            child: IconButton(
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(
-                                minWidth: 34,
-                                minHeight: 34,
-                              ),
-                              padding: EdgeInsets.zero,
-                              onPressed: onToggleCompact,
-                              icon: Icon(
-                                Icons.chevron_left_rounded,
-                                size: 20,
-                                color: tokens.mutedText,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-            ),
-
-            // ── Destinations verticales ──────────────────────────────────────
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
-                children: [
-                  ...List.generate(items.length, (idx) {
-                    final item = items[idx];
-                    final selected = idx == selectedIndex;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: _SidebarNavRow(
-                        compact: compact,
-                        item: item,
-                        selected: selected,
-                        isDark: isDark,
-                        onTap: () => onDestinationSelected(idx),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-
-            // ── Pied : Profil + Réglages ─────────────────────────────────────
-            Divider(height: 1, color: tokens.cardBorder),
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 10 : 14,
-                vertical: 12,
-              ),
-              child: compact
-                  ? Column(
-                      children: [
-                        Tooltip(
-                          message: username,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(999),
-                            mouseCursor: SystemMouseCursors.click,
-                            onTap: onOpenProfile,
-                            child: UserAvatar(
-                              name: username,
-                              avatarUrl: avatarUrl,
-                              radius: 18,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Tooltip(
-                          message: context.t('nav.settings'),
-                          child: IconButton(
-                            onPressed: onOpenSettings,
-                            icon: Icon(
-                              Icons.settings_rounded,
-                              size: 20,
-                              color: tokens.mutedText,
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            mouseCursor: SystemMouseCursors.click,
-                            onTap: onOpenProfile,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                children: [
-                                  UserAvatar(
-                                    name: username,
-                                    avatarUrl: avatarUrl,
-                                    radius: 17,
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: Text(
+                                  'Ngenou',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                    fontSize: 20,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      username,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13.5,
-                                      ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (onToggleCompact != null)
+                                Tooltip(
+                                  message: context.t('nav.collapse_sidebar'),
+                                  child: IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 34,
+                                      minHeight: 34,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: onToggleCompact,
+                                    icon: Icon(
+                                      Icons.chevron_left_rounded,
+                                      size: 20,
+                                      color: tokens.mutedText,
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                            ],
+                          ),
+                  ),
+
+                  // ── Destinations verticales ────────────────────────────────
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: showCompact ? 10 : 14,
+                      ),
+                      children: [
+                        ...List.generate(items.length, (idx) {
+                          final item = items[idx];
+                          final selected = idx == selectedIndex;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: _SidebarNavRow(
+                              compact: showCompact,
+                              item: item,
+                              selected: selected,
+                              isDark: isDark,
+                              onTap: () => onDestinationSelected(idx),
                             ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: context.t('nav.account_settings'),
-                          onPressed: onOpenSettings,
-                          icon: Icon(
-                            Icons.settings_rounded,
-                            size: 20,
-                            color: tokens.mutedText,
-                          ),
-                        ),
+                          );
+                        }),
                       ],
                     ),
-            ),
-          ],
+                  ),
+
+                  // ── Pied : Profil + Réglages ───────────────────────────────
+                  Divider(height: 1, color: tokens.cardBorder),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: showCompact ? 10 : 14,
+                      vertical: 12,
+                    ),
+                    child: showCompact
+                        ? Column(
+                            children: [
+                              Tooltip(
+                                message: username,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  mouseCursor: SystemMouseCursors.click,
+                                  onTap: onOpenProfile,
+                                  child: UserAvatar(
+                                    name: username,
+                                    avatarUrl: avatarUrl,
+                                    radius: 18,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Tooltip(
+                                message: context.t('nav.settings'),
+                                child: IconButton(
+                                  onPressed: onOpenSettings,
+                                  icon: Icon(
+                                    Icons.settings_rounded,
+                                    size: 20,
+                                    color: tokens.mutedText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  mouseCursor: SystemMouseCursors.click,
+                                  onTap: onOpenProfile,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 6,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        UserAvatar(
+                                          name: username,
+                                          avatarUrl: avatarUrl,
+                                          radius: 17,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            username,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: context.t('nav.account_settings'),
+                                onPressed: onOpenSettings,
+                                icon: Icon(
+                                  Icons.settings_rounded,
+                                  size: 20,
+                                  color: tokens.mutedText,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
