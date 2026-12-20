@@ -1,14 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import '../design/design_system.dart';
 
 Color ngenouBgColor(bool isDark) =>
-    isDark ? const Color(0xFF121216) : const Color(0xFFF7F8FA);
+    isDark ? const Color(0xFF0B1120) : const Color(0xFFF6F7FB);
 
 Color ngenouCardColor(bool isDark) =>
-    isDark ? const Color(0xFF1E1E26) : Colors.white;
+    isDark ? const Color(0xFF131C31) : Colors.white;
 
 Color ngenouBorderColor(bool isDark) => isDark
-    ? Colors.white.withValues(alpha: 0.07)
-    : Colors.black.withValues(alpha: 0.05);
+    ? Colors.white.withValues(alpha: 0.10)
+    : const Color(0x0D101B3A);
 
 /// Carte moderne NGENOU (cohérente avec CoursTab, ParametresPage et EditProfilePage).
 class NgenouCard extends StatelessWidget {
@@ -30,16 +31,17 @@ class NgenouCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.colors;
     final borderColor = highlightColor != null
         ? highlightColor!.withValues(alpha: 0.35)
-        : ngenouBorderColor(isDark);
+        : c.border;
 
     final box = Container(
       margin: margin,
       decoration: BoxDecoration(
         color: highlightColor != null
             ? highlightColor!.withValues(alpha: isDark ? 0.12 : 0.06)
-            : ngenouCardColor(isDark),
+            : c.cardSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: borderColor),
         boxShadow: isDark
@@ -133,7 +135,7 @@ class NgenouPillTabs extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: selected
-                ? (isDark ? const Color(0xFF262630) : Colors.white)
+                ? (isDark ? context.colors.elevatedSurface : Colors.white)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             boxShadow: selected && !isDark

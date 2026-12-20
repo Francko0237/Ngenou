@@ -18,6 +18,7 @@ import '../../../core/models/study_task.dart';
 import '../../../core/providers/locale_provider.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/utils/error_formatter.dart';
+import '../../../core/utils/schedule_language_detector.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -525,12 +526,111 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     );
   }
 
+  Future<String?> _resolvePdfLanguage(String appLang) async {
+    final detected = detectScheduleContentLanguage(
+      _schedule.titre,
+      _tasks.map((t) => t.displayTitle),
+    );
+    if (detected == null || detected == appLang) {
+      return appLang;
+    }
+
+    String langDisplayName(String code) => code == 'en' ? 'English' : 'Français';
+
+    return showDialog<String>(
+      context: context,
+      builder: (dialogCtx) {
+        final c = dialogCtx.colors;
+        return Dialog(
+          backgroundColor: c.elevatedSurface,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
+            side: BorderSide(color: c.border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: c.primaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                        ),
+                        child: Icon(
+                          Icons.translate_rounded,
+                          color: c.primary,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          dialogCtx.tRead('schedule_detail.pdf_lang_title'),
+                          style: dialogCtx.text.titleMedium?.copyWith(
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    dialogCtx.tRead('schedule_detail.pdf_lang_subtitle'),
+                    style: dialogCtx.text.bodyMedium?.copyWith(
+                      color: c.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppButton(
+                    label:
+                        '${langDisplayName(detected)} · ${dialogCtx.tRead('schedule_detail.pdf_lang_recommended')}',
+                    icon: Icons.auto_awesome_rounded,
+                    fullWidth: true,
+                    onPressed: () => Navigator.of(dialogCtx).pop(detected),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  AppButton(
+                    label:
+                        '${langDisplayName(appLang)} · ${dialogCtx.tRead('schedule_detail.pdf_lang_app')}',
+                    icon: Icons.language_rounded,
+                    variant: AppButtonVariant.tonal,
+                    fullWidth: true,
+                    onPressed: () => Navigator.of(dialogCtx).pop(appLang),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  AppButton(
+                    label: dialogCtx.tRead('common.cancel'),
+                    variant: AppButtonVariant.text,
+                    fullWidth: true,
+                    onPressed: () => Navigator.of(dialogCtx).pop(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _exportPdf() async {
     if (_exportingPdf) return;
+    final appLang = context.read<LocaleProvider>().languageCode;
+    final langCode = await _resolvePdfLanguage(appLang);
+    if (langCode == null || !mounted) return;
+
     setState(() => _exportingPdf = true);
 
     try {
-      final langCode = context.read<LocaleProvider>().languageCode;
       String trPdf(String key, [Map<String, String>? params]) =>
           _cleanPdfText(AppL10n.trForCode(key, langCode, params));
 
@@ -741,6 +841,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                                   letterSpacing: 1.2,
                                 ),
                               ),
+                              pw.SizedBox(width: 5),
                               pw.Text(
                                 trPdf('schedule_detail.pdf_subtitle'),
                                 style: pw.TextStyle(
@@ -1137,7 +1238,10 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
         String? savedPath;
         try {
           savedPath = await FilePicker.saveFile(
-            dialogTitle: AppL10n.tr('pdf.save_dialog_title'),
+            dialogTitle: AppL10n.trForCode(
+              'schedule_detail.pdf_save_dialog_title',
+              langCode,
+            ),
             fileName: fileName,
             type: FileType.custom,
             allowedExtensions: const ['pdf'],

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/teacher_course_item.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
 
 class PublicProfile {
   final String id;
@@ -112,24 +113,36 @@ class SocialProfileService {
     'Sciences & Tech',
   ];
 
-  /// Récupère le profil public depuis `public_profiles` avec cache local hors-ligne.
-  static Future<PublicProfile?> fetchPublicProfile(String userId) async {
+  /// Récupère le profil public depuis `public_profiles` avec cache mémoire SWR + hors-ligne.
+  static Future<PublicProfile?> fetchPublicProfile(
+    String userId, {
+    bool forceRefresh = false,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     try {
-      final row = await _client
-          .from('public_profiles')
-          .select('*')
-          .eq('id', userId)
-          .maybeSingle();
+      return await SmartCache.instance.getOrFetch<PublicProfile?>(
+        key: 'profiles:public:$userId',
+        freshTtl: const Duration(minutes: 5),
+        staleTtl: const Duration(minutes: 30),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final row = await _client
+              .from('public_profiles')
+              .select('*')
+              .eq('id', userId)
+              .maybeSingle();
 
-      if (row != null) {
-        final profile = PublicProfile.fromJson(row);
-        await prefs.setString(
-          '$_profileCachePrefix$userId',
-          jsonEncode(profile.toJson()),
-        );
-        return profile;
-      }
+          if (row != null) {
+            final profile = PublicProfile.fromJson(row);
+            await prefs.setString(
+              '$_profileCachePrefix$userId',
+              jsonEncode(profile.toJson()),
+            );
+            return profile;
+          }
+          return null;
+        },
+      );
     } catch (_) {
       // Fallback cache local si hors-ligne
     }
@@ -146,16 +159,26 @@ class SocialProfileService {
   }
 
   /// Lit les champs publics (bio, interests, avatar_url) de l'utilisateur courant.
-  static Future<Map<String, dynamic>> getMyPublicFields() async {
+  static Future<Map<String, dynamic>> getMyPublicFields({
+    bool forceRefresh = false,
+  }) async {
     final user = AuthService.currentUser;
     if (user == null) return {};
     try {
-      final row = await _client
-          .from('profiles')
-          .select('bio, interests, avatar_url')
-          .eq('id', user.id)
-          .maybeSingle();
-      return row ?? {};
+      return await SmartCache.instance.getOrFetch<Map<String, dynamic>>(
+        key: 'profiles:me_public',
+        freshTtl: const Duration(minutes: 3),
+        staleTtl: const Duration(minutes: 20),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final row = await _client
+              .from('profiles')
+              .select('bio, interests, avatar_url')
+              .eq('id', user.id)
+              .maybeSingle();
+          return row ?? <String, dynamic>{};
+        },
+      );
     } catch (_) {
       return {};
     }
@@ -222,9 +245,11 @@ class SocialProfileService {
 
     await _client.from('profiles').update(updates).eq('id', user.id);
 
-    // Invalider le cache local du profil courant
+    // Invalider le cache local et mémoire du profil courant
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('$_profileCachePrefix${user.id}');
+    SmartCache.instance.invalidate('profiles:public:${user.id}');
+    SmartCache.instance.invalidate('profiles:me_public');
 
     // Mettre à jour le cache avatar synchrone pour éviter le flash au prochain démarrage
     if (newAvatarUrl != null) {
@@ -234,24 +259,34 @@ class SocialProfileService {
     return newAvatarUrl;
   }
 
-  /// Récupère la liste des IDs suivis par l'utilisateur courant (avec cache).
-  static Future<Set<String>> getMyFollowingIds() async {
+  /// Récupère la liste des IDs suivis par l'utilisateur courant (avec cache SWR).
+  static Future<Set<String>> getMyFollowingIds({
+    bool forceRefresh = false,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final user = AuthService.currentUser;
     if (user == null) return {};
 
     try {
-      final rows = await _client
-          .from('user_follows')
-          .select('following_id')
-          .eq('follower_id', user.id);
+      return await SmartCache.instance.getOrFetch<Set<String>>(
+        key: 'profiles:following',
+        freshTtl: const Duration(minutes: 2),
+        staleTtl: const Duration(minutes: 15),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final rows = await _client
+              .from('user_follows')
+              .select('following_id')
+              .eq('follower_id', user.id);
 
-      final ids = (rows as List)
-          .map((r) => r['following_id']?.toString() ?? '')
-          .where((id) => id.isNotEmpty)
-          .toSet();
-      await prefs.setStringList(_followingCacheKey, ids.toList());
-      return ids;
+          final ids = (rows as List)
+              .map((r) => r['following_id']?.toString() ?? '')
+              .where((id) => id.isNotEmpty)
+              .toSet();
+          await prefs.setStringList(_followingCacheKey, ids.toList());
+          return ids;
+        },
+      );
     } catch (_) {
       final cached = prefs.getStringList(_followingCacheKey) ?? const [];
       return cached.toSet();
@@ -281,6 +316,9 @@ class SocialProfileService {
     cached.add(targetUserId);
     await prefs.setStringList(_followingCacheKey, cached.toList());
     await prefs.remove('$_profileCachePrefix$targetUserId');
+    SmartCache.instance.invalidate('profiles:following');
+    SmartCache.instance.invalidate('profiles:public:$targetUserId');
+    SmartCache.instance.invalidate('profiles:public:${user.id}');
   }
 
   static Future<void> unfollowUser(String targetUserId) async {
@@ -299,23 +337,37 @@ class SocialProfileService {
     cached.remove(targetUserId);
     await prefs.setStringList(_followingCacheKey, cached.toList());
     await prefs.remove('$_profileCachePrefix$targetUserId');
+    SmartCache.instance.invalidate('profiles:following');
+    SmartCache.instance.invalidate('profiles:public:$targetUserId');
+    SmartCache.instance.invalidate('profiles:public:${user.id}');
   }
 
   /// Récupère les cours publiés par un enseignant donné.
   static Future<List<TeacherCourseItem>> fetchPublishedCoursesByTeacher(
-    String teacherId,
-  ) async {
+    String teacherId, {
+    bool forceRefresh = false,
+  }) async {
     try {
-      final rows = await _client
-          .from('teacher_courses')
-          .select('*')
-          .eq('teacher_id', teacherId)
-          .eq('is_published', true)
-          .order('created_at', ascending: false);
+      return await SmartCache.instance.getOrFetch<List<TeacherCourseItem>>(
+        key: 'profiles:teacher_courses:$teacherId',
+        freshTtl: const Duration(minutes: 3),
+        staleTtl: const Duration(minutes: 20),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final rows = await _client
+              .from('teacher_courses')
+              .select('*')
+              .eq('teacher_id', teacherId)
+              .eq('is_published', true)
+              .order('created_at', ascending: false);
 
-      return (rows as List)
-          .map((e) => TeacherCourseItem.fromJson(e as Map<String, dynamic>))
-          .toList();
+          return (rows as List)
+              .map(
+                (e) => TeacherCourseItem.fromJson(e as Map<String, dynamic>),
+              )
+              .toList();
+        },
+      );
     } catch (_) {
       return [];
     }

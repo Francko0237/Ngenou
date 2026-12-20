@@ -14,6 +14,7 @@ import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
+import '../../core/services/social_profile_service.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/tutorial_overlay.dart';
@@ -38,6 +39,7 @@ class _AccueilPageState extends State<AccueilPage> {
   int _selectedSubTab = 0;
   String _username = 'Ami';
   String _userRole = 'student';
+  String? _avatarUrl = AuthService.cachedAvatarUrl;
 
   // ── Clés globales pour le tutoriel Dashboard (onglet Cours) ─────────────
   final _keyTutorialBtn = GlobalKey();
@@ -169,10 +171,27 @@ class _AccueilPageState extends State<AccueilPage> {
   Future<void> _loadUsername() async {
     final name = await AuthService.getUsername();
     final role = await AuthService.getUserRole();
-    if (mounted && (name != _username || role != _userRole)) {
+    String? resolvedAvatar = AuthService.cachedAvatarUrl;
+
+    try {
+      final publicFields = await SocialProfileService.getMyPublicFields();
+      final dbUrl = publicFields['avatar_url'] as String?;
+      final trimmedDb = dbUrl?.trim();
+      if (trimmedDb != null && trimmedDb.isNotEmpty) {
+        resolvedAvatar = trimmedDb;
+        await AuthService.cacheAvatarUrl(trimmedDb);
+      } else {
+        resolvedAvatar = AuthService.googleAvatarUrl;
+        await AuthService.cacheAvatarUrl(null);
+      }
+    } catch (_) {}
+
+    if (mounted &&
+        (name != _username || role != _userRole || resolvedAvatar != _avatarUrl)) {
       setState(() {
         _username = name;
         _userRole = role;
+        _avatarUrl = resolvedAvatar;
       });
     }
   }
@@ -446,6 +465,7 @@ class _AccueilPageState extends State<AccueilPage> {
       children: [
         DecouvrirTab(
           username: _username,
+          avatarUrl: _avatarUrl,
           onExploreCourses: () => _onTabChanged(2),
           onOpenQuotidien: () => _onTabChanged(3),
           composerSignal: _composerSignal,
@@ -558,6 +578,7 @@ class _AccueilPageState extends State<AccueilPage> {
                         onDestinationSelected: _onTabChanged,
                         items: _buildNavItems(context),
                         username: _username,
+                        avatarUrl: _avatarUrl,
                         publishKey: _keyDecouvrirPublish,
                         onPublish: () {
                           if (_navIndex != 0) _onTabChanged(0);

@@ -50,7 +50,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     super.dispose();
   }
 
-  Future<void> _loadCatalog() async {
+  Future<void> _loadCatalog({bool forceRefresh = false}) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -61,6 +61,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
         searchQuery: _searchController.text.trim().isEmpty
             ? null
             : _searchController.text.trim(),
+        forceRefresh: forceRefresh,
       );
       if (mounted) {
         setState(() {
@@ -163,7 +164,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: context.t('common.refresh'),
-            onPressed: _loadCatalog,
+            onPressed: () => _loadCatalog(forceRefresh: true),
           ),
           const SizedBox(width: 4),
         ],
@@ -235,7 +236,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                       title: context.t('catalog_ui.connection_failed'),
                       subtitle: _errorMessage!,
                       actionLabel: context.t('common.retry'),
-                      onAction: _loadCatalog,
+                      onAction: () => _loadCatalog(forceRefresh: true),
                     )
                   : _courses.isEmpty
                   ? AppEmptyState(

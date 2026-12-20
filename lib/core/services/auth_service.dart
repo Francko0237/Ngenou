@@ -11,6 +11,7 @@ import '../localization/app_l10n.dart';
 import '../providers/locale_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'email_service.dart';
+import 'smart_cache.dart';
 import 'supabase_credentials.dart';
 
 class AuthService {
@@ -253,6 +254,7 @@ class AuthService {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localRoleKey, 'student');
+    SmartCache.instance.invalidatePrefix('profiles:');
   }
 
   /// Récupère le statut de la dernière demande enseignant de l'utilisateur.
@@ -377,6 +379,7 @@ class AuthService {
         }
       }
     }
+    SmartCache.instance.invalidatePrefix('profiles:');
   }
 
   /// Met à jour la langue préférée dans Supabase (profiles + userMetadata).
@@ -446,6 +449,7 @@ class AuthService {
         UserAttributes(data: {'username': username}),
       );
     }
+    SmartCache.instance.invalidatePrefix('profiles:');
   }
 
   /// Récupère l'identifiant de contact (téléphone ou email)
@@ -1518,7 +1522,8 @@ class AuthService {
     } catch (e) {
       debugPrint("Erreur de déconnexion distante: $e");
     } finally {
-      // Purger toujours les données locales pour éviter les mélanges de comptes
+      // Purger toujours les données locales et le cache mémoire
+      SmartCache.instance.clearAll();
       await DatabaseHelper.instance.clearLocalData();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_localPhoneKey);
@@ -1587,7 +1592,8 @@ class AuthService {
       await _client.auth.signOut();
     } catch (_) {}
 
-    // 4. Purge intégrale de la base de données SQLite locale
+    // 4. Purge intégrale de la base de données SQLite locale et du cache mémoire
+    SmartCache.instance.clearAll();
     await DatabaseHelper.instance.clearLocalData();
 
     // 5. Nettoyage de toutes les préférences locales

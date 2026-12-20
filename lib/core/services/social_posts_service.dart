@@ -6,6 +6,7 @@ import '../localization/app_l10n.dart';
 import '../models/social_post.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
 import 'social_profile_service.dart';
 
 class SocialPostsService {
@@ -125,12 +126,18 @@ class SocialPostsService {
         .single();
 
     final profile = await SocialProfileService.fetchPublicProfile(user.id);
-    return SocialPost.fromJson(
+    final created = SocialPost.fromJson(
       row,
       authorName: profile?.username ?? await AuthService.getUsername(),
       authorAvatarUrl: profile?.avatarUrl,
       authorVerified: profile?.isVerified ?? false,
     );
+    SmartCache.instance.invalidatePrefix('posts:public_feed');
+    SmartCache.instance.invalidatePrefix('posts:author:');
+    if (groupId != null && groupId.isNotEmpty) {
+      SmartCache.instance.invalidatePrefix('posts:group:$groupId');
+    }
+    return created;
   }
 
   /// Hydrate une liste de lignes brutes `posts` avec profils, compteurs & état utilisateur.
@@ -221,36 +228,68 @@ class SocialPostsService {
   static Future<List<SocialPost>> fetchGroupPosts(
     String groupId, {
     int limit = 40,
+    bool forceRefresh = false,
   }) async {
-    final rows = await _client
-        .from('posts')
-        .select('*')
-        .eq('is_deleted', false)
-        .eq('audience', 'group')
-        .eq('group_id', groupId)
-        .order('created_at', ascending: false)
-        .limit(limit);
-
-    return _hydratePosts(List<Map<String, dynamic>>.from(rows));
+    return SmartCache.instance.getOrFetch<List<SocialPost>>(
+      key: 'posts:group:$groupId:$limit',
+      freshTtl: const Duration(seconds: 30),
+      staleTtl: const Duration(minutes: 5),
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final rows = await _client
+            .from('posts')
+            .select('*')
+            .eq('is_deleted', false)
+            .eq('audience', 'group')
+            .eq('group_id', groupId)
+            .order('created_at', ascending: false)
+            .limit(limit);
+        return _hydratePosts(List<Map<String, dynamic>>.from(rows));
+      },
+    );
   }
 
-  /// Récupère les publications publiques avec cache local hors-ligne.
-  static Future<List<SocialPost>> fetchPublicFeed({int limit = 40}) async {
+  /// Lit immédiatement le fil public depuis le cache disque (filtré des posts masqués).
+  static Future<List<SocialPost>> getCachedPublicFeed() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hiddenIds = (prefs.getStringList(_hiddenPostsKey) ?? const []).toSet();
+    return _readCachedPosts(
+      prefs,
+      _feedCacheKey,
+    ).where((p) => !hiddenIds.contains(p.id)).toList();
+  }
+
+  /// Récupère les publications publiques avec cache mémoire SWR + cache local hors-ligne.
+  static Future<List<SocialPost>> fetchPublicFeed({
+    int limit = 40,
+    bool forceRefresh = false,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final hiddenIds = (prefs.getStringList(_hiddenPostsKey) ?? const []).toSet();
     try {
-      final rows = await _client
-          .from('posts')
-          .select('*')
-          .eq('is_deleted', false)
-          .inFilter('audience', ['public', 'friends'])
-          .order('created_at', ascending: false)
-          .limit(limit);
+      final posts = await SmartCache.instance.getOrFetch<List<SocialPost>>(
+        key: 'posts:public_feed:$limit',
+        freshTtl: const Duration(seconds: 45),
+        staleTtl: const Duration(minutes: 10),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final rows = await _client
+              .from('posts')
+              .select('*')
+              .eq('is_deleted', false)
+              .inFilter('audience', ['public', 'friends'])
+              .order('created_at', ascending: false)
+              .limit(limit);
 
-      final posts = await _hydratePosts(List<Map<String, dynamic>>.from(rows));
-      await prefs.setString(
-        _feedCacheKey,
-        jsonEncode(posts.map((p) => p.toCacheJson()).toList()),
+          final hydrated = await _hydratePosts(
+            List<Map<String, dynamic>>.from(rows),
+          );
+          await prefs.setString(
+            _feedCacheKey,
+            jsonEncode(hydrated.map((p) => p.toCacheJson()).toList()),
+          );
+          return hydrated;
+        },
       );
       return posts.where((p) => !hiddenIds.contains(p.id)).toList();
     } catch (_) {
@@ -282,26 +321,39 @@ class SocialPostsService {
   }
 
   /// Récupère les publications d'un auteur donné (avec cache si c'est l'utilisateur courant).
-  static Future<List<SocialPost>> fetchPostsByAuthor(String authorId) async {
+  static Future<List<SocialPost>> fetchPostsByAuthor(
+    String authorId, {
+    bool forceRefresh = false,
+  }) async {
     final isMine = AuthService.currentUser?.id == authorId;
     final prefs = await SharedPreferences.getInstance();
     try {
-      final rows = await _client
-          .from('posts')
-          .select('*')
-          .eq('author_id', authorId)
-          .eq('is_deleted', false)
-          .order('created_at', ascending: false)
-          .limit(50);
+      return await SmartCache.instance.getOrFetch<List<SocialPost>>(
+        key: 'posts:author:$authorId',
+        freshTtl: const Duration(seconds: 60),
+        staleTtl: const Duration(minutes: 10),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final rows = await _client
+              .from('posts')
+              .select('*')
+              .eq('author_id', authorId)
+              .eq('is_deleted', false)
+              .order('created_at', ascending: false)
+              .limit(50);
 
-      final posts = await _hydratePosts(List<Map<String, dynamic>>.from(rows));
-      if (isMine) {
-        await prefs.setString(
-          _myPostsCacheKey,
-          jsonEncode(posts.map((p) => p.toCacheJson()).toList()),
-        );
-      }
-      return posts;
+          final posts = await _hydratePosts(
+            List<Map<String, dynamic>>.from(rows),
+          );
+          if (isMine) {
+            await prefs.setString(
+              _myPostsCacheKey,
+              jsonEncode(posts.map((p) => p.toCacheJson()).toList()),
+            );
+          }
+          return posts;
+        },
+      );
     } catch (_) {
       if (isMine) {
         return _readCachedPosts(prefs, _myPostsCacheKey);
@@ -311,43 +363,54 @@ class SocialPostsService {
   }
 
   /// Récupère les publications enregistrées de l'utilisateur (avec cache hors-ligne).
-  static Future<List<SocialPost>> fetchSavedPosts() async {
+  static Future<List<SocialPost>> fetchSavedPosts({
+    bool forceRefresh = false,
+  }) async {
     final user = AuthService.currentUser;
     if (user == null) return [];
     final prefs = await SharedPreferences.getInstance();
 
     try {
-      final savedRows = await _client
-          .from('saved_posts')
-          .select('post_id, created_at')
-          .eq('user_id', user.id)
-          .order('created_at', ascending: false);
+      return await SmartCache.instance.getOrFetch<List<SocialPost>>(
+        key: 'posts:saved',
+        freshTtl: const Duration(seconds: 60),
+        staleTtl: const Duration(minutes: 10),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final savedRows = await _client
+              .from('saved_posts')
+              .select('post_id, created_at')
+              .eq('user_id', user.id)
+              .order('created_at', ascending: false);
 
-      final ids = (savedRows as List)
-          .map((e) => (e as Map<String, dynamic>)['post_id'].toString())
-          .toList();
-      if (ids.isEmpty) {
-        await prefs.setString(_savedCacheKey, '[]');
-        return [];
-      }
+          final ids = (savedRows as List)
+              .map((e) => (e as Map<String, dynamic>)['post_id'].toString())
+              .toList();
+          if (ids.isEmpty) {
+            await prefs.setString(_savedCacheKey, '[]');
+            return <SocialPost>[];
+          }
 
-      final postRows = await _client
-          .from('posts')
-          .select('*')
-          .inFilter('id', ids)
-          .eq('is_deleted', false);
+          final postRows = await _client
+              .from('posts')
+              .select('*')
+              .inFilter('id', ids)
+              .eq('is_deleted', false);
 
-      final hydrated = await _hydratePosts(
-        List<Map<String, dynamic>>.from(postRows),
+          final hydrated = await _hydratePosts(
+            List<Map<String, dynamic>>.from(postRows),
+          );
+          final byId = {for (final p in hydrated) p.id: p};
+          final ordered =
+              ids.map((id) => byId[id]).whereType<SocialPost>().toList();
+
+          await prefs.setString(
+            _savedCacheKey,
+            jsonEncode(ordered.map((p) => p.toCacheJson()).toList()),
+          );
+          return ordered;
+        },
       );
-      final byId = {for (final p in hydrated) p.id: p};
-      final ordered = ids.map((id) => byId[id]).whereType<SocialPost>().toList();
-
-      await prefs.setString(
-        _savedCacheKey,
-        jsonEncode(ordered.map((p) => p.toCacheJson()).toList()),
-      );
-      return ordered;
     } catch (_) {
       return _readCachedPosts(prefs, _savedCacheKey);
     }
@@ -392,6 +455,9 @@ class SocialPostsService {
         'reaction_type': target.value,
       });
     }
+    SmartCache.instance.invalidatePrefix('posts:public_feed');
+    SmartCache.instance.invalidatePrefix('posts:group:');
+    SmartCache.instance.invalidatePrefix('posts:author:');
   }
 
   /// Enregistre ou retire un post des favoris hors-ligne.
@@ -417,6 +483,9 @@ class SocialPostsService {
       });
     }
 
+    SmartCache.instance.invalidate('posts:saved');
+    SmartCache.instance.invalidatePrefix('posts:public_feed');
+
     // Mettre à jour le cache local immédiatement si fourni
     if (postForCache != null) {
       final prefs = await SharedPreferences.getInstance();
@@ -440,103 +509,111 @@ class SocialPostsService {
         .from('posts')
         .update({'is_deleted': true})
         .eq('id', postId);
+    SmartCache.instance.invalidatePrefix('posts:');
   }
 
-  /// Récupère les commentaires d'une publication (cache instantané + réseau rapide).
-  static Future<List<PostComment>> fetchComments(String postId) async {
+  /// Récupère les commentaires d'une publication (cache mémoire SWR + cache disque).
+  static Future<List<PostComment>> fetchComments(
+    String postId, {
+    bool forceRefresh = false,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final cacheKey = 'ngenou_comments_cache_$postId';
 
-    try {
-      final rows = await _client
-          .from('post_comments')
-          .select('*')
-          .eq('post_id', postId)
-          .eq('is_deleted', false)
-          .order('created_at', ascending: true)
-          .timeout(const Duration(seconds: 6));
+    return SmartCache.instance.getOrFetch<List<PostComment>>(
+      key: 'posts:comments:$postId',
+      freshTtl: const Duration(seconds: 20),
+      staleTtl: const Duration(minutes: 5),
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final rows = await _client
+            .from('post_comments')
+            .select('*')
+            .eq('post_id', postId)
+            .eq('is_deleted', false)
+            .order('created_at', ascending: true)
+            .timeout(const Duration(seconds: 6));
 
-      final list = List<Map<String, dynamic>>.from(rows);
-      if (list.isEmpty) {
-        await prefs.setString(cacheKey, '[]');
-        return [];
-      }
-
-      final commentIds = list.map((c) => c['id'].toString()).toList();
-      final authorIds =
-          list.map((c) => c['author_id'].toString()).toSet().toList();
-      final currentUid = AuthService.currentUser?.id;
-
-      // Requêtes profils et likes en parallèle
-      final results = await Future.wait([
-        _client
-            .from('public_profiles')
-            .select('id, username, avatar_url, is_verified')
-            .inFilter('id', authorIds)
-            .timeout(const Duration(seconds: 6)),
-        _client
-            .from('post_comment_likes')
-            .select('comment_id, user_id')
-            .inFilter('comment_id', commentIds)
-            .timeout(const Duration(seconds: 6))
-            .catchError((_) => <Map<String, dynamic>>[]),
-      ]);
-
-      final profMap = {
-        for (final p in results[0] as List)
-          (p as Map<String, dynamic>)['id'].toString(): p,
-      };
-
-      final likeCounts = <String, int>{};
-      final likedByMe = <String>{};
-      for (final l in results[1] as List) {
-        final m = l as Map<String, dynamic>;
-        final cid = m['comment_id'].toString();
-        likeCounts[cid] = (likeCounts[cid] ?? 0) + 1;
-        if (currentUid != null && m['user_id'].toString() == currentUid) {
-          likedByMe.add(cid);
+        final list = List<Map<String, dynamic>>.from(rows);
+        if (list.isEmpty) {
+          await prefs.setString(cacheKey, '[]');
+          return <PostComment>[];
         }
-      }
 
-      final comments = list.map((row) {
-        final cid = row['id'].toString();
-        final prof = profMap[row['author_id'].toString()];
-        return PostComment.fromJson(
-          row,
-          authorName: prof?['username'] as String? ?? 'Apprenant',
-          authorAvatarUrl: prof?['avatar_url'] as String?,
-          authorVerified: (prof?['is_verified'] as bool?) ?? false,
-          likesCount: likeCounts[cid] ?? 0,
-          isLikedByMe: likedByMe.contains(cid),
+        final commentIds = list.map((c) => c['id'].toString()).toList();
+        final authorIds =
+            list.map((c) => c['author_id'].toString()).toSet().toList();
+        final currentUid = AuthService.currentUser?.id;
+
+        // Requêtes profils et likes en parallèle
+        final results = await Future.wait([
+          _client
+              .from('public_profiles')
+              .select('id, username, avatar_url, is_verified')
+              .inFilter('id', authorIds)
+              .timeout(const Duration(seconds: 6)),
+          _client
+              .from('post_comment_likes')
+              .select('comment_id, user_id')
+              .inFilter('comment_id', commentIds)
+              .timeout(const Duration(seconds: 6))
+              .catchError((_) => <Map<String, dynamic>>[]),
+        ]);
+
+        final profMap = {
+          for (final p in results[0] as List)
+            (p as Map<String, dynamic>)['id'].toString(): p,
+        };
+
+        final likeCounts = <String, int>{};
+        final likedByMe = <String>{};
+        for (final l in results[1] as List) {
+          final m = l as Map<String, dynamic>;
+          final cid = m['comment_id'].toString();
+          likeCounts[cid] = (likeCounts[cid] ?? 0) + 1;
+          if (currentUid != null && m['user_id'].toString() == currentUid) {
+            likedByMe.add(cid);
+          }
+        }
+
+        final comments = list.map((row) {
+          final cid = row['id'].toString();
+          final prof = profMap[row['author_id'].toString()];
+          return PostComment.fromJson(
+            row,
+            authorName: prof?['username'] as String? ?? 'Apprenant',
+            authorAvatarUrl: prof?['avatar_url'] as String?,
+            authorVerified: (prof?['is_verified'] as bool?) ?? false,
+            likesCount: likeCounts[cid] ?? 0,
+            isLikedByMe: likedByMe.contains(cid),
+          );
+        }).toList();
+
+        await prefs.setString(
+          cacheKey,
+          jsonEncode(
+            comments
+                .map(
+                  (c) => {
+                    'id': c.id,
+                    'post_id': c.postId,
+                    'author_id': c.authorId,
+                    'author_name': c.authorName,
+                    'author_avatar_url': c.authorAvatarUrl,
+                    'author_verified': c.authorVerified,
+                    'parent_id': c.parentId,
+                    'body': c.body,
+                    'created_at': c.createdAt.toIso8601String(),
+                    'likes_count': c.likesCount,
+                    'is_liked_by_me': c.isLikedByMe,
+                  },
+                )
+                .toList(),
+          ),
         );
-      }).toList();
-
-      await prefs.setString(
-        cacheKey,
-        jsonEncode(
-          comments
-              .map(
-                (c) => {
-                  'id': c.id,
-                  'post_id': c.postId,
-                  'author_id': c.authorId,
-                  'author_name': c.authorName,
-                  'author_avatar_url': c.authorAvatarUrl,
-                  'author_verified': c.authorVerified,
-                  'parent_id': c.parentId,
-                  'body': c.body,
-                  'created_at': c.createdAt.toIso8601String(),
-                  'likes_count': c.likesCount,
-                  'is_liked_by_me': c.isLikedByMe,
-                },
-              )
-              .toList(),
-        ),
-      );
-      return comments;
-    } catch (_) {
-      rethrow;
-    }
+        return comments;
+      },
+    );
   }
 
   /// Lit immédiatement les commentaires en cache local (sans attente réseau).
@@ -571,6 +648,7 @@ class SocialPostsService {
         .from('post_comments')
         .update({'body': body.trim()})
         .eq('id', commentId);
+    SmartCache.instance.invalidatePrefix('posts:comments:');
   }
 
   /// Ajoute ou retire un like sur un commentaire.
@@ -592,6 +670,7 @@ class SocialPostsService {
         'user_id': uid,
       });
     }
+    SmartCache.instance.invalidatePrefix('posts:comments:');
   }
 
   /// Ajoute un commentaire (ou une réponse de niveau 1 via parentId).
@@ -615,6 +694,9 @@ class SocialPostsService {
         })
         .select()
         .single();
+
+    SmartCache.instance.invalidate('posts:comments:$postId');
+    SmartCache.instance.invalidatePrefix('posts:public_feed');
 
     final profile = await SocialProfileService.fetchPublicProfile(user.id);
     return PostComment.fromJson(
@@ -654,6 +736,7 @@ class SocialPostsService {
       'blocker_id': user.id,
       'blocked_id': blockedUserId,
     });
+    SmartCache.instance.invalidatePrefix('posts:');
   }
 
   /// Récupère une publication précise par son ID (pour la navigation depuis une notification).

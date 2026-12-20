@@ -6,15 +6,16 @@ import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_post.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/services/adaptive_feed_service.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../core/services/media_sources_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_chip.dart';
+import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_switch_tile.dart';
 import '../../../core/widgets/app_tab_bar.dart';
-import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/ngenou_ui.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../social/post_composer_page.dart';
@@ -39,6 +40,7 @@ enum _FeedFilter {
 
 class DecouvrirTab extends StatefulWidget {
   final String username;
+  final String? avatarUrl;
   final VoidCallback? onExploreCourses;
   final VoidCallback? onOpenQuotidien;
   final ValueListenable<int>? composerSignal;
@@ -48,6 +50,7 @@ class DecouvrirTab extends StatefulWidget {
   const DecouvrirTab({
     super.key,
     required this.username,
+    this.avatarUrl,
     this.onExploreCourses,
     this.onOpenQuotidien,
     this.composerSignal,
@@ -88,13 +91,34 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
     if (mounted) _openComposer();
   }
 
-  Future<void> _loadFeed() async {
-    setState(() => _loading = true);
+  Future<void> _loadFeed({bool forceRefresh = false}) async {
+    // 1. Affichage instantané du cache disque si la liste est encore vide
+    if (!forceRefresh && _allPosts.isEmpty) {
+      final cachedPosts = await SocialPostsService.getCachedPublicFeed();
+      if (cachedPosts.isNotEmpty && mounted) {
+        final rankedCached = await AdaptiveFeedService.rankForYou(
+          posts: cachedPosts,
+          followingIds: _followingIds,
+        );
+        if (mounted) {
+          setState(() {
+            _allPosts = cachedPosts;
+            _rankedForYou = rankedCached;
+            _loading = false;
+          });
+        }
+      } else if (mounted) {
+        setState(() => _loading = true);
+      }
+    } else if (_allPosts.isEmpty && mounted) {
+      setState(() => _loading = true);
+    }
+
     final results = await Future.wait([
-      SocialPostsService.fetchPublicFeed(),
-      SocialProfileService.getMyFollowingIds(),
+      SocialPostsService.fetchPublicFeed(forceRefresh: forceRefresh),
+      SocialProfileService.getMyFollowingIds(forceRefresh: forceRefresh),
       SocialPostsService.isDataSaverEnabled(),
-      MediaSourcesService.fetchActiveArticles(),
+      MediaSourcesService.fetchActiveArticles(forceRefresh: forceRefresh),
       AdaptiveFeedService.getMutedTopics(),
       SocialPostsService.getHiddenPostIds(),
     ]);
@@ -162,6 +186,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   const SizedBox(height: 10),
                   AppSwitchTile(
                     icon: Icons.data_saver_on_rounded,
+                    iconColor: c.success,
                     title: ctx.t('discover.eco_mode'),
                     subtitle: ctx.t('discover.eco_mode_sub'),
                     value: _dataSaver,
@@ -348,7 +373,11 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
             onTap: _openComposer,
             child: Row(
               children: [
-                UserAvatar(name: widget.username, radius: 20),
+                UserAvatar(
+                  name: widget.username,
+                  avatarUrl: widget.avatarUrl ?? AuthService.cachedAvatarUrl,
+                  radius: 20,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Container(
@@ -396,9 +425,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
         else if (_filter == _FeedFilter.forYou &&
             _rankedForYou.isEmpty &&
             _mediaArticles.isEmpty)
-          NgenouCard(
-            padding: const EdgeInsets.all(16),
-            child: NgenouEmptyState(
+          PostCard(
+            child: AppEmptyState(
               icon: Icons.explore_outlined,
               title: context.t('discover.empty_title'),
               subtitle: context.t('discover.empty_sub'),
@@ -409,13 +437,11 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
               onAction: (_mutedTopics.isNotEmpty || _hiddenPostIds.isNotEmpty)
                   ? _openFeedPreferencesSheet
                   : _openComposer,
-              accentColor: primary,
             ),
           )
         else if (_filter != _FeedFilter.forYou && items.isEmpty)
-          NgenouCard(
-            padding: const EdgeInsets.all(16),
-            child: NgenouEmptyState(
+          PostCard(
+            child: AppEmptyState(
               icon: Icons.explore_outlined,
               title: _filter == _FeedFilter.following
                   ? context.t('discover.empty_following')
@@ -425,7 +451,6 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                   : context.t('discover.empty_filter_sub'),
               actionLabel: context.t('nav.publish'),
               onAction: _openComposer,
-              accentColor: primary,
             ),
           )
         else if (_filter == _FeedFilter.forYou) ...[
@@ -478,7 +503,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
     if (!isDesktop) {
       return RefreshIndicator(
         color: primary,
-        onRefresh: _loadFeed,
+        onRefresh: () => _loadFeed(forceRefresh: true),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final hPad = constraints.maxWidth > 760 ? 24.0 : 16.0;
@@ -681,7 +706,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                     Expanded(
                       child: RefreshIndicator(
                         color: primary,
-                        onRefresh: _loadFeed,
+                        onRefresh: () => _loadFeed(forceRefresh: true),
                         child: ListView(
                           physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics(),

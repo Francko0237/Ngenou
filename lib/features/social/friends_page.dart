@@ -52,11 +52,11 @@ class _FriendsPageState extends State<FriendsPage>
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        SocialFriendsService.fetchMyFriendships(),
+        SocialFriendsService.fetchMyFriendships(forceRefresh: forceRefresh),
         SocialFriendsService.searchUsers(''),
         DirectMessagesService.fetchConversations().catchError(
           (_) => <DirectConversationSummary>[],
@@ -216,7 +216,7 @@ class _FriendsPageState extends State<FriendsPage>
   Widget _buildMessagesTab() {
     if (_conversations.isEmpty) {
       return RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(forceRefresh: true),
         child: ListView(
           children: [
             const SizedBox(height: 36),
@@ -236,7 +236,7 @@ class _FriendsPageState extends State<FriendsPage>
     }
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => _load(forceRefresh: true),
       child: ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.md),
         itemCount: _conversations.length,
@@ -364,7 +364,7 @@ class _FriendsPageState extends State<FriendsPage>
     final primary = context.colors.primary;
     if (friends.isEmpty) {
       return RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(forceRefresh: true),
         child: ListView(
           children: [
             const SizedBox(height: 36),
@@ -384,7 +384,7 @@ class _FriendsPageState extends State<FriendsPage>
     }
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => _load(forceRefresh: true),
       child: ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.md),
         itemCount: friends.length,
@@ -460,7 +460,7 @@ class _FriendsPageState extends State<FriendsPage>
   Widget _buildRequestsList(List<FriendshipEntry> requests) {
     if (requests.isEmpty) {
       return RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(forceRefresh: true),
         child: ListView(
           children: [
             const SizedBox(height: 36),
@@ -475,7 +475,7 @@ class _FriendsPageState extends State<FriendsPage>
     }
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => _load(forceRefresh: true),
       child: ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.md),
         itemCount: requests.length,

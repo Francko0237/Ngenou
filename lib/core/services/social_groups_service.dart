@@ -4,6 +4,7 @@ import '../localization/app_l10n.dart';
 import '../models/social_group.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
 
 class SocialGroupsService {
   static final SupabaseClient _client = Supabase.instance.client;
@@ -77,6 +78,7 @@ class SocialGroupsService {
           .update({'cover_url': coverUrl})
           .eq('id', groupId);
     }
+    SmartCache.instance.invalidatePrefix('groups:');
     return groupId;
   }
 
@@ -104,47 +106,58 @@ class SocialGroupsService {
       else if (coverUrl != null)
         'cover_url': coverUrl,
     }).eq('id', groupId);
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   /// Récupère tous les groupes visibles par l'utilisateur (publics + privés dont il est membre).
-  static Future<List<SocialGroup>> fetchVisibleGroups() async {
-    final uid = AuthService.currentUser?.id;
-    final rows = await _client
-        .from('groups')
-        .select('*')
-        .order('created_at', ascending: false);
+  static Future<List<SocialGroup>> fetchVisibleGroups({
+    bool forceRefresh = false,
+  }) async {
+    return SmartCache.instance.getOrFetch<List<SocialGroup>>(
+      key: 'groups:visible',
+      freshTtl: const Duration(seconds: 60),
+      staleTtl: const Duration(minutes: 10),
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final uid = AuthService.currentUser?.id;
+        final rows = await _client
+            .from('groups')
+            .select('*')
+            .order('created_at', ascending: false);
 
-    final groupsList = List<Map<String, dynamic>>.from(rows);
-    if (groupsList.isEmpty) return [];
+        final groupsList = List<Map<String, dynamic>>.from(rows);
+        if (groupsList.isEmpty) return <SocialGroup>[];
 
-    final groupIds = groupsList.map((g) => g['id'].toString()).toList();
-    final memberRows = await _client
-        .from('group_members')
-        .select('group_id, user_id, role, status')
-        .inFilter('group_id', groupIds)
-        .neq('status', 'banned');
+        final groupIds = groupsList.map((g) => g['id'].toString()).toList();
+        final memberRows = await _client
+            .from('group_members')
+            .select('group_id, user_id, role, status')
+            .inFilter('group_id', groupIds)
+            .neq('status', 'banned');
 
-    final counts = <String, int>{};
-    final myRoleByGroup = <String, String>{};
-    final myStatusByGroup = <String, String>{};
-    for (final m in memberRows as List) {
-      final gid = m['group_id'].toString();
-      counts[gid] = (counts[gid] ?? 0) + 1;
-      if (uid != null && m['user_id'].toString() == uid) {
-        myRoleByGroup[gid] = m['role'] as String? ?? 'member';
-        myStatusByGroup[gid] = m['status'] as String? ?? 'active';
-      }
-    }
+        final counts = <String, int>{};
+        final myRoleByGroup = <String, String>{};
+        final myStatusByGroup = <String, String>{};
+        for (final m in memberRows as List) {
+          final gid = m['group_id'].toString();
+          counts[gid] = (counts[gid] ?? 0) + 1;
+          if (uid != null && m['user_id'].toString() == uid) {
+            myRoleByGroup[gid] = m['role'] as String? ?? 'member';
+            myStatusByGroup[gid] = m['status'] as String? ?? 'active';
+          }
+        }
 
-    return groupsList.map((g) {
-      final gid = g['id'].toString();
-      return SocialGroup.fromJson(
-        g,
-        myRole: myRoleByGroup[gid],
-        myStatus: myStatusByGroup[gid],
-        membersCount: counts[gid] ?? 0,
-      );
-    }).toList();
+        return groupsList.map((g) {
+          final gid = g['id'].toString();
+          return SocialGroup.fromJson(
+            g,
+            myRole: myRoleByGroup[gid],
+            myStatus: myStatusByGroup[gid],
+            membersCount: counts[gid] ?? 0,
+          );
+        }).toList();
+      },
+    );
   }
 
   static Future<void> joinOpenGroup(String groupId) async {
@@ -156,6 +169,7 @@ class SocialGroupsService {
       'role': 'member',
       'status': 'active',
     });
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   static Future<void> requestToJoinGroup(
@@ -170,6 +184,7 @@ class SocialGroupsService {
       'message': message.trim(),
       'status': 'pending',
     });
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   static Future<void> leaveGroup(String groupId) async {
@@ -180,6 +195,7 @@ class SocialGroupsService {
         .delete()
         .eq('group_id', groupId)
         .eq('user_id', uid);
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   static Future<void> inviteUserToGroup({
@@ -194,54 +210,68 @@ class SocialGroupsService {
       'invitee_id': inviteeId,
       'status': 'pending',
     });
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
-  static Future<List<GroupInvitationItem>> fetchMyInvitations() async {
+  static Future<List<GroupInvitationItem>> fetchMyInvitations({
+    bool forceRefresh = false,
+  }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return [];
 
-    final rows = await _client
-        .from('group_invitations')
-        .select('id, group_id, inviter_id, created_at')
-        .eq('invitee_id', uid)
-        .eq('status', 'pending')
-        .order('created_at', ascending: false);
+    return SmartCache.instance.getOrFetch<List<GroupInvitationItem>>(
+      key: 'groups:invitations',
+      freshTtl: const Duration(seconds: 60),
+      staleTtl: const Duration(minutes: 10),
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final rows = await _client
+            .from('group_invitations')
+            .select('id, group_id, inviter_id, created_at')
+            .eq('invitee_id', uid)
+            .eq('status', 'pending')
+            .order('created_at', ascending: false);
 
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
+        final list = List<Map<String, dynamic>>.from(rows);
+        if (list.isEmpty) return <GroupInvitationItem>[];
 
-    final groupIds = list.map((r) => r['group_id'].toString()).toSet().toList();
-    final inviterIds =
-        list.map((r) => r['inviter_id'].toString()).toSet().toList();
+        final groupIds =
+            list.map((r) => r['group_id'].toString()).toSet().toList();
+        final inviterIds =
+            list.map((r) => r['inviter_id'].toString()).toSet().toList();
 
-    final gRows =
-        await _client.from('groups').select('id, name').inFilter('id', groupIds);
-    final pRows = await _client
-        .from('public_profiles')
-        .select('id, username')
-        .inFilter('id', inviterIds);
+        final gRows = await _client
+            .from('groups')
+            .select('id, name')
+            .inFilter('id', groupIds);
+        final pRows = await _client
+            .from('public_profiles')
+            .select('id, username')
+            .inFilter('id', inviterIds);
 
-    final gMap = {
-      for (final g in gRows as List)
-        g['id'].toString(): g['name'] as String? ?? 'Groupe',
-    };
-    final pMap = {
-      for (final p in pRows as List)
-        p['id'].toString(): p['username'] as String? ?? 'Un membre',
-    };
+        final gMap = {
+          for (final g in gRows as List)
+            g['id'].toString(): g['name'] as String? ?? 'Groupe',
+        };
+        final pMap = {
+          for (final p in pRows as List)
+            p['id'].toString(): p['username'] as String? ?? 'Un membre',
+        };
 
-    return list.map((r) {
-      final gid = r['group_id'].toString();
-      final iid = r['inviter_id'].toString();
-      return GroupInvitationItem(
-        id: r['id'].toString(),
-        groupId: gid,
-        groupName: gMap[gid] ?? 'Groupe privé',
-        inviterName: pMap[iid] ?? 'Un membre',
-        createdAt:
-            DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
-      );
-    }).toList();
+        return list.map((r) {
+          final gid = r['group_id'].toString();
+          final iid = r['inviter_id'].toString();
+          return GroupInvitationItem(
+            id: r['id'].toString(),
+            groupId: gid,
+            groupName: gMap[gid] ?? 'Groupe privé',
+            inviterName: pMap[iid] ?? 'Un membre',
+            createdAt:
+                DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+          );
+        }).toList();
+      },
+    );
   }
 
   static Future<void> respondInvitation({
@@ -252,6 +282,7 @@ class SocialGroupsService {
       'respond_group_invitation',
       params: {'p_invitation_id': invitationId, 'p_accept': accept},
     );
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   static Future<List<GroupMemberInfo>> fetchMembers(String groupId) async {
@@ -335,6 +366,7 @@ class SocialGroupsService {
       'review_group_join_request',
       params: {'p_request_id': requestId, 'p_approve': approve},
     );
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   static Future<void> moderateMember({
@@ -366,6 +398,7 @@ class SocialGroupsService {
       'transfer_group_ownership',
       params: {'p_group_id': groupId, 'p_new_owner_id': newOwnerId},
     );
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   static Future<void> claimInactiveOwnership(String groupId) async {
@@ -373,6 +406,7 @@ class SocialGroupsService {
       'claim_inactive_group_ownership',
       params: {'p_group_id': groupId},
     );
+    SmartCache.instance.invalidatePrefix('groups:');
   }
 
   static Future<List<GroupAuditEntry>> fetchAuditLogs(String groupId) async {

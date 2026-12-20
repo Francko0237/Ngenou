@@ -1345,7 +1345,12 @@
                             "active_hours_only":  "{count} active time slots",
                             "pdf_total_hours":  "{hours}h planned",
                             "pdf_generated_on":  "Generated on {date}",
-                            "pdf_print_action":  "Print"
+                            "pdf_print_action":  "Print",
+                            "pdf_save_dialog_title":  "Save schedule PDF",
+                            "pdf_lang_title":  "PDF language",
+                            "pdf_lang_subtitle":  "This schedule is written in a different language than the app. Choose the export language:",
+                            "pdf_lang_recommended":  "Matches content",
+                            "pdf_lang_app":  "App language"
                         },
     "services":  {
                      "feed_your_new_post":  "Your new post",

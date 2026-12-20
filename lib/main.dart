@@ -30,6 +30,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Optimisation du cache mémoire des images (adapté desktop vs mobile)
+  final isDesktopPlatform =
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  PaintingBinding.instance.imageCache.maximumSize = isDesktopPlatform ? 180 : 120;
+  PaintingBinding.instance.imageCache.maximumSizeBytes =
+      (isDesktopPlatform ? 120 : 75) << 20;
+
   // ── Gestionnaire global d'erreurs Flutter ─────────────────────────────────
   // Capture les erreurs non gérées du framework (widgets, rendu, etc.)
   FlutterError.onError = (FlutterErrorDetails details) {

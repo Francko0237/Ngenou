@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
 
 class SocialNotificationItem {
   final String id;
@@ -82,27 +83,38 @@ class SocialNotificationsService {
     }
   }
 
-  /// Récupère les notifications sociales (rapide avec timeout et cache local).
+  /// Récupère les notifications sociales (cache mémoire SWR + cache disque).
   static Future<List<SocialNotificationItem>> fetchNotifications({
     int limit = 40,
+    bool forceRefresh = false,
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return [];
 
     final prefs = await SharedPreferences.getInstance();
-    final rows = await _client
-        .from('notifications')
-        .select('*')
-        .eq('user_id', uid)
-        .order('created_at', ascending: false)
-        .limit(limit)
-        .timeout(const Duration(seconds: 6));
+    final rawList =
+        await SmartCache.instance.getOrFetch<List<Map<String, dynamic>>>(
+      key: 'notifs:list:$limit',
+      freshTtl: const Duration(seconds: 30),
+      staleTtl: const Duration(minutes: 5),
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final rows = await _client
+            .from('notifications')
+            .select('*')
+            .eq('user_id', uid)
+            .order('created_at', ascending: false)
+            .limit(limit)
+            .timeout(const Duration(seconds: 6));
+
+        final list = List<Map<String, dynamic>>.from(rows);
+        await prefs.setString(_notifCacheKey, jsonEncode(list));
+        return list;
+      },
+    );
 
     final friendsEnabled = await isFriendNotifEnabled();
     final interactionsEnabled = await isInteractionNotifEnabled();
-
-    final rawList = List<Map<String, dynamic>>.from(rows);
-    await prefs.setString(_notifCacheKey, jsonEncode(rawList));
 
     return rawList.map(SocialNotificationItem.fromJson).where((n) {
       if (!friendsEnabled &&
@@ -117,22 +129,31 @@ class SocialNotificationsService {
     }).toList();
   }
 
-  static Future<int> fetchUnreadCount() async {
+  static Future<int> fetchUnreadCount({bool forceRefresh = false}) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return 0;
     try {
-      final rows = await _client
-          .from('notifications')
-          .select('id, type')
-          .eq('user_id', uid)
-          .eq('is_read', false)
-          .limit(50)
-          .timeout(const Duration(seconds: 5));
+      final rows = await SmartCache.instance.getOrFetch<List<dynamic>>(
+        key: 'notifs:unread_count',
+        freshTtl: const Duration(seconds: 30),
+        staleTtl: const Duration(minutes: 3),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final res = await _client
+              .from('notifications')
+              .select('id, type')
+              .eq('user_id', uid)
+              .eq('is_read', false)
+              .limit(50)
+              .timeout(const Duration(seconds: 5));
+          return res as List<dynamic>;
+        },
+      );
 
       final friendsEnabled = await isFriendNotifEnabled();
       final interactionsEnabled = await isInteractionNotifEnabled();
       int count = 0;
-      for (final r in rows as List) {
+      for (final r in rows) {
         final t = r['type'] as String? ?? '';
         if (!friendsEnabled &&
             (t == 'friend_request' || t == 'friend_accepted')) {
@@ -155,6 +176,7 @@ class SocialNotificationsService {
         .from('notifications')
         .update({'is_read': true})
         .eq('id', notificationId);
+    SmartCache.instance.invalidatePrefix('notifs:');
   }
 
   static Future<void> markAllAsRead() async {
@@ -165,5 +187,6 @@ class SocialNotificationsService {
         .update({'is_read': true})
         .eq('user_id', uid)
         .eq('is_read', false);
+    SmartCache.instance.invalidatePrefix('notifs:');
   }
 }

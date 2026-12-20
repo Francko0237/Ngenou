@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
 
 class MediaSourceItem {
   final String id;
@@ -84,34 +85,43 @@ class MediaSourcesService {
 
   static Future<List<MediaArticleItem>> fetchActiveArticles({
     int limit = 15,
+    bool forceRefresh = false,
   }) async {
     try {
-      final rows = await _client
-          .from('media_articles')
-          .select('*, media_sources(name, logo_url, is_active)')
-          .order('published_at', ascending: false)
-          .limit(limit);
+      return await SmartCache.instance.getOrFetch<List<MediaArticleItem>>(
+        key: 'media:active_articles:$limit',
+        freshTtl: const Duration(minutes: 10),
+        staleTtl: const Duration(hours: 1),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final rows = await _client
+              .from('media_articles')
+              .select('*, media_sources(name, logo_url, is_active)')
+              .order('published_at', ascending: false)
+              .limit(limit);
 
-      final items = <MediaArticleItem>[];
-      for (final r in rows as List) {
-        final src = r['media_sources'] as Map<String, dynamic>?;
-        if (src == null || src['is_active'] != true) continue;
-        items.add(
-          MediaArticleItem(
-            id: r['id'].toString(),
-            sourceId: r['source_id'].toString(),
-            sourceName: src['name'] as String? ?? 'Média partenaire',
-            sourceLogoUrl: src['logo_url'] as String?,
-            title: r['title'] as String? ?? '',
-            excerpt: r['excerpt'] as String? ?? '',
-            externalUrl: r['external_url'] as String? ?? '',
-            domainTag: r['domain_tag'] as String? ?? 'Tech & Sciences',
-            publishedAt: DateTime.tryParse(r['published_at'].toString()) ??
-                DateTime.now(),
-          ),
-        );
-      }
-      return items;
+          final items = <MediaArticleItem>[];
+          for (final r in rows as List) {
+            final src = r['media_sources'] as Map<String, dynamic>?;
+            if (src == null || src['is_active'] != true) continue;
+            items.add(
+              MediaArticleItem(
+                id: r['id'].toString(),
+                sourceId: r['source_id'].toString(),
+                sourceName: src['name'] as String? ?? 'Média partenaire',
+                sourceLogoUrl: src['logo_url'] as String?,
+                title: r['title'] as String? ?? '',
+                excerpt: r['excerpt'] as String? ?? '',
+                externalUrl: r['external_url'] as String? ?? '',
+                domainTag: r['domain_tag'] as String? ?? 'Tech & Sciences',
+                publishedAt: DateTime.tryParse(r['published_at'].toString()) ??
+                    DateTime.now(),
+              ),
+            );
+          }
+          return items;
+        },
+      );
     } catch (_) {
       return [];
     }

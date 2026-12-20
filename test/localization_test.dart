@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ngenou/core/localization/app_l10n.dart';
 import 'package:ngenou/core/providers/locale_provider.dart';
+import 'package:ngenou/core/utils/schedule_language_detector.dart';
 import 'package:ngenou/modules/algorithmique/algo_module.dart';
 import 'package:ngenou/modules/micro_ordi/micro_ordi_module_data.dart';
 import 'package:ngenou/modules/modules_registry.dart';
@@ -194,6 +195,110 @@ void main() {
       expect(enMoNotionIds, frMoNotionIds);
       expect(enAlgo.description, isNot(equals(frAlgo.description)));
       expect(enMo.nom, isNot(equals(frMo.nom)));
+    });
+  });
+
+  group('Schedule PDF localization & content language detection', () {
+    test('all schedule PDF keys return proper EN and FR values', () {
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_subtitle', 'en'),
+        contains('Study Schedule'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.slots_planned', 'en', {'count': '5'}),
+        contains('planned slots'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_total_hours', 'en', {'hours': '14.5'}),
+        contains('h planned'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_week', 'en', {'num': '1'}),
+        contains('WEEK'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_hour', 'en'),
+        'TIME',
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_range', 'en', {'start': '14 Dec', 'end': '20 Dec'}),
+        '(14 Dec to 20 Dec)',
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_footer', 'en', {'num': '1', 'total': '2'}),
+        'Week 1/2 - Ngenou',
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_generated_on', 'en', {'date': '20 Dec'}),
+        contains('Generated on'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_save_dialog_title', 'en'),
+        'Save schedule PDF',
+      );
+
+      for (final legKey in const [
+        'schedule_detail.pdf_leg_study',
+        'schedule_detail.pdf_leg_break',
+        'schedule_detail.pdf_leg_meal',
+        'schedule_detail.pdf_leg_relax',
+        'schedule_detail.pdf_leg_sleep',
+      ]) {
+        final enVal = AppL10n.trForCode(legKey, 'en');
+        final frVal = AppL10n.trForCode(legKey, 'fr');
+        expect(enVal, isNot(equals(legKey)));
+        expect(frVal, isNot(equals(legKey)));
+        expect(enVal, isNot(equals(frVal)));
+      }
+
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_subtitle', 'fr'),
+        contains('Planning'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.slots_planned', 'fr', {'count': '5'}),
+        contains('créneaux planifiés'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_total_hours', 'fr', {'hours': '14.5'}),
+        contains('h planifiées'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_week', 'fr', {'num': '1'}),
+        contains('SEMAINE'),
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_hour', 'fr'),
+        'HEURE',
+      );
+      expect(
+        AppL10n.trForCode('schedule_detail.pdf_save_dialog_title', 'fr'),
+        "Enregistrer l'emploi du temps PDF",
+      );
+    });
+
+    test('detectContentLanguage detects EN, FR, and returns null for neutral', () {
+      expect(
+        detectScheduleContentLanguage(
+          'My study schedule',
+          const ['Breakfast', 'Dinner', 'Free break', 'Restorative weekend sleep'],
+        ),
+        'en',
+      );
+      expect(
+        detectScheduleContentLanguage(
+          'Mon emploi du temps',
+          const ['Petit-déjeuner', 'Révision Maths', 'Sommeil'],
+        ),
+        'fr',
+      );
+      expect(
+        detectScheduleContentLanguage(
+          'Planning 2026',
+          const ['Python', 'SQL'],
+        ),
+        isNull,
+      );
     });
   });
 }

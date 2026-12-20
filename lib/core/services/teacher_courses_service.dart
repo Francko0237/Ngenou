@@ -5,6 +5,7 @@ import '../localization/app_l10n.dart';
 import '../models/custom_course_package.dart';
 import '../models/teacher_course_item.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
 
 class TeacherCoursesService {
   static final SupabaseClient _client = Supabase.instance.client;
@@ -47,15 +48,23 @@ class TeacherCoursesService {
   }
 
   /// Interroge rapidement Supabase pour synchroniser la liste des identifiants publics
-  static Future<void> syncPublicCourseIds() async {
+  static Future<void> syncPublicCourseIds({bool forceRefresh = false}) async {
     await loadPublicMatiereIds();
     try {
-      final response = await _client
-          .from('teacher_courses')
-          .select('matiere_id')
-          .eq('is_published', true)
-          .timeout(const Duration(seconds: 4));
-      final rows = response as List<dynamic>;
+      final rows = await SmartCache.instance.getOrFetch<List<dynamic>>(
+        key: 'courses:public_ids',
+        freshTtl: const Duration(minutes: 5),
+        staleTtl: const Duration(minutes: 30),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final response = await _client
+              .from('teacher_courses')
+              .select('matiere_id')
+              .eq('is_published', true)
+              .timeout(const Duration(seconds: 4));
+          return response as List<dynamic>;
+        },
+      );
       for (final r in rows) {
         final mid = r['matiere_id']?.toString();
         if (mid != null && mid.isNotEmpty) {
@@ -68,42 +77,63 @@ class TeacherCoursesService {
     }
   }
 
-  /// Récupère la liste des cours publiés pour le catalogue (avec timeout & cache hors-ligne)
+  /// Récupère la liste des cours publiés pour le catalogue (avec cache SWR & hors-ligne)
   static Future<List<TeacherCourseItem>> fetchCatalog({
     String? schoolLevel,
     String? searchQuery,
+    bool forceRefresh = false,
   }) async {
     await loadPublicMatiereIds();
+    final cacheKey =
+        'courses:catalog:${schoolLevel ?? 'all'}:${(searchQuery ?? '').trim().toLowerCase()}';
     try {
-      var query = _client
-          .from('teacher_courses')
-          .select()
-          .eq('is_published', true);
+      final items = await SmartCache.instance.getOrFetch<List<TeacherCourseItem>>(
+        key: cacheKey,
+        freshTtl: const Duration(minutes: 3),
+        staleTtl: const Duration(minutes: 30),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          var query = _client
+              .from('teacher_courses')
+              .select()
+              .eq('is_published', true);
 
-      if (schoolLevel != null && schoolLevel.isNotEmpty && schoolLevel != 'all') {
-        if (schoolLevel.toLowerCase() == 'secondaire') {
-          query = query.inFilter('school_level', const ['college', 'lycee', 'secondaire']);
-        } else {
-          query = query.eq('school_level', schoolLevel.toLowerCase());
-        }
-      }
+          if (schoolLevel != null &&
+              schoolLevel.isNotEmpty &&
+              schoolLevel != 'all') {
+            if (schoolLevel.toLowerCase() == 'secondaire') {
+              query = query.inFilter(
+                'school_level',
+                const ['college', 'lycee', 'secondaire'],
+              );
+            } else {
+              query = query.eq('school_level', schoolLevel.toLowerCase());
+            }
+          }
 
-      if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-        query = query.ilike('titre', '%${searchQuery.trim()}%');
-      }
+          if (searchQuery != null && searchQuery.trim().isNotEmpty) {
+            query = query.ilike('titre', '%${searchQuery.trim()}%');
+          }
 
-      final response = await query
-          .order('created_at', ascending: false)
-          .timeout(const Duration(seconds: 7));
+          final response = await query
+              .order('created_at', ascending: false)
+              .timeout(const Duration(seconds: 7));
 
-      final List<TeacherCourseItem> items = [];
-      for (final item in response) {
-        try {
-          items.add(TeacherCourseItem.fromJson(Map<String, dynamic>.from(item as Map)));
-        } catch (err) {
-          debugPrint("Erreur décodage cours catalogue: $err");
-        }
-      }
+          final List<TeacherCourseItem> parsed = [];
+          for (final item in response) {
+            try {
+              parsed.add(
+                TeacherCourseItem.fromJson(
+                  Map<String, dynamic>.from(item as Map),
+                ),
+              );
+            } catch (err) {
+              debugPrint("Erreur décodage cours catalogue: $err");
+            }
+          }
+          return parsed;
+        },
+      );
 
       if (items.isNotEmpty) {
         _cachedCatalog = items;
@@ -205,6 +235,8 @@ class TeacherCoursesService {
 
     final item = TeacherCourseItem.fromJson(response);
     markAsPublic(item.matiereId);
+    SmartCache.instance.invalidatePrefix('courses:');
+    SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
     return item;
   }
 
@@ -214,6 +246,8 @@ class TeacherCoursesService {
         .from('teacher_courses')
         .update({'is_published': !currentStatus})
         .eq('id', courseId);
+    SmartCache.instance.invalidatePrefix('courses:');
+    SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
   }
 
   /// Met à jour un cours existant (json_data + titre + description)
@@ -230,6 +264,8 @@ class TeacherCoursesService {
       'couleur': CustomCoursePackage.colorToHex(package.matiere.couleur),
       'updated_at': DateTime.now().toIso8601String(),
     }).eq('id', courseId);
+    SmartCache.instance.invalidatePrefix('courses:');
+    SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
   }
 
   /// Renomme un cours (titre + description) sans toucher au json_data
@@ -243,6 +279,8 @@ class TeacherCoursesService {
       'description': description,
       'matiere_nom': titre.trim(),
     }).eq('id', courseId);
+    SmartCache.instance.invalidatePrefix('courses:');
+    SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
   }
 
   /// Supprime un cours enseignant
@@ -251,6 +289,8 @@ class TeacherCoursesService {
         .from('teacher_courses')
         .delete()
         .eq('id', courseId);
+    SmartCache.instance.invalidatePrefix('courses:');
+    SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
   }
 
   /// Incrémente le compteur de téléchargements d'un cours via RPC

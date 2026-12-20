@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../localization/app_l10n.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
 import 'social_profile_service.dart';
 
 enum FriendshipStatus {
@@ -94,6 +95,7 @@ class SocialFriendsService {
       'addressee_id': targetUserId,
       'status': 'pending',
     });
+    SmartCache.instance.invalidatePrefix('friends:');
   }
 
   /// Accepte une demande d'amitié reçue.
@@ -102,6 +104,7 @@ class SocialFriendsService {
         .from('friendships')
         .update({'status': 'accepted'})
         .eq('id', friendshipId);
+    SmartCache.instance.invalidatePrefix('friends:');
   }
 
   /// Refuse une demande d'amitié reçue.
@@ -110,61 +113,73 @@ class SocialFriendsService {
         .from('friendships')
         .update({'status': 'declined'})
         .eq('id', friendshipId);
+    SmartCache.instance.invalidatePrefix('friends:');
   }
 
   /// Annule une demande envoyée ou retire un ami.
   static Future<void> removeFriendship(String friendshipId) async {
     await _client.from('friendships').delete().eq('id', friendshipId);
+    SmartCache.instance.invalidatePrefix('friends:');
   }
 
   /// Liste les amis acceptés et les demandes en attente de l'utilisateur courant.
-  static Future<List<FriendshipEntry>> fetchMyFriendships() async {
+  static Future<List<FriendshipEntry>> fetchMyFriendships({
+    bool forceRefresh = false,
+  }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return [];
 
-    final rows = await _client
-        .from('friendships')
-        .select('*')
-        .or('requester_id.eq.$uid,addressee_id.eq.$uid')
-        .inFilter('status', ['pending', 'accepted'])
-        .order('updated_at', ascending: false);
+    return SmartCache.instance.getOrFetch<List<FriendshipEntry>>(
+      key: 'friends:mine',
+      freshTtl: const Duration(seconds: 60),
+      staleTtl: const Duration(minutes: 10),
+      forceRefresh: forceRefresh,
+      fetcher: () async {
+        final rows = await _client
+            .from('friendships')
+            .select('*')
+            .or('requester_id.eq.$uid,addressee_id.eq.$uid')
+            .inFilter('status', ['pending', 'accepted'])
+            .order('updated_at', ascending: false);
 
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
+        final list = List<Map<String, dynamic>>.from(rows);
+        if (list.isEmpty) return <FriendshipEntry>[];
 
-    final otherIds = list
-        .map((r) => r['requester_id'].toString() == uid
-            ? r['addressee_id'].toString()
-            : r['requester_id'].toString())
-        .toSet()
-        .toList();
+        final otherIds = list
+            .map((r) => r['requester_id'].toString() == uid
+                ? r['addressee_id'].toString()
+                : r['requester_id'].toString())
+            .toSet()
+            .toList();
 
-    final profRows = await _client
-        .from('public_profiles')
-        .select('*')
-        .inFilter('id', otherIds);
-    final profMap = {
-      for (final p in profRows as List)
-        (p as Map<String, dynamic>)['id'].toString():
-            PublicProfile.fromJson(p),
-    };
+        final profRows = await _client
+            .from('public_profiles')
+            .select('*')
+            .inFilter('id', otherIds);
+        final profMap = {
+          for (final p in profRows as List)
+            (p as Map<String, dynamic>)['id'].toString():
+                PublicProfile.fromJson(p),
+        };
 
-    return list.map((r) {
-      final isIncoming = r['addressee_id'].toString() == uid;
-      final otherId = isIncoming
-          ? r['requester_id'].toString()
-          : r['addressee_id'].toString();
-      final other = profMap[otherId] ??
-          PublicProfile(id: otherId, username: 'Apprenant');
-      return FriendshipEntry(
-        friendshipId: r['id'].toString(),
-        otherUser: other,
-        status: r['status'] as String? ?? 'pending',
-        isIncoming: isIncoming,
-        createdAt: DateTime.tryParse(r['created_at'].toString()) ??
-            DateTime.now(),
-      );
-    }).toList();
+        return list.map((r) {
+          final isIncoming = r['addressee_id'].toString() == uid;
+          final otherId = isIncoming
+              ? r['requester_id'].toString()
+              : r['addressee_id'].toString();
+          final other = profMap[otherId] ??
+              PublicProfile(id: otherId, username: 'Apprenant');
+          return FriendshipEntry(
+            friendshipId: r['id'].toString(),
+            otherUser: other,
+            status: r['status'] as String? ?? 'pending',
+            isIncoming: isIncoming,
+            createdAt: DateTime.tryParse(r['created_at'].toString()) ??
+                DateTime.now(),
+          );
+        }).toList();
+      },
+    );
   }
 
   /// Recherche des utilisateurs par nom dans `public_profiles`,

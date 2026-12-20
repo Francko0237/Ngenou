@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
@@ -114,6 +115,7 @@ class DecouvrirRightPanel extends StatelessWidget {
                   const SizedBox(height: 8),
                   _SwitchRow(
                     icon: Icons.data_saver_on_rounded,
+                    iconColor: context.colors.success,
                     label: context.t('discover.eco_mode'),
                     value: dataSaver,
                     onChanged: onToggleDataSaver,
@@ -161,12 +163,14 @@ class DecouvrirRightPanel extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   final IconData icon;
+  final Color? iconColor;
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   const _SwitchRow({
     required this.icon,
+    this.iconColor,
     required this.label,
     required this.value,
     required this.onChanged,
@@ -178,7 +182,7 @@ class _SwitchRow extends StatelessWidget {
     final tokens = context.ngenouTokens;
     return Row(
       children: [
-        Icon(icon, size: 18, color: scheme.primary),
+        Icon(icon, size: 18, color: iconColor ?? scheme.primary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

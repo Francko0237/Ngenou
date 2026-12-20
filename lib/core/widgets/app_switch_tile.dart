@@ -4,6 +4,7 @@ import '../design/design_system.dart';
 /// Ligne d'option avec icône dans une pastille teintée, titre, sous-titre et Switch.
 class AppSwitchTile extends StatelessWidget {
   final IconData icon;
+  final Color? iconColor;
   final String title;
   final String subtitle;
   final bool value;
@@ -12,6 +13,7 @@ class AppSwitchTile extends StatelessWidget {
   const AppSwitchTile({
     super.key,
     required this.icon,
+    this.iconColor,
     required this.title,
     required this.subtitle,
     required this.value,
@@ -21,6 +23,7 @@ class AppSwitchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final ic = iconColor ?? c.primary;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -35,10 +38,10 @@ class AppSwitchTile extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: c.primary.withValues(alpha: 0.12),
+              color: ic.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
-            child: Icon(icon, size: 20, color: c.primary),
+            child: Icon(icon, size: 20, color: ic),
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -1345,7 +1345,12 @@
                             "active_hours_only":  "{count} plages actives",
                             "pdf_total_hours":  "{hours} h planifiées",
                             "pdf_generated_on":  "Généré le {date}",
-                            "pdf_print_action":  "Imprimer"
+                            "pdf_print_action":  "Imprimer",
+                            "pdf_save_dialog_title":  "Enregistrer l\u0027emploi du temps PDF",
+                            "pdf_lang_title":  "Langue du PDF",
+                            "pdf_lang_subtitle":  "Cet emploi du temps est rédigé dans une autre langue que celle de l\u0027application. Choisissez la langue d\u0027export :",
+                            "pdf_lang_recommended":  "Correspond au contenu",
+                            "pdf_lang_app":  "Langue de l\u0027application"
                         },
     "services":  {
                      "feed_your_new_post":  "Ta nouvelle publication",

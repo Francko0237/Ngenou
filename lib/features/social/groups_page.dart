@@ -46,12 +46,12 @@ class _GroupsPageState extends State<GroupsPage>
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        SocialGroupsService.fetchVisibleGroups(),
-        SocialGroupsService.fetchMyInvitations(),
+        SocialGroupsService.fetchVisibleGroups(forceRefresh: forceRefresh),
+        SocialGroupsService.fetchMyInvitations(forceRefresh: forceRefresh),
       ]);
       if (mounted) {
         setState(() {
@@ -74,7 +74,7 @@ class _GroupsPageState extends State<GroupsPage>
           context.tRead('social_chat.group_created_success'),
         );
       }
-      _load();
+      _load(forceRefresh: true);
     }
   }
 
@@ -185,7 +185,7 @@ class _GroupsPageState extends State<GroupsPage>
     final c = context.colors;
     if (list.isEmpty) {
       return RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(forceRefresh: true),
         child: ListView(
           children: [
             const SizedBox(height: 36),
@@ -202,7 +202,7 @@ class _GroupsPageState extends State<GroupsPage>
     }
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => _load(forceRefresh: true),
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
