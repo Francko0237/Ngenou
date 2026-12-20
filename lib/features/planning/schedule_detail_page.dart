@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
+import '../../../core/database/database_helper.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
-import '../../../core/widgets/app_bottom_sheet.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/database/database_helper.dart';
 import '../../../core/models/schedule_activity_type.dart';
 import '../../../core/models/study_schedule.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/providers/schedule_provider.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_chip.dart';
 import '../tasks/task_format.dart';
 import 'schedule_wizard_page.dart';
 
@@ -31,9 +35,13 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
   late StudySchedule _schedule;
   ScheduleProvider? _scheduleProvider;
 
-  // ScrollController pour bloquer le scroll quand l'utilisateur interagit avec un tableau
+  // ScrollController pour bloquer le scroll pendant le pinch mobile sur une grille
   final ScrollController _listScrollController = ScrollController();
   bool _tableGestureLocked = false;
+
+  // État UI : semaine active (PC) & mode d'affichage mobile (Jour / Grille)
+  int _selectedWeekIndex = 0;
+  bool _mobileGridMode = false;
 
   // Cache des jours de la période
   List<DateTime>? _daysCache;
@@ -87,8 +95,9 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
   }
 
   Future<void> _load() async {
-    final tasks =
-        await context.read<ScheduleProvider>().getTasksForSchedule(_schedule.id);
+    final tasks = await context.read<ScheduleProvider>().getTasksForSchedule(
+      _schedule.id,
+    );
     if (mounted) {
       setState(() {
         _tasks = tasks;
@@ -111,7 +120,6 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
       var start = StudySchedule.dateOnly(_schedule.periodStart.toLocal());
       var end = StudySchedule.dateOnly(_schedule.periodEnd.toLocal());
 
-      // S'assurer d'englober toute tâche qui aurait été planifiée avant ou après
       for (final t in _tasks) {
         final tDate = StudySchedule.dateOnly(t.scheduledAt.toLocal());
         if (tDate.isBefore(start)) start = tDate;
@@ -128,18 +136,26 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     return _daysCache!;
   }
 
-  // Découpage en semaines ISO (Lundi → Dimanche) sans dérive d'heure d'été
+  // Découpage en semaines ISO (Lundi → Dimanche)
   List<List<DateTime>> get _weeksInPeriod {
     final days = _daysInPeriod;
     if (days.isEmpty) return [];
 
     final firstDay = days.first;
-    final mondayOffset = (firstDay.weekday - 1);
-    final monday = DateTime(firstDay.year, firstDay.month, firstDay.day - mondayOffset);
+    final mondayOffset = firstDay.weekday - 1;
+    final monday = DateTime(
+      firstDay.year,
+      firstDay.month,
+      firstDay.day - mondayOffset,
+    );
 
     final lastDay = days.last;
     final sundayOffset = (7 - lastDay.weekday) % 7;
-    final sunday = DateTime(lastDay.year, lastDay.month, lastDay.day + sundayOffset);
+    final sunday = DateTime(
+      lastDay.year,
+      lastDay.month,
+      lastDay.day + sundayOffset,
+    );
 
     final weeks = <List<DateTime>>[];
     var cursor = monday;
@@ -171,9 +187,19 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     return _tasksByDay!;
   }
 
-  List<StudyTask> _tasksForDay(DateTime day) {
-    final key = _dateKey(day);
-    return _tasksByDayMap[key] ?? const [];
+  List<StudyTask> _tasksForDay(DateTime day) =>
+      _tasksByDayMap[_dateKey(day)] ?? const [];
+
+  /// Retourne uniquement les heures effectivement occupées de la semaine, triées.
+  List<int> _activeHoursForWeek(List<DateTime> weekDays) {
+    final hours = <int>{};
+    for (final d in weekDays) {
+      for (final t in _tasksForDay(d)) {
+        hours.add(t.scheduledAt.toLocal().hour);
+      }
+    }
+    final sorted = hours.toList()..sort();
+    return sorted;
   }
 
   Future<void> _toggleTaskStatus(StudyTask task) async {
@@ -236,8 +262,9 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                           Text(
                             task.displayTitle,
                             style: context.text.titleLarge?.copyWith(
-                              decoration:
-                                  isDone ? TextDecoration.lineThrough : null,
+                              decoration: isDone
+                                  ? TextDecoration.lineThrough
+                                  : null,
                               color: isDone ? c.textDisabled : c.textPrimary,
                             ),
                           ),
@@ -344,10 +371,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
       children: [
         Icon(icon, size: 18, color: c.textSecondary),
         const SizedBox(width: 10),
-        Text(
-          label,
-          style: context.text.bodySmall,
-        ),
+        Text(label, style: context.text.bodySmall),
         const Spacer(),
         Text(
           value,
@@ -360,7 +384,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     );
   }
 
-  // Impression / Export PDF du tableau spatial complet (Design haut de gamme & centré)
+  // ── Export PDF haute qualité (palette Ngenou + heures actives uniquement) ──
   String _cleanPdfText(String text) {
     return text
         .replaceAll('’', "'")
@@ -385,25 +409,41 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
 
   PdfColor _pdfActivityColor(ScheduleActivityType type) {
     return switch (type) {
-      ScheduleActivityType.study => PdfColor.fromHex('4F46E5'), // Indigo
-      ScheduleActivityType.sleep => PdfColor.fromHex('2563EB'), // Bleu
-      ScheduleActivityType.breakTime => PdfColor.fromHex('059669'), // Emeraude
-      ScheduleActivityType.distraction => PdfColor.fromHex('D97706'), // Ambre
-      ScheduleActivityType.meal => PdfColor.fromHex('DB2777'), // Rose
-      ScheduleActivityType.occupied => PdfColor.fromHex('475569'), // Ardoise
-      ScheduleActivityType.other => PdfColor.fromHex('64748B'), // Gris
+      ScheduleActivityType.study => PdfColor.fromHex('1A73E8'),
+      ScheduleActivityType.sleep => PdfColor.fromHex('3B82F6'),
+      ScheduleActivityType.breakTime => PdfColor.fromHex('059669'),
+      ScheduleActivityType.distraction => PdfColor.fromHex('D97706'),
+      ScheduleActivityType.meal => PdfColor.fromHex('DB2777'),
+      ScheduleActivityType.occupied => PdfColor.fromHex('475569'),
+      ScheduleActivityType.other => PdfColor.fromHex('64748B'),
     };
   }
 
   PdfColor _pdfActivityBgColor(ScheduleActivityType type) {
     return switch (type) {
-      ScheduleActivityType.study => PdfColor.fromHex('EEF2FF'),
+      ScheduleActivityType.study => PdfColor.fromHex('EBF3FE'),
       ScheduleActivityType.sleep => PdfColor.fromHex('EFF6FF'),
       ScheduleActivityType.breakTime => PdfColor.fromHex('ECFDF5'),
       ScheduleActivityType.distraction => PdfColor.fromHex('FFFBEB'),
       ScheduleActivityType.meal => PdfColor.fromHex('FDF2F8'),
       ScheduleActivityType.occupied => PdfColor.fromHex('F1F5F9'),
       ScheduleActivityType.other => PdfColor.fromHex('F8FAFC'),
+    };
+  }
+
+  String _pdfActivityLegendLabel(ScheduleActivityType type) {
+    return switch (type) {
+      ScheduleActivityType.study => AppL10n.tr('schedule_detail.pdf_leg_study'),
+      ScheduleActivityType.breakTime => AppL10n.tr(
+        'schedule_detail.pdf_leg_break',
+      ),
+      ScheduleActivityType.meal => AppL10n.tr('schedule_detail.pdf_leg_meal'),
+      ScheduleActivityType.distraction => AppL10n.tr(
+        'schedule_detail.pdf_leg_relax',
+      ),
+      ScheduleActivityType.sleep => AppL10n.tr('schedule_detail.pdf_leg_sleep'),
+      ScheduleActivityType.occupied => AppL10n.tr('schedule_detail.pdf_hour'),
+      ScheduleActivityType.other => AppL10n.tr('schedule_detail.pdf_hour'),
     };
   }
 
@@ -414,17 +454,14 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
         pw.Container(
           width: 7,
           height: 7,
-          decoration: pw.BoxDecoration(
-            color: color,
-            shape: pw.BoxShape.circle,
-          ),
+          decoration: pw.BoxDecoration(color: color, shape: pw.BoxShape.circle),
         ),
         pw.SizedBox(width: 4),
         pw.Text(
           label,
           style: pw.TextStyle(
-            fontSize: 7,
-            color: PdfColor.fromHex('475569'),
+            fontSize: 7.2,
+            color: PdfColor.fromHex('334155'),
             fontWeight: pw.FontWeight.bold,
           ),
         ),
@@ -432,402 +469,516 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     );
   }
 
+  pw.Widget _pdfKpiPill(String text) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: pw.BoxDecoration(
+        color: PdfColor.fromHex('1E293B'),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
+        border: pw.Border.all(color: PdfColor.fromHex('334155'), width: 0.6),
+      ),
+      child: pw.Text(
+        text,
+        style: pw.TextStyle(
+          color: PdfColor.fromHex('E2E8F0'),
+          fontSize: 7.5,
+          fontWeight: pw.FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
   Future<void> _exportPdf() async {
     final weeks = _weeksInPeriod;
     final pdf = pw.Document();
+    final navy = PdfColor.fromHex('0F172A');
+    final brandBlue = PdfColor.fromHex('1A73E8');
+    final borderHex = PdfColor.fromHex('DCE4EE');
+    final generatedDate = _cleanPdfText(TaskFormat.shortDate(DateTime.now()));
 
-    for (var wIdx = 0; wIdx < weeks.length; wIdx++) {
-      final weekDays = weeks[wIdx];
-      final startStr = TaskFormat.shortDate(weekDays.first);
-      final endStr = TaskFormat.shortDate(weekDays.last);
-
-      // Calcul dynamique de la plage horaire de cette semaine
-      final allWeekTasks =
-          weekDays.expand((d) => _tasksForDay(d)).toList();
-      int minHour = 7;
-      int maxHour = 20;
-      for (final t in allWeekTasks) {
-        final startLocal = t.scheduledAt.toLocal();
-        final startH = startLocal.hour;
-        if (startH < minHour) minHour = startH;
-        if (startH > maxHour) maxHour = startH;
-
-        final endLocal =
-            startLocal.add(Duration(minutes: t.durationMinutes));
-        if (TaskFormat.isSameDay(startLocal, endLocal)) {
-          final endH = endLocal.minute > 0
-              ? endLocal.hour
-              : (endLocal.hour > 0 ? endLocal.hour - 1 : 0);
-          if (endH > maxHour) maxHour = (endH <= 23 ? endH : 23);
-        } else {
-          maxHour = 23;
-        }
+    final nonEmptyWeeks = <({int index, List<DateTime> days})>[];
+    for (var i = 0; i < weeks.length; i++) {
+      if (_activeHoursForWeek(weeks[i]).isNotEmpty) {
+        nonEmptyWeeks.add((index: i, days: weeks[i]));
       }
-      final hourRowsCount = (maxHour - minHour) + 1;
-      // Hauteur de cellule calculée pour remplir harmonieusement l'espace A4 paysage
-      final rowCellHeight =
-          (420.0 / hourRowsCount).clamp(21.0, 32.0);
+    }
+
+    if (nonEmptyWeeks.isEmpty) {
+      pdf.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: const pw.EdgeInsets.all(28),
+          build: (_) => pw.Center(
+            child: pw.Text(
+              _cleanPdfText(AppL10n.tr('schedule_detail.no_slots_week')),
+              style: const pw.TextStyle(fontSize: 14, color: PdfColors.blueGrey700),
+            ),
+          ),
+        ),
+      );
+    }
+
+    for (var pIdx = 0; pIdx < nonEmptyWeeks.length; pIdx++) {
+      final entry = nonEmptyWeeks[pIdx];
+      final wIdx = entry.index;
+      final weekDays = entry.days;
+      final startStr = _cleanPdfText(TaskFormat.shortDate(weekDays.first));
+      final endStr = _cleanPdfText(TaskFormat.shortDate(weekDays.last));
+      final activeHours = _activeHoursForWeek(weekDays);
+      final allWeekTasks = weekDays.expand((d) => _tasksForDay(d)).toList();
+      final totalMinutes = allWeekTasks.fold<int>(
+        0,
+        (sum, t) => sum + t.durationMinutes,
+      );
+      final totalHoursStr = (totalMinutes / 60).toStringAsFixed(
+        totalMinutes % 60 == 0 ? 0 : 1,
+      );
+      final presentTypes = allWeekTasks.map((t) => t.activityType).toSet();
+
+      // Hauteur de ligne adaptative : uniquement les heures actives → lisibilité maximale
+      final rowCellHeight = (400.0 / activeHours.length).clamp(26.0, 52.0);
+      final compactCards = activeHours.length > 10;
 
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4.landscape,
-          margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 18),
           build: (pw.Context ctx) {
             return pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                // ─── Bandeau d'en-tête haut de gamme ────────────────────────
+                // ─── En-tête de marque Ngenou ───────────────────────────────
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7.5,
+                    horizontal: 16,
+                    vertical: 11,
                   ),
                   decoration: pw.BoxDecoration(
-                    color: PdfColor.fromHex('1E1B4B'),
-                    borderRadius:
-                        const pw.BorderRadius.all(pw.Radius.circular(6)),
+                    color: navy,
+                    borderRadius: const pw.BorderRadius.all(
+                      pw.Radius.circular(8),
+                    ),
                   ),
                   child: pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
                     children: [
-                      pw.Row(
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Container(
-                            padding: const pw.EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3.5,
-                            ),
-                            decoration: pw.BoxDecoration(
-                              color: PdfColor.fromHex('4F46E5'),
-                              borderRadius: const pw.BorderRadius.all(
-                                pw.Radius.circular(4),
+                          pw.Row(
+                            children: [
+                              pw.Container(
+                                padding: const pw.EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: pw.BoxDecoration(
+                                  color: brandBlue,
+                                  borderRadius: const pw.BorderRadius.all(
+                                    pw.Radius.circular(4),
+                                  ),
+                                ),
+                                child: pw.Text(
+                                  _cleanPdfText(
+                                    AppL10n.tr('schedule_detail.pdf_week', {
+                                      'num': '${wIdx + 1}',
+                                    }),
+                                  ),
+                                  style: pw.TextStyle(
+                                    color: PdfColors.white,
+                                    fontWeight: pw.FontWeight.bold,
+                                    fontSize: 8.5,
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: pw.Text(
-                              AppL10n.tr('schedule_detail.pdf_week', {'num': '${wIdx + 1}'}),
-                              style: pw.TextStyle(
-                                color: PdfColors.white,
-                                fontWeight: pw.FontWeight.bold,
-                                fontSize: 9.5,
+                              pw.SizedBox(width: 9),
+                              pw.Text(
+                                _cleanPdfText(_schedule.titre),
+                                style: pw.TextStyle(
+                                  color: PdfColors.white,
+                                  fontWeight: pw.FontWeight.bold,
+                                  fontSize: 14,
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                          pw.SizedBox(width: 10),
+                          pw.SizedBox(height: 4),
                           pw.Text(
-                            _cleanPdfText(_schedule.titre),
-                            style: pw.TextStyle(
-                              color: PdfColors.white,
-                              fontWeight: pw.FontWeight.bold,
-                              fontSize: 12.5,
+                            _cleanPdfText(
+                              AppL10n.tr('schedule_detail.pdf_range', {
+                                'start': startStr,
+                                'end': endStr,
+                              }),
                             ),
-                          ),
-                          pw.SizedBox(width: 8),
-                          pw.Text(
-                            AppL10n.tr('schedule_detail.pdf_range', {'start': startStr, 'end': endStr}),
                             style: pw.TextStyle(
                               color: PdfColor.fromHex('CBD5E1'),
-                              fontSize: 9,
+                              fontSize: 8.5,
                             ),
                           ),
                         ],
                       ),
-                      pw.Row(
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.end,
                         children: [
-                          pw.Text(
-                            'NGENOU',
-                            style: pw.TextStyle(
-                              color: PdfColors.white,
-                              fontWeight: pw.FontWeight.bold,
-                              fontSize: 10.5,
-                            ),
+                          pw.Row(
+                            children: [
+                              pw.Text(
+                                'NGENOU',
+                                style: pw.TextStyle(
+                                  color: PdfColors.white,
+                                  fontWeight: pw.FontWeight.bold,
+                                  fontSize: 11,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                              pw.SizedBox(width: 6),
+                              pw.Text(
+                                _cleanPdfText(
+                                  AppL10n.tr('schedule_detail.pdf_subtitle'),
+                                ),
+                                style: pw.TextStyle(
+                                  color: PdfColor.fromHex('94A3B8'),
+                                  fontSize: 8,
+                                ),
+                              ),
+                            ],
                           ),
-                          pw.Text(
-                            AppL10n.tr('schedule_detail.pdf_subtitle'),
-                            style: pw.TextStyle(
-                              color: PdfColor.fromHex('94A3B8'),
-                              fontSize: 8.5,
-                            ),
+                          pw.SizedBox(height: 5),
+                          pw.Row(
+                            children: [
+                              _pdfKpiPill(
+                                _cleanPdfText(
+                                  AppL10n.tr('schedule_detail.slots_planned', {
+                                    'count': '${allWeekTasks.length}',
+                                  }),
+                                ),
+                              ),
+                              pw.SizedBox(width: 6),
+                              _pdfKpiPill(
+                                _cleanPdfText(
+                                  AppL10n.tr(
+                                    'schedule_detail.pdf_total_hours',
+                                    {'hours': totalHoursStr},
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                pw.Spacer(),
+                pw.SizedBox(height: 12),
 
-                // ─── Grille Spatiale Parfaitement Centrée ──────────────────
-                pw.Table(
-                  border: pw.TableBorder.all(
-                    color: PdfColor.fromHex('CBD5E1'),
-                    width: 0.5,
-                  ),
-                  columnWidths: const {
-                    0: pw.FixedColumnWidth(44), // Colonne Heure
-                    1: pw.FlexColumnWidth(1),   // Lundi
-                    2: pw.FlexColumnWidth(1),   // Mardi
-                    3: pw.FlexColumnWidth(1),   // Mercredi
-                    4: pw.FlexColumnWidth(1),   // Jeudi
-                    5: pw.FlexColumnWidth(1),   // Vendredi
-                    6: pw.FlexColumnWidth(1),   // Samedi
-                    7: pw.FlexColumnWidth(1),   // Dimanche
-                  },
-                  children: [
-                    // Header des jours
-                    pw.TableRow(
-                      decoration: pw.BoxDecoration(
-                        color: PdfColor.fromHex('282566'),
-                      ),
+                // ─── Grille épurée (heures actives uniquement) ───────────────
+                pw.Expanded(
+                  child: pw.Align(
+                    alignment: pw.Alignment.topCenter,
+                    child: pw.Table(
+                      border: pw.TableBorder.all(color: borderHex, width: 0.6),
+                      columnWidths: const {
+                        0: pw.FixedColumnWidth(50),
+                        1: pw.FlexColumnWidth(1),
+                        2: pw.FlexColumnWidth(1),
+                        3: pw.FlexColumnWidth(1),
+                        4: pw.FlexColumnWidth(1),
+                        5: pw.FlexColumnWidth(1),
+                        6: pw.FlexColumnWidth(1),
+                        7: pw.FlexColumnWidth(1),
+                      },
                       children: [
-                        pw.Container(
-                          height: 27,
-                          alignment: pw.Alignment.center,
-                          child: pw.Text(
-                            AppL10n.tr('schedule_detail.pdf_hour'),
-                            style: pw.TextStyle(
-                              fontWeight: pw.FontWeight.bold,
-                              fontSize: 8,
-                              color: PdfColors.white,
+                        // En-tête des jours
+                        pw.TableRow(
+                          decoration: pw.BoxDecoration(color: brandBlue),
+                          children: [
+                            pw.Container(
+                              height: 30,
+                              alignment: pw.Alignment.center,
+                              color: PdfColor.fromHex('1558B0'),
+                              child: pw.Text(
+                                _cleanPdfText(
+                                  AppL10n.tr('schedule_detail.pdf_hour'),
+                                ),
+                                style: pw.TextStyle(
+                                  fontWeight: pw.FontWeight.bold,
+                                  fontSize: 8,
+                                  color: PdfColors.white,
+                                ),
+                              ),
                             ),
-                          ),
+                            ...weekDays.map((d) {
+                              final isToday = TaskFormat.isSameDay(
+                                d,
+                                DateTime.now(),
+                              );
+                              return pw.Container(
+                                height: 30,
+                                alignment: pw.Alignment.center,
+                                color: isToday
+                                    ? PdfColor.fromHex('1558B0')
+                                    : null,
+                                child: pw.Column(
+                                  mainAxisAlignment:
+                                      pw.MainAxisAlignment.center,
+                                  children: [
+                                    pw.Text(
+                                      _cleanPdfText(
+                                        TaskFormat.weekdayShort(
+                                          d,
+                                        ).split(' ').first.toUpperCase(),
+                                      ),
+                                      style: pw.TextStyle(
+                                        fontWeight: pw.FontWeight.bold,
+                                        fontSize: 8,
+                                        color: PdfColors.white,
+                                      ),
+                                    ),
+                                    pw.SizedBox(height: 1),
+                                    pw.Text(
+                                      '${d.day} ${_cleanPdfText(TaskFormat.shortDate(d).split(' ').last)}',
+                                      style: pw.TextStyle(
+                                        fontSize: 7,
+                                        color: PdfColor.fromHex('DBEAFE'),
+                                        fontWeight: pw.FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
                         ),
-                        ...weekDays.map((d) {
-                          final isToday =
-                              TaskFormat.isSameDay(d, DateTime.now());
-                          return pw.Container(
-                            height: 27,
-                            alignment: pw.Alignment.center,
-                            color: isToday
-                                ? PdfColor.fromHex('3730A3')
-                                : null,
-                            child: pw.Column(
-                              mainAxisAlignment:
-                                  pw.MainAxisAlignment.center,
-                              children: [
-                                pw.Text(
-                                  _cleanPdfText(
-                                    TaskFormat.weekdayShort(d)
-                                        .split(' ')
-                                        .first
-                                        .toUpperCase(),
-                                  ),
+
+                        // Lignes des heures actives uniquement
+                        ...List.generate(activeHours.length, (hIdx) {
+                          final hour = activeHours[hIdx];
+                          final isEvenRow = hIdx.isEven;
+                          final rowBaseColor = isEvenRow
+                              ? PdfColors.white
+                              : PdfColor.fromHex('F8FAFC');
+
+                          return pw.TableRow(
+                            children: [
+                              pw.Container(
+                                constraints: pw.BoxConstraints(
+                                  minHeight: rowCellHeight,
+                                ),
+                                alignment: pw.Alignment.center,
+                                color: isEvenRow
+                                    ? PdfColor.fromHex('F1F5F9')
+                                    : PdfColor.fromHex('E8EEF5'),
+                                child: pw.Text(
+                                  '${hour.toString().padLeft(2, '0')}:00',
                                   style: pw.TextStyle(
-                                    fontWeight: pw.FontWeight.bold,
                                     fontSize: 8,
-                                    color: PdfColors.white,
-                                  ),
-                                ),
-                                pw.SizedBox(height: 1),
-                                pw.Text(
-                                  '${d.day} ${_cleanPdfText(TaskFormat.shortDate(d).split(' ').last)}',
-                                  style: pw.TextStyle(
-                                    fontSize: 7,
-                                    color: PdfColor.fromHex('C7D2FE'),
                                     fontWeight: pw.FontWeight.bold,
+                                    color: PdfColor.fromHex('1E293B'),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                              ...weekDays.map((d) {
+                                final hourTasks = _tasksForDay(d)
+                                    .where(
+                                      (t) => t.scheduledAt.toLocal().hour == hour,
+                                    )
+                                    .toList();
+
+                                if (hourTasks.isEmpty) {
+                                  return pw.Container(
+                                    constraints: pw.BoxConstraints(
+                                      minHeight: rowCellHeight,
+                                    ),
+                                    color: rowBaseColor,
+                                  );
+                                }
+
+                                final isMulti =
+                                    hourTasks.length >= 2 || compactCards;
+
+                                return pw.Container(
+                                  constraints: pw.BoxConstraints(
+                                    minHeight: rowCellHeight,
+                                  ),
+                                  color: rowBaseColor,
+                                  padding: const pw.EdgeInsets.all(3),
+                                  child: pw.Column(
+                                    crossAxisAlignment:
+                                        pw.CrossAxisAlignment.stretch,
+                                    mainAxisAlignment:
+                                        pw.MainAxisAlignment.center,
+                                    children: hourTasks.map((t) {
+                                      final accent = _pdfActivityColor(
+                                        t.activityType,
+                                      );
+                                      final bg = _pdfActivityBgColor(
+                                        t.activityType,
+                                      );
+                                      final isDone =
+                                          t.status == TaskStatus.completed;
+                                      final range = _cleanPdfText(
+                                        TaskFormat.timeRange(
+                                          t.scheduledAt,
+                                          t.durationMinutes,
+                                        ),
+                                      );
+
+                                      return pw.Container(
+                                        margin: pw.EdgeInsets.only(
+                                          bottom: isMulti ? 2 : 0,
+                                        ),
+                                        padding: pw.EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: isMulti ? 2.5 : 4,
+                                        ),
+                                        decoration: pw.BoxDecoration(
+                                          color: bg,
+                                          borderRadius:
+                                              const pw.BorderRadius.all(
+                                                pw.Radius.circular(3),
+                                              ),
+                                          border: pw.Border(
+                                            left: pw.BorderSide(
+                                              color: accent,
+                                              width: isMulti ? 2.2 : 3.0,
+                                            ),
+                                          ),
+                                        ),
+                                        child: pw.Column(
+                                          crossAxisAlignment:
+                                              pw.CrossAxisAlignment.start,
+                                          children: [
+                                            pw.Row(
+                                              children: [
+                                                pw.Expanded(
+                                                  child: pw.Text(
+                                                    _cleanPdfText(
+                                                      t.displayTitle,
+                                                    ),
+                                                    style: pw.TextStyle(
+                                                      fontSize: isMulti
+                                                          ? 6.8
+                                                          : 8.2,
+                                                      fontWeight:
+                                                          pw.FontWeight.bold,
+                                                      color: PdfColor.fromHex(
+                                                        '0F172A',
+                                                      ),
+                                                      decoration: isDone
+                                                          ? pw.TextDecoration
+                                                                .lineThrough
+                                                          : null,
+                                                    ),
+                                                    maxLines: isMulti ? 1 : 2,
+                                                  ),
+                                                ),
+                                                if (isDone)
+                                                  pw.Container(
+                                                    width: 5,
+                                                    height: 5,
+                                                    margin:
+                                                        const pw.EdgeInsets.only(
+                                                          left: 3,
+                                                        ),
+                                                    decoration: pw.BoxDecoration(
+                                                      color: PdfColor.fromHex(
+                                                        '059669',
+                                                      ),
+                                                      shape: pw.BoxShape.circle,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            pw.SizedBox(height: 1.5),
+                                            pw.Text(
+                                              '$range - ${t.durationMinutes} min',
+                                              style: pw.TextStyle(
+                                                fontSize: isMulti ? 5.6 : 6.6,
+                                                color: PdfColor.fromHex(
+                                                  '475569',
+                                                ),
+                                                fontWeight: pw.FontWeight.bold,
+                                              ),
+                                              maxLines: 1,
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                );
+                              }),
+                            ],
                           );
                         }),
                       ],
                     ),
-
-                    // Lignes horaires
-                    ...List.generate(hourRowsCount, (hIdx) {
-                      final hour = minHour + hIdx;
-                      final isEvenRow = hIdx.isEven;
-                      final rowBaseColor = isEvenRow
-                          ? PdfColors.white
-                          : PdfColor.fromHex('F8FAFC');
-
-                      return pw.TableRow(
-                        children: [
-                          // Cellule Heure
-                          pw.Container(
-                            constraints:
-                                pw.BoxConstraints(minHeight: rowCellHeight),
-                            alignment: pw.Alignment.center,
-                            color: isEvenRow
-                                ? PdfColor.fromHex('F8FAFC')
-                                : PdfColor.fromHex('F1F5F9'),
-                            child: pw.Text(
-                              '${hour.toString().padLeft(2, '0')}:00',
-                              style: pw.TextStyle(
-                                fontSize: 7.5,
-                                fontWeight: pw.FontWeight.bold,
-                                color: PdfColor.fromHex('334155'),
-                              ),
-                            ),
-                          ),
-
-                          // Cellules des jours
-                          ...weekDays.map((d) {
-                            final dayTasks = _tasksForDay(d);
-                            final hourTasks = dayTasks
-                                .where((t) => t.scheduledAt.toLocal().hour == hour)
-                                .toList();
-
-                            if (hourTasks.isEmpty) {
-                              return pw.Container(
-                                constraints:
-                                    pw.BoxConstraints(minHeight: rowCellHeight),
-                                color: rowBaseColor,
-                              );
-                            }
-
-                            final isMulti = hourTasks.length >= 2;
-
-                            return pw.Container(
-                              constraints:
-                                  pw.BoxConstraints(minHeight: rowCellHeight),
-                              color: rowBaseColor,
-                              padding: const pw.EdgeInsets.all(2),
-                              child: pw.Column(
-                                crossAxisAlignment:
-                                    pw.CrossAxisAlignment.stretch,
-                                mainAxisAlignment:
-                                    pw.MainAxisAlignment.center,
-                                children: hourTasks.map((t) {
-                                  final accent =
-                                      _pdfActivityColor(t.activityType);
-                                  final bg =
-                                      _pdfActivityBgColor(t.activityType);
-                                  final isDone =
-                                      t.status == TaskStatus.completed;
-
-                                  return pw.Container(
-                                    margin: pw.EdgeInsets.only(
-                                      bottom: isMulti ? 1.5 : 0,
-                                    ),
-                                    padding: pw.EdgeInsets.symmetric(
-                                      horizontal: 3.5,
-                                      vertical: isMulti ? 1.5 : 2.5,
-                                    ),
-                                    decoration: pw.BoxDecoration(
-                                      color: bg,
-                                      border: pw.Border(
-                                        left: pw.BorderSide(
-                                          color: accent,
-                                          width: isMulti ? 2.0 : 2.8,
-                                        ),
-                                      ),
-                                    ),
-                                    child: pw.Column(
-                                      crossAxisAlignment:
-                                          pw.CrossAxisAlignment.start,
-                                      children: [
-                                        pw.Row(
-                                          children: [
-                                            pw.Expanded(
-                                              child: pw.Text(
-                                                _cleanPdfText(t.displayTitle),
-                                                style: pw.TextStyle(
-                                                  fontSize:
-                                                      isMulti ? 6.0 : 6.8,
-                                                  fontWeight:
-                                                      pw.FontWeight.bold,
-                                                  color: PdfColor.fromHex(
-                                                    '0F172A',
-                                                  ),
-                                                  decoration: isDone
-                                                      ? pw.TextDecoration
-                                                          .lineThrough
-                                                      : null,
-                                                ),
-                                                maxLines: 1,
-                                              ),
-                                            ),
-                                            if (isDone)
-                                              pw.Container(
-                                                width: 4,
-                                                height: 4,
-                                                decoration:
-                                                    const pw.BoxDecoration(
-                                                  color: PdfColors.green,
-                                                  shape: pw.BoxShape.circle,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        pw.SizedBox(height: 0.5),
-                                        pw.Text(
-                                          '${TaskFormat.time(t.scheduledAt.toLocal())} - ${t.durationMinutes}m',
-                                          style: pw.TextStyle(
-                                            fontSize: isMulti ? 5.0 : 5.8,
-                                            color: PdfColor.fromHex(
-                                              '64748B',
-                                            ),
-                                            fontWeight: pw.FontWeight.bold,
-                                          ),
-                                          maxLines: 1,
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            );
-                          }),
-                        ],
-                      );
-                    }),
-                  ],
+                  ),
                 ),
-                pw.Spacer(),
+                pw.SizedBox(height: 10),
 
-                // ─── Pied de page avec légende stylée ─────────────────────
+                // ─── Pied de page : légende contextuelle + méta ─────────────
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: 12,
+                    vertical: 6,
                   ),
                   decoration: pw.BoxDecoration(
                     color: PdfColor.fromHex('F8FAFC'),
-                    borderRadius:
-                        const pw.BorderRadius.all(pw.Radius.circular(5)),
-                    border: pw.Border.all(
-                      color: PdfColor.fromHex('E2E8F0'),
-                      width: 0.5,
+                    borderRadius: const pw.BorderRadius.all(
+                      pw.Radius.circular(6),
                     ),
+                    border: pw.Border.all(color: borderHex, width: 0.6),
                   ),
                   child: pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
+                      pw.Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: presentTypes
+                            .where(
+                              (t) =>
+                                  t != ScheduleActivityType.other &&
+                                  t != ScheduleActivityType.occupied,
+                            )
+                            .map(
+                              (t) => _pdfLegendItem(
+                                _cleanPdfText(_pdfActivityLegendLabel(t)),
+                                _pdfActivityColor(t),
+                              ),
+                            )
+                            .toList(),
+                      ),
                       pw.Row(
                         children: [
-                          _pdfLegendItem(
-                            AppL10n.tr('schedule_detail.pdf_leg_study'),
-                            PdfColor.fromHex('4F46E5'),
+                          pw.Text(
+                            _cleanPdfText(
+                              AppL10n.tr('schedule_detail.pdf_generated_on', {
+                                'date': generatedDate,
+                              }),
+                            ),
+                            style: pw.TextStyle(
+                              fontSize: 7.2,
+                              color: PdfColor.fromHex('64748B'),
+                            ),
                           ),
                           pw.SizedBox(width: 10),
-                          _pdfLegendItem(
-                            AppL10n.tr('schedule_detail.pdf_leg_break'),
-                            PdfColor.fromHex('059669'),
-                          ),
-                          pw.SizedBox(width: 10),
-                          _pdfLegendItem(
-                            AppL10n.tr('schedule_detail.pdf_leg_meal'),
-                            PdfColor.fromHex('DB2777'),
-                          ),
-                          pw.SizedBox(width: 10),
-                          _pdfLegendItem(
-                            AppL10n.tr('schedule_detail.pdf_leg_relax'),
-                            PdfColor.fromHex('D97706'),
-                          ),
-                          pw.SizedBox(width: 10),
-                          _pdfLegendItem(
-                            AppL10n.tr('schedule_detail.pdf_leg_sleep'),
-                            PdfColor.fromHex('2563EB'),
+                          pw.Text(
+                            _cleanPdfText(
+                              AppL10n.tr('schedule_detail.pdf_footer', {
+                                'num': '${pIdx + 1}',
+                                'total': '${nonEmptyWeeks.length}',
+                              }),
+                            ),
+                            style: pw.TextStyle(
+                              fontSize: 7.5,
+                              color: PdfColor.fromHex('334155'),
+                              fontWeight: pw.FontWeight.bold,
+                            ),
                           ),
                         ],
-                      ),
-                      pw.Text(
-                        AppL10n.tr('schedule_detail.pdf_footer', {'num': '${wIdx + 1}', 'total': '${weeks.length}'}),
-                        style: pw.TextStyle(
-                          fontSize: 7.5,
-                          color: PdfColor.fromHex('64748B'),
-                          fontStyle: pw.FontStyle.italic,
-                        ),
                       ),
                     ],
                   ),
@@ -848,212 +999,392 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final primary = c.primary;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final weeks = _weeksInPeriod;
+    final isDesktop = context.isDesktop;
+
+    if (_selectedWeekIndex >= weeks.length && weeks.isNotEmpty) {
+      _selectedWeekIndex = 0;
+    }
 
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
+        backgroundColor: c.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        iconTheme: IconThemeData(color: c.textPrimary),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: c.divider),
+        ),
         title: Text(
           _schedule.titre,
-          style: TextStyle(
-            color: isDark ? Colors.white : c.onPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 17,
-          ),
+          style: context.text.titleLarge,
+          overflow: TextOverflow.ellipsis,
         ),
-        backgroundColor: isDark ? c.cardSurface : primary,
-        foregroundColor: Colors.white,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actionsIconTheme: const IconThemeData(color: Colors.white),
-        elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.picture_as_pdf_rounded, color: Colors.white),
+            icon: Icon(Icons.picture_as_pdf_rounded, color: c.primary),
             tooltip: context.t('schedule_detail.pdf_tooltip'),
             onPressed: _loading ? null : _exportPdf,
           ),
           IconButton(
-            icon: const Icon(Icons.edit_rounded, color: Colors.white),
+            icon: Icon(Icons.edit_rounded, color: c.textPrimary),
             tooltip: context.t('common.edit'),
             onPressed: _openEdit,
           ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+            icon: Icon(Icons.refresh_rounded, color: c.textPrimary),
             onPressed: _load,
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : weeks.isEmpty
-              ? Center(
-                  child: Text(
-                    context.t('schedule_detail.no_period'),
-                    style: TextStyle(
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    ),
+          ? Center(
+              child: Text(
+                context.t('schedule_detail.no_period'),
+                style: context.text.bodyMedium?.copyWith(
+                  color: c.textSecondary,
+                ),
+              ),
+            )
+          : isDesktop
+          ? _buildDesktopBody(context, weeks)
+          : _buildMobileBody(context, weeks),
+    );
+  }
+
+  Widget _buildDesktopBody(BuildContext context, List<List<DateTime>> weeks) {
+    final activeWeekDays = weeks[_selectedWeekIndex];
+    final activeHours = _activeHoursForWeek(activeWeekDays);
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1380),
+        child: SingleChildScrollView(
+          controller: _listScrollController,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 48),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (weeks.length > 1) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < weeks.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        AppChip(
+                          label:
+                              '${context.t('schedule_detail.week_label', {'num': '${i + 1}'})}  •  ${TaskFormat.shortDate(weeks[i].first)} - ${TaskFormat.shortDate(weeks[i].last)}',
+                          selected: i == _selectedWeekIndex,
+                          showCheck: false,
+                          onTap: () => setState(() => _selectedWeekIndex = i),
+                        ),
+                      ],
+                    ],
                   ),
-                )
-              : ListView.builder(
-                  controller: _listScrollController,
-                  physics: _tableGestureLocked
-                      ? const NeverScrollableScrollPhysics()
-                      : const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 80),
-                  itemCount: weeks.length,
-                  itemBuilder: (context, weekIdx) {
-                    final weekDays = weeks[weekIdx];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 32),
-                      child: _WeekScheduleTable(
+                ),
+                const SizedBox(height: 16),
+              ],
+              _DesktopWeekScheduleCard(
+                key: ValueKey('desk_week_$_selectedWeekIndex'),
+                weekIndex: _selectedWeekIndex,
+                weekDays: activeWeekDays,
+                activeHours: activeHours,
+                schedule: _schedule,
+                tasksForDay: _tasksForDay,
+                onTaskTap: _showTaskDetailDialog,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileBody(BuildContext context, List<List<DateTime>> weeks) {
+    final c = context.colors;
+    return Column(
+      children: [
+        // Sélecteur segmenté Mobile : Vue Jour (défaut) vs Vue Grille
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: c.subtleSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildModeTab(
+                    context: context,
+                    icon: Icons.view_agenda_rounded,
+                    label: context.t('schedule_detail.view_day'),
+                    selected: !_mobileGridMode,
+                    onTap: () => setState(() => _mobileGridMode = false),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _buildModeTab(
+                    context: context,
+                    icon: Icons.grid_view_rounded,
+                    label: context.t('schedule_detail.view_grid'),
+                    selected: _mobileGridMode,
+                    onTap: () => setState(() => _mobileGridMode = true),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            controller: _listScrollController,
+            physics: _tableGestureLocked
+                ? const NeverScrollableScrollPhysics()
+                : const ClampingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 64),
+            itemCount: weeks.length,
+            itemBuilder: (context, weekIdx) {
+              final weekDays = weeks[weekIdx];
+              final activeHours = _activeHoursForWeek(weekDays);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: _mobileGridMode
+                    ? _MobileWeekGridCard(
                         weekIndex: weekIdx,
                         weekDays: weekDays,
+                        activeHours: activeHours,
                         schedule: _schedule,
                         tasksForDay: _tasksForDay,
                         onTaskTap: _showTaskDetailDialog,
-                        isDark: isDark,
-                        primary: primary,
                         onScrollLockChange: (locked) {
                           if (_tableGestureLocked != locked) {
                             setState(() => _tableGestureLocked = locked);
                           }
                         },
+                      )
+                    : _MobileWeekDayListCard(
+                        weekIndex: weekIdx,
+                        weekDays: weekDays,
+                        tasksForDay: _tasksForDay,
+                        onTaskTap: _showTaskDetailDialog,
                       ),
-                    );
-                  },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModeTab({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return Material(
+      color: selected ? c.cardSurface : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      elevation: selected ? 1 : 0,
+      shadowColor: Colors.black.withValues(alpha: 0.08),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? c.primary : c.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: context.text.labelLarge?.copyWith(
+                  fontSize: 13,
+                  color: selected ? c.primary : c.textSecondary,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// Widget représentant une table spatiale complète de 7 jours (style PDF) avec Zoom interactif
-class _WeekScheduleTable extends StatefulWidget {
+// ── Composants partagés pour les cellules de tâche ────────────────────────────
+
+Widget _scheduleTaskPill({
+  required BuildContext context,
+  required StudyTask task,
+  required bool compact,
+  required VoidCallback onTap,
+}) {
+  final c = context.colors;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final isDone = task.status == TaskStatus.completed;
+  final accent = activityColor(
+    task.activityType,
+    matiereId: task.matiereId,
+    context: context,
+  );
+
+  return Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(compact ? 6 : 8),
+      child: Container(
+        width: double.infinity,
+        margin: EdgeInsets.only(bottom: compact ? 3 : 4),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6 : 8,
+          vertical: compact ? 4 : 6,
+        ),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: isDark ? 0.22 : 0.12),
+          borderRadius: BorderRadius.circular(compact ? 6 : 8),
+          border: Border.all(
+            color: accent.withValues(alpha: isDark ? 0.45 : 0.25),
+            width: 0.8,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 3,
+              height: compact ? 24 : 30,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            SizedBox(width: compact ? 5 : 7),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    task.displayTitle,
+                    style: context.text.bodySmall?.copyWith(
+                      fontSize: compact ? 10.5 : 11.8,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                      decoration: isDone ? TextDecoration.lineThrough : null,
+                      color: isDone ? c.textDisabled : c.textPrimary,
+                    ),
+                    maxLines: compact ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${TaskFormat.time(task.scheduledAt.toLocal())} • ${task.durationMinutes} min',
+                    style: context.text.labelSmall?.copyWith(
+                      fontSize: compact ? 9 : 10,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            if (isDone)
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: compact ? 12 : 14,
+                  color: c.success,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+// ── Vue Desktop : Grille hebdomadaire avec Ctrl+Molette & heures actives ─────
+
+class _DesktopWeekScheduleCard extends StatefulWidget {
   final int weekIndex;
   final List<DateTime> weekDays;
+  final List<int> activeHours;
   final StudySchedule schedule;
   final List<StudyTask> Function(DateTime day) tasksForDay;
   final void Function(StudyTask task) onTaskTap;
-  final bool isDark;
-  final Color primary;
-  final void Function(bool locked) onScrollLockChange;
 
-  const _WeekScheduleTable({
+  const _DesktopWeekScheduleCard({
+    super.key,
     required this.weekIndex,
     required this.weekDays,
+    required this.activeHours,
     required this.schedule,
     required this.tasksForDay,
     required this.onTaskTap,
-    required this.isDark,
-    required this.primary,
-    required this.onScrollLockChange,
   });
 
   @override
-  State<_WeekScheduleTable> createState() => _WeekScheduleTableState();
+  State<_DesktopWeekScheduleCard> createState() =>
+      _DesktopWeekScheduleCardState();
 }
 
-class _WeekScheduleTableState extends State<_WeekScheduleTable> {
-  late final TransformationController _transController;
-  double _currentScale = 1.0;
-  bool _initializedFit = false;
-  Size _viewportSize = Size.zero;
-
-  static const double _hourColWidth = 65.0;
-  static const double _dayColWidth = 135.0;
-  static const double _hourRowHeight = 78.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _transController = TransformationController();
-    _transController.addListener(_onTransformChanged);
-  }
-
-  @override
-  void dispose() {
-    _transController.removeListener(_onTransformChanged);
-    _transController.dispose();
-    super.dispose();
-  }
-
-  void _onTransformChanged() {
-    final scale = _transController.value.getMaxScaleOnAxis();
-    if ((scale - _currentScale).abs() > 0.02) {
-      if (mounted) {
-        setState(() {
-          _currentScale = scale;
-        });
-      }
-    }
-  }
+class _DesktopWeekScheduleCardState extends State<_DesktopWeekScheduleCard> {
+  double _scale = 1.0;
 
   void _zoom(double factor) {
-    final currentScale = _transController.value.getMaxScaleOnAxis();
-    final newScale = (currentScale * factor).clamp(0.25, 3.0);
-    final actualFactor = newScale / currentScale;
-    if ((actualFactor - 1.0).abs() < 0.001) return;
-
-    final focalPoint = Offset(
-      _viewportSize.width > 0 ? _viewportSize.width / 2 : 180,
-      _viewportSize.height > 0 ? _viewportSize.height / 2 : 240,
-    );
-
-    final scenePointBefore = _transController.toScene(focalPoint);
-
-    final matrix = _transController.value.clone();
-    matrix.scaleByDouble(actualFactor, actualFactor, 1.0, 1.0);
-    _transController.value = matrix;
-
-    final scenePointAfter = _transController.toScene(focalPoint);
-    final dx = scenePointAfter.dx - scenePointBefore.dx;
-    final dy = scenePointAfter.dy - scenePointBefore.dy;
-
-    matrix.translateByDouble(dx, dy, 0.0, 1.0);
-    _transController.value = matrix;
-
     setState(() {
-      _currentScale = newScale;
+      _scale = (_scale * factor).clamp(0.7, 1.85);
     });
   }
 
-  void _fitToWidth(double availableWidth, double tableWidth) {
-    final targetScale = (availableWidth / tableWidth).clamp(0.25, 1.0);
-    setState(() {
-      _transController.value =
-          Matrix4.diagonal3Values(targetScale, targetScale, 1.0);
-      _currentScale = targetScale;
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final ctrlHeld =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    if (!ctrlHeld) return; // Laisse la molette normale défiler la page !
+
+    GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+      if (e is PointerScrollEvent && mounted) {
+        _zoom(e.scrollDelta.dy < 0 ? 1.1 : 0.91);
+      }
     });
   }
 
-  void _resetZoom() {
-    setState(() {
-      _transController.value = Matrix4.identity();
-      _currentScale = 1.0;
-    });
-  }
-
-
-  void _openFullscreen(
-    BuildContext context,
-    double tableWidth,
-    int minHour,
-    int hourRowsCount,
-  ) {
+  void _openFullscreen(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (ctx) => _FullscreenSchedulePage(
+        builder: (_) => _FullscreenSchedulePage(
           weekIndex: widget.weekIndex,
           weekDays: widget.weekDays,
+          activeHours: widget.activeHours,
           schedule: widget.schedule,
           tasksForDay: widget.tasksForDay,
           onTaskTap: widget.onTaskTap,
-          isDark: widget.isDark,
-          primary: widget.primary,
-          minHour: minHour,
-          hourRowsCount: hourRowsCount,
-          tableWidth: tableWidth,
         ),
       ),
     );
@@ -1061,422 +1392,309 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final startDay = widget.weekDays.first;
     final endDay = widget.weekDays.last;
-    final allWeekTasks = widget.weekDays.expand((d) => widget.tasksForDay(d)).toList();
+    final allWeekTasks = widget.weekDays
+        .expand((d) => widget.tasksForDay(d))
+        .toList();
 
-    // Déterminer la plage horaire dynamique (entre minHour et maxHour)
-    int minHour = 7;
-    int maxHour = 20;
-    for (final t in allWeekTasks) {
-      final startLocal = t.scheduledAt.toLocal();
-      final startH = startLocal.hour;
-      if (startH < minHour) minHour = startH;
-      if (startH > maxHour) maxHour = startH;
-
-      final endLocal = startLocal.add(Duration(minutes: t.durationMinutes));
-      if (TaskFormat.isSameDay(startLocal, endLocal)) {
-        final endH = endLocal.minute > 0
-            ? endLocal.hour
-            : (endLocal.hour > 0 ? endLocal.hour - 1 : 0);
-        if (endH > maxHour) maxHour = (endH <= 23 ? endH : 23);
-      } else {
-        maxHour = 23;
-      }
-    }
-    final hourRowsCount = (maxHour - minHour) + 1;
-    final tableWidth = _hourColWidth + (widget.weekDays.length * _dayColWidth) + 24.0;
-
-    final cardBg = context.colors.cardSurface;
-    final borderColor =
-        widget.isDark ? const Color(0xFF2C2C2C) : const Color(0xFFE2E8F0);
-    final textMain = widget.isDark ? Colors.white : const Color(0xFF1E293B);
-    final textMuted =
-        widget.isDark ? Colors.grey[400] : const Color(0xFF64748B);
-
-    final screenHeight = MediaQuery.of(context).size.height;
-    final containerHeight = (screenHeight * 0.58).clamp(420.0, 580.0);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-        _viewportSize = Size(availableWidth, containerHeight);
-
-        // Auto-fit initial pour que la semaine entière soit immédiatement visible
-        if (!_initializedFit && availableWidth > 0) {
-          _initializedFit = true;
-          final initialScale = (availableWidth / tableWidth).clamp(0.28, 0.95);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              setState(() {
-                _transController.value =
-                    Matrix4.diagonal3Values(initialScale, initialScale, 1.0);
-                _currentScale = initialScale;
-              });
-            }
-          });
-        }
-
-        return Container(
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: borderColor, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: widget.isDark ? 0.35 : 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ─── En-tête de la semaine + Barre d'outils Zoom ───────────
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: widget.isDark
-                      ? const Color(0xFF252525)
-                      : widget.primary.withValues(alpha: 0.06),
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(20)),
-                  border: Border(bottom: BorderSide(color: borderColor)),
-                ),
-                child: Column(
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // En-tête de semaine + barre de zoom
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.primary,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        context.t('schedule_detail.week_label', {
+                          'num': '${widget.weekIndex + 1}',
+                        }),
+                        style: context.text.labelSmall?.copyWith(
+                          color: c.onPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: widget.primary,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            context.t('schedule_detail.week_label', {'num': '${widget.weekIndex + 1}'}),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                            ),
+                        Text(
+                          context.t('schedule_detail.week_range', {
+                            'start': TaskFormat.shortDate(startDay),
+                            'end': TaskFormat.shortDate(endDay),
+                          }),
+                          style: context.text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.t('schedule_detail.week_range', {
-                                  'start': TaskFormat.shortDate(startDay),
-                                  'end': TaskFormat.shortDate(endDay),
-                                }),
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: textMain,
-                                ),
+                        const SizedBox(height: 2),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            Text(
+                              context.t('schedule_detail.slots_planned', {
+                                'count': '${allWeekTasks.length}',
+                              }),
+                              style: context.text.bodySmall,
+                            ),
+                            Text(
+                              '•',
+                              style: context.text.bodySmall?.copyWith(
+                                color: c.textDisabled,
                               ),
-                              Text(
-                                context.t('schedule_detail.slots_planned', {'count': '${allWeekTasks.length}'}),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: textMuted,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                            ),
+                            Text(
+                              context.t('schedule_detail.active_hours_only', {
+                                'count': '${widget.activeHours.length}',
+                              }),
+                              style: context.text.bodySmall?.copyWith(
+                                color: c.primary,
+                                fontWeight: FontWeight.w600,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-
-                    // ─── Barre de contrôle du Zoom ─────────────────────────
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
+                  ],
+                ),
+                // Contrôles de zoom propres
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.subtleSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          Icons.remove_rounded,
+                          size: 18,
+                          color: c.textPrimary,
+                        ),
+                        tooltip: context.t('schedule_detail.zoom_out'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _zoom(0.88),
                       ),
-                      decoration: BoxDecoration(
-                        color: widget.isDark
-                            ? Colors.black26
-                            : Colors.white.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: borderColor.withValues(alpha: 0.6),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 46),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${(_scale * 100).round()}%',
+                          style: context.text.labelSmall?.copyWith(
+                            color: c.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                      child: Row(
+                      IconButton(
+                        icon: Icon(
+                          Icons.add_rounded,
+                          size: 18,
+                          color: c.textPrimary,
+                        ),
+                        tooltip: context.t('schedule_detail.zoom_in'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _zoom(1.14),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 18,
+                        color: c.border,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.restart_alt_rounded,
+                          size: 18,
+                          color: c.textSecondary,
+                        ),
+                        tooltip: context.t('schedule_detail.reset_zoom'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => setState(() => _scale = 1.0),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.open_in_full_rounded,
+                          size: 17,
+                          color: c.primary,
+                        ),
+                        tooltip: context.t('schedule_detail.fullscreen'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _openFullscreen(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Bandeau discret astuce Ctrl + Molette
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+            decoration: BoxDecoration(
+              color: c.subtleSurface.withValues(alpha: 0.7),
+              border: Border.symmetric(
+                horizontal: BorderSide(color: c.divider),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.mouse_rounded, size: 14, color: c.textSecondary),
+                const SizedBox(width: 7),
+                Text(
+                  context.t('schedule_detail.pc_zoom_hint'),
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Contenu : uniquement les heures actives
+          if (widget.activeHours.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+              child: Center(
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.event_available_rounded,
+                      size: 40,
+                      color: c.textDisabled,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      context.t('schedule_detail.no_slots_week'),
+                      style: context.text.bodyMedium?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final hourColW = 72.0 * _scale.clamp(0.85, 1.3);
+                final naturalDayW = ((constraints.maxWidth - hourColW) / 7)
+                    .clamp(124.0, 220.0);
+                final dayColW = naturalDayW * _scale;
+                final totalW = hourColW + dayColW * 7;
+
+                return Listener(
+                  onPointerSignal: _handlePointerSignal,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const ClampingScrollPhysics(),
+                    child: SizedBox(
+                      width: totalW,
+                      child: Column(
                         children: [
-                          // Bouton Dézoomer (-)
-                          _zoomIconBtn(
-                            Icons.remove_circle_outline_rounded,
-                            () => _zoom(0.8),
-                            tooltip: context.t('schedule_detail.zoom_out'),
-                          ),
-                          const SizedBox(width: 4),
-                          // Badge pourcentage (statique, pas d'onTap parasite)
-                          Container(
-                            constraints: const BoxConstraints(minWidth: 46),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: widget.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '${(_currentScale * 100).toInt()}%',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: widget.primary,
+                          // En-tête des 7 jours
+                          Row(
+                            children: [
+                              Container(
+                                width: hourColW,
+                                height: 52,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: c.subtleSurface,
+                                  border: Border(
+                                    right: BorderSide(color: c.divider),
+                                    bottom: BorderSide(color: c.divider),
+                                  ),
+                                ),
+                                child: Text(
+                                  context.t('schedule_detail.hour_col'),
+                                  style: context.text.labelSmall?.copyWith(
+                                    color: c.textSecondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
-                            ),
+                              for (final d in widget.weekDays)
+                                _buildDayHeader(
+                                  context,
+                                  day: d,
+                                  width: dayColW,
+                                  height: 52,
+                                ),
+                            ],
                           ),
-                          const SizedBox(width: 4),
-                          // Bouton Zoomer (+)
-                          _zoomIconBtn(
-                            Icons.add_circle_outline_rounded,
-                            () => _zoom(1.25),
-                            tooltip: context.t('schedule_detail.zoom_in'),
-                          ),
-                          const Spacer(),
-                          // Séparateur
-                          Container(width: 1, height: 20, color: borderColor),
-                          const SizedBox(width: 4),
-                          // Bouton Ajuster
-                          _zoomIconBtn(
-                            Icons.fit_screen_rounded,
-                            () => _fitToWidth(availableWidth, tableWidth),
-                            color: widget.primary,
-                            tooltip: context.t('schedule_detail.fit_screen'),
-                          ),
-                          // Bouton reset 100%
-                          _zoomIconBtn(
-                            Icons.crop_free_rounded,
-                            _resetZoom,
-                            color: textMuted ?? Colors.grey,
-                            tooltip: context.t('schedule_detail.reset_zoom'),
-                          ),
-                          // Bouton Plein Écran
-                          _zoomIconBtn(
-                            Icons.open_in_full_rounded,
-                            () => _openFullscreen(
+                          // Lignes horaires actives uniquement
+                          for (var i = 0; i < widget.activeHours.length; i++)
+                            _buildActiveHourRow(
                               context,
-                              tableWidth,
-                              minHour,
-                              hourRowsCount,
+                              hour: widget.activeHours[i],
+                              hourColW: hourColW,
+                              dayColW: dayColW,
+                              isLast: i == widget.activeHours.length - 1,
+                              isAlt: i.isOdd,
                             ),
-                            color: widget.primary,
-                            tooltip: context.t('schedule_detail.fullscreen'),
-                          ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-
-              // â”€â”€â”€ Mini guide d'interaction â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                color: widget.isDark
-                    ? const Color(0xFF1A1A1A)
-                    : const Color(0xFFF8FAFC),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.touch_app_rounded,
-                      size: 14,
-                      color: textMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        context.t('schedule_detail.gesture_hint'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: textMuted,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // ─── Grille Spatiale Zoomable & Déplaçable (InteractiveViewer) ─
-              // Le Listener capture les pointer events pour bloquer le scroll
-              // de la ListView parente pendant que l'utilisateur interagit ici.
-              Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (_) => widget.onScrollLockChange(true),
-                onPointerUp: (_) => widget.onScrollLockChange(false),
-                onPointerCancel: (_) => widget.onScrollLockChange(false),
-                child: SizedBox(
-                height: containerHeight,
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(20),
                   ),
-                  child: InteractiveViewer(
-                    transformationController: _transController,
-                    constrained: false,
-                    // Pas de boundaryMargin pour éviter de bloquer le pan
-                    boundaryMargin: const EdgeInsets.all(double.infinity),
-                    minScale: 0.20,
-                    maxScale: 3.0,
-                    panEnabled: true,
-                    scaleEnabled: true,
-                    clipBehavior: Clip.none,
-                    child: SizedBox(
-                        width: tableWidth,
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Ligne d'en-tête (Colonnes des jours)
-                              Row(
-                                children: [
-                                  _headerCell(
-                                    text: context.t('schedule_detail.hour_col'),
-                                    width: _hourColWidth,
-                                    isDark: widget.isDark,
-                                    borderColor: borderColor,
-                                  ),
-                                  ...widget.weekDays.map((d) {
-                                    final isToday =
-                                        TaskFormat.isSameDay(d, DateTime.now());
-                                    return _dayHeaderCell(
-                                      day: d,
-                                      width: _dayColWidth,
-                                      isToday: isToday,
-                                      primary: widget.primary,
-                                      isDark: widget.isDark,
-                                      borderColor: borderColor,
-                                    );
-                                  }),
-                                ],
-                              ),
-
-                              // Lignes des heures
-                              ...List.generate(hourRowsCount, (rowIdx) {
-                                final hour = minHour + rowIdx;
-                                return Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _timeCell(
-                                      hour: hour,
-                                      width: _hourColWidth,
-                                      height: _hourRowHeight,
-                                      isDark: widget.isDark,
-                                      borderColor: borderColor,
-                                    ),
-                                    ...widget.weekDays.map((d) {
-                                      final dayTasks = widget.tasksForDay(d);
-                                      final hourTasks = dayTasks
-                                          .where((t) => t.scheduledAt.toLocal().hour == hour)
-                                          .toList();
-                                      return _dayHourCell(
-                                        context: context,
-                                        tasks: hourTasks,
-                                        width: _dayColWidth,
-                                        height: _hourRowHeight,
-                                        isDark: widget.isDark,
-                                        borderColor: borderColor,
-                                        onTaskTap: widget.onTaskTap,
-                                      );
-                                    }),
-                                  ],
-                                );
-                              }),
-                            ],
-                          ),
-                        ),
-                      ),  // SizedBox (InteractiveViewer child)
-                    ),  // InteractiveViewer
-                  ),  // ClipRRect
-                ),  // SizedBox (height)
-              ),  // Listener (scroll lock)
-            ],
+                );
+              },
             ),
-          );
-        },
-      );
-  }
-
-  Widget _zoomIconBtn(
-    IconData icon,
-    VoidCallback onPressed, {
-    Color? color,
-    String? tooltip,
-  }) {
-    return IconButton(
-      icon: Icon(icon, size: 20, color: color),
-      tooltip: tooltip,
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-      onPressed: onPressed,
-    );
-  }
-
-  Widget _headerCell({
-    required String text,
-    required double width,
-    required bool isDark,
-    required Color borderColor,
-  }) {
-    return Container(
-      width: width,
-      height: 48,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF232323) : const Color(0xFFF1F5F9),
-        border: Border.all(color: borderColor, width: 0.8),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          color: isDark ? Colors.grey[400] : const Color(0xFF475569),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _dayHeaderCell({
+  Widget _buildDayHeader(
+    BuildContext context, {
     required DateTime day,
     required double width,
-    required bool isToday,
-    required Color primary,
-    required bool isDark,
-    required Color borderColor,
+    required double height,
   }) {
+    final c = context.colors;
+    final isToday = TaskFormat.isSameDay(day, DateTime.now());
     return Container(
       width: width,
-      height: 48,
+      height: height,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isToday
-            ? primary.withValues(alpha: isDark ? 0.25 : 0.12)
-            : (isDark ? const Color(0xFF232323) : const Color(0xFFF8FAFC)),
-        border: Border.all(
-          color: isToday ? primary : borderColor,
-          width: isToday ? 1.5 : 0.8,
+        color: isToday ? c.primaryContainer : c.subtleSurface,
+        border: Border(
+          right: BorderSide(color: c.divider),
+          bottom: BorderSide(
+            color: isToday ? c.primary : c.divider,
+            width: isToday ? 2 : 1,
+          ),
         ),
       ),
       child: Column(
@@ -1484,22 +1702,16 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
         children: [
           Text(
             TaskFormat.weekdayShort(day).split(' ').first,
-            style: TextStyle(
-              fontSize: 12,
+            style: context.text.labelMedium?.copyWith(
               fontWeight: FontWeight.w800,
-              color: isToday
-                  ? primary
-                  : (isDark ? Colors.white : const Color(0xFF1E293B)),
+              color: isToday ? c.primary : c.textPrimary,
             ),
           ),
           Text(
             '${day.day} ${TaskFormat.shortDate(day).split(' ').last}',
-            style: TextStyle(
-              fontSize: 11,
+            style: context.text.labelSmall?.copyWith(
+              color: isToday ? c.primary : c.textSecondary,
               fontWeight: FontWeight.w600,
-              color: isToday
-                  ? primary
-                  : (isDark ? Colors.grey[400] : const Color(0xFF64748B)),
             ),
           ),
         ],
@@ -1507,170 +1719,716 @@ class _WeekScheduleTableState extends State<_WeekScheduleTable> {
     );
   }
 
-  Widget _timeCell({
+  Widget _buildActiveHourRow(
+    BuildContext context, {
     required int hour,
-    required double width,
-    required double height,
-    required bool isDark,
-    required Color borderColor,
+    required double hourColW,
+    required double dayColW,
+    required bool isLast,
+    required bool isAlt,
   }) {
-    return Container(
-      width: width,
-      height: height,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B1B1B) : const Color(0xFFF8FAFC),
-        border: Border.all(color: borderColor, width: 0.8),
-      ),
-      child: Text(
-        '${hour.toString().padLeft(2, '0')}:00',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: isDark ? Colors.grey[400] : const Color(0xFF475569),
-        ),
+    final c = context.colors;
+    final minH = 74.0 * _scale.clamp(0.8, 1.4);
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            width: hourColW,
+            constraints: BoxConstraints(minHeight: minH),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.subtleSurface.withValues(alpha: isAlt ? 0.9 : 0.55),
+              border: Border(
+                right: BorderSide(color: c.divider),
+                bottom: isLast
+                    ? BorderSide.none
+                    : BorderSide(color: c.divider),
+              ),
+            ),
+            child: Text(
+              '${hour.toString().padLeft(2, '0')}:00',
+              style: context.text.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: c.textSecondary,
+              ),
+            ),
+          ),
+          for (final d in widget.weekDays)
+            Container(
+              width: dayColW,
+              constraints: BoxConstraints(minHeight: minH),
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: isAlt
+                    ? c.subtleSurface.withValues(alpha: 0.25)
+                    : Colors.transparent,
+                border: Border(
+                  right: BorderSide(color: c.divider),
+                  bottom: isLast
+                      ? BorderSide.none
+                      : BorderSide(color: c.divider),
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: widget
+                    .tasksForDay(d)
+                    .where((t) => t.scheduledAt.toLocal().hour == hour)
+                    .map(
+                      (task) => _scheduleTaskPill(
+                        context: context,
+                        task: task,
+                        compact: false,
+                        onTap: () => widget.onTaskTap(task),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+        ],
       ),
     );
   }
+}
 
-  Widget _dayHourCell({
-    required BuildContext context,
-    required List<StudyTask> tasks,
-    required double width,
-    required double height,
-    required bool isDark,
-    required Color borderColor,
-    required void Function(StudyTask task) onTaskTap,
-  }) {
-    final isMulti = tasks.length >= 2;
+// ── Vue Mobile par défaut : Bande de jours + Timeline propre ─────────────────
 
-    return Container(
-      width: width,
-      height: height,
-      padding: EdgeInsets.symmetric(
-        horizontal: 3,
-        vertical: isMulti ? 2 : 3,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        border: Border.all(color: borderColor, width: 0.8),
-      ),
-      child: tasks.isEmpty
-          ? const SizedBox()
-          : SingleChildScrollView(
-              physics: const NeverScrollableScrollPhysics(),
+class _MobileWeekDayListCard extends StatefulWidget {
+  final int weekIndex;
+  final List<DateTime> weekDays;
+  final List<StudyTask> Function(DateTime day) tasksForDay;
+  final void Function(StudyTask task) onTaskTap;
+
+  const _MobileWeekDayListCard({
+    required this.weekIndex,
+    required this.weekDays,
+    required this.tasksForDay,
+    required this.onTaskTap,
+  });
+
+  @override
+  State<_MobileWeekDayListCard> createState() => _MobileWeekDayListCardState();
+}
+
+class _MobileWeekDayListCardState extends State<_MobileWeekDayListCard> {
+  late int _selectedDayIdx;
+
+  @override
+  void initState() {
+    super.initState();
+    final todayIdx = widget.weekDays.indexWhere(
+      (d) => TaskFormat.isSameDay(d, DateTime.now()),
+    );
+    if (todayIdx != -1) {
+      _selectedDayIdx = todayIdx;
+    } else {
+      final firstWithTasks = widget.weekDays.indexWhere(
+        (d) => widget.tasksForDay(d).isNotEmpty,
+      );
+      _selectedDayIdx = firstWithTasks != -1 ? firstWithTasks : 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final selectedDay = widget.weekDays[_selectedDayIdx];
+    final dayTasks = widget.tasksForDay(selectedDay);
+    final totalWeekTasks = widget.weekDays
+        .expand((d) => widget.tasksForDay(d))
+        .length;
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    context.t('schedule_detail.week_label', {
+                      'num': '${widget.weekIndex + 1}',
+                    }),
+                    style: context.text.labelSmall?.copyWith(
+                      color: c.onPrimary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    context.t('schedule_detail.week_range', {
+                      'start': TaskFormat.shortDate(widget.weekDays.first),
+                      'end': TaskFormat.shortDate(widget.weekDays.last),
+                    }),
+                    style: context.text.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  context.t('schedule_detail.slots_planned', {
+                    'count': '$totalWeekTasks',
+                  }),
+                  style: context.text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          // Sélecteur des 7 jours
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Row(
+              children: List.generate(widget.weekDays.length, (i) {
+                final d = widget.weekDays[i];
+                final selected = i == _selectedDayIdx;
+                final hasTasks = widget.tasksForDay(d).isNotEmpty;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _selectedDayIdx = i),
+                    child: AnimatedContainer(
+                      duration: AppDurations.fast,
+                      width: 50,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: selected ? c.primary : c.subtleSurface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: selected ? c.primary : c.border,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            () {
+                              final w = TaskFormat.weekdayShort(d)
+                                  .split(' ')
+                                  .first;
+                              return w.length > 3 ? w.substring(0, 3) : w;
+                            }(),
+                            style: context.text.labelSmall?.copyWith(
+                              fontSize: 10,
+                              color: selected ? c.onPrimary : c.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${d.day}',
+                            style: context.text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: selected ? c.onPrimary : c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: hasTasks
+                                  ? (selected ? c.onPrimary : c.primary)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+          Divider(height: 1, color: c.divider),
+          // Timeline des tâches occupées du jour sélectionné
+          if (dayTasks.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+              child: Center(
+                child: Text(
+                  context.t('schedule_detail.no_slots_day'),
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.all(14),
               child: Column(
-                children: tasks.map((task) {
+                children: dayTasks.map((task) {
                   final isDone = task.status == TaskStatus.completed;
                   final accent = activityColor(
                     task.activityType,
                     matiereId: task.matiereId,
                     context: context,
                   );
-
-                  return InkWell(
-                    onTap: () => onTaskTap(task),
-                    borderRadius: BorderRadius.circular(isMulti ? 5 : 6),
-                    child: Container(
-                      width: double.infinity,
-                      margin: EdgeInsets.only(bottom: isMulti ? 1.5 : 2),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isMulti ? 4 : 5,
-                        vertical: isMulti ? 2.5 : 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(
-                          alpha: isDark ? 0.28 : 0.15,
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => widget.onTaskTap(task),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: c.subtleSurface.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: c.border),
                         ),
-                        borderRadius: BorderRadius.circular(isMulti ? 5 : 6),
-                        border: Border(
-                          left: BorderSide(
-                            color: accent,
-                            width: isMulti ? 3.0 : 3.5,
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  task.displayTitle,
-                                  style: TextStyle(
-                                    fontSize: isMulti ? 10.0 : 11.0,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.15,
-                                    decoration: isDone
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                    color: isDone
-                                        ? Colors.grey
-                                        : (isDark
-                                            ? Colors.white
-                                            : Colors.black87),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 56,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    TaskFormat.time(task.scheduledAt.toLocal()),
+                                    style: context.text.titleSmall?.copyWith(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: c.textPrimary,
+                                    ),
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                  Text(
+                                    '${task.durationMinutes} min',
+                                    style: context.text.labelSmall?.copyWith(
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              if (isDone)
-                                Icon(
-                                  Icons.check_circle,
-                                  size: isMulti ? 10 : 11,
-                                  color: Colors.green,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            '${TaskFormat.time(task.scheduledAt.toLocal())} (${task.durationMinutes}m)',
-                            style: TextStyle(
-                              fontSize: isMulti ? 8.5 : 9.5,
-                              fontWeight: FontWeight.w600,
-                              height: 1.15,
-                              color: isDark
-                                  ? Colors.grey[300]
-                                  : const Color(0xFF475569),
                             ),
-                          ),
-                        ],
+                            Container(
+                              width: 4,
+                              height: 38,
+                              margin: const EdgeInsets.only(right: 12),
+                              decoration: BoxDecoration(
+                                color: accent,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    task.displayTitle,
+                                    style: context.text.titleSmall?.copyWith(
+                                      decoration: isDone
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      color: isDone
+                                          ? c.textDisabled
+                                          : c.textPrimary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    activitySubtitle(task.activityType),
+                                    style: context.text.bodySmall,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isDone)
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 20,
+                                color: c.success,
+                              )
+                            else
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: c.textSecondary,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
                 }).toList(),
               ),
             ),
+        ],
+      ),
     );
   }
 }
 
-/// Page immersive Plein Écran pour explorer la grille spatiale en toute liberté
-class _FullscreenSchedulePage extends StatefulWidget {
+// ── Vue Grille Mobile (pinch-to-zoom, heures actives uniquement) ─────────────
+
+class _MobileWeekGridCard extends StatefulWidget {
   final int weekIndex;
   final List<DateTime> weekDays;
+  final List<int> activeHours;
   final StudySchedule schedule;
   final List<StudyTask> Function(DateTime day) tasksForDay;
   final void Function(StudyTask task) onTaskTap;
-  final bool isDark;
-  final Color primary;
-  final int minHour;
-  final int hourRowsCount;
-  final double tableWidth;
+  final void Function(bool locked) onScrollLockChange;
+
+  const _MobileWeekGridCard({
+    required this.weekIndex,
+    required this.weekDays,
+    required this.activeHours,
+    required this.schedule,
+    required this.tasksForDay,
+    required this.onTaskTap,
+    required this.onScrollLockChange,
+  });
+
+  @override
+  State<_MobileWeekGridCard> createState() => _MobileWeekGridCardState();
+}
+
+class _MobileWeekGridCardState extends State<_MobileWeekGridCard> {
+  late final TransformationController _transController;
+  double _currentScale = 1.0;
+  bool _initializedFit = false;
+
+  static const double _hourColWidth = 58.0;
+  static const double _dayColWidth = 128.0;
+  static const double _hourRowHeight = 70.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _transController = TransformationController()
+      ..addListener(() {
+        final s = _transController.value.getMaxScaleOnAxis();
+        if ((s - _currentScale).abs() > 0.02 && mounted) {
+          setState(() => _currentScale = s);
+        }
+      });
+  }
+
+  @override
+  void dispose() {
+    _transController.dispose();
+    super.dispose();
+  }
+
+  void _fitToWidth(double availableWidth, double tableWidth) {
+    final targetScale = (availableWidth / tableWidth).clamp(0.28, 1.0);
+    setState(() {
+      _transController.value = Matrix4.diagonal3Values(
+        targetScale,
+        targetScale,
+        1.0,
+      );
+      _currentScale = targetScale;
+    });
+  }
+
+  void _openFullscreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _FullscreenSchedulePage(
+          weekIndex: widget.weekIndex,
+          weekDays: widget.weekDays,
+          activeHours: widget.activeHours,
+          schedule: widget.schedule,
+          tasksForDay: widget.tasksForDay,
+          onTaskTap: widget.onTaskTap,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tableWidth = _hourColWidth + (widget.weekDays.length * _dayColWidth);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!_initializedFit && constraints.maxWidth > 0) {
+          _initializedFit = true;
+          final initScale = (constraints.maxWidth / tableWidth).clamp(
+            0.3,
+            0.95,
+          );
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _transController.value = Matrix4.diagonal3Values(
+                  initScale,
+                  initScale,
+                  1.0,
+                );
+                _currentScale = initScale;
+              });
+            }
+          });
+        }
+
+        final height = (widget.activeHours.length * _hourRowHeight + 60).clamp(
+          180.0,
+          440.0,
+        );
+
+        return AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.primary,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        context.t('schedule_detail.week_label', {
+                          'num': '${widget.weekIndex + 1}',
+                        }),
+                        style: context.text.labelSmall?.copyWith(
+                          color: c.onPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${TaskFormat.shortDate(widget.weekDays.first)} - ${TaskFormat.shortDate(widget.weekDays.last)}',
+                        style: context.text.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(
+                        Icons.fit_screen_rounded,
+                        size: 19,
+                        color: c.primary,
+                      ),
+                      tooltip: context.t('schedule_detail.fit_screen'),
+                      onPressed: () =>
+                          _fitToWidth(constraints.maxWidth, tableWidth),
+                    ),
+                    IconButton(
+                      icon: Icon(
+                        Icons.open_in_full_rounded,
+                        size: 18,
+                        color: c.primary,
+                      ),
+                      tooltip: context.t('schedule_detail.fullscreen'),
+                      onPressed: () => _openFullscreen(context),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: c.divider),
+              if (widget.activeHours.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: Center(
+                    child: Text(
+                      context.t('schedule_detail.no_slots_week'),
+                      style: context.text.bodySmall,
+                    ),
+                  ),
+                )
+              else
+                Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (_) => widget.onScrollLockChange(true),
+                  onPointerUp: (_) => widget.onScrollLockChange(false),
+                  onPointerCancel: (_) => widget.onScrollLockChange(false),
+                  child: SizedBox(
+                    height: height,
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(AppRadius.card),
+                      ),
+                      child: InteractiveViewer(
+                        transformationController: _transController,
+                        constrained: false,
+                        boundaryMargin: const EdgeInsets.all(double.infinity),
+                        minScale: 0.25,
+                        maxScale: 2.5,
+                        child: SizedBox(
+                          width: tableWidth,
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: _hourColWidth,
+                                    height: 44,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: c.subtleSurface,
+                                      border: Border.all(
+                                        color: c.divider,
+                                        width: 0.7,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      context.t('schedule_detail.hour_col'),
+                                      style: context.text.labelSmall?.copyWith(
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  for (final d in widget.weekDays)
+                                    Container(
+                                      width: _dayColWidth,
+                                      height: 44,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color:
+                                            TaskFormat.isSameDay(
+                                              d,
+                                              DateTime.now(),
+                                            )
+                                            ? c.primaryContainer
+                                            : c.subtleSurface,
+                                        border: Border.all(
+                                          color: c.divider,
+                                          width: 0.7,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '${TaskFormat.weekdayShort(d).split(' ').first} ${d.day}',
+                                        style: context.text.labelSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color:
+                                                  TaskFormat.isSameDay(
+                                                    d,
+                                                    DateTime.now(),
+                                                  )
+                                                  ? c.primary
+                                                  : c.textPrimary,
+                                            ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              for (final hour in widget.activeHours)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      width: _hourColWidth,
+                                      height: _hourRowHeight,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: c.subtleSurface,
+                                        border: Border.all(
+                                          color: c.divider,
+                                          width: 0.7,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '${hour.toString().padLeft(2, '0')}:00',
+                                        style: context.text.labelSmall
+                                            ?.copyWith(
+                                              color: c.textSecondary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    for (final d in widget.weekDays)
+                                      Container(
+                                        width: _dayColWidth,
+                                        height: _hourRowHeight,
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                            color: c.divider,
+                                            width: 0.7,
+                                          ),
+                                        ),
+                                        child: SingleChildScrollView(
+                                          physics:
+                                              const NeverScrollableScrollPhysics(),
+                                          child: Column(
+                                            children: widget
+                                                .tasksForDay(d)
+                                                .where(
+                                                  (t) =>
+                                                      t.scheduledAt
+                                                          .toLocal()
+                                                          .hour ==
+                                                      hour,
+                                                )
+                                                .map(
+                                                  (task) => _scheduleTaskPill(
+                                                    context: context,
+                                                    task: task,
+                                                    compact: true,
+                                                    onTap: () =>
+                                                        widget.onTaskTap(task),
+                                                  ),
+                                                )
+                                                .toList(),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ── Plein écran (Ctrl+Molette sur PC, pinch sur mobile, heures actives) ──────
+
+class _FullscreenSchedulePage extends StatefulWidget {
+  final int weekIndex;
+  final List<DateTime> weekDays;
+  final List<int> activeHours;
+  final StudySchedule schedule;
+  final List<StudyTask> Function(DateTime day) tasksForDay;
+  final void Function(StudyTask task) onTaskTap;
 
   const _FullscreenSchedulePage({
     required this.weekIndex,
     required this.weekDays,
+    required this.activeHours,
     required this.schedule,
     required this.tasksForDay,
     required this.onTaskTap,
-    required this.isDark,
-    required this.primary,
-    required this.minHour,
-    required this.hourRowsCount,
-    required this.tableWidth,
   });
 
   @override
@@ -1679,385 +2437,286 @@ class _FullscreenSchedulePage extends StatefulWidget {
 }
 
 class _FullscreenSchedulePageState extends State<_FullscreenSchedulePage> {
-  static const double _hourColWidth = 65.0;
-  static const double _dayColWidth = 135.0;
-  static const double _hourRowHeight = 78.0;
-  static const double _horizontalPadding = 16.0;
-
-  double get _calculatedTableWidth =>
-      _hourColWidth +
-      (widget.weekDays.length * _dayColWidth) +
-      (_horizontalPadding * 2);
-
-  late final TransformationController _controller;
   double _scale = 1.0;
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = TransformationController();
-    _controller.addListener(() {
-      final s = _controller.value.getMaxScaleOnAxis();
-      if ((s - _scale).abs() > 0.02) {
-        if (mounted) setState(() => _scale = s);
-      }
-    });
-
-    // Auto-fit plein écran
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final size = MediaQuery.of(context).size;
-      final target = (size.width / _calculatedTableWidth).clamp(0.25, 1.2);
-      setState(() {
-        _controller.value = Matrix4.diagonal3Values(target, target, 1.0);
-        _scale = target;
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   void _zoom(double factor) {
-    final currentScale = _controller.value.getMaxScaleOnAxis();
-    final nextScale = (currentScale * factor).clamp(0.25, 3.5);
-    final actualFactor = nextScale / currentScale;
-    if ((actualFactor - 1.0).abs() < 0.001) return;
-
-    final size = MediaQuery.of(context).size;
-    final focalPoint = Offset(size.width / 2, size.height / 2);
-
-    final scenePointBefore = _controller.toScene(focalPoint);
-
-    final matrix = _controller.value.clone();
-    matrix.scaleByDouble(actualFactor, actualFactor, 1.0, 1.0);
-    _controller.value = matrix;
-
-    final scenePointAfter = _controller.toScene(focalPoint);
-    final dx = scenePointAfter.dx - scenePointBefore.dx;
-    final dy = scenePointAfter.dy - scenePointBefore.dy;
-
-    matrix.translateByDouble(dx, dy, 0.0, 1.0);
-    _controller.value = matrix;
-
     setState(() {
-      _scale = nextScale;
+      _scale = (_scale * factor).clamp(0.5, 2.2);
+    });
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final ctrlHeld =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    if (!ctrlHeld) return;
+
+    GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+      if (e is PointerScrollEvent && mounted) {
+        _zoom(e.scrollDelta.dy < 0 ? 1.12 : 0.89);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final startDay = widget.weekDays.first;
     final endDay = widget.weekDays.last;
-    final borderColor =
-        widget.isDark ? const Color(0xFF2C2C2C) : const Color(0xFFE2E8F0);
 
     return Scaffold(
-      backgroundColor:
-          widget.isDark ? const Color(0xFF121212) : const Color(0xFFF4F6F9),
+      backgroundColor: c.background,
       appBar: AppBar(
-        title: Text(
-          '${context.t('schedule_detail.week_label', {'num': '${widget.weekIndex + 1}'})} (${TaskFormat.shortDate(startDay)} - ${TaskFormat.shortDate(endDay)})',
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
+        backgroundColor: c.background,
+        elevation: 0,
+        iconTheme: IconThemeData(color: c.textPrimary),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: c.divider),
         ),
-        backgroundColor:
-            widget.isDark ? const Color(0xFF1E1E1E) : widget.primary,
-        foregroundColor: Colors.white,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actionsIconTheme: const IconThemeData(color: Colors.white),
+        title: Text(
+          '${context.t('schedule_detail.week_label', {'num': '${widget.weekIndex + 1}'})} • ${TaskFormat.shortDate(startDay)} - ${TaskFormat.shortDate(endDay)}',
+          style: context.text.titleMedium,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.zoom_out_rounded, color: Colors.white),
+            icon: Icon(Icons.zoom_out_rounded, color: c.textPrimary),
             tooltip: context.t('schedule_detail.zoom_out'),
-            onPressed: () => _zoom(0.8),
+            onPressed: () => _zoom(0.85),
           ),
-          Container(
-            constraints: const BoxConstraints(minWidth: 44),
-            alignment: Alignment.center,
+          Center(
             child: Text(
-              '${(_scale * 100).toInt()}%',
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: Colors.white,
+              '${(_scale * 100).round()}%',
+              style: context.text.labelSmall?.copyWith(
+                color: c.primary,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.zoom_in_rounded, color: Colors.white),
+            icon: Icon(Icons.zoom_in_rounded, color: c.textPrimary),
             tooltip: context.t('schedule_detail.zoom_in'),
-            onPressed: () => _zoom(1.25),
+            onPressed: () => _zoom(1.18),
           ),
           IconButton(
-            icon: const Icon(Icons.fit_screen_rounded, color: Colors.white),
-            tooltip: context.t('schedule_detail.fit_short'),
-            onPressed: () {
-              final size = MediaQuery.of(context).size;
-              final target =
-                  (size.width / _calculatedTableWidth).clamp(0.25, 1.2);
-              setState(() {
-                _controller.value =
-                    Matrix4.diagonal3Values(target, target, 1.0);
-                _scale = target;
-              });
-            },
+            icon: Icon(Icons.restart_alt_rounded, color: c.textSecondary),
+            tooltip: context.t('schedule_detail.reset_zoom'),
+            onPressed: () => setState(() => _scale = 1.0),
           ),
         ],
       ),
-      body: InteractiveViewer(
-        transformationController: _controller,
-        constrained: false,
-        boundaryMargin: const EdgeInsets.all(double.infinity),
-        minScale: 0.2,
-        maxScale: 3.5,
-        panEnabled: true,
-        scaleEnabled: true,
-        clipBehavior: Clip.none,
-        child: SizedBox(
-          width: _calculatedTableWidth,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: _horizontalPadding,
-              vertical: 16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // En-tête des jours
-                Row(
-                  children: [
-                    Container(
-                      width: _hourColWidth,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: widget.isDark
-                            ? const Color(0xFF232323)
-                            : const Color(0xFFF1F5F9),
-                        border: Border.all(color: borderColor, width: 0.8),
-                      ),
-                      child: Text(
-                        context.t('schedule_detail.hour_col'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: widget.isDark
-                              ? Colors.grey[400]
-                              : const Color(0xFF475569),
-                        ),
-                      ),
-                    ),
-                    ...widget.weekDays.map((d) {
-                      final isToday = TaskFormat.isSameDay(d, DateTime.now());
-                      return Container(
-                        width: _dayColWidth,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isToday
-                              ? widget.primary
-                                  .withValues(alpha: widget.isDark ? 0.25 : 0.12)
-                              : (widget.isDark
-                                  ? const Color(0xFF232323)
-                                  : const Color(0xFFF8FAFC)),
-                          border: Border.all(
-                            color: isToday ? widget.primary : borderColor,
-                            width: isToday ? 1.5 : 0.8,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              TaskFormat.weekdayShort(d).split(' ').first,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: isToday
-                                    ? widget.primary
-                                    : (widget.isDark
-                                        ? Colors.white
-                                        : const Color(0xFF1E293B)),
-                              ),
-                            ),
-                            Text(
-                              '${d.day} ${TaskFormat.shortDate(d).split(' ').last}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isToday
-                                    ? widget.primary
-                                    : (widget.isDark
-                                        ? Colors.grey[400]
-                                        : const Color(0xFF64748B)),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
+      body: widget.activeHours.isEmpty
+          ? Center(
+              child: Text(
+                context.t('schedule_detail.no_slots_week'),
+                style: context.text.bodyMedium?.copyWith(
+                  color: c.textSecondary,
                 ),
-                // Lignes horaires
-                ...List.generate(widget.hourRowsCount, (rowIdx) {
-                  final hour = widget.minHour + rowIdx;
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: _hourColWidth,
-                        height: _hourRowHeight,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: widget.isDark
-                              ? const Color(0xFF1B1B1B)
-                              : const Color(0xFFF8FAFC),
-                          border: Border.all(color: borderColor, width: 0.8),
-                        ),
-                        child: Text(
-                          '${hour.toString().padLeft(2, '0')}:00',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: widget.isDark
-                                ? Colors.grey[400]
-                                : const Color(0xFF475569),
-                          ),
-                        ),
-                      ),
-                      ...widget.weekDays.map((d) {
-                        final dayTasks = widget.tasksForDay(d);
-                        final hourTasks = dayTasks
-                            .where((t) => t.scheduledAt.toLocal().hour == hour)
-                            .toList();
-                        final isMulti = hourTasks.length >= 2;
+              ),
+            )
+          : Listener(
+              onPointerSignal: _handlePointerSignal,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final hourColW = 74.0 * _scale.clamp(0.85, 1.3);
+                  final baseDayW = ((constraints.maxWidth - 32 - hourColW) / 7)
+                      .clamp(120.0, 260.0);
+                  final dayColW = baseDayW * _scale;
+                  final totalW = hourColW + dayColW * 7;
 
-                        return Container(
-                          width: _dayColWidth,
-                          height: _hourRowHeight,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 3,
-                            vertical: isMulti ? 2 : 3,
-                          ),
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: totalW,
+                        child: Container(
                           decoration: BoxDecoration(
-                            color: Colors.transparent,
-                            border: Border.all(color: borderColor, width: 0.8),
+                            color: c.cardSurface,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: c.divider),
                           ),
-                          child: hourTasks.isEmpty
-                              ? const SizedBox()
-                              : SingleChildScrollView(
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  child: Column(
-                                    children: hourTasks.map((task) {
-                                      final isDone =
-                                          task.status == TaskStatus.completed;
-                                      final accent = activityColor(
-                                        task.activityType,
-                                        matiereId: task.matiereId,
-                                        context: context,
-                                      );
-
-                                      return InkWell(
-                                        onTap: () => widget.onTaskTap(task),
-                                        borderRadius: BorderRadius.circular(isMulti ? 5 : 6),
-                                        child: Container(
-                                          width: double.infinity,
-                                          margin: EdgeInsets.only(
-                                            bottom: isMulti ? 1.5 : 2,
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: hourColW,
+                                    height: 52,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: c.subtleSurface,
+                                      border: Border(
+                                        right: BorderSide(color: c.divider),
+                                        bottom: BorderSide(color: c.divider),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      context.t('schedule_detail.hour_col'),
+                                      style: context.text.labelSmall?.copyWith(
+                                        color: c.textSecondary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  for (final d in widget.weekDays)
+                                    Container(
+                                      width: dayColW,
+                                      height: 52,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color:
+                                            TaskFormat.isSameDay(
+                                              d,
+                                              DateTime.now(),
+                                            )
+                                            ? c.primaryContainer
+                                            : c.subtleSurface,
+                                        border: Border(
+                                          right: BorderSide(color: c.divider),
+                                          bottom: BorderSide(color: c.divider),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            TaskFormat.weekdayShort(
+                                              d,
+                                            ).split(' ').first,
+                                            style: context.text.labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                  color:
+                                                      TaskFormat.isSameDay(
+                                                        d,
+                                                        DateTime.now(),
+                                                      )
+                                                      ? c.primary
+                                                      : c.textPrimary,
+                                                ),
                                           ),
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: isMulti ? 4 : 5,
-                                            vertical: isMulti ? 2.5 : 4,
+                                          Text(
+                                            '${d.day} ${TaskFormat.shortDate(d).split(' ').last}',
+                                            style: context.text.labelSmall
+                                                ?.copyWith(
+                                                  color:
+                                                      TaskFormat.isSameDay(
+                                                        d,
+                                                        DateTime.now(),
+                                                      )
+                                                      ? c.primary
+                                                      : c.textSecondary,
+                                                ),
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: accent.withValues(
-                                              alpha: widget.isDark ? 0.28 : 0.15,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(isMulti ? 5 : 6),
-                                            border: Border(
-                                              left: BorderSide(
-                                                color: accent,
-                                                width: isMulti ? 3.0 : 3.5,
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              for (
+                                var i = 0;
+                                i < widget.activeHours.length;
+                                i++
+                              )
+                                IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Container(
+                                        width: hourColW,
+                                        constraints: BoxConstraints(
+                                          minHeight:
+                                              76.0 * _scale.clamp(0.8, 1.4),
+                                        ),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: c.subtleSurface,
+                                          border: Border(
+                                            right: BorderSide(color: c.divider),
+                                            bottom:
+                                                i ==
+                                                    widget.activeHours.length -
+                                                        1
+                                                ? BorderSide.none
+                                                : BorderSide(color: c.divider),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${widget.activeHours[i].toString().padLeft(2, '0')}:00',
+                                          style: context.text.labelMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                color: c.textSecondary,
                                               ),
+                                        ),
+                                      ),
+                                      for (final d in widget.weekDays)
+                                        Container(
+                                          width: dayColW,
+                                          constraints: BoxConstraints(
+                                            minHeight:
+                                                76.0 * _scale.clamp(0.8, 1.4),
+                                          ),
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            border: Border(
+                                              right: BorderSide(
+                                                color: c.divider,
+                                              ),
+                                              bottom:
+                                                  i ==
+                                                      widget
+                                                              .activeHours
+                                                              .length -
+                                                          1
+                                                  ? BorderSide.none
+                                                  : BorderSide(
+                                                      color: c.divider,
+                                                    ),
                                             ),
                                           ),
                                           child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      task.displayTitle,
-                                                      style: TextStyle(
-                                                        fontSize: isMulti ? 10.0 : 11.0,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        height: 1.15,
-                                                        decoration: isDone
-                                                            ? TextDecoration
-                                                                .lineThrough
-                                                            : null,
-                                                        color: isDone
-                                                            ? Colors.grey
-                                                            : (widget.isDark
-                                                                ? Colors.white
-                                                                : Colors
-                                                                    .black87),
-                                                      ),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                    ),
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: widget
+                                                .tasksForDay(d)
+                                                .where(
+                                                  (t) =>
+                                                      t.scheduledAt
+                                                          .toLocal()
+                                                          .hour ==
+                                                      widget.activeHours[i],
+                                                )
+                                                .map(
+                                                  (task) => _scheduleTaskPill(
+                                                    context: context,
+                                                    task: task,
+                                                    compact: false,
+                                                    onTap: () =>
+                                                        widget.onTaskTap(task),
                                                   ),
-                                                  if (isDone)
-                                                    Icon(
-                                                      Icons.check_circle,
-                                                      size: isMulti ? 10 : 11,
-                                                      color: Colors.green,
-                                                    ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 1),
-                                              Text(
-                                                '${TaskFormat.time(task.scheduledAt.toLocal())} (${task.durationMinutes}m)',
-                                                style: TextStyle(
-                                                  fontSize: isMulti ? 8.5 : 9.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  height: 1.15,
-                                                  color: widget.isDark
-                                                      ? Colors.grey[300]
-                                                      : const Color(0xFF475569),
-                                                ),
-                                              ),
-                                            ],
+                                                )
+                                                .toList(),
                                           ),
                                         ),
-                                      );
-                                    }).toList(),
+                                    ],
                                   ),
                                 ),
-                        );
-                      }),
-                    ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   );
-                }),
-              ],
+                },
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
-

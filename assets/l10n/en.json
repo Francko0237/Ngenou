@@ -635,7 +635,9 @@
                   "schedule_card_sub":  "Automatic reminders and weekly calendar",
                   "no_tasks_today":  "No tasks scheduled for today.",
                   "no_schedule":  "No active timetable.",
-                  "streak_days":  "{count} d"
+                  "streak_days":  "{count} d",
+                  "overview_title":  "Daily overview",
+                  "quick_actions":  "Quick actions"
               },
     "tasks":  {
                   "page_title":  "My Tasks",
@@ -675,7 +677,9 @@
                   "done_badge":  "Done",
                   "cancelled_badge":  "Cancelled",
                   "priority_normal":  "Normal",
-                  "priority_urgent":  "Urgent"
+                  "priority_urgent":  "Urgent",
+                  "new_task_btn":  "New task",
+                  "day_progress":  "Daily progress"
               },
     "schedule":  {
                      "activity_study":  "Study",
@@ -1332,7 +1336,15 @@
                             "reset_zoom":  "100% size",
                             "fullscreen":  "Full screen",
                             "gesture_hint":  "Pinch to zoom • Drag to pan • Double-tap to toggle",
-                            "hour_col":  "Time"
+                            "hour_col":  "Time",
+                            "view_day":  "Day view",
+                            "view_grid":  "Grid view",
+                            "pc_zoom_hint":  "Scroll to navigate • Ctrl + Wheel to zoom",
+                            "no_slots_day":  "No activities scheduled for this day.",
+                            "no_slots_week":  "No slots scheduled this week.",
+                            "active_hours_only":  "{count} active time slots",
+                            "pdf_total_hours":  "{hours}h planned",
+                            "pdf_generated_on":  "Generated on {date}"
                         },
     "services":  {
                      "feed_your_new_post":  "Your new post",

@@ -635,7 +635,9 @@
                   "schedule_card_sub":  "Rappels automatiques et calendrier hebdomadaire",
                   "no_tasks_today":  "Aucune tâche prévue aujourd\u0027hui.",
                   "no_schedule":  "Aucun emploi du temps actif.",
-                  "streak_days":  "{count} j"
+                  "streak_days":  "{count} j",
+                  "overview_title":  "Aperçu du jour",
+                  "quick_actions":  "Actions rapides"
               },
     "tasks":  {
                   "page_title":  "Mes tâches",
@@ -675,7 +677,9 @@
                   "done_badge":  "Effectuée",
                   "cancelled_badge":  "Annulée",
                   "priority_normal":  "Normale",
-                  "priority_urgent":  "Urgente"
+                  "priority_urgent":  "Urgente",
+                  "new_task_btn":  "Nouvelle tâche",
+                  "day_progress":  "Progression du jour"
               },
     "schedule":  {
                      "activity_study":  "Révision",
@@ -1332,7 +1336,15 @@
                             "reset_zoom":  "Taille 100%",
                             "fullscreen":  "Plein écran",
                             "gesture_hint":  "Pincez pour zoomer • Glissez pour explorer • 2x tap pour basculer",
-                            "hour_col":  "Heure"
+                            "hour_col":  "Heure",
+                            "view_day":  "Vue Jour",
+                            "view_grid":  "Vue Grille",
+                            "pc_zoom_hint":  "Molette pour défiler • Ctrl + Molette pour zoomer",
+                            "no_slots_day":  "Aucune activité prévue ce jour.",
+                            "no_slots_week":  "Aucun créneau planifié cette semaine.",
+                            "active_hours_only":  "{count} plages actives",
+                            "pdf_total_hours":  "{hours} h planifiées",
+                            "pdf_generated_on":  "Généré le {date}"
                         },
     "services":  {
                      "feed_your_new_post":  "Ta nouvelle publication",

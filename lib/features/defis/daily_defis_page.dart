@@ -148,8 +148,10 @@ class _DailyDefisPageState extends State<DailyDefisPage>
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppBreakpoints.feedMaxWidth,
+              constraints: BoxConstraints(
+                maxWidth: context.isDesktop
+                    ? 1120
+                    : AppBreakpoints.feedMaxWidth,
               ),
               child: TabBarView(
                 key: _bodyKey,
@@ -503,6 +505,160 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     final done = challenges
         .where((ch) => ch.type == 'qcm' ? ch.userAnswerIndex != null : ch.isSolved)
         .length;
+
+    if (context.isDesktop) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Grille 2 colonnes des défis
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(24, 24, 16, 48),
+              child: Column(
+                children: [
+                  for (var i = 0; i < challenges.length; i += 2)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _buildDefiCard(
+                            context,
+                            challenges[i],
+                            i,
+                            provider,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        if (i + 1 < challenges.length)
+                          Expanded(
+                            child: _buildDefiCard(
+                              context,
+                              challenges[i + 1],
+                              i + 1,
+                              provider,
+                            ),
+                          )
+                        else
+                          const Expanded(child: SizedBox.shrink()),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // Panneau latéral droit : Score & Progression
+          SizedBox(
+            width: 300,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(8, 24, 24, 32),
+              child: AppCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.t('daily.overview_title'),
+                            style: context.text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.primary,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.star_rounded,
+                                color: c.onPrimary,
+                                size: 14,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '$score / $total',
+                                style: context.text.labelSmall?.copyWith(
+                                  color: c.onPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: SizedBox(
+                        width: 96,
+                        height: 96,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SizedBox(
+                              width: 96,
+                              height: 96,
+                              child: CircularProgressIndicator(
+                                value: total > 0 ? done / total : 0,
+                                strokeWidth: 8,
+                                backgroundColor: c.subtleSurface,
+                                color: session.completed
+                                    ? c.success
+                                    : c.primary,
+                              ),
+                            ),
+                            Text(
+                              '$done / $total',
+                              style: context.text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      context.t('defis.done_progress', {
+                        'done': '$done',
+                        'total': '$total',
+                      }),
+                      textAlign: TextAlign.center,
+                      style: context.text.bodySmall?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                    if (session.completed) ...[
+                      const SizedBox(height: 14),
+                      Center(
+                        child: AppBadge(
+                          label: context.t('defis.session_completed', {
+                            'score': '$score',
+                            'total': '$total',
+                          }),
+                          icon: Icons.check_circle_rounded,
+                          tone: AppSemanticTone.success,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       children: [

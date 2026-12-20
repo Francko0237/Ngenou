@@ -1068,7 +1068,7 @@ class _ParametresPageState extends State<ParametresPage>
       children: [
         // ── Rail latéral de catégories (Master) ───────────────────────────────
         Container(
-          width: 268,
+          width: 276,
           decoration: BoxDecoration(
             color: c.cardSurface.withValues(alpha: isDark ? 0.55 : 0.7),
             border: Border(right: BorderSide(color: c.divider)),
@@ -1080,38 +1080,43 @@ class _ParametresPageState extends State<ParametresPage>
               children: [
                 AppCard(
                   padding: const EdgeInsets.all(14),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      UserAvatar(
-                        name: _username,
-                        avatarUrl: _avatarUrl,
-                        radius: 22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
+                      Row(
+                        children: [
+                          UserAvatar(
+                            name: _username,
+                            avatarUrl: _avatarUrl,
+                            radius: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
                               _username,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: context.text.titleSmall,
                             ),
-                            const SizedBox(height: 4),
-                            _buildRoleBadge(),
-                          ],
-                        ),
+                          ),
+                          IconButton(
+                            tooltip: context.t('settings.edit_profile'),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: c.primary,
+                            ),
+                            onPressed: _openEditProfile,
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        tooltip: context.t('settings.edit_profile'),
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: c.primary,
-                        ),
-                        onPressed: _openEditProfile,
-                      ),
+                      const SizedBox(height: 10),
+                      _buildRoleBadge(),
                     ],
                   ),
                 ),

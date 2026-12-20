@@ -26,6 +26,10 @@ class QuotidienTab extends StatelessWidget {
     final scheduleProvider = context.watch<ScheduleProvider>();
     final defisProvider = context.watch<DefisProvider>();
 
+    if (context.isDesktop) {
+      return _buildDesktopLayout(context, scheduleProvider, defisProvider);
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -102,6 +106,267 @@ class QuotidienTab extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDesktopLayout(
+    BuildContext context,
+    ScheduleProvider scheduleProvider,
+    DefisProvider defisProvider,
+  ) {
+    final c = context.colors;
+    final showRightPanel = context.isLargeDesktop;
+    final session = defisProvider.todaySession;
+    final challengeScore = session != null
+        ? '${session.score}/${session.total}'
+        : '—';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Zone principale : En-tête + Défi du jour + grille 2 colonnes ────
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(28, 22, 24, 48),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.t('daily.title'),
+                      style: context.text.headlineMedium,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      context.t('daily.subtitle'),
+                      style: context.text.bodySmall,
+                    ),
+                    const SizedBox(height: 18),
+                    _buildDefiDuJourHero(context, defisProvider, defiHeroKey),
+                    const SizedBox(height: 24),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Colonne gauche : Tâches du jour
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                key: tachesSectionKey,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      context.t('daily.today_tasks'),
+                                      style: context.text.titleLarge?.copyWith(
+                                        fontSize: 17,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  AppButton(
+                                    label: context.t('common.see_all'),
+                                    icon: Icons.arrow_forward_rounded,
+                                    variant: AppButtonVariant.text,
+                                    onPressed: () => context.push('/taches'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              _buildTodayTasksSummary(
+                                context,
+                                scheduleProvider,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 20),
+                        // Colonne droite : Emploi du temps & Planning
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                key: planningSectionKey,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      context.t('daily.schedule_title'),
+                                      style: context.text.titleLarge?.copyWith(
+                                        fontSize: 17,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  AppButton(
+                                    label: context.t('common.manage'),
+                                    icon: Icons.tune_rounded,
+                                    variant: AppButtonVariant.text,
+                                    onPressed: () => context.push('/planning'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              _buildPlanningCard(context, scheduleProvider),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // ── Panneau latéral droit (>= 1280 px) ──────────────────────────────
+        if (showRightPanel)
+          SizedBox(
+            width: AppBreakpoints.rightPanelWidth,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(0, 22, 24, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.t('daily.overview_title'),
+                          style: context.text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _desktopStatRow(
+                          context: context,
+                          icon: Icons.checklist_rounded,
+                          color: c.primary,
+                          label: context.t('daily.today_tasks'),
+                          value: '${scheduleProvider.todayStudyTaskCount}',
+                        ),
+                        const SizedBox(height: 8),
+                        _desktopStatRow(
+                          context: context,
+                          icon: Icons.calendar_month_rounded,
+                          color: AppBrandPalette.aiAccent,
+                          label: context.t('daily.schedule_title'),
+                          value: '${scheduleProvider.schedules.length}',
+                        ),
+                        const SizedBox(height: 8),
+                        _desktopStatRow(
+                          context: context,
+                          icon: Icons.local_fire_department_rounded,
+                          color: c.warning,
+                          label: context.t('daily.daily_challenge'),
+                          value: challengeScore,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  AppCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          context.t('daily.quick_actions'),
+                          style: context.text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AppButton(
+                          label: context.t('daily.daily_challenge'),
+                          icon: Icons.bolt_rounded,
+                          fullWidth: true,
+                          onPressed: () => context.push('/defis'),
+                        ),
+                        const SizedBox(height: 10),
+                        AppButton(
+                          label: context.t('tasks.new_task_btn'),
+                          icon: Icons.add_rounded,
+                          variant: AppButtonVariant.tonal,
+                          fullWidth: true,
+                          onPressed: () =>
+                              context.push('/taches', extra: 'add'),
+                        ),
+                        const SizedBox(height: 10),
+                        AppButton(
+                          label: context.t('daily.schedule_title'),
+                          icon: Icons.calendar_month_rounded,
+                          variant: AppButtonVariant.outlined,
+                          fullWidth: true,
+                          onPressed: () => context.push('/planning'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _desktopStatRow({
+    required BuildContext context,
+    required IconData icon,
+    required Color color,
+    required String label,
+    required String value,
+  }) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.subtleSurface,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 17, color: color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            value,
+            style: context.text.titleSmall?.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

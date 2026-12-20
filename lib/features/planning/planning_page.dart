@@ -33,6 +33,132 @@ class _PlanningPageState extends State<PlanningPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final provider = context.watch<ScheduleProvider>();
+    final isDesktop = context.isDesktop;
+
+    if (isDesktop) {
+      return Scaffold(
+        backgroundColor: c.background,
+        appBar: AppBar(
+          backgroundColor: c.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
+          iconTheme: IconThemeData(color: c.textPrimary),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(height: 1, color: c.divider),
+          ),
+          title: Row(
+            children: [
+              Text(
+                context.t('schedule.page_title'),
+                style: context.text.titleLarge,
+              ),
+              if (!provider.isLoading && provider.schedules.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Text(
+                  '•  ${context.t('schedule.count', {'count': '${provider.schedules.length}'})}',
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: AppButton(
+                label: context.t('schedule.new_schedule'),
+                icon: Icons.add_rounded,
+                onPressed: () => _openWizard(context),
+              ),
+            ),
+          ],
+        ),
+        body: provider.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : provider.schedules.isEmpty
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppBreakpoints.feedMaxWidth,
+                  ),
+                  child: AppEmptyState(
+                    icon: Icons.calendar_month_rounded,
+                    title: context.t('schedule.no_schedule'),
+                    subtitle: context.t('schedule.no_schedule_sub'),
+                    actionLabel: context.t('schedule.create_my_schedule'),
+                    onAction: () => _openWizard(context),
+                  ),
+                ),
+              )
+            : Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1140),
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(28, 24, 28, 48),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < provider.schedules.length; i += 2)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _ScheduleCard(
+                                  schedule: provider.schedules[i],
+                                  onTap: () => _openScheduleDetail(
+                                    context,
+                                    provider.schedules[i],
+                                  ),
+                                  onEdit: () => _openEditWizard(
+                                    context,
+                                    provider.schedules[i],
+                                  ),
+                                  onRegenerate: () => _regenerate(
+                                    context,
+                                    provider.schedules[i].id,
+                                  ),
+                                  onDelete: () =>
+                                      _delete(context, provider.schedules[i].id),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              if (i + 1 < provider.schedules.length)
+                                Expanded(
+                                  child: _ScheduleCard(
+                                    schedule: provider.schedules[i + 1],
+                                    onTap: () => _openScheduleDetail(
+                                      context,
+                                      provider.schedules[i + 1],
+                                    ),
+                                    onEdit: () => _openEditWizard(
+                                      context,
+                                      provider.schedules[i + 1],
+                                    ),
+                                    onRegenerate: () => _regenerate(
+                                      context,
+                                      provider.schedules[i + 1].id,
+                                    ),
+                                    onDelete: () => _delete(
+                                      context,
+                                      provider.schedules[i + 1].id,
+                                    ),
+                                  ),
+                                )
+                              else
+                                const Expanded(child: SizedBox.shrink()),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: c.background,

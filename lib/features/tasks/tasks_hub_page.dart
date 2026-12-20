@@ -7,6 +7,8 @@ import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/services/tutorial_service.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/tutorial_overlay.dart';
@@ -243,6 +245,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDesktop = context.isDesktop;
 
     return Stack(
       children: [
@@ -264,13 +267,24 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(context.t('tasks.page_title'), style: context.text.titleLarge),
+                Text(
+                  context.t('tasks.page_title'),
+                  style: context.text.titleLarge,
+                ),
               ],
             ),
             backgroundColor: c.background,
             elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
+            bottom: isDesktop
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Divider(height: 1, color: c.divider),
+                  )
+                : null,
           ),
-          floatingActionButton: _navIndex == 1
+          floatingActionButton: !isDesktop && _navIndex == 1
               ? FloatingActionButton(
                   key: _fabKey,
                   backgroundColor: c.primary,
@@ -285,38 +299,40 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   child: const Icon(Icons.add),
                 )
               : null,
-          // Remplace IndexedStack par un vrai Offstage pour éviter de builder les deux onglets
-          body: Column(
-            children: [
-              Expanded(
-                child: IndexedStack(
-                  index: _navIndex,
-                  children: [_buildHistoryTab(), _buildTodayTab()],
+          body: isDesktop
+              ? _buildDesktopBody(context)
+              : Column(
+                  children: [
+                    Expanded(
+                      child: IndexedStack(
+                        index: _navIndex,
+                        children: [_buildHistoryTab(), _buildTodayTab()],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            key: _bottomNavKey,
-            selectedIndex: _navIndex,
-            onDestinationSelected: (i) {
-              setState(() => _navIndex = i);
-              // Charge l'historique à la demande si pas encore fait
-              if (i == 0 && _historyTasks.isEmpty && !_loadingHistory) {
-                _reloadHistory();
-              }
-            },
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.history_rounded),
-                label: context.t('tasks.history_tab'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.today_rounded),
-                label: context.t('tasks.recent_tab'),
-              ),
-            ],
-          ),
+          bottomNavigationBar: isDesktop
+              ? null
+              : NavigationBar(
+                  key: _bottomNavKey,
+                  selectedIndex: _navIndex,
+                  onDestinationSelected: (i) {
+                    setState(() => _navIndex = i);
+                    if (i == 0 && _historyTasks.isEmpty && !_loadingHistory) {
+                      _reloadHistory();
+                    }
+                  },
+                  destinations: [
+                    NavigationDestination(
+                      icon: const Icon(Icons.history_rounded),
+                      label: context.t('tasks.history_tab'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.today_rounded),
+                      label: context.t('tasks.recent_tab'),
+                    ),
+                  ],
+                ),
         ),
         // ── Tutoriel interactif ────────────────────────────────────────────────
         if (_showTutorial)
@@ -326,6 +342,372 @@ class _TasksHubPageState extends State<TasksHubPage> {
             onDone: _dismissTutorial,
           ),
       ],
+    );
+  }
+
+  Widget _buildDesktopBody(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final done = _todayTasks
+        .where((t) => t.status == TaskStatus.completed)
+        .length;
+    final total = _todayTasks.length;
+    final progress = total > 0 ? done / total : 0.0;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ── Barre latérale gauche ─────────────────────────────────────────────
+        Container(
+          width: 268,
+          decoration: BoxDecoration(
+            color: c.cardSurface.withValues(alpha: isDark ? 0.55 : 0.7),
+            border: Border(right: BorderSide(color: c.divider)),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppButton(
+                  key: _fabKey,
+                  label: context.t('tasks.new_task_btn'),
+                  icon: Icons.add_rounded,
+                  fullWidth: true,
+                  onPressed: () async {
+                    final newDate = await showAddTaskSheet(
+                      context,
+                      initialDate: _selectedDay,
+                    );
+                    if (newDate != null) await _afterTaskSaved(newDate);
+                  },
+                ),
+                const SizedBox(height: 20),
+                Column(
+                  key: _bottomNavKey,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildDesktopTabBtn(
+                      context: context,
+                      icon: Icons.today_outlined,
+                      activeIcon: Icons.today_rounded,
+                      label: context.t('tasks.recent_tab'),
+                      active: _navIndex == 1,
+                      onTap: () => setState(() => _navIndex = 1),
+                    ),
+                    const SizedBox(height: 4),
+                    _buildDesktopTabBtn(
+                      context: context,
+                      icon: Icons.history_outlined,
+                      activeIcon: Icons.history_rounded,
+                      label: context.t('tasks.history_tab'),
+                      active: _navIndex == 0,
+                      onTap: () {
+                        setState(() => _navIndex = 0);
+                        if (_historyTasks.isEmpty && !_loadingHistory) {
+                          _reloadHistory();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                AppCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.t('tasks.day_progress'),
+                        style: context.text.titleSmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '$done / $total',
+                            style: context.text.headlineSmall?.copyWith(
+                              color: c.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '${(progress * 100).round()}%',
+                            style: context.text.labelSmall?.copyWith(
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: progress.clamp(0.0, 1.0),
+                          minHeight: 7,
+                          backgroundColor: c.subtleSurface,
+                          color: progress >= 1.0 && total > 0
+                              ? c.success
+                              : c.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // ── Contenu principal centré ──────────────────────────────────────────
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 940),
+              child: _navIndex == 0
+                  ? _buildHistoryTab()
+                  : _buildDesktopTodayTab(context),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopTabBtn({
+    required BuildContext context,
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return AnimatedContainer(
+      duration: AppDurations.fast,
+      decoration: BoxDecoration(
+        color: active ? c.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: AppDurations.fast,
+                  width: 3.5,
+                  height: active ? 20 : 0,
+                  decoration: BoxDecoration(
+                    color: c.primary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                SizedBox(width: active ? 10 : 13.5),
+                Icon(
+                  active ? activeIcon : icon,
+                  size: 19,
+                  color: active ? c.primary : c.textSecondary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodyMedium?.copyWith(
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? c.primary : c.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopTodayTab(BuildContext context) {
+    final c = context.colors;
+    final done = _todayTasks
+        .where((t) => t.status == TaskStatus.completed)
+        .length;
+    final pending = _todayTasks.where((t) => t.isPending).toList();
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await context.read<ScheduleProvider>().load();
+        await _reloadToday();
+      },
+      child: SingleChildScrollView(
+        key: _taskListKey,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(28, 22, 28, 56),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              TaskFormat.longDate(_selectedDay),
+              style: context.text.bodySmall?.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              key: _dateChipsKey,
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Row(
+                children: [
+                  _DateChip(
+                    label: context.t('tasks.yesterday'),
+                    sub: TaskFormat.shortDate(
+                      _today.subtract(const Duration(days: 1)),
+                    ),
+                    selected: TaskFormat.isSameDay(
+                      _selectedDay,
+                      _today.subtract(const Duration(days: 1)),
+                    ),
+                    onTap: () =>
+                        _selectDay(_today.subtract(const Duration(days: 1))),
+                  ),
+                  const SizedBox(width: 12),
+                  _DateChip(
+                    label: context.t('tasks.today_short'),
+                    sub: TaskFormat.shortDate(_today),
+                    selected: TaskFormat.isSameDay(_selectedDay, _today),
+                    onTap: () => _selectDay(_today),
+                  ),
+                  const SizedBox(width: 12),
+                  _DateChip(
+                    label: context.t('tasks.tomorrow'),
+                    sub: TaskFormat.shortDate(
+                      _today.add(const Duration(days: 1)),
+                    ),
+                    selected: TaskFormat.isSameDay(
+                      _selectedDay,
+                      _today.add(const Duration(days: 1)),
+                    ),
+                    onTap: () =>
+                        _selectDay(_today.add(const Duration(days: 1))),
+                  ),
+                ],
+              ),
+            ),
+            Row(
+              children: [
+                Text(
+                  context.t('tasks.count', {'count': '${_todayTasks.length}'}),
+                  style: context.text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '$done / ${_todayTasks.length}',
+                  style: context.text.titleSmall?.copyWith(
+                    color: c.success,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (_loadingToday)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_todayTasks.isEmpty)
+              AppEmptyState(
+                icon: Icons.task_alt_rounded,
+                title: context.t('tasks.empty_day_title'),
+                subtitle: context.t('tasks.empty_day_sub'),
+                actionLabel: context.t('tasks.add_task'),
+                onAction: () async {
+                  final newDate = await showAddTaskSheet(
+                    context,
+                    initialDate: _selectedDay,
+                  );
+                  if (newDate != null) await _afterTaskSaved(newDate);
+                },
+              )
+            else
+              Column(
+                children: [
+                  for (var i = 0; i < _todayTasks.length; i += 2)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TaskCard(
+                            key: ValueKey(
+                              'desk_${_todayTasks[i].id}_${_todayTasks[i].scheduledAt.toIso8601String()}',
+                            ),
+                            task: _todayTasks[i],
+                            onTap: () async {
+                              final changed = await showTaskActionSheet(
+                                context,
+                                _todayTasks[i],
+                              );
+                              if (changed) await _reloadAll(silent: true);
+                            },
+                            onChecked: _todayTasks[i].isPending
+                                ? (_) => context
+                                      .read<ScheduleProvider>()
+                                      .completeTask(_todayTasks[i].id)
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        if (i + 1 < _todayTasks.length)
+                          Expanded(
+                            child: TaskCard(
+                              key: ValueKey(
+                                'desk_${_todayTasks[i + 1].id}_${_todayTasks[i + 1].scheduledAt.toIso8601String()}',
+                              ),
+                              task: _todayTasks[i + 1],
+                              onTap: () async {
+                                final changed = await showTaskActionSheet(
+                                  context,
+                                  _todayTasks[i + 1],
+                                );
+                                if (changed) await _reloadAll(silent: true);
+                              },
+                              onChecked: _todayTasks[i + 1].isPending
+                                  ? (_) => context
+                                        .read<ScheduleProvider>()
+                                        .completeTask(_todayTasks[i + 1].id)
+                                  : null,
+                            ),
+                          )
+                        else
+                          const Expanded(child: SizedBox.shrink()),
+                      ],
+                    ),
+                ],
+              ),
+            if (!_loadingToday && pending.isEmpty && _todayTasks.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  context.t('tasks.all_done_msg'),
+                  style: context.text.bodyMedium,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
