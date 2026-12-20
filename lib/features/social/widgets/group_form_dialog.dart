@@ -7,7 +7,6 @@ import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_group.dart';
 import '../../../core/services/social_groups_service.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 
 /// Dialogue moderne et responsive pour créer ou configurer un groupe / projet.
@@ -375,8 +374,8 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                           Row(
                             children: [
                               Container(
-                                width: 56,
-                                height: 56,
+                                width: 52,
+                                height: 52,
                                 decoration: BoxDecoration(
                                   color: c.cardSurface,
                                   shape: BoxShape.circle,
@@ -387,20 +386,20 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                                     ? Image.memory(
                                         _logoBytes!,
                                         fit: BoxFit.cover,
-                                        width: 56,
-                                        height: 56,
+                                        width: 52,
+                                        height: 52,
                                       )
                                     : hasRemoteLogo
                                     ? Image.network(
                                         existingCover,
                                         fit: BoxFit.cover,
-                                        width: 56,
-                                        height: 56,
+                                        width: 52,
+                                        height: 52,
                                       )
                                     : Icon(
                                         groupIconFromKey(_iconKey),
                                         color: c.primary,
-                                        size: 27,
+                                        size: 25,
                                       ),
                               ),
                               const SizedBox(width: 14),
@@ -408,17 +407,6 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      children: [
-                                        AppBadge(
-                                          label: context.t(
-                                            'social_chat.group_preview_badge',
-                                          ),
-                                          tone: AppSemanticTone.primary,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 5),
                                     Text(
                                       previewName,
                                       maxLines: 1,
@@ -430,39 +418,15 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                                             : c.textPrimary,
                                       ),
                                     ),
-                                    const SizedBox(height: 6),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        AppBadge(
-                                          label: _categoryLabel(
-                                            context,
-                                            _category,
-                                          ),
-                                          tone: _category ==
-                                                  GroupCategory.project
-                                              ? AppSemanticTone.success
-                                              : AppSemanticTone.primary,
-                                        ),
-                                        AppBadge(
-                                          label: _visibilityLabel(
-                                            context,
-                                            _visibility,
-                                          ),
-                                          tone: _visibility ==
-                                                  GroupVisibility.public
-                                              ? AppSemanticTone.info
-                                              : AppSemanticTone.warning,
-                                        ),
-                                        AppBadge(
-                                          label: _joinPolicyLabel(
-                                            context,
-                                            _joinPolicy,
-                                          ),
-                                          tone: AppSemanticTone.neutral,
-                                        ),
-                                      ],
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${_categoryLabel(context, _category)} • ${_visibilityLabel(context, _visibility)} • ${_joinPolicyLabel(context, _joinPolicy)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.text.bodySmall?.copyWith(
+                                        fontSize: 12,
+                                        color: c.textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),

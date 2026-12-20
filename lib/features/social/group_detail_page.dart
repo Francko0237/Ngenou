@@ -895,7 +895,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     final c = context.colors;
     final isDesktop = context.isDesktop;
     final showSidePanel = MediaQuery.of(context).size.width >= 1120;
-    final showHeroOnMobile = _tabIndex != 1; // Plus d'espace vertical sur Tchat
+    final membersCount =
+        _members.isNotEmpty ? _members.length : _group.membersCount;
 
     final tabLabels = [
       context.t('social_chat.tab_posts'),
@@ -909,24 +910,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
     final mainColumn = Column(
       children: [
-        if (isDesktop || showHeroOnMobile)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.xs,
-            ),
-            child: AnimatedSize(
-              duration: AppDurations.fast,
-              curve: Curves.easeOutCubic,
-              child: _buildGroupHeroCard(compact: !isDesktop),
-            ),
-          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
-            AppSpacing.xs,
+            AppSpacing.sm,
             AppSpacing.md,
             AppSpacing.sm,
           ),
@@ -971,15 +958,30 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         ),
         title: Row(
           children: [
-            _buildGroupEmblem(size: 30),
+            _buildGroupEmblem(size: 34),
             const SizedBox(width: AppSpacing.sm + 2),
             Expanded(
-              child: Text(
-                _group.name,
-                overflow: TextOverflow.ellipsis,
-                style: context.text.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _group.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    '${_categoryLabel(context, _group.category)} • ${_visibilityLabel(context, _group.visibility)} • ${context.t('social_chat.members_short', {'count': '$membersCount'})}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -1941,6 +1943,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   Widget _buildGovernanceTab() {
     final c = context.colors;
     final rulesList = _parseRules(_group.rules);
+    final showSidePanel = MediaQuery.of(context).size.width >= 1120;
     final ownerInactive =
         DateTime.now().difference(_group.ownerLastActiveAt).inDays >= 30;
 
@@ -2029,6 +2032,16 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   ),
                 ],
               ),
+              if (!showSidePanel && _group.description.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _group.description.trim(),
+                  style: context.text.bodyMedium?.copyWith(
+                    color: c.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
