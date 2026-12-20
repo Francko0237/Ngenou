@@ -6,6 +6,7 @@ import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/providers/schedule_provider.dart';
+import '../../../core/services/sync_service.dart';
 import '../../../core/services/tutorial_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -62,9 +63,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _scheduleProvider = context.read<ScheduleProvider>();
       _scheduleProvider!.addListener(_onScheduleUpdated);
-      // On évite load() complet si le provider est déjà chargé
-      if (!_scheduleProvider!.isLoading &&
-          _scheduleProvider!.schedules.isEmpty) {
+      SyncService.instance.addListener(_onSyncDone);
+      if (!_scheduleProvider!.isLoading) {
         await _scheduleProvider!.load();
       }
       await _reloadAll();
@@ -140,9 +140,17 @@ class _TasksHubPageState extends State<TasksHubPage> {
   @override
   void dispose() {
     _scheduleProvider?.removeListener(_onScheduleUpdated);
+    SyncService.instance.removeListener(_onSyncDone);
     _searchCtrl.dispose();
     _searchDebounce?.cancel();
     super.dispose();
+  }
+
+  void _onSyncDone() {
+    if (!SyncService.instance.isSyncing && mounted) {
+      _scheduleProvider?.load();
+      _reloadAll(silent: true);
+    }
   }
 
   void _onScheduleUpdated() {

@@ -498,8 +498,10 @@ class _CoursTabState extends State<CoursTab> {
                               context: context,
                               icon: Icons.local_fire_department_rounded,
                               iconColor: c.warning,
-                              value: streak > 0 ? '$streak j' : 'Actif',
-                              label: 'Série',
+                              value: streak > 0
+                                  ? context.t('courses.streak_days', {'count': '$streak'})
+                                  : context.t('courses.streak_active'),
+                              label: context.t('courses.active_streak'),
                             ),
                           ),
                         ],

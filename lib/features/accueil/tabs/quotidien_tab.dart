@@ -8,6 +8,7 @@ import '../../../core/providers/defis_provider.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../tasks/task_format.dart';
 
 class QuotidienTab extends StatelessWidget {
   const QuotidienTab({
@@ -507,7 +508,10 @@ class QuotidienTab extends StatelessWidget {
     ScheduleProvider scheduleProvider,
   ) {
     final c = context.colors;
-    final tasks = scheduleProvider.upcomingTasks;
+    final todayTasks = scheduleProvider.todayStudyTasks;
+    final tasks = todayTasks.isNotEmpty
+        ? todayTasks
+        : scheduleProvider.upcomingStudyTasks;
     final count = scheduleProvider.todayStudyTaskCount;
 
     return AppCard(
@@ -600,6 +604,16 @@ class QuotidienTab extends StatelessWidget {
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          todayTasks.isNotEmpty
+                              ? TaskFormat.time(task.scheduledAt)
+                              : '${TaskFormat.shortDate(task.scheduledAt)} · ${TaskFormat.time(task.scheduledAt)}',
+                          style: context.text.labelSmall?.copyWith(
+                            color: c.textSecondary,
+                            fontSize: 11,
                           ),
                         ),
                       ],

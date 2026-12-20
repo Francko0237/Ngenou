@@ -15,6 +15,7 @@ import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/schedule_activity_type.dart';
 import '../../../core/models/study_schedule.dart';
 import '../../../core/models/study_task.dart';
+import '../../../core/providers/locale_provider.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/utils/error_formatter.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -436,19 +437,36 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     };
   }
 
-  String _pdfActivityLegendLabel(ScheduleActivityType type) {
+  String _pdfActivityLegendLabel(ScheduleActivityType type, String langCode) {
     return switch (type) {
-      ScheduleActivityType.study => AppL10n.tr('schedule_detail.pdf_leg_study'),
-      ScheduleActivityType.breakTime => AppL10n.tr(
+      ScheduleActivityType.study => AppL10n.trForCode(
+        'schedule_detail.pdf_leg_study',
+        langCode,
+      ),
+      ScheduleActivityType.breakTime => AppL10n.trForCode(
         'schedule_detail.pdf_leg_break',
+        langCode,
       ),
-      ScheduleActivityType.meal => AppL10n.tr('schedule_detail.pdf_leg_meal'),
-      ScheduleActivityType.distraction => AppL10n.tr(
+      ScheduleActivityType.meal => AppL10n.trForCode(
+        'schedule_detail.pdf_leg_meal',
+        langCode,
+      ),
+      ScheduleActivityType.distraction => AppL10n.trForCode(
         'schedule_detail.pdf_leg_relax',
+        langCode,
       ),
-      ScheduleActivityType.sleep => AppL10n.tr('schedule_detail.pdf_leg_sleep'),
-      ScheduleActivityType.occupied => AppL10n.tr('schedule_detail.pdf_hour'),
-      ScheduleActivityType.other => AppL10n.tr('schedule_detail.pdf_hour'),
+      ScheduleActivityType.sleep => AppL10n.trForCode(
+        'schedule_detail.pdf_leg_sleep',
+        langCode,
+      ),
+      ScheduleActivityType.occupied => AppL10n.trForCode(
+        'schedule_detail.pdf_hour',
+        langCode,
+      ),
+      ScheduleActivityType.other => AppL10n.trForCode(
+        'schedule_detail.pdf_hour',
+        langCode,
+      ),
     };
   }
 
@@ -474,21 +492,35 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     );
   }
 
-  pw.Widget _pdfKpiPill(String text) {
+  pw.Widget _pdfKpiPill(String text, PdfColor accentColor) {
     return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: pw.BoxDecoration(
-        color: PdfColor.fromHex('1E293B'),
+        color: PdfColors.white,
         borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
-        border: pw.Border.all(color: PdfColor.fromHex('334155'), width: 0.6),
+        border: pw.Border.all(color: PdfColor.fromHex('E2E8F0'), width: 0.7),
       ),
-      child: pw.Text(
-        text,
-        style: pw.TextStyle(
-          color: PdfColor.fromHex('E2E8F0'),
-          fontSize: 7.5,
-          fontWeight: pw.FontWeight.bold,
-        ),
+      child: pw.Row(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [
+          pw.Container(
+            width: 5,
+            height: 5,
+            decoration: pw.BoxDecoration(
+              color: accentColor,
+              shape: pw.BoxShape.circle,
+            ),
+          ),
+          pw.SizedBox(width: 5),
+          pw.Text(
+            text,
+            style: pw.TextStyle(
+              color: PdfColor.fromHex('0F172A'),
+              fontSize: 7.5,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -498,12 +530,43 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
     setState(() => _exportingPdf = true);
 
     try {
+      final langCode = context.read<LocaleProvider>().languageCode;
+      String trPdf(String key, [Map<String, String>? params]) =>
+          _cleanPdfText(AppL10n.trForCode(key, langCode, params));
+
+      final primaryColor = context.colors.primary;
+      final primaryAccent = PdfColor.fromInt(primaryColor.toARGB32());
+      final primarySoft = PdfColor.fromInt(
+        Color.lerp(Colors.white, primaryColor, 0.10)!.toARGB32(),
+      );
+      final primaryBorder = PdfColor.fromInt(
+        Color.lerp(Colors.white, primaryColor, 0.28)!.toARGB32(),
+      );
+
+      pw.MemoryImage? logoImage;
+      try {
+        final logoBytes = await rootBundle.load('assets/images/logo.png');
+        logoImage = pw.MemoryImage(logoBytes.buffer.asUint8List());
+      } catch (_) {}
+
+      final monthsShort = AppL10n.trForCode(
+        'schedule.months_short',
+        langCode,
+      ).split(',');
+      final daysShort = AppL10n.trForCode(
+        'schedule.days_short',
+        langCode,
+      ).split(',');
+      String pdfShortDate(DateTime d) =>
+          _cleanPdfText('${d.day} ${monthsShort[(d.month - 1).clamp(0, monthsShort.length - 1)]}');
+      String pdfWeekday(DateTime d) => _cleanPdfText(
+        daysShort[(d.weekday - 1).clamp(0, daysShort.length - 1)].toUpperCase(),
+      );
+
       final weeks = _weeksInPeriod;
       final pdf = pw.Document();
-      final navy = PdfColor.fromHex('0F172A');
-      final brandBlue = PdfColor.fromHex('1A73E8');
       final borderHex = PdfColor.fromHex('DCE4EE');
-      final generatedDate = _cleanPdfText(TaskFormat.shortDate(DateTime.now()));
+      final generatedDate = pdfShortDate(DateTime.now());
 
       final nonEmptyWeeks = <({int index, List<DateTime> days})>[];
       for (var i = 0; i < weeks.length; i++) {
@@ -519,7 +582,7 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
           margin: const pw.EdgeInsets.all(28),
           build: (_) => pw.Center(
             child: pw.Text(
-              _cleanPdfText(AppL10n.tr('schedule_detail.no_slots_week')),
+              trPdf('schedule_detail.no_slots_week'),
               style: const pw.TextStyle(fontSize: 14, color: PdfColors.blueGrey700),
             ),
           ),
@@ -531,8 +594,8 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
       final entry = nonEmptyWeeks[pIdx];
       final wIdx = entry.index;
       final weekDays = entry.days;
-      final startStr = _cleanPdfText(TaskFormat.shortDate(weekDays.first));
-      final endStr = _cleanPdfText(TaskFormat.shortDate(weekDays.last));
+      final startStr = pdfShortDate(weekDays.first);
+      final endStr = pdfShortDate(weekDays.last);
       final activeHours = _activeHoursForWeek(weekDays);
       final allWeekTasks = weekDays.expand((d) => _tasksForDay(d)).toList();
       final totalMinutes = allWeekTasks.fold<int>(
@@ -556,77 +619,114 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
             return pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                // ─── En-tête de marque Ngenou ───────────────────────────────
+                // ─── En-tête éditorial clair aligné au thème Ngenou ─────────
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 16,
+                    horizontal: 14,
                     vertical: 11,
                   ),
                   decoration: pw.BoxDecoration(
-                    color: navy,
+                    color: PdfColor.fromHex('F8FAFC'),
                     borderRadius: const pw.BorderRadius.all(
                       pw.Radius.circular(8),
+                    ),
+                    border: pw.Border.all(
+                      color: PdfColor.fromHex('E2E8F0'),
+                      width: 0.7,
                     ),
                   ),
                   child: pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.center,
                     children: [
-                      pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Row(
-                            children: [
+                      pw.Expanded(
+                        child: pw.Row(
+                          crossAxisAlignment: pw.CrossAxisAlignment.center,
+                          children: [
+                            pw.Container(
+                              width: 4,
+                              height: 38,
+                              decoration: pw.BoxDecoration(
+                                color: primaryAccent,
+                                borderRadius: const pw.BorderRadius.all(
+                                  pw.Radius.circular(2),
+                                ),
+                              ),
+                            ),
+                            pw.SizedBox(width: 10),
+                            if (logoImage != null) ...[
                               pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: pw.BoxDecoration(
-                                  color: brandBlue,
-                                  borderRadius: const pw.BorderRadius.all(
-                                    pw.Radius.circular(4),
-                                  ),
-                                ),
-                                child: pw.Text(
-                                  _cleanPdfText(
-                                    AppL10n.tr('schedule_detail.pdf_week', {
-                                      'num': '${wIdx + 1}',
-                                    }),
-                                  ),
-                                  style: pw.TextStyle(
-                                    color: PdfColors.white,
-                                    fontWeight: pw.FontWeight.bold,
-                                    fontSize: 8.5,
-                                  ),
-                                ),
+                                width: 32,
+                                height: 32,
+                                child: pw.Image(logoImage),
                               ),
-                              pw.SizedBox(width: 9),
-                              pw.Text(
-                                _cleanPdfText(_schedule.titre),
-                                style: pw.TextStyle(
-                                  color: PdfColors.white,
-                                  fontWeight: pw.FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
+                              pw.SizedBox(width: 10),
                             ],
-                          ),
-                          pw.SizedBox(height: 4),
-                          pw.Text(
-                            _cleanPdfText(
-                              AppL10n.tr('schedule_detail.pdf_range', {
-                                'start': startStr,
-                                'end': endStr,
-                              }),
+                            pw.Expanded(
+                              child: pw.Column(
+                                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                children: [
+                                  pw.Row(
+                                    children: [
+                                      pw.Flexible(
+                                        child: pw.Text(
+                                          _cleanPdfText(_schedule.titre),
+                                          style: pw.TextStyle(
+                                            color: PdfColor.fromHex('0F172A'),
+                                            fontWeight: pw.FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                      pw.SizedBox(width: 8),
+                                      pw.Container(
+                                        padding: const pw.EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2.5,
+                                        ),
+                                        decoration: pw.BoxDecoration(
+                                          color: primarySoft,
+                                          borderRadius:
+                                              const pw.BorderRadius.all(
+                                                pw.Radius.circular(4),
+                                              ),
+                                          border: pw.Border.all(
+                                            color: primaryBorder,
+                                            width: 0.6,
+                                          ),
+                                        ),
+                                        child: pw.Text(
+                                          trPdf('schedule_detail.pdf_week', {
+                                            'num': '${wIdx + 1}',
+                                          }),
+                                          style: pw.TextStyle(
+                                            color: primaryAccent,
+                                            fontWeight: pw.FontWeight.bold,
+                                            fontSize: 7.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  pw.SizedBox(height: 3),
+                                  pw.Text(
+                                    trPdf('schedule_detail.pdf_range', {
+                                      'start': startStr,
+                                      'end': endStr,
+                                    }),
+                                    style: pw.TextStyle(
+                                      color: PdfColor.fromHex('475569'),
+                                      fontSize: 8.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            style: pw.TextStyle(
-                              color: PdfColor.fromHex('CBD5E1'),
-                              fontSize: 8.5,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      pw.SizedBox(width: 12),
                       pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.end,
                         children: [
@@ -635,19 +735,16 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                               pw.Text(
                                 'NGENOU',
                                 style: pw.TextStyle(
-                                  color: PdfColors.white,
+                                  color: PdfColor.fromHex('0F172A'),
                                   fontWeight: pw.FontWeight.bold,
-                                  fontSize: 11,
+                                  fontSize: 9.5,
                                   letterSpacing: 1.2,
                                 ),
                               ),
-                              pw.SizedBox(width: 6),
                               pw.Text(
-                                _cleanPdfText(
-                                  AppL10n.tr('schedule_detail.pdf_subtitle'),
-                                ),
+                                trPdf('schedule_detail.pdf_subtitle'),
                                 style: pw.TextStyle(
-                                  color: PdfColor.fromHex('94A3B8'),
+                                  color: PdfColor.fromHex('64748B'),
                                   fontSize: 8,
                                 ),
                               ),
@@ -657,20 +754,17 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                           pw.Row(
                             children: [
                               _pdfKpiPill(
-                                _cleanPdfText(
-                                  AppL10n.tr('schedule_detail.slots_planned', {
-                                    'count': '${allWeekTasks.length}',
-                                  }),
-                                ),
+                                trPdf('schedule_detail.slots_planned', {
+                                  'count': '${allWeekTasks.length}',
+                                }),
+                                primaryAccent,
                               ),
                               pw.SizedBox(width: 6),
                               _pdfKpiPill(
-                                _cleanPdfText(
-                                  AppL10n.tr(
-                                    'schedule_detail.pdf_total_hours',
-                                    {'hours': totalHoursStr},
-                                  ),
-                                ),
+                                trPdf('schedule_detail.pdf_total_hours', {
+                                  'hours': totalHoursStr,
+                                }),
+                                primaryAccent,
                               ),
                             ],
                           ),
@@ -698,22 +792,22 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                         7: pw.FlexColumnWidth(1),
                       },
                       children: [
-                        // En-tête des jours
+                        // En-tête des jours (clair et lisible, accent sur aujourd'hui)
                         pw.TableRow(
-                          decoration: pw.BoxDecoration(color: brandBlue),
+                          decoration: pw.BoxDecoration(
+                            color: PdfColor.fromHex('F1F5F9'),
+                          ),
                           children: [
                             pw.Container(
                               height: 30,
                               alignment: pw.Alignment.center,
-                              color: PdfColor.fromHex('1558B0'),
+                              color: PdfColor.fromHex('E8EEF5'),
                               child: pw.Text(
-                                _cleanPdfText(
-                                  AppL10n.tr('schedule_detail.pdf_hour'),
-                                ),
+                                trPdf('schedule_detail.pdf_hour'),
                                 style: pw.TextStyle(
                                   fontWeight: pw.FontWeight.bold,
-                                  fontSize: 8,
-                                  color: PdfColors.white,
+                                  fontSize: 7.5,
+                                  color: PdfColor.fromHex('334155'),
                                 ),
                               ),
                             ),
@@ -725,31 +819,29 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                               return pw.Container(
                                 height: 30,
                                 alignment: pw.Alignment.center,
-                                color: isToday
-                                    ? PdfColor.fromHex('1558B0')
-                                    : null,
+                                color: isToday ? primarySoft : null,
                                 child: pw.Column(
                                   mainAxisAlignment:
                                       pw.MainAxisAlignment.center,
                                   children: [
                                     pw.Text(
-                                      _cleanPdfText(
-                                        TaskFormat.weekdayShort(
-                                          d,
-                                        ).split(' ').first.toUpperCase(),
-                                      ),
+                                      pdfWeekday(d),
                                       style: pw.TextStyle(
                                         fontWeight: pw.FontWeight.bold,
                                         fontSize: 8,
-                                        color: PdfColors.white,
+                                        color: isToday
+                                            ? primaryAccent
+                                            : PdfColor.fromHex('0F172A'),
                                       ),
                                     ),
                                     pw.SizedBox(height: 1),
                                     pw.Text(
-                                      '${d.day} ${_cleanPdfText(TaskFormat.shortDate(d).split(' ').last)}',
+                                      pdfShortDate(d),
                                       style: pw.TextStyle(
                                         fontSize: 7,
-                                        color: PdfColor.fromHex('DBEAFE'),
+                                        color: isToday
+                                            ? primaryAccent
+                                            : PdfColor.fromHex('475569'),
                                         fontWeight: pw.FontWeight.bold,
                                       ),
                                     ),
@@ -985,7 +1077,9 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                               )
                               .map(
                                 (t) => _pdfLegendItem(
-                                  _cleanPdfText(_pdfActivityLegendLabel(t)),
+                                  _cleanPdfText(
+                                    _pdfActivityLegendLabel(t, langCode),
+                                  ),
                                   _pdfActivityColor(t),
                                 ),
                               )
@@ -996,11 +1090,9 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                       pw.Row(
                         children: [
                           pw.Text(
-                            _cleanPdfText(
-                              AppL10n.tr('schedule_detail.pdf_generated_on', {
-                                'date': generatedDate,
-                              }),
-                            ),
+                            trPdf('schedule_detail.pdf_generated_on', {
+                              'date': generatedDate,
+                            }),
                             style: pw.TextStyle(
                               fontSize: 7.2,
                               color: PdfColor.fromHex('64748B'),
@@ -1008,12 +1100,10 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
                           ),
                           pw.SizedBox(width: 10),
                           pw.Text(
-                            _cleanPdfText(
-                              AppL10n.tr('schedule_detail.pdf_footer', {
-                                'num': '${pIdx + 1}',
-                                'total': '${nonEmptyWeeks.length}',
-                              }),
-                            ),
+                            trPdf('schedule_detail.pdf_footer', {
+                              'num': '${pIdx + 1}',
+                              'total': '${nonEmptyWeeks.length}',
+                            }),
                             style: pw.TextStyle(
                               fontSize: 7.5,
                               color: PdfColor.fromHex('334155'),
@@ -1037,8 +1127,11 @@ class _ScheduleDetailPageState extends State<ScheduleDetailPage> {
           .replaceAll(RegExp(r'[^\w\-]+'), '_')
           .replaceAll(RegExp(r'_+'), '_')
           .trim();
+      final filePrefix = langCode == 'en'
+          ? 'study_schedule_'
+          : 'emploi_du_temps_';
       final fileName =
-          'emploi_du_temps_${safeTitle.isEmpty ? 'ngenou' : safeTitle}.pdf';
+          '$filePrefix${safeTitle.isEmpty ? 'ngenou' : safeTitle}.pdf';
 
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
         String? savedPath;

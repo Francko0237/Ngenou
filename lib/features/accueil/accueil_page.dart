@@ -38,7 +38,6 @@ class _AccueilPageState extends State<AccueilPage> {
   int _selectedSubTab = 0;
   String _username = 'Ami';
   String _userRole = 'student';
-  bool _wasSyncing = false;
 
   // ── Clés globales pour le tutoriel Dashboard (onglet Cours) ─────────────
   final _keyTutorialBtn = GlobalKey();
@@ -98,7 +97,6 @@ class _AccueilPageState extends State<AccueilPage> {
     AuthService.authStateChanges.listen((_) {
       if (mounted) _loadUsername();
     });
-    _wasSyncing = SyncService.instance.isSyncing;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (SyncService.instance.isSyncing) return;
       _refreshAllDataQuietly();
@@ -135,9 +133,9 @@ class _AccueilPageState extends State<AccueilPage> {
   }
 
   void _onSyncChanged() {
-    final isSyncing = SyncService.instance.isSyncing;
-    if (_wasSyncing && !isSyncing && mounted) _refreshAllDataQuietly();
-    _wasSyncing = isSyncing;
+    if (!SyncService.instance.isSyncing && mounted) {
+      _refreshAllDataQuietly();
+    }
   }
 
   Future<void> _loadUnreadNotifs() async {

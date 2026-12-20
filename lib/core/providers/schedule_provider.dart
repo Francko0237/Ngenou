@@ -15,6 +15,7 @@ class ScheduleProvider with ChangeNotifier {
 
   List<StudySchedule> _schedules = [];
   List<StudyTask> _upcomingTasks = [];
+  List<StudyTask> _todayStudyTasks = [];
   int _todayStudyTaskCount = 0;
   bool _loading = false;
   DateTime? _lastTaskMutationAt;
@@ -22,6 +23,9 @@ class ScheduleProvider with ChangeNotifier {
 
   List<StudySchedule> get schedules => _schedules;
   List<StudyTask> get upcomingTasks => _upcomingTasks;
+  List<StudyTask> get todayStudyTasks => _todayStudyTasks;
+  List<StudyTask> get upcomingStudyTasks =>
+      _upcomingTasks.where((t) => t.isStudyActivity || t.isManual).toList();
   int get todayStudyTaskCount => _todayStudyTaskCount;
   bool get isLoading => _loading;
   DateTime? get lastTaskMutationAt => _lastTaskMutationAt;
@@ -31,9 +35,10 @@ class ScheduleProvider with ChangeNotifier {
 
   Future<void> _syncTodayStudyTaskCount() async {
     final tasks = await _db.getTasksForDate(DateTime.now());
-    _todayStudyTaskCount = tasks
+    _todayStudyTasks = tasks
         .where((t) => t.isStudyActivity || t.isManual)
-        .length;
+        .toList();
+    _todayStudyTaskCount = _todayStudyTasks.length;
   }
 
   Future<void> load() async {
