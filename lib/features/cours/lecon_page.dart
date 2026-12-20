@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -45,6 +46,8 @@ class _LeconPageState extends State<LeconPage> {
   int _lessonIndex = 0;
   int _sectionIndex = 0;
   final PageController _sectionController = PageController();
+  final ScrollController _desktopCardScrollCtrl = ScrollController();
+  DateTime? _lastWheelNavTime;
 
   // ── Clés de cible pour le tutoriel ────────────────────────────────────────
   final GlobalKey _progressBarKey = GlobalKey();
@@ -101,6 +104,7 @@ class _LeconPageState extends State<LeconPage> {
   @override
   void dispose() {
     _sectionController.dispose();
+    _desktopCardScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -125,6 +129,11 @@ class _LeconPageState extends State<LeconPage> {
   void _goToSection(int index, {bool animate = true}) {
     final clamped = index.clamp(0, _currentSections.length - 1);
     setState(() => _sectionIndex = clamped);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_desktopCardScrollCtrl.hasClients) {
+        _desktopCardScrollCtrl.jumpTo(0);
+      }
+    });
     if (_sectionController.hasClients) {
       if (animate) {
         _sectionController.animateToPage(
@@ -147,7 +156,56 @@ class _LeconPageState extends State<LeconPage> {
       if (_sectionController.hasClients) {
         _sectionController.jumpToPage(_sectionIndex);
       }
+      if (_desktopCardScrollCtrl.hasClients) {
+        _desktopCardScrollCtrl.jumpTo(0);
+      }
     });
+  }
+
+  void _handleDesktopWheel(PointerSignalEvent event) {
+    if (_showTutorial || event is! PointerScrollEvent) return;
+    final now = DateTime.now();
+    if (_lastWheelNavTime != null &&
+        now.difference(_lastWheelNavTime!) < const Duration(milliseconds: 450)) {
+      return;
+    }
+
+    final dy = event.scrollDelta.dy;
+    final dx = event.scrollDelta.dx;
+
+    // Navigation horizontale par molette / trackpad
+    if (dx.abs() >= 20 && dy.abs() < 12) {
+      if (dx > 0) {
+        _lastWheelNavTime = now;
+        _handleNext();
+      } else if (!_isFirstSection || !_isFirstLesson) {
+        _lastWheelNavTime = now;
+        _handlePrevious();
+      }
+      return;
+    }
+
+    // Navigation verticale intelligente : ne change de concept que si on est
+    // déjà en haut (pour reculer) ou en bas (pour avancer) du contenu.
+    if (dy.abs() < 12) return;
+    final hasScroll = _desktopCardScrollCtrl.hasClients;
+    final maxExtent = hasScroll
+        ? _desktopCardScrollCtrl.position.maxScrollExtent
+        : 0.0;
+    final pixels = hasScroll ? _desktopCardScrollCtrl.position.pixels : 0.0;
+
+    if (dy > 0) {
+      if (!hasScroll || maxExtent <= 2 || pixels >= maxExtent - 4) {
+        _lastWheelNavTime = now;
+        _handleNext();
+      }
+    } else {
+      if ((!hasScroll || maxExtent <= 2 || pixels <= 4) &&
+          (!_isFirstSection || !_isFirstLesson)) {
+        _lastWheelNavTime = now;
+        _handlePrevious();
+      }
+    }
   }
 
   void _showExplicationDialog(Lecon lecon, VoidCallback onPass) {
@@ -1313,100 +1371,117 @@ class _LeconPageState extends State<LeconPage> {
               ),
             ),
 
-            // ── Colonne centrale : Carte de lecture + navigation intégrée ────
+            // ── Colonne centrale : Carte de lecture + boutons icônes centrés ──
             Expanded(
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 820),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        key: _contentKey,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-                          child: AppCard(
-                            padding: EdgeInsets.zero,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.card,
-                              ),
-                              child: activeSection == null
-                                  ? Center(
-                                      child: Text(
-                                        context.t('lesson_ui.no_lesson_found'),
-                                        style: context.text.bodyMedium,
-                                      ),
-                                    )
-                                  : AnimatedSwitcher(
-                                      duration: AppDurations.normal,
-                                      child: LessonSectionCard(
-                                        key: ValueKey(
-                                          'desk_${_lessonIndex}_$_sectionIndex',
-                                        ),
-                                        section: activeSection,
-                                        contexte: notionContexte,
-                                        isActive: true,
-                                        isDesktopLayout: true,
-                                      ),
-                                    ),
-                            ),
-                          ),
+                  constraints: const BoxConstraints(maxWidth: 940),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // Bouton Précédent (icône seule, centré verticalement)
+                        _buildDesktopCircleNavButton(
+                          context: context,
+                          icon: Icons.chevron_left_rounded,
+                          tooltip: context.t('lesson_ui.previous'),
+                          enabled: !_isFirstSection || !_isFirstLesson,
+                          filled: false,
+                          onPressed: _handlePrevious,
                         ),
-                      ),
-                      // Barre de navigation inférieure intégrée à la colonne de lecture
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            if (!_isFirstSection || !_isFirstLesson)
-                              AppButton(
-                                label: context.t('lesson_ui.previous'),
-                                icon: Icons.arrow_back_rounded,
-                                variant: AppButtonVariant.outlined,
-                                onPressed: _handlePrevious,
-                              )
-                            else
-                              const SizedBox(width: 110),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.cardSurface,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: c.border),
-                              ),
-                              child: Text(
-                                context.t('lesson_ui.concept_of', {
-                                  'current': '${_sectionIndex + 1}',
-                                  'total': '${_currentSections.length}',
-                                }),
-                                style: context.text.labelSmall?.copyWith(
-                                  color: c.textSecondary,
-                                  fontWeight: FontWeight.w600,
+                        const SizedBox(width: 14),
+
+                        // Carte de lecture + navigation molette + compteur discret
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                key: _contentKey,
+                                child: Listener(
+                                  onPointerSignal: _handleDesktopWheel,
+                                  child: AppCard(
+                                    padding: EdgeInsets.zero,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.card,
+                                      ),
+                                      child: activeSection == null
+                                          ? Center(
+                                              child: Text(
+                                                context.t(
+                                                  'lesson_ui.no_lesson_found',
+                                                ),
+                                                style: context.text.bodyMedium,
+                                              ),
+                                            )
+                                          : AnimatedSwitcher(
+                                              duration: AppDurations.normal,
+                                              child: LessonSectionCard(
+                                                key: ValueKey(
+                                                  'desk_${_lessonIndex}_$_sectionIndex',
+                                                ),
+                                                section: activeSection,
+                                                contexte: notionContexte,
+                                                isActive: true,
+                                                isDesktopLayout: true,
+                                                scrollController:
+                                                    _desktopCardScrollCtrl,
+                                              ),
+                                            ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            AppButton(
-                              key: _nextBtnKey,
-                              label: !_isLastSection
-                                  ? context.t('lesson_ui.next_concept')
-                                  : (_isLastLesson
-                                        ? context.t('lesson_ui.finish_lesson')
-                                        : context.t('lesson_ui.next_lesson')),
-                              icon: _isLastSection && _isLastLesson
-                                  ? Icons.check_circle_outline_rounded
-                                  : Icons.arrow_forward_rounded,
-                              onPressed: _handleNext,
-                            ),
-                          ],
+                              const SizedBox(height: 10),
+                              Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.cardSurface,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: c.border),
+                                  ),
+                                  child: Text(
+                                    context.t('lesson_ui.concept_of', {
+                                      'current': '${_sectionIndex + 1}',
+                                      'total': '${_currentSections.length}',
+                                    }),
+                                    style: context.text.labelSmall?.copyWith(
+                                      color: c.textSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 14),
+
+                        // Bouton Suivant / Terminer (icône seule, centré verticalement)
+                        _buildDesktopCircleNavButton(
+                          key: _nextBtnKey,
+                          context: context,
+                          icon: _isLastSection && _isLastLesson
+                              ? Icons.check_rounded
+                              : Icons.chevron_right_rounded,
+                          tooltip: !_isLastSection
+                              ? context.t('lesson_ui.next_concept')
+                              : (_isLastLesson
+                                    ? context.t('lesson_ui.finish_lesson')
+                                    : context.t('lesson_ui.next_lesson')),
+                          enabled: true,
+                          filled: true,
+                          onPressed: _handleNext,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1547,6 +1622,49 @@ class _LeconPageState extends State<LeconPage> {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopCircleNavButton({
+    Key? key,
+    required BuildContext context,
+    required IconData icon,
+    required String tooltip,
+    required bool enabled,
+    required bool filled,
+    required VoidCallback onPressed,
+  }) {
+    final c = context.colors;
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.28,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          key: key,
+          color: filled ? c.primary : c.cardSurface,
+          shape: CircleBorder(
+            side: filled ? BorderSide.none : BorderSide(color: c.border),
+          ),
+          elevation: filled && enabled ? 2 : 0,
+          shadowColor: c.primary.withValues(alpha: 0.3),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: enabled ? onPressed : null,
+            hoverColor: filled
+                ? c.onPrimary.withValues(alpha: 0.12)
+                : c.primary.withValues(alpha: 0.08),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(
+                icon,
+                size: 28,
+                color: filled ? c.onPrimary : c.textPrimary,
+              ),
+            ),
+          ),
         ),
       ),
     );

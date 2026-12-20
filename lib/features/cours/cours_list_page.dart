@@ -448,27 +448,29 @@ class _CoursListPageState extends State<CoursListPage> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          AppBadge(label: niveauLabel, tone: niveauTone),
-                          if (isTermine) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: AppBadge(
-                                label: context.t('courses.completed'),
-                                icon: Icons.check_circle_rounded,
-                                tone: AppSemanticTone.success,
-                              ),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                AppBadge(label: niveauLabel, tone: niveauTone),
+                                if (isTermine)
+                                  AppBadge(
+                                    label: context.t('courses.completed'),
+                                    icon: Icons.check_circle_rounded,
+                                    tone: AppSemanticTone.success,
+                                  )
+                                else if (isEnCours)
+                                  AppBadge(
+                                    label: context.t('courses.in_progress'),
+                                    icon: Icons.play_circle_filled_rounded,
+                                    tone: AppSemanticTone.primary,
+                                  ),
+                              ],
                             ),
-                          ] else if (isEnCours) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: AppBadge(
-                                label: context.t('courses.in_progress'),
-                                icon: Icons.play_circle_filled_rounded,
-                                tone: AppSemanticTone.primary,
-                              ),
-                            ),
-                          ],
-                          const Spacer(),
+                          ),
+                          const SizedBox(width: 8),
                           if (isUnlocked && (isTermine || isEnCours || pct > 0))
                             Row(
                               mainAxisSize: MainAxisSize.min,
@@ -621,7 +623,7 @@ class _CoursListPageState extends State<CoursListPage> {
               constraints: const BoxConstraints(maxWidth: 920),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final useTwoCols = constraints.maxWidth >= 620;
+                  final useTwoCols = constraints.maxWidth >= 680;
                   return SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(28, 24, 24, 48),

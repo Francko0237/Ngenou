@@ -12,6 +12,7 @@ class LessonSectionCard extends StatefulWidget {
   final String? contexte;
   final bool isActive;
   final bool isDesktopLayout;
+  final ScrollController? scrollController;
 
   const LessonSectionCard({
     super.key,
@@ -19,6 +20,7 @@ class LessonSectionCard extends StatefulWidget {
     this.contexte,
     this.isActive = true,
     this.isDesktopLayout = false,
+    this.scrollController,
   });
 
   @override
@@ -82,6 +84,7 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                 : EdgeInsets.fromLTRB(hPad, 16, hPad, 100);
 
             return SingleChildScrollView(
+              controller: widget.scrollController,
               physics: const BouncingScrollPhysics(),
               padding: scrollPadding,
               child: Column(

@@ -1,63 +1,83 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../core/models/exercice.dart';
-import '../../../core/localization/app_l10n.dart';
-import '../../../algo_interpreter/syntax_highlighter.dart';
-import '../../../algo_interpreter/interpreter.dart';
 import '../../../algo_interpreter/debugger.dart';
+import '../../../algo_interpreter/interpreter.dart';
+import '../../../algo_interpreter/syntax_highlighter.dart';
+import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
+import '../../../core/models/exercice.dart';
 import '../../../core/widgets/algo_code_editor.dart';
+import '../../../core/widgets/app_button.dart';
 
 class EditeurWidget extends StatefulWidget {
   final Exercice exercice;
   final Function(bool) onValidate;
 
-  const EditeurWidget({super.key, required this.exercice, required this.onValidate});
+  const EditeurWidget({
+    super.key,
+    required this.exercice,
+    required this.onValidate,
+  });
 
   @override
-  _EditeurWidgetState createState() => _EditeurWidgetState();
+  State<EditeurWidget> createState() => _EditeurWidgetState();
 }
 
 class _EditeurWidgetState extends State<EditeurWidget> {
   late AlgoSyntaxController _controller;
-  String _output = "";
+  String _output = '';
   List<AlgoError> _errors = [];
   bool _hasValidated = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AlgoSyntaxController(text: widget.exercice.codeInitial ?? "");
+    _controller = AlgoSyntaxController(text: widget.exercice.codeInitial ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   void _runCode() async {
     setState(() {
-      _output = "";
+      _output = '';
       _errors = [];
     });
-    
+
     await Interpreter.runCode(
-      _controller.text, 
+      _controller.text,
       (out) {
-        setState(() => _output += "$out\n");
-      }, 
+        if (mounted) setState(() => _output += '$out\n');
+      },
       (promptMsg) async {
-        return "5"; // Mock inputs for exercises
-      }, 
+        return '5'; // Mock inputs for exercises
+      },
       (errs) {
-        setState(() => _errors = errs);
-      }
+        if (mounted) setState(() => _errors = errs);
+      },
     );
 
-    setState(() => _hasValidated = true);
+    if (mounted) setState(() => _hasValidated = true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.exercice.question, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+        Text(
+          widget.exercice.question,
+          style: context.text.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: c.textPrimary,
+            height: 1.35,
+          ),
+        ),
         const SizedBox(height: 16),
         Expanded(
           flex: 3,
@@ -67,47 +87,60 @@ class _EditeurWidgetState extends State<EditeurWidget> {
             onRun: _runCode,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            TextButton.icon(
+            AppButton(
+              label: context.t('exercise_ui.clear'),
+              icon: Icons.clear_rounded,
+              variant: AppButtonVariant.text,
               onPressed: () => _controller.clear(),
-              icon: const Icon(Icons.clear),
-              label: Text(context.t('exercise_ui.clear')),
             ),
-            ElevatedButton.icon(
+            const SizedBox(width: 8),
+            AppButton(
+              label: context.t('exercise_ui.run'),
+              icon: Icons.play_arrow_rounded,
               onPressed: _runCode,
-              icon: const Icon(Icons.play_arrow),
-              label: Text(context.t('exercise_ui.run')),
-            )
+            ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Expanded(
           flex: 2,
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF141820),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              border: Border.all(color: c.border),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   context.t('exercise_ui.terminal_output'),
-                  style: const TextStyle(color: Colors.greenAccent, fontFamily: 'monospace'),
+                  style: context.text.labelMedium?.copyWith(
+                    color: c.success,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Text(
                       _output.isEmpty && _errors.isEmpty
-                          ? "..."
+                          ? '...'
                           : "$_output${_errors.isNotEmpty ? '\n${context.t('exercise_ui.errors_header')}\n${_errors.map((e) => e.toString()).join('\n')}' : ''}",
                       style: TextStyle(
-                        color: _errors.isNotEmpty ? Colors.red[300] : Colors.white,
+                        color: _errors.isNotEmpty
+                            ? c.error.withValues(alpha: 0.9)
+                            : Colors.white,
                         fontFamily: 'monospace',
                         fontSize: 13,
+                        height: 1.45,
                       ),
                     ),
                   ),
@@ -117,14 +150,16 @@ class _EditeurWidgetState extends State<EditeurWidget> {
           ),
         ),
         const SizedBox(height: 12),
-        if (_hasValidated && widget.exercice.explication != null && widget.exercice.explication!.isNotEmpty) ...[
+        if (_hasValidated &&
+            widget.exercice.explication != null &&
+            widget.exercice.explication!.isNotEmpty) ...[
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Theme.of(context).primaryColor.withValues(alpha: isDark ? 0.08 : 0.05),
-              borderRadius: BorderRadius.circular(16),
+              color: c.primary.withValues(alpha: isDark ? 0.1 : 0.06),
+              borderRadius: BorderRadius.circular(AppRadius.chip + 2),
               border: Border.all(
-                color: Theme.of(context).primaryColor.withValues(alpha: 0.2),
+                color: c.primary.withValues(alpha: 0.22),
                 width: 1,
               ),
             ),
@@ -133,7 +168,7 @@ class _EditeurWidgetState extends State<EditeurWidget> {
               children: [
                 Icon(
                   Icons.lightbulb_outline_rounded,
-                  color: Theme.of(context).primaryColor,
+                  color: c.primary,
                   size: 22,
                 ),
                 const SizedBox(width: 12),
@@ -143,18 +178,16 @@ class _EditeurWidgetState extends State<EditeurWidget> {
                     children: [
                       Text(
                         context.t('exercise_ui.explanation'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).primaryColor,
-                          fontSize: 14,
+                        style: context.text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: c.primary,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         widget.exercice.explication!,
-                        style: TextStyle(
-                          color: isDark ? Colors.grey[300] : Colors.grey[800],
-                          fontSize: 14,
+                        style: context.text.bodyMedium?.copyWith(
+                          color: c.textPrimary,
                           height: 1.5,
                         ),
                       ),
@@ -166,34 +199,18 @@ class _EditeurWidgetState extends State<EditeurWidget> {
           ),
           const SizedBox(height: 16),
         ],
-        SizedBox(
-          width: double.infinity,
-          height: 54,
-          child: ElevatedButton.icon(
-            onPressed: !_hasValidated
-                ? null
-                : () {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted) return;
-                      widget.onValidate(_errors.isEmpty);
-                    });
-                  },
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: Text(
-              context.t('exercise_ui.continue_btn'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: isDark ? Colors.grey[850] : Colors.grey[200],
-              disabledForegroundColor: Colors.grey[500],
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              elevation: !_hasValidated ? 0 : 2,
-            ),
-          ),
+        AppButton(
+          label: context.t('exercise_ui.continue_btn'),
+          icon: Icons.arrow_forward_rounded,
+          fullWidth: true,
+          onPressed: !_hasValidated
+              ? null
+              : () {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    widget.onValidate(_errors.isEmpty);
+                  });
+                },
         ),
       ],
     );

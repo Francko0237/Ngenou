@@ -1890,7 +1890,7 @@
                       "share_pdf_btn":  "Partager le cours",
                       "open_terminal_btn":  "Ouvrir le terminal Algo",
                       "outline_title":  "Sommaire",
-                      "keyboard_nav_hint":  "Astuce : utilisez ← et → pour naviguer",
+                      "keyboard_nav_hint":  "Astuce : molette ou ← → pour naviguer",
                       "ai_panel_title":  "Tuteur Ngenou IA",
                       "ai_panel_desc":  "Bloqué sur ce concept ? Pose une question contextualisée à Ngenou IA.",
                       "ai_panel_cta":  "Demander à Ngenou IA",
@@ -1919,7 +1919,10 @@
                         "qro_hint":  "Saisissez votre réponse ici...",
                         "qro_correct":  "Excellent travail !",
                         "qro_incorrect":  "Oups, ce n\u0027est pas tout à fait ça...",
-                        "expected_answer_prefix":  "Réponse attendue : "
+                        "expected_answer_prefix":  "Réponse attendue : ",
+                        "quiz_progress_title":  "Progression du quiz",
+                        "current_score":  "Score actuel",
+                        "review_lesson_btn":  "Relire la leçon"
                     },
     "catalog_ui":  {
                        "level_all":  "Tous les niveaux",

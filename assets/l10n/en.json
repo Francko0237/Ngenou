@@ -1890,7 +1890,7 @@
                       "share_pdf_btn":  "Share course",
                       "open_terminal_btn":  "Open Algo terminal",
                       "outline_title":  "Outline",
-                      "keyboard_nav_hint":  "Tip: use ← and → keys to navigate",
+                      "keyboard_nav_hint":  "Tip: mouse wheel or ← → to navigate",
                       "ai_panel_title":  "Ngenou AI Tutor",
                       "ai_panel_desc":  "Stuck on this concept? Ask Ngenou AI a question about this lesson.",
                       "ai_panel_cta":  "Ask Ngenou AI",
@@ -1919,7 +1919,10 @@
                         "qro_hint":  "Type your answer here...",
                         "qro_correct":  "Great job!",
                         "qro_incorrect":  "Oops, not quite right...",
-                        "expected_answer_prefix":  "Expected answer: "
+                        "expected_answer_prefix":  "Expected answer: ",
+                        "quiz_progress_title":  "Quiz progress",
+                        "current_score":  "Current score",
+                        "review_lesson_btn":  "Review lesson"
                     },
     "catalog_ui":  {
                        "level_all":  "All levels",
