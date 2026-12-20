@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
+import '../../core/services/admin_moderation_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
@@ -183,6 +185,76 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
     }
   }
 
+  Future<void> _handleRevoke(Map<String, dynamic> req) async {
+    final targetUserId = req['user_id']?.toString();
+    final targetName = req['full_name'] as String? ??
+        context.tRead('admin.teacher_default_user');
+    if (targetUserId == null || targetUserId.isEmpty) return;
+
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tRead('social_chat.revoke_teacher_title')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              ctx.tRead('social_chat.revoke_teacher_body', {
+                'name': targetName,
+              }),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              decoration: InputDecoration(
+                labelText: ctx.tRead('social_chat.revoke_teacher_reason_label'),
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tRead('common.cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: ctx.colors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tRead('social_chat.revoke_teacher_action')),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+
+    if (confirmed != true) return;
+
+    try {
+      await AdminModerationService.revokeTeacherRole(
+        userId: targetUserId,
+        reason: reason,
+      );
+      if (mounted) {
+        showUserSuccessSnackBar(
+          context,
+          context.tRead('social_chat.revoke_teacher_success', {
+            'name': targetName,
+          }),
+        );
+      }
+      await _loadRequests();
+    } catch (e) {
+      if (mounted) showUserErrorSnackBar(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -307,6 +379,21 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                                                     ),
                                               },
                                             ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (status == 'approved') ...[
+                                        const SizedBox(height: 12),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: AppButton(
+                                            label: context.t(
+                                              'social_chat.revoke_teacher_action',
+                                            ),
+                                            icon: Icons.person_off_outlined,
+                                            variant: AppButtonVariant.outlined,
+                                            color: c.error,
+                                            onPressed: () => _handleRevoke(req),
                                           ),
                                         ),
                                       ],

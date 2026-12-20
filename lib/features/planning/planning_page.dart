@@ -10,6 +10,7 @@ import '../../../core/utils/error_formatter.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_popup_menu.dart';
 import 'schedule_detail_page.dart';
 import 'schedule_wizard_page.dart';
 
@@ -661,59 +662,30 @@ class _CardMenu extends StatelessWidget {
         if (v == 'regen') onRegenerate();
         if (v == 'delete') onDelete();
       },
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.button),
-      ),
-      color: c.cardSurface,
-      elevation: 8,
       icon: Icon(Icons.more_vert_rounded, color: c.textSecondary, size: 20),
-      itemBuilder: (_) => [
-        _menuItem(
-          context,
-          'edit',
-          Icons.edit_outlined,
-          context.tRead('common.edit'),
+      itemBuilder: (menuCtx) => [
+        appPopupMenuItem(
+          context: menuCtx,
+          value: 'edit',
+          icon: Icons.edit_outlined,
+          label: menuCtx.tRead('common.edit'),
         ),
-        _menuItem(
-          context,
-          'regen',
-          Icons.auto_awesome_rounded,
-          context.tRead('schedule.regen_ai_menu'),
+        appPopupMenuItem(
+          context: menuCtx,
+          value: 'regen',
+          icon: Icons.auto_awesome_rounded,
+          label: menuCtx.tRead('schedule.regen_ai_menu'),
           color: c.primary,
         ),
-        const PopupMenuDivider(),
-        _menuItem(
-          context,
-          'delete',
-          Icons.delete_outline_rounded,
-          context.tRead('common.delete'),
-          color: c.error,
+        appPopupDivider(menuCtx),
+        appPopupMenuItem(
+          context: menuCtx,
+          value: 'delete',
+          icon: Icons.delete_outline_rounded,
+          label: menuCtx.tRead('common.delete'),
+          destructive: true,
         ),
       ],
-    );
-  }
-
-  PopupMenuItem<String> _menuItem(
-    BuildContext context,
-    String value,
-    IconData icon,
-    String label, {
-    Color? color,
-  }) {
-    return PopupMenuItem<String>(
-      value: value,
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: color ?? context.colors.textPrimary),
-          const SizedBox(width: 10),
-          Text(
-            label,
-            style: context.text.bodyMedium?.copyWith(
-              color: color ?? context.colors.textPrimary,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

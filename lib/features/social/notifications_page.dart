@@ -6,6 +6,7 @@ import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
+import '../admin/admin_reports_page.dart';
 import 'friends_page.dart';
 import 'post_detail_page.dart';
 import 'public_profile_page.dart';
@@ -147,6 +148,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
         AppSemanticTone.success,
         context.t('social_chat.notif_type_message'),
       ),
+      'content_report' => (
+        Icons.flag_rounded,
+        AppSemanticTone.error,
+        context.t('social_chat.notif_type_report'),
+      ),
+      'teacher_revoked' => (
+        Icons.info_outline_rounded,
+        AppSemanticTone.warning,
+        context.t('social_chat.notif_type_role'),
+      ),
       _ => (
         Icons.notifications_rounded,
         AppSemanticTone.primary,
@@ -222,6 +233,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
             openCommentsOnLoad: n.type == 'post_comment',
           ),
         ),
+      );
+      _load();
+      return;
+    }
+
+    if (n.type == 'content_report') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminReportsPage()),
       );
       _load();
       return;

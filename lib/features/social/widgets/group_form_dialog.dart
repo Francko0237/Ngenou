@@ -561,47 +561,94 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
                                   }),
                                   child: AnimatedContainer(
                                     duration: AppDurations.fast,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 12,
-                                    ),
+                                    padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       color: selected
                                           ? c.primaryContainer
                                           : c.subtleSurface,
                                       borderRadius: BorderRadius.circular(
-                                        AppRadius.button,
+                                        AppRadius.card - 4,
                                       ),
                                       border: Border.all(
                                         color: selected ? c.primary : c.border,
-                                        width: selected ? 1.4 : 1,
+                                        width: selected ? 1.5 : 1,
                                       ),
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Icon(
-                                          isProj
-                                              ? Icons.rocket_launch_rounded
-                                              : Icons.groups_rounded,
-                                          size: 18,
-                                          color: selected
-                                              ? c.primary
-                                              : c.textSecondary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            _categoryLabel(context, cat),
-                                            overflow: TextOverflow.ellipsis,
-                                            style: context.text.labelLarge
-                                                ?.copyWith(
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: selected
+                                                    ? c.primary.withValues(
+                                                        alpha: 0.16,
+                                                      )
+                                                    : c.cardSurface,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      AppRadius.chip - 2,
+                                                    ),
+                                                border: Border.all(
                                                   color: selected
-                                                      ? c.primary
-                                                      : c.textPrimary,
+                                                      ? c.primary.withValues(
+                                                          alpha: 0.3,
+                                                        )
+                                                      : c.border,
                                                 ),
+                                              ),
+                                              child: Icon(
+                                                isProj
+                                                    ? Icons
+                                                          .rocket_launch_rounded
+                                                    : Icons.groups_rounded,
+                                                size: 18,
+                                                color: selected
+                                                    ? c.primary
+                                                    : c.textSecondary,
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                            if (selected)
+                                              Icon(
+                                                Icons.check_circle_rounded,
+                                                size: 17,
+                                                color: c.primary,
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          _categoryLabel(context, cat),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.text.labelLarge
+                                              ?.copyWith(
+                                                color: selected
+                                                    ? c.primary
+                                                    : c.textPrimary,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          context.t(
+                                            isProj
+                                                ? 'social_chat.cat_project_sub'
+                                                : 'social_chat.cat_community_sub',
                                           ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.text.bodySmall
+                                              ?.copyWith(
+                                                fontSize: 11,
+                                                color: c.textSecondary,
+                                                height: 1.25,
+                                              ),
                                         ),
                                       ],
                                     ),

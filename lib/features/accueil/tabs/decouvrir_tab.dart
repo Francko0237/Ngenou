@@ -370,6 +370,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
       return [
         if (includeComposerCard) ...[
           PostCard(
+            key: widget.publishKey,
             onTap: _openComposer,
             child: Row(
               children: [

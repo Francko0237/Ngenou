@@ -16,6 +16,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/app_popup_menu.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
@@ -1879,55 +1880,68 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                       },
                       itemBuilder: (menuCtx) => [
                         if (_group.isOwner)
-                          PopupMenuItem(
+                          appPopupMenuItem(
+                            context: menuCtx,
                             value: 'transfer',
-                            child: Text(
-                              menuCtx.tRead(
-                                'social_chat.action_transfer_owner',
-                              ),
+                            icon: Icons.swap_horiz_rounded,
+                            label: menuCtx.tRead(
+                              'social_chat.action_transfer_owner',
                             ),
+                            color: menuCtx.colors.questionBadge,
                           ),
                         if (_group.canManageRoles) ...[
-                          PopupMenuItem(
+                          appPopupMenuItem(
+                            context: menuCtx,
                             value: 'role_admin',
-                            child: Text(
-                              menuCtx.tRead('social_chat.action_make_admin'),
-                            ),
+                            icon: Icons.admin_panel_settings_outlined,
+                            label: menuCtx.tRead('social_chat.action_make_admin'),
+                            color: menuCtx.colors.info,
                           ),
-                          PopupMenuItem(
+                          appPopupMenuItem(
+                            context: menuCtx,
                             value: 'role_mod',
-                            child: Text(
-                              menuCtx.tRead('social_chat.action_make_mod'),
-                            ),
+                            icon: Icons.shield_outlined,
+                            label: menuCtx.tRead('social_chat.action_make_mod'),
+                            color: menuCtx.colors.success,
                           ),
-                          PopupMenuItem(
+                          appPopupMenuItem(
+                            context: menuCtx,
                             value: 'role_member',
-                            child: Text(
-                              menuCtx.tRead('social_chat.action_make_member'),
-                            ),
+                            icon: Icons.person_outline_rounded,
+                            label: menuCtx.tRead('social_chat.action_make_member'),
                           ),
                         ],
-                        PopupMenuItem(
+                        appPopupDivider(menuCtx),
+                        appPopupMenuItem(
+                          context: menuCtx,
                           value: 'warn',
-                          child: Text(menuCtx.tRead('social_chat.action_warn')),
+                          icon: Icons.warning_amber_rounded,
+                          label: menuCtx.tRead('social_chat.action_warn'),
+                          color: menuCtx.colors.warning,
                         ),
                         if (m.status != 'muted')
-                          PopupMenuItem(
+                          appPopupMenuItem(
+                            context: menuCtx,
                             value: 'mute',
-                            child: Text(
-                              menuCtx.tRead('social_chat.action_mute_24h'),
-                            ),
+                            icon: Icons.volume_off_rounded,
+                            label: menuCtx.tRead('social_chat.action_mute_24h'),
+                            color: menuCtx.colors.warning,
                           )
                         else
-                          PopupMenuItem(
+                          appPopupMenuItem(
+                            context: menuCtx,
                             value: 'unmute',
-                            child: Text(
-                              menuCtx.tRead('social_chat.action_unmute'),
-                            ),
+                            icon: Icons.volume_up_rounded,
+                            label: menuCtx.tRead('social_chat.action_unmute'),
+                            color: menuCtx.colors.success,
                           ),
-                        PopupMenuItem(
+                        appPopupDivider(menuCtx),
+                        appPopupMenuItem(
+                          context: menuCtx,
                           value: 'ban',
-                          child: Text(menuCtx.tRead('social_chat.action_ban')),
+                          icon: Icons.block_rounded,
+                          label: menuCtx.tRead('social_chat.action_ban'),
+                          destructive: true,
                         ),
                       ],
                     ),

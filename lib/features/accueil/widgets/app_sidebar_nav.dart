@@ -5,8 +5,8 @@ import '../../../core/widgets/user_avatar.dart';
 import 'app_bottom_nav.dart';
 
 /// Barre latérale de navigation pour desktop (>= 1024 px).
-/// - Entre 1024 et 1279 px : rail compact (76 px) avec infobulles (Tooltip)
-/// - À partir de 1280 px : barre complète (250 px) avec libellés, bouton Publier et profil.
+/// - Peut être réduite (rail compact 76 px avec infobulles) ou étendue (250 px)
+///   en cliquant sur le bouton de bascule ou en recliquant sur l'onglet actif.
 class AppSidebarNav extends StatelessWidget {
   final bool compact;
   final int selectedIndex;
@@ -14,10 +14,9 @@ class AppSidebarNav extends StatelessWidget {
   final List<AppBottomNavItem> items;
   final String username;
   final String? avatarUrl;
-  final VoidCallback onPublish;
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenSettings;
-  final GlobalKey? publishKey;
+  final VoidCallback? onToggleCompact;
 
   const AppSidebarNav({
     super.key,
@@ -27,16 +26,14 @@ class AppSidebarNav extends StatelessWidget {
     required this.items,
     required this.username,
     this.avatarUrl,
-    required this.onPublish,
     required this.onOpenProfile,
     required this.onOpenSettings,
-    this.publishKey,
+    this.onToggleCompact,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
     final tokens = context.ngenouTokens;
     final width = compact ? 76.0 : 250.0;
 
@@ -52,33 +49,94 @@ class AppSidebarNav extends StatelessWidget {
         right: false,
         child: Column(
           children: [
-            // ── Logo + Nom en haut ───────────────────────────────────────────
+            // ── Logo + Nom + bouton réduire/agrandir ─────────────────────────
             Padding(
               padding: EdgeInsets.fromLTRB(
                 compact ? 0 : 18,
-                18,
-                compact ? 0 : 16,
-                18,
+                16,
+                compact ? 0 : 10,
+                compact ? 8 : 16,
               ),
-              child: Row(
-                mainAxisAlignment: compact
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.start,
-                children: [
-                  Image.asset('assets/images/logo.png', height: 38, width: 38),
-                  if (!compact) ...[
-                    const SizedBox(width: 10),
-                    const Text(
-                      'Ngenou',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
-                        fontSize: 20,
-                      ),
+              child: compact
+                  ? Column(
+                      children: [
+                        Tooltip(
+                          message: context.t('nav.expand_sidebar'),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            mouseCursor: SystemMouseCursors.click,
+                            onTap: onToggleCompact,
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                height: 36,
+                                width: 36,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (onToggleCompact != null) ...[
+                          const SizedBox(height: 6),
+                          Tooltip(
+                            message: context.t('nav.expand_sidebar'),
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 32,
+                                minHeight: 32,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: onToggleCompact,
+                              icon: Icon(
+                                Icons.chevron_right_rounded,
+                                size: 20,
+                                color: tokens.mutedText,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Image.asset(
+                          'assets/images/logo.png',
+                          height: 36,
+                          width: 36,
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Ngenou',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                              fontSize: 20,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (onToggleCompact != null)
+                          Tooltip(
+                            message: context.t('nav.collapse_sidebar'),
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: onToggleCompact,
+                              icon: Icon(
+                                Icons.chevron_left_rounded,
+                                size: 20,
+                                color: tokens.mutedText,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ],
-                ],
-              ),
             ),
 
             // ── Destinations verticales ──────────────────────────────────────
@@ -100,48 +158,6 @@ class AppSidebarNav extends StatelessWidget {
                       ),
                     );
                   }),
-                  const SizedBox(height: 12),
-                  // ── Bouton Publier bien visible ────────────────────────────
-                  if (compact)
-                    Tooltip(
-                      message: context.t('nav.publish_shortcut'),
-                      child: Center(
-                        child: IconButton.filled(
-                          key: publishKey,
-                          onPressed: onPublish,
-                          style: IconButton.styleFrom(
-                            backgroundColor: scheme.primary,
-                            foregroundColor: scheme.onPrimary,
-                            minimumSize: const Size(46, 46),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          icon: const Icon(Icons.edit_rounded, size: 20),
-                        ),
-                      ),
-                    )
-                  else
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: FilledButton.icon(
-                        key: publishKey,
-                        onPressed: onPublish,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.primary,
-                          foregroundColor: scheme.onPrimary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        icon: const Icon(Icons.edit_rounded, size: 18),
-                        label: Text(
-                          context.t('nav.publish'),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -171,7 +187,7 @@ class AppSidebarNav extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Tooltip(
-                          message: 'Paramètres',
+                          message: context.t('nav.settings'),
                           child: IconButton(
                             onPressed: onOpenSettings,
                             icon: Icon(
@@ -220,7 +236,7 @@ class AppSidebarNav extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Paramètres du compte',
+                          tooltip: context.t('nav.account_settings'),
                           onPressed: onOpenSettings,
                           icon: Icon(
                             Icons.settings_rounded,

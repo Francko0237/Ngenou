@@ -40,6 +40,7 @@ class _AccueilPageState extends State<AccueilPage> {
   String _username = 'Ami';
   String _userRole = 'student';
   String? _avatarUrl = AuthService.cachedAvatarUrl;
+  bool? _sidebarCompactOverride;
 
   // ── Clés globales pour le tutoriel Dashboard (onglet Cours) ─────────────
   final _keyTutorialBtn = GlobalKey();
@@ -220,6 +221,14 @@ class _AccueilPageState extends State<AccueilPage> {
 
   // ── Gestion du changement d'onglet avec déclenchement du bon tutoriel ────
   Future<void> _onTabChanged(int idx) async {
+    if (idx == _navIndex) {
+      if (context.isDesktop) {
+        final currentCompact =
+            _sidebarCompactOverride ?? !context.isLargeDesktop;
+        setState(() => _sidebarCompactOverride = !currentCompact);
+      }
+      return;
+    }
     setState(() => _navIndex = idx);
     if (idx == 0) {
       final should = await TutorialService.shouldShow('decouvrir_tab');
@@ -405,7 +414,7 @@ class _AccueilPageState extends State<AccueilPage> {
     final scheme = Theme.of(context).colorScheme;
     final c = context.colors;
     final isDesktop = context.isDesktop;
-    final isCompactSidebar = !context.isLargeDesktop;
+    final isCompactSidebar = _sidebarCompactOverride ?? !context.isLargeDesktop;
     final showRightPanel = context.isLargeDesktop;
     final hideFab = isDesktop && _navIndex == 0 && showRightPanel;
 
@@ -470,7 +479,7 @@ class _AccueilPageState extends State<AccueilPage> {
           onOpenQuotidien: () => _onTabChanged(3),
           composerSignal: _composerSignal,
           optionsKey: _keyDecouvrirOptions,
-          publishKey: isDesktop ? null : _keyDecouvrirPublish,
+          publishKey: _keyDecouvrirPublish,
         ),
         CommunauteTab(segmentedKey: _keyCommunauteSegment),
         CoursTab(
@@ -579,11 +588,9 @@ class _AccueilPageState extends State<AccueilPage> {
                         items: _buildNavItems(context),
                         username: _username,
                         avatarUrl: _avatarUrl,
-                        publishKey: _keyDecouvrirPublish,
-                        onPublish: () {
-                          if (_navIndex != 0) _onTabChanged(0);
-                          _composerSignal.value++;
-                        },
+                        onToggleCompact: () => setState(
+                          () => _sidebarCompactOverride = !isCompactSidebar,
+                        ),
                         onOpenProfile: () {
                           final uid = AuthService.currentUser?.id;
                           if (uid == null) return;

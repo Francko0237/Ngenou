@@ -673,17 +673,17 @@ class _LoginPageState extends State<LoginPage> {
         if (_isPhoneMode)
           AppTextFormField(
             controller: _phoneController,
-            hintText: "6XX XX XX XX",
+            hintText: "+237 6XX XX XX XX",
             prefixIcon: Icons.phone_rounded,
             keyboardType: TextInputType.phone,
-            inputFormatters: const [_PhoneDigitsFormatter(maxDigits: 9)],
+            inputFormatters: const [_PhoneDigitsFormatter(maxDigits: 17)],
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
                 return context.tRead('common.required_field');
               }
               final digits = v.trim().replaceAll(RegExp(r'\D'), '');
-              if (digits.length < 9) {
-                return context.tRead('auth.digits_required');
+              if (digits.length < 7 || digits.length > 17) {
+                return context.tRead('auth.phone_digits_range');
               }
               return null;
             },

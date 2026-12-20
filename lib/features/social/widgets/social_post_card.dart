@@ -9,6 +9,7 @@ import '../../../core/services/social_posts_service.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_network_image.dart';
+import '../../../core/widgets/app_popup_menu.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../post_comments_sheet.dart';
@@ -497,39 +498,53 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   if (v == 'report') _reportPost();
                   if (v == 'block') _blockAuthor();
                 },
-                itemBuilder: (_) => [
+                itemBuilder: (menuCtx) => [
                   if (widget.adaptiveReason != null)
-                    PopupMenuItem(
+                    appPopupMenuItem(
+                      context: menuCtx,
                       value: 'why',
-                      child: Text(context.tRead('social_posts.menu_why')),
+                      icon: Icons.info_outline_rounded,
+                      label: menuCtx.tRead('social_posts.menu_why'),
                     ),
-                  PopupMenuItem(
+                  appPopupMenuItem(
+                    context: menuCtx,
                     value: 'less',
-                    child: Text(
-                      context.tRead('social_posts.less_of_topic', {
-                        'topic': _postTypeLabelRead(context, _post.postType),
-                      }),
-                    ),
+                    icon: Icons.thumb_down_off_alt_rounded,
+                    label: menuCtx.tRead('social_posts.less_of_topic', {
+                      'topic': _postTypeLabelRead(menuCtx, _post.postType),
+                    }),
                   ),
-                  PopupMenuItem(
+                  appPopupMenuItem(
+                    context: menuCtx,
                     value: 'hide',
-                    child: Text(context.tRead('social_posts.menu_hide')),
+                    icon: Icons.visibility_off_outlined,
+                    label: menuCtx.tRead('social_posts.menu_hide'),
                   ),
-                  if (_isMine)
-                    PopupMenuItem(
+                  if (_isMine) ...[
+                    appPopupDivider(menuCtx),
+                    appPopupMenuItem(
+                      context: menuCtx,
                       value: 'delete',
-                      child: Text(context.tRead('social_posts.menu_delete')),
+                      icon: Icons.delete_outline_rounded,
+                      label: menuCtx.tRead('social_posts.menu_delete'),
+                      destructive: true,
                     ),
+                  ],
                   if (!_isMine) ...[
-                    PopupMenuItem(
+                    appPopupDivider(menuCtx),
+                    appPopupMenuItem(
+                      context: menuCtx,
                       value: 'report',
-                      child: Text(context.tRead('social_posts.report_action')),
+                      icon: Icons.flag_outlined,
+                      label: menuCtx.tRead('social_posts.report_action'),
+                      destructive: true,
                     ),
-                    PopupMenuItem(
+                    appPopupMenuItem(
+                      context: menuCtx,
                       value: 'block',
-                      child: Text(
-                        context.tRead('social_posts.menu_block_user'),
-                      ),
+                      icon: Icons.block_rounded,
+                      label: menuCtx.tRead('social_posts.menu_block_user'),
+                      destructive: true,
                     ),
                   ],
                 ],

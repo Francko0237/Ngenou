@@ -220,6 +220,21 @@ class AppDesignTheme {
         backgroundColor: tokens.cardSurface,
         indicatorColor: tokens.primaryContainer,
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: tokens.elevatedSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: isDark ? 8 : 10,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+        position: PopupMenuPosition.under,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.bubble),
+          side: BorderSide(color: tokens.border),
+        ),
+        textStyle: textTheme.bodyMedium?.copyWith(
+          color: tokens.textPrimary,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
       scrollbarTheme: ScrollbarThemeData(
         thickness: const WidgetStatePropertyAll(6),
         radius: const Radius.circular(AppRadius.pill),

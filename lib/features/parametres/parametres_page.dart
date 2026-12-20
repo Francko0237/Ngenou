@@ -24,6 +24,7 @@ import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
+import '../admin/admin_reports_page.dart';
 import '../admin/app_feedback_admin_page.dart';
 import '../admin/media_sources_admin_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
@@ -1559,6 +1560,21 @@ class _ParametresPageState extends State<ParametresPage>
                 context,
                 MaterialPageRoute(
                   builder: (ctx) => const AppFeedbackAdminPage(),
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
+            icon: Icons.flag_rounded,
+            iconColor: c.error,
+            title: context.t('admin.reports_tile_title'),
+            subtitle: context.t('admin.reports_tile_sub'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (ctx) => const AdminReportsPage(),
                 ),
               );
             },
