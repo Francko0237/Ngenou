@@ -8,7 +8,7 @@ import 'micro_ordi/micro_ordi_module_data.dart';
 import 'custom_course_module.dart';
 
 class ModulesRegistry {
-  static final List<Matiere> _builtinMatieres = [
+  static List<Matiere> get _builtinMatieres => [
     AlgoModule.matiere,
     MicroOrdiModuleData.matiere,
   ];

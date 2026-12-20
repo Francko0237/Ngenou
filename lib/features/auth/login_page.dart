@@ -114,8 +114,7 @@ class _LoginPageState extends State<LoginPage> {
       await connectivity.recheck();
       if (!connectivity.hasConnection) {
         setState(
-          () => _errorMessage =
-              "Connexion impossible. Vérifiez votre connexion Internet.",
+          () => _errorMessage = context.tRead('auth.err_network_short'),
         );
         return;
       }
@@ -249,7 +248,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    "Cliquez sur le lien reçu pour activer votre compte Ngenou, puis revenez vous connecter.",
+                    context.tRead('auth.email_confirmation_body'),
                     textAlign: TextAlign.center,
                     style: context.text.bodySmall,
                   ),
@@ -274,7 +273,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            "E-mail renvoyé avec succès !",
+                            context.tRead('auth.email_resent_success'),
                             style: context.text.bodySmall?.copyWith(
                               color: dialogColors.success,
                             ),
@@ -321,12 +320,12 @@ class _LoginPageState extends State<LoginPage> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Text(
-                          "Renvoyer l'e-mail",
+                          context.tRead('auth.resend_email'),
                           style: context.text.labelSmall,
                         ),
                 ),
                 AppButton(
-                  label: "J'ai compris",
+                  label: context.tRead('auth.understood'),
                   onPressed: () => Navigator.of(dialogCtx).pop(),
                 ),
               ],
@@ -357,39 +356,38 @@ class _LoginPageState extends State<LoginPage> {
     final msg = raw.toLowerCase();
     if (msg.contains('user already registered') ||
         msg.contains('already registered')) {
-      return "Ce compte existe déjà. Connectez-vous à la place.";
+      return AppL10n.tr('auth.err_already_registered');
     }
     if (msg.contains('invalid login credentials') ||
         msg.contains('invalid_credentials')) {
-      return "Numéro/e-mail ou mot de passe incorrect.";
+      return AppL10n.tr('auth.err_invalid_login');
     }
     if (msg.contains('email not confirmed') ||
         msg.contains('email_not_confirmed')) {
-      return "Votre adresse e-mail n'est pas encore confirmée. "
-          "Vérifiez votre boîte de réception et cliquez sur le lien de confirmation.";
+      return AppL10n.tr('auth.err_email_unconfirmed');
     }
     if (msg.contains('password should be at least') ||
         msg.contains('weak_password')) {
-      return "Le mot de passe doit faire au moins 6 caractères.";
+      return AppL10n.tr('auth.err_weak_password');
     }
     if (msg.contains('network') ||
         msg.contains('socket') ||
         msg.contains('connection') ||
         msg.contains('timeout') ||
         msg.contains('unreachable')) {
-      return "Connexion impossible. Vérifiez votre connexion Internet et réessayez.";
+      return AppL10n.tr('auth.err_network');
     }
     if (msg.contains('too many requests') || msg.contains('rate_limit')) {
-      return "Trop de tentatives. Attendez quelques minutes et réessayez.";
+      return AppL10n.tr('auth.err_rate_limit');
     }
     if (msg.contains('user not found') || msg.contains('no user')) {
-      return "Aucun compte trouvé avec ces identifiants.";
+      return AppL10n.tr('auth.err_user_not_found');
     }
     if (msg.contains('phone') && msg.contains('invalid')) {
-      return "Numéro invalide. Utilisez le format international (+237...).";
+      return AppL10n.tr('auth.err_phone_invalid');
     }
     if (msg.contains('profiles_school_level_check')) {
-      return "Erreur lors de l'enregistrement du niveau scolaire. Réessayez.";
+      return AppL10n.tr('auth.err_school_level');
     }
     return raw
         .replaceAll("Exception:", "")
@@ -406,8 +404,7 @@ class _LoginPageState extends State<LoginPage> {
       await connectivity.recheck();
       if (!connectivity.hasConnection) {
         setState(
-          () => _errorMessage =
-              "Connexion impossible. Vérifiez votre connexion Internet.",
+          () => _errorMessage = context.tRead('auth.err_network_short'),
         );
         return;
       }
@@ -1395,8 +1392,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
         if (mounted) {
           setState(() {
             _isLoading = false;
-            _errorMessage =
-                "Aucun compte n'est associé à cette adresse e-mail.";
+            _errorMessage = context.tRead('auth.forgot_no_account');
           });
         }
         return;
@@ -1413,7 +1409,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = "Erreur lors de l'envoi du code : ${e.toString()}";
+          _errorMessage = context.tRead('auth.forgot_send_err', {'error': e.toString()});
         });
       }
     }
@@ -1446,8 +1442,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
         if (mounted) {
           setState(() {
             _isLoading = false;
-            _errorMessage =
-                "Code incorrect ou expiré. Vérifiez votre boîte de réception.";
+            _errorMessage = context.tRead('auth.forgot_code_invalid');
           });
         }
       }
@@ -1455,7 +1450,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = "Erreur de vérification : ${e.toString()}";
+          _errorMessage = context.tRead('auth.forgot_verify_err', {'error': e.toString()});
         });
       }
     }
@@ -1483,20 +1478,19 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
         Navigator.of(context).pop();
         await widget.onPasswordResetSuccess(
           context,
-          "Mot de passe réinitialisé avec succès !",
+          context.tRead('auth.forgot_reset_success'),
         );
       } else if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = "Erreur lors de la réinitialisation du mot de passe.";
+          _errorMessage = context.tRead('auth.forgot_reset_err');
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage =
-              "Erreur lors de la mise à jour du mot de passe : ${e.toString()}";
+          _errorMessage = context.tRead('auth.forgot_update_err', {'error': e.toString()});
         });
       }
     }
@@ -1533,7 +1527,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = "Impossible de renvoyer le code : $e";
+          _errorMessage = context.tRead('auth.forgot_resend_err', {'error': '$e'});
         });
       }
     }
@@ -1571,10 +1565,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           const SizedBox(height: 12),
           Text(
             _currentStep == 0
-                ? "Mot de passe oublié ?"
+                ? context.t('auth.forgot_email_q')
                 : _currentStep == 1
-                ? "Code de sécurité 🔑"
-                : "Nouveau mot de passe",
+                ? context.t('auth.forgot_code_title')
+                : context.t('auth.new_password'),
             textAlign: TextAlign.center,
             style: context.text.titleMedium,
           ),
@@ -1636,7 +1630,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       child: Column(
         children: [
           Text(
-            "Entrez votre adresse e-mail pour recevoir votre code de réinitialisation à 6 chiffres.",
+            context.t('auth.forgot_step_email'),
             textAlign: TextAlign.center,
             style: context.text.bodyMedium,
           ),
@@ -1648,12 +1642,12 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             keyboardType: TextInputType.emailAddress,
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
-                return "L'adresse e-mail est requise.";
+                return context.tRead('auth.forgot_email_required');
               }
               if (!RegExp(
                 r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
               ).hasMatch(v.trim())) {
-                return "Format d'adresse e-mail invalide.";
+                return context.tRead('auth.forgot_email_invalid');
               }
               return null;
             },
@@ -1676,7 +1670,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      "Si votre compte a été créé avec un téléphone sans e-mail, contactez l'assistance.",
+                      context.t('auth.forgot_phone_hint'),
                       style: context.text.bodySmall,
                     ),
                   ),
@@ -1700,7 +1694,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             TextSpan(
               style: context.text.bodyMedium,
               children: [
-                const TextSpan(text: "Un code à 6 chiffres a été envoyé à :\n"),
+                TextSpan(text: context.t('auth.forgot_code_sent_to')),
                 TextSpan(
                   text: _emailController.text.trim(),
                   style: context.text.bodyMedium?.copyWith(
@@ -1719,7 +1713,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               _errorMessage = null;
             }),
             icon: const Icon(Icons.edit_outlined, size: 14),
-            label: Text("Changer d'e-mail", style: context.text.labelSmall),
+            label: Text(context.t('auth.forgot_change_email'), style: context.text.labelSmall),
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               foregroundColor: c.primary,
@@ -1737,7 +1731,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               letterSpacing: 6,
             ),
             suffixIcon: IconButton(
-              tooltip: "Coller le code",
+              tooltip: context.t('auth.forgot_paste_code'),
               icon: Icon(
                 Icons.content_paste_rounded,
                 color: c.primary,
@@ -1747,10 +1741,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
-                return "Veuillez entrer le code de sécurité.";
+                return context.tRead('auth.forgot_code_required');
               }
               if (v.trim().length < 6) {
-                return "Le code doit contenir au moins 6 chiffres.";
+                return context.tRead('auth.forgot_code_min');
               }
               return null;
             },
@@ -1759,11 +1753,11 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text("Vous n'avez rien reçu ?", style: context.text.bodySmall),
+              Text(context.t('auth.forgot_not_received'), style: context.text.bodySmall),
               TextButton(
                 onPressed: _isLoading ? null : _resendCode,
                 child: Text(
-                  _codeResent ? "✅ Renvoyé !" : "Renvoyer",
+                  _codeResent ? context.t('auth.forgot_resent_ok') : context.t('auth.resend'),
                   style: context.text.labelSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: _codeResent ? c.success : c.primary,
@@ -1783,14 +1777,14 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       child: Column(
         children: [
           Text(
-            "Code validé ! ✅\nDéfinissez maintenant votre nouveau mot de passe sécurisé :",
+            context.t('auth.forgot_step_password'),
             textAlign: TextAlign.center,
             style: context.text.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextFormField(
             controller: _passwordController,
-            hintText: "Nouveau mot de passe",
+            hintText: context.t('auth.new_password'),
             prefixIcon: Icons.lock_outline_rounded,
             obscureText: _obscurePassword,
             suffixIcon: IconButton(
@@ -1806,10 +1800,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
-                return "Veuillez entrer un mot de passe.";
+                return context.tRead('auth.forgot_enter_password');
               }
               if (v.trim().length < 6) {
-                return "Le mot de passe doit comporter au moins 6 caractères.";
+                return context.tRead('auth.forgot_password_min_len');
               }
               return null;
             },
@@ -1817,7 +1811,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           const SizedBox(height: 12),
           AppTextFormField(
             controller: _confirmPasswordController,
-            hintText: "Confirmer le mot de passe",
+            hintText: context.t('auth.confirm_password'),
             prefixIcon: Icons.lock_reset_rounded,
             obscureText: _obscureConfirm,
             suffixIcon: IconButton(
@@ -1833,10 +1827,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) {
-                return "Veuillez confirmer le mot de passe.";
+                return context.tRead('auth.forgot_confirm_required');
               }
               if (v != _passwordController.text) {
-                return "Les mots de passe ne correspondent pas.";
+                return context.tRead('auth.passwords_mismatch');
               }
               return null;
             },
@@ -1851,7 +1845,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       TextButton(
         onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
         child: Text(
-          "Annuler",
+          context.t('common.cancel'),
           style: context.text.labelLarge?.copyWith(
             color: context.colors.textSecondary,
           ),
@@ -1860,10 +1854,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       AppButton(
         loading: _isLoading,
         label: _currentStep == 0
-            ? "Envoyer le code"
+            ? context.t('auth.send_code')
             : _currentStep == 1
-            ? "Vérifier le code"
-            : "Enregistrer & Se connecter",
+            ? context.t('auth.verify_code')
+            : context.t('auth.forgot_save_login'),
         onPressed: _isLoading
             ? null
             : () {

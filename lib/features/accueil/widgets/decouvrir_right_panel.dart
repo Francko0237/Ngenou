@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
 import '../../social/widgets/post_card.dart';
@@ -50,10 +51,10 @@ class DecouvrirRightPanel extends StatelessWidget {
                         width: 28,
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Ngenou IA',
-                          style: TextStyle(
+                          context.t('common.ai_label'),
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                           ),
@@ -63,7 +64,7 @@ class DecouvrirRightPanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Bloqué sur un exercice, un algorithme ou un cours ? Demande de l\'aide en direct.',
+                    context.t('discover.ai_card_desc'),
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.4,
@@ -83,7 +84,7 @@ class DecouvrirRightPanel extends StatelessWidget {
                         ),
                       ),
                       icon: const Icon(Icons.psychology_rounded, size: 18),
-                      label: const Text('Ouvrir le tuteur IA'),
+                      label: Text(context.t('discover.open_ai_tutor')),
                     ),
                   ),
                 ],
@@ -96,9 +97,9 @@ class DecouvrirRightPanel extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Préférences du fil',
-                    style: TextStyle(
+                  Text(
+                    context.t('discover.feed_prefs'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
@@ -106,14 +107,14 @@ class DecouvrirRightPanel extends StatelessWidget {
                   const SizedBox(height: 10),
                   _SwitchRow(
                     icon: Icons.center_focus_strong_rounded,
-                    label: 'Mode Focus',
+                    label: context.t('settings.focus_mode'),
                     value: themeProvider.isFocusMode,
                     onChanged: (v) => themeProvider.toggleFocusMode(v),
                   ),
                   const SizedBox(height: 8),
                   _SwitchRow(
                     icon: Icons.data_saver_on_rounded,
-                    label: 'Économie de data',
+                    label: context.t('discover.eco_mode'),
                     value: dataSaver,
                     onChanged: onToggleDataSaver,
                   ),
@@ -127,9 +128,9 @@ class DecouvrirRightPanel extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Accès rapide',
-                    style: TextStyle(
+                  Text(
+                    context.t('discover.quick_access'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
@@ -137,15 +138,15 @@ class DecouvrirRightPanel extends StatelessWidget {
                   const SizedBox(height: 10),
                   _QuickShortcutTile(
                     icon: Icons.auto_stories_rounded,
-                    title: 'Mes Cours',
-                    subtitle: 'Reprendre mes leçons et exercices',
+                    title: context.t('discover.my_courses'),
+                    subtitle: context.t('discover.my_courses_sub'),
                     onTap: onExploreCourses,
                   ),
                   const SizedBox(height: 6),
                   _QuickShortcutTile(
                     icon: Icons.calendar_month_rounded,
-                    title: 'Quotidien',
-                    subtitle: 'Défis, tâches et planning du jour',
+                    title: context.t('nav.daily'),
+                    subtitle: context.t('discover.daily_sub'),
                     onTap: onOpenQuotidien,
                   ),
                 ],

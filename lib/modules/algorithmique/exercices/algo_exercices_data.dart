@@ -1,7 +1,12 @@
 import '../../../core/models/exercice.dart';
+import '../../../core/providers/locale_provider.dart';
+import 'algo_exercices_data_en.dart';
 
 class AlgoExercicesData {
-  static final List<Exercice> exercices = [
+  static List<Exercice> get exercices =>
+      LocaleProvider.isEnglishGlobal ? AlgoExercicesDataEn.exercices : _exercicesFr;
+
+  static final List<Exercice> _exercicesFr = [
     // NOTION 1 - Intro
     Exercice(
       id: 'algo_n1_e1', notionId: 'algo_n1', type: TypeExercice.qcm,

@@ -1,8 +1,15 @@
 import '../../../core/models/notion.dart';
 import '../../../core/models/lecon.dart';
+import '../../../core/providers/locale_provider.dart';
+import 'algo_cours_data_en.dart';
 
 class AlgoCoursData {
-  static final List<Notion> notions = [
+  static List<Notion> get notions =>
+      LocaleProvider.isEnglishGlobal ? AlgoCoursDataEn.notions : _notionsFr;
+  static List<Lecon> get lecons =>
+      LocaleProvider.isEnglishGlobal ? AlgoCoursDataEn.lecons : _leconsFr;
+
+  static final List<Notion> _notionsFr = [
     Notion(id: 'algo_n1', matiereId: 'algo', titre: 'Introduction à l\'Algorithmique', niveau: NiveauNotion.debutant, description: 'Les bases de l\'algorithmique et son utilité.'),
     Notion(id: 'algo_n2', matiereId: 'algo', titre: 'Variables et Types de données', niveau: NiveauNotion.debutant, description: 'Stocker et manipuler des informations.'),
     Notion(id: 'algo_n3', matiereId: 'algo', titre: 'Les Conditions', niveau: NiveauNotion.debutant, description: 'Prendre des décisions dans le code.'),
@@ -15,7 +22,7 @@ class AlgoCoursData {
     Notion(id: 'algo_n10', matiereId: 'algo', titre: 'Complexité et Optimisation', niveau: NiveauNotion.avance, description: 'Rendre vos algorithmes performants.'),
   ];
 
-  static final List<Lecon> lecons = [
+  static final List<Lecon> _leconsFr = [
     // NOTION 1
     Lecon(id: 'algo_l1_1', notionId: 'algo_n1', titre: 'Qu\'est-ce qu\'un algorithme ?', contenu: '''### Définition formelle
 Un **algorithme** est une suite finie et précise d'instructions permettant de résoudre un problème ou d'obtenir un résultat.

@@ -772,14 +772,14 @@ class _VisualIllustration extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              'Niveau 2',
-              style: context.text.labelSmall?.copyWith(
-                color: AppBrandPalette.onGradient,
+              Text(
+                context.t('onboarding.level_2'),
+                style: context.text.labelSmall?.copyWith(
+                  color: AppBrandPalette.onGradient,
+                ),
               ),
-            ),
-            Text(
-              'Apprenant',
+              Text(
+                context.t('onboarding.learner'),
               style: context.text.labelSmall?.copyWith(
                 color: AppBrandPalette.onGradientMuted,
               ),
@@ -796,17 +796,17 @@ class _VisualIllustration extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'Missions de départ :',
+          context.t('onboarding.missions_title'),
           style: context.text.labelLarge?.copyWith(
             color: AppBrandPalette.onGradient,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        _miniMissionRow(context, '1. Ouvrir un 1er cours', true),
+        _miniMissionRow(context, context.t('onboarding.mission_1'), true),
         const SizedBox(height: 6),
-        _miniMissionRow(context, '2. Poser une question à l\'IA', false),
+        _miniMissionRow(context, context.t('onboarding.mission_2'), false),
         const SizedBox(height: 6),
-        _miniMissionRow(context, '3. Consulter mon bilan', false),
+        _miniMissionRow(context, context.t('onboarding.mission_3'), false),
       ],
     );
   }
@@ -920,7 +920,7 @@ class _NextButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  isLast ? 'C\'est parti ! 🚀' : 'Suivant',
+                  isLast ? context.t('onboarding.lets_go') : context.t('common.next'),
                   style: context.text.labelLarge?.copyWith(
                     color: AppBrandPalette.onLightSurface,
                   ),

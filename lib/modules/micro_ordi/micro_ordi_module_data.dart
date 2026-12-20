@@ -3,9 +3,20 @@ import '../../core/models/matiere.dart';
 import '../../core/models/notion.dart';
 import '../../core/models/lecon.dart';
 import '../../core/models/exercice.dart';
+import '../../core/providers/locale_provider.dart';
+import 'micro_ordi_module_data_en.dart';
 
 class MicroOrdiModuleData {
-  static final Matiere matiere = Matiere(
+  static Matiere get matiere =>
+      LocaleProvider.isEnglishGlobal ? MicroOrdiModuleDataEn.matiere : _matiereFr;
+  static List<Notion> get notions =>
+      LocaleProvider.isEnglishGlobal ? MicroOrdiModuleDataEn.notions : _notionsFr;
+  static List<Lecon> get lecons =>
+      LocaleProvider.isEnglishGlobal ? MicroOrdiModuleDataEn.lecons : _leconsFr;
+  static List<Exercice> get exercices =>
+      LocaleProvider.isEnglishGlobal ? MicroOrdiModuleDataEn.exercices : _exercicesFr;
+
+  static final Matiere _matiereFr = Matiere(
     id: 'micro_ordi',
     nom: 'Micro-ordinateur',
     description: "Découvre l'informatique depuis ses bases jusqu'au fonctionnement interne d'un ordinateur : logiciels, matériel, architecture et codage de l'information.",
@@ -19,7 +30,7 @@ class MicroOrdiModuleData {
     ],
   );
 
-  static final List<Notion> notions = [
+  static final List<Notion> _notionsFr = [
     // --- SECTION 1 ---
     Notion(
       id: 'mo_n1',
@@ -107,7 +118,7 @@ class MicroOrdiModuleData {
     ),
   ];
 
-  static final List<Lecon> lecons = [
+  static final List<Lecon> _leconsFr = [
     // NOTION 1
     Lecon(
       id: 'mo_l1_1',
@@ -616,7 +627,7 @@ Comme la mémoire est limitée à 32 ou 64 bits, l'ordinateur doit COUPER le nom
     ),
   ];
 
-  static final List<Exercice> exercices = [
+  static final List<Exercice> _exercicesFr = [
     // --- SECTION 1 (Introduction) ---
     Exercice(
       id: 'mo_ex1',

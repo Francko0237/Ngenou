@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 
@@ -38,8 +39,8 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage>
     Clipboard.setData(const ClipboardData(text: publicPolicyUrl));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text(
-          'Lien public officiel copié dans le presse-papier !',
+        content: Text(
+          context.tRead('privacy.link_copied'),
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -66,12 +67,12 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage>
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Mentions légales & Confidentialité',
+          context.t('privacy.page_title'),
           style: context.text.titleLarge,
         ),
         actions: [
           IconButton(
-            tooltip: 'Copier le lien public',
+            tooltip: context.t('privacy.copy_link_tooltip'),
             icon: Icon(Icons.share_rounded, color: c.primary, size: 20),
             onPressed: _copyPublicUrl,
           ),
@@ -87,9 +88,9 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage>
             fontWeight: FontWeight.w600,
           ),
           dividerColor: c.divider,
-          tabs: const [
-            Tab(text: 'Confidentialité'),
-            Tab(text: "Conditions d'usage (CGU)"),
+          tabs: [
+            Tab(text: context.t('privacy.tab_privacy')),
+            Tab(text: context.t('privacy.tab_terms')),
           ],
         ),
       ),

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/widgets/app_button.dart';
@@ -126,7 +127,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       }
 
       // Sauvegarde du rôle / demande enseignant et niveau scolaire
-      String successMessage = 'Profil mis à jour avec succès !';
+      String successMessage = context.tRead('profile.updated_success');
       if (_category == ProfileCategory.enseignant) {
         if (!_isVerifiedTeacher) {
           final status = _latestTeacherRequest?['status'] as String?;
@@ -137,8 +138,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               documentBytes: _docBytes,
               documentName: _docName,
             );
-            successMessage =
-                'Profil enregistré et demande enseignant envoyée pour validation !';
+            successMessage = context.tRead('profile.teacher_req_sent');
           }
         }
       } else if (_category == ProfileCategory.etudiant) {
@@ -176,7 +176,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Éditer mon profil', style: context.text.titleLarge),
+        title: Text(context.t('profile.edit_title'), style: context.text.titleLarge),
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -242,7 +242,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         const SizedBox(height: AppSpacing.sm),
                         Center(
                           child: Text(
-                            'Appuie sur l\'avatar pour changer de photo (max 2 Mo)',
+                            context.t('profile.avatar_hint'),
                             style: context.text.bodySmall,
                             textAlign: TextAlign.center,
                           ),
@@ -250,16 +250,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         const SizedBox(height: 22),
 
                         // ─── 1. Nom d'utilisateur ──────────────────────────────
-                        _fieldLabel(context, 'Nom d\'utilisateur'),
+                        _fieldLabel(context, context.t('profile.username_label')),
                         AppTextFormField(
                           controller: _nameController,
-                          hintText: 'Entrez votre nom ou pseudo',
+                          hintText: context.t('profile.username_hint'),
                           prefixIcon: Icons.person_outline_rounded,
                           textCapitalization: TextCapitalization.words,
                           onChanged: (_) => setState(() {}),
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) {
-                              return 'Veuillez saisir votre nom';
+                              return context.tRead('profile.username_required');
                             }
                             return null;
                           },
@@ -269,31 +269,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         // ─── 2. Numéro de téléphone ou Email ────────────────────
                         _fieldLabel(
                           context,
-                          'Numéro de téléphone ou E-mail',
+                          context.t('profile.contact_label'),
                         ),
                         AppTextFormField(
                           controller: _contactController,
                           keyboardType: TextInputType.emailAddress,
-                          hintText:
-                              '+237 6XX XX XX XX ou email@exemple.com',
+                          hintText: context.t('profile.contact_hint'),
                           prefixIcon: Icons.contact_phone_outlined,
                         ),
                         const SizedBox(height: 20),
 
                         // ─── Bio publique ──────────────────────────────────────
-                        _fieldLabel(context, 'Bio publique'),
+                        _fieldLabel(context, context.t('profile.bio_label')),
                         AppTextFormField(
                           controller: _bioController,
                           maxLines: 3,
                           maxLength: 240,
                           textCapitalization: TextCapitalization.sentences,
-                          hintText:
-                              'Présente-toi en quelques mots (objectifs, domaines...) ',
+                          hintText: context.t('profile.bio_hint'),
                         ),
                         const SizedBox(height: 16),
 
                         // ─── Centres d'intérêt ─────────────────────────────────
-                        _fieldLabel(context, 'Centres d\'intérêt'),
+                        _fieldLabel(context, context.t('profile.interests_label')),
                         const SizedBox(height: AppSpacing.xs),
                         Wrap(
                           spacing: AppSpacing.sm,
@@ -320,14 +318,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         const SizedBox(height: 24),
 
                         // ─── 3. Choix du profil ────────────────────────────────
-                        _fieldLabel(context, 'Statut & Profil'),
+                        _fieldLabel(context, context.t('profile.status_label')),
                         const SizedBox(height: AppSpacing.xs),
                         _profileOptionTile(
                           context,
                           category: ProfileCategory.eleve,
-                          title: 'Élève',
-                          subtitle:
-                              'Collège, Lycée ou Primaire (6e à Terminale)',
+                          title: context.t('profile.pupil_title'),
+                          subtitle: context.t('profile.pupil_sub'),
                           icon: Icons.backpack_rounded,
                           color: c.info,
                         ),
@@ -335,9 +332,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         _profileOptionTile(
                           context,
                           category: ProfileCategory.etudiant,
-                          title: 'Étudiant',
-                          subtitle:
-                              'Études supérieures, Université ou Grandes écoles',
+                          title: context.t('profile.student_title'),
+                          subtitle: context.t('profile.student_sub'),
                           icon: Icons.school_rounded,
                           color: c.success,
                         ),
@@ -346,11 +342,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           context,
                           category: ProfileCategory.enseignant,
                           title: _isVerifiedTeacher
-                              ? 'Enseignant (Vérifié)'
-                              : 'Enseignant',
+                              ? context.t('profile.teacher_verified_title')
+                              : context.t('profile.teacher_title'),
                           subtitle: _isVerifiedTeacher
-                              ? 'Statut enseignant actif'
-                              : 'Créateur de cours (validation administrateur requise)',
+                              ? context.t('profile.teacher_active_sub')
+                              : context.t('profile.teacher_pending_sub'),
                           icon: Icons.co_present_rounded,
                           color: c.warning,
                         ),
@@ -371,7 +367,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               bottom: AppSpacing.sm,
                             ),
                             child: Text(
-                              'Niveau de l\'élève :',
+                              context.t('profile.pupil_level_label'),
                               style: context.text.bodyMedium,
                             ),
                           ),
@@ -380,14 +376,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             runSpacing: AppSpacing.sm,
                             children: [
                               AppChip(
-                                label: 'Primaire',
+                                label: context.t('auth.level_primary'),
                                 selected: _eleveLevel == 'primaire',
                                 onTap: () => setState(
                                   () => _eleveLevel = 'primaire',
                                 ),
                               ),
                               AppChip(
-                                label: 'Secondaire (6e - Tle)',
+                                label: context.t('profile.secondary_sub'),
                                 selected: _eleveLevel == 'secondaire',
                                 onTap: () => setState(
                                   () => _eleveLevel = 'secondaire',
@@ -402,8 +398,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         // ─── Bouton Enregistrer ────────────────────────────────
                         AppButton(
                           label: _isSaving
-                              ? 'Enregistrement...'
-                              : 'Enregistrer les modifications',
+                              ? context.t('profile.saving')
+                              : context.t('profile.save_changes'),
                           icon: Icons.check_rounded,
                           loading: _isSaving,
                           fullWidth: true,
@@ -497,7 +493,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('L\'avatar ne doit pas dépasser 2 Mo.'),
+              content: Text(context.tRead('profile.avatar_too_large')),
               backgroundColor: c.error,
             ),
           );
@@ -532,7 +528,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Impossible de lire le fichier sélectionné.'),
+              content: Text(context.tRead('profile.file_read_error')),
               backgroundColor: c.error,
             ),
           );
@@ -544,7 +540,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Le fichier dépasse la limite de 5 Mo.'),
+              content: Text(context.tRead('profile.file_too_large_5mb')),
               backgroundColor: c.error,
             ),
           );
@@ -581,7 +577,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Votre demande de statut enseignant est en cours de validation par un administrateur.',
+                context.t('profile.teacher_req_pending_msg'),
                 style: context.text.bodyMedium?.copyWith(
                   color: c.textPrimary,
                 ),
@@ -600,27 +596,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
         children: [
           Text(
             status == 'rejected'
-                ? 'Demande précédente refusée — vous pouvez soumettre une nouvelle demande :'
-                : 'Demande de validation enseignant',
+                ? context.t('profile.teacher_req_rejected_msg')
+                : context.t('profile.teacher_req_title'),
             style: context.text.titleSmall,
           ),
           const SizedBox(height: 10),
           AppTextFormField(
             controller: _subjectsController,
-            labelText: 'Matières enseignées (optionnel)',
-            hintText: 'Ex: Mathématiques, Physique, Algorithmique',
+            labelText: context.t('profile.subjects_label'),
+            hintText: context.t('profile.subjects_hint'),
           ),
           const SizedBox(height: 10),
           AppTextFormField(
             controller: _motivationController,
             maxLines: 2,
-            labelText: 'Présentation / justificatif',
-            hintText: 'Établissement, expérience ou cours souhaités...',
+            labelText: context.t('profile.motivation_label'),
+            hintText: context.t('profile.motivation_hint'),
             validator: (val) {
               if (_category == ProfileCategory.enseignant &&
                   !_isVerifiedTeacher &&
                   (val == null || val.trim().length < 10)) {
-                return 'Veuillez décrire brièvement votre parcours (min. 10 caractères)';
+                return context.tRead('profile.motivation_min');
               }
               return null;
             },
@@ -631,7 +627,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               Expanded(
                 child: AppButton(
                   label: _docName == null
-                      ? 'Joindre un diplôme / justificatif (Image ou PDF)'
+                      ? context.t('profile.attach_diploma')
                       : _docName!,
                   icon: Icons.upload_file_rounded,
                   variant: AppButtonVariant.outlined,
@@ -641,7 +637,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               if (_docName != null) ...[
                 const SizedBox(width: 6),
                 IconButton(
-                  tooltip: 'Retirer le fichier',
+                  tooltip: context.t('profile.remove_file'),
                   onPressed: () => setState(() {
                     _docBytes = null;
                     _docName = null;
@@ -653,7 +649,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Optionnel mais recommandé pour accélérer la vérification (max 5 Mo, JPG/PNG/PDF).',
+            context.t('profile.diploma_hint'),
             style: context.text.bodySmall,
           ),
         ],

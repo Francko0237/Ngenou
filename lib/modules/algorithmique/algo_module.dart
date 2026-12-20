@@ -3,14 +3,17 @@ import '../../core/models/matiere.dart';
 import '../../core/models/notion.dart';
 import '../../core/models/lecon.dart';
 import '../../core/models/exercice.dart';
+import '../../core/providers/locale_provider.dart';
 import 'cours/algo_cours_data.dart';
 import 'exercices/algo_exercices_data.dart';
 
 class AlgoModule {
-  static final Matiere matiere = Matiere(
+  static Matiere get matiere => Matiere(
     id: 'algo',
-    nom: 'Algorithmique',
-    description: 'Apprenez les bases de la logique de programmation, des variables aux boucles et conditions.',
+    nom: LocaleProvider.isEnglishGlobal ? 'Algorithms' : 'Algorithmique',
+    description: LocaleProvider.isEnglishGlobal
+        ? 'Learn the fundamentals of programming logic, from variables to loops and conditions.'
+        : 'Apprenez les bases de la logique de programmation, des variables aux boucles et conditions.',
     icone: Icons.code_rounded,
     couleur: Colors.blue,
     isAvailable: true,

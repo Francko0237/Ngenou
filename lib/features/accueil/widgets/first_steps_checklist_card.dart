@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/providers/progression_provider.dart';
 import '../../../modules/modules_registry.dart';
 
@@ -171,8 +172,8 @@ class _FirstStepsChecklistCardState extends State<FirstStepsChecklistCard> {
                   children: [
                     Text(
                       allDone
-                          ? 'Missions accomplies ! 🎉'
-                          : 'Vos premiers pas avec Ngenou',
+                          ? context.t('discover.first_steps_done_title')
+                          : context.t('discover.first_steps_title'),
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
@@ -183,8 +184,8 @@ class _FirstStepsChecklistCardState extends State<FirstStepsChecklistCard> {
                     const SizedBox(height: 2),
                     Text(
                       allDone
-                          ? 'Vous avez toutes les clés en main pour réussir.'
-                          : '$completedCount sur 3 étapes complétées',
+                          ? context.t('discover.first_steps_done_sub')
+                          : context.t('discover.first_steps_progress', {'done': '$completedCount'}),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -197,7 +198,7 @@ class _FirstStepsChecklistCardState extends State<FirstStepsChecklistCard> {
                 ),
               ),
               Tooltip(
-                message: 'Masquer la checklist',
+                message: context.t('discover.first_steps_hide'),
                 child: InkWell(
                   onTap: _dismiss,
                   borderRadius: BorderRadius.circular(20),
@@ -241,9 +242,9 @@ class _FirstStepsChecklistCardState extends State<FirstStepsChecklistCard> {
           _StepTile(
             isDone: courseOpened,
             icon: Icons.auto_stories_rounded,
-            title: '1. Découvrir votre premier cours',
-            subtitle: 'Ouvrez une matière et commencez votre première leçon.',
-            actionLabel: 'Explorer',
+            title: context.t('discover.step1_title'),
+            subtitle: context.t('discover.step1_sub'),
+            actionLabel: context.t('discover.step1_action'),
             isDark: isDark,
             primary: primary,
             onAction: () {
@@ -258,9 +259,9 @@ class _FirstStepsChecklistCardState extends State<FirstStepsChecklistCard> {
           _StepTile(
             isDone: _chatTested,
             icon: Icons.psychology_rounded,
-            title: '2. Poser une question à Ngenou IA',
-            subtitle: 'Découvrez comment votre assistant répond à vos doutes.',
-            actionLabel: 'Discuter',
+            title: context.t('discover.step2_title'),
+            subtitle: context.t('discover.step2_sub'),
+            actionLabel: context.t('discover.step2_action'),
             isDark: isDark,
             primary: primary,
             onAction: () async {
@@ -276,9 +277,9 @@ class _FirstStepsChecklistCardState extends State<FirstStepsChecklistCard> {
           _StepTile(
             isDone: _progViewed,
             icon: Icons.insights_rounded,
-            title: '3. Consulter votre Bilan & Progression',
-            subtitle: 'Visualisez vos statistiques détaillées et vos badges.',
-            actionLabel: 'Voir le bilan',
+            title: context.t('discover.step3_title'),
+            subtitle: context.t('discover.step3_sub'),
+            actionLabel: context.t('discover.step3_action'),
             isDark: isDark,
             primary: primary,
             onAction: () async {
@@ -296,9 +297,9 @@ class _FirstStepsChecklistCardState extends State<FirstStepsChecklistCard> {
               child: FilledButton.icon(
                 onPressed: _dismiss,
                 icon: const Icon(Icons.check_rounded, size: 16),
-                label: const Text(
-                  'Compris ! Passer au tableau de bord',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                label: Text(
+                  context.t('discover.first_steps_cta'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF2ECC71),
