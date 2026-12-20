@@ -90,13 +90,7 @@ class _ParametresPageState extends State<ParametresPage>
   final GlobalKey _keyHelpCard = GlobalKey();
   final GlobalKey _keyGuideBtn = GlobalKey();
 
-  // ── Navigation latérale desktop (ancres de défilement) ──────────────────────
-  final GlobalKey _secAccountKey = GlobalKey();
-  final GlobalKey _secAppearanceKey = GlobalKey();
-  final GlobalKey _secFocusSocialKey = GlobalKey();
-  final GlobalKey _secAlarmsKey = GlobalKey();
-  final GlobalKey _secHelpAboutKey = GlobalKey();
-  final GlobalKey _secAdminKey = GlobalKey();
+  // ── Navigation latérale desktop (Master-Detail) ─────────────────────────────
   final ScrollController _desktopScrollCtrl = ScrollController();
   String _activeDesktopCategory = 'account';
 
@@ -823,16 +817,11 @@ class _ParametresPageState extends State<ParametresPage>
     );
   }
 
-  void _scrollToSection(String id, GlobalKey key) {
+  void _selectDesktopCategory(String id) {
+    if (_activeDesktopCategory == id) return;
     setState(() => _activeDesktopCategory = id);
-    final ctx = key.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: AppDurations.slow,
-        curve: Curves.easeOutCubic,
-        alignment: 0.04,
-      );
+    if (_desktopScrollCtrl.hasClients) {
+      _desktopScrollCtrl.jumpTo(0);
     }
   }
 
@@ -847,52 +836,239 @@ class _ParametresPageState extends State<ParametresPage>
     final user = AuthService.currentUser;
 
     final navItems =
-        <({String id, IconData icon, String label, GlobalKey key})>[
+        <({String id, IconData icon, IconData activeIcon, String label})>[
           (
             id: 'account',
             icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
             label: context.t('settings.section_account'),
-            key: _secAccountKey,
           ),
           (
             id: 'appearance',
             icon: Icons.palette_outlined,
+            activeIcon: Icons.palette_rounded,
             label: context.t('settings.section_appearance'),
-            key: _secAppearanceKey,
           ),
           (
             id: 'focus',
             icon: Icons.center_focus_strong_outlined,
+            activeIcon: Icons.center_focus_strong_rounded,
             label: context.t('settings.section_focus'),
-            key: _secFocusSocialKey,
           ),
           (
             id: 'alarms',
-            icon: Icons.alarm_rounded,
+            icon: Icons.alarm_outlined,
+            activeIcon: Icons.alarm_rounded,
             label: context.t('settings.section_alarms'),
-            key: _secAlarmsKey,
           ),
           (
             id: 'help',
             icon: Icons.help_outline_rounded,
+            activeIcon: Icons.help_rounded,
             label: context.t('settings.section_help'),
-            key: _secHelpAboutKey,
           ),
           if (_userRole == 'admin')
             (
               id: 'admin',
               icon: Icons.admin_panel_settings_outlined,
+              activeIcon: Icons.admin_panel_settings_rounded,
               label: context.t('settings.section_admin'),
-              key: _secAdminKey,
             ),
         ];
+
+    final effectiveCategory =
+        (_activeDesktopCategory == 'admin' && _userRole != 'admin')
+        ? 'account'
+        : _activeDesktopCategory;
+    final activeItem = navItems.firstWhere(
+      (it) => it.id == effectiveCategory,
+      orElse: () => navItems.first,
+    );
+
+    Widget buildCategoryHeader() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: c.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(activeItem.activeIcon, color: c.primary, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      activeItem.label,
+                      style: context.text.headlineMedium?.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.t('settings.desktop_subtitle'),
+                      style: context.text.bodySmall?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Divider(height: 1, color: c.divider),
+          const SizedBox(height: 22),
+        ],
+      );
+    }
+
+    Widget buildDangerZoneCard() {
+      return AppCard(
+        padding: const EdgeInsets.all(20),
+        highlightColor: c.error.withValues(alpha: 0.4),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 14,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.t('settings.section_danger_zone'),
+                    style: context.text.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    context.t('settings.danger_zone_desc'),
+                    style: context.text.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                AppButton(
+                  label: context.t('settings.logout'),
+                  icon: Icons.logout_rounded,
+                  color: c.error,
+                  onPressed: _handleLogout,
+                ),
+                AppButton(
+                  label: context.t('settings.delete_account'),
+                  icon: Icons.delete_forever_rounded,
+                  variant: AppButtonVariant.outlined,
+                  color: c.error,
+                  onPressed: _handleDeleteAccount,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget buildSelectedCategory() {
+      switch (effectiveCategory) {
+        case 'appearance':
+          return Column(
+            key: const ValueKey('cat_appearance'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildCategoryHeader(),
+              _buildAppearanceCard(
+                context: context,
+                themeProvider: themeProvider,
+                isDark: isDark,
+              ),
+            ],
+          );
+        case 'focus':
+          return Column(
+            key: const ValueKey('cat_focus'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildCategoryHeader(),
+              _buildFocusCard(context: context, themeProvider: themeProvider),
+              if (user != null) ...[
+                const SizedBox(height: 24),
+                AppSectionLabel(context.t('settings.section_social_focus')),
+                _buildSocialCard(context),
+              ],
+            ],
+          );
+        case 'alarms':
+          return Column(
+            key: const ValueKey('cat_alarms'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildCategoryHeader(),
+              _buildAlarmsCard(context: context, themeProvider: themeProvider),
+            ],
+          );
+        case 'help':
+          return Column(
+            key: const ValueKey('cat_help'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildCategoryHeader(),
+              _buildHelpCard(context),
+              const SizedBox(height: 24),
+              AppSectionLabel(context.t('settings.section_about')),
+              _buildAboutCard(context),
+            ],
+          );
+        case 'admin':
+          return Column(
+            key: const ValueKey('cat_admin'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [buildCategoryHeader(), _buildAdminCard(context)],
+          );
+        case 'account':
+        default:
+          return Column(
+            key: const ValueKey('cat_account'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildCategoryHeader(),
+              _buildAccountCard(
+                context: context,
+                syncService: syncService,
+                connectivity: connectivity,
+                isDesktop: true,
+              ),
+              if (user != null) ...[
+                const SizedBox(height: 24),
+                AppSectionLabel(context.t('settings.section_danger_zone')),
+                buildDangerZoneCard(),
+              ],
+            ],
+          );
+      }
+    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── Rail latéral de catégories ────────────────────────────────────────
+        // ── Rail latéral de catégories (Master) ───────────────────────────────
         Container(
-          width: 260,
+          width: 268,
           decoration: BoxDecoration(
             color: c.cardSurface.withValues(alpha: isDark ? 0.55 : 0.7),
             border: Border(right: BorderSide(color: c.divider)),
@@ -939,7 +1115,7 @@ class _ParametresPageState extends State<ParametresPage>
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 22),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
@@ -956,344 +1132,75 @@ class _ParametresPageState extends State<ParametresPage>
                   _buildDesktopNavItem(
                     context: context,
                     icon: item.icon,
+                    activeIcon: item.activeIcon,
                     label: item.label,
-                    active: _activeDesktopCategory == item.id,
-                    onTap: () => _scrollToSection(item.id, item.key),
+                    active: effectiveCategory == item.id,
+                    onTap: () => _selectDesktopCategory(item.id),
                   ),
               ],
             ),
           ),
         ),
 
-        // ── Espace de travail principal (2 colonnes fluides) ──────────────────
+        // ── Panneau de détail à droite (Detail) ───────────────────────────────
         Expanded(
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final useTwoCols = constraints.maxWidth >= 680;
-                  return SingleChildScrollView(
-                    controller: _desktopScrollCtrl,
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(28, 24, 32, 56),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          context.t('settings.desktop_subtitle'),
-                          style: context.text.bodyMedium?.copyWith(
-                            color: c.textSecondary,
+              constraints: const BoxConstraints(maxWidth: 780),
+              child: SingleChildScrollView(
+                controller: _desktopScrollCtrl,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(32, 28, 32, 56),
+                child: _showTutorial
+                    // Pendant le tutoriel, toutes les cartes restent montées
+                    // pour que chaque GlobalKey soit ciblable.
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppSectionLabel(
+                            context.t('settings.section_account'),
                           ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Compte (pleine largeur)
-                        Container(
-                          key: _secAccountKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppSectionLabel(
-                                context.t('settings.section_account'),
-                              ),
-                              _buildAccountCard(
-                                context: context,
-                                syncService: syncService,
-                                connectivity: connectivity,
-                                isDesktop: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Apparence & Concentration
-                        if (useTwoCols)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  key: _secAppearanceKey,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      AppSectionLabel(
-                                        context.t(
-                                          'settings.section_appearance',
-                                        ),
-                                      ),
-                                      _buildAppearanceCard(
-                                        context: context,
-                                        themeProvider: themeProvider,
-                                        isDark: isDark,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 20),
-                              Expanded(
-                                child: Container(
-                                  key: _secFocusSocialKey,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      AppSectionLabel(
-                                        context.t('settings.section_focus'),
-                                      ),
-                                      _buildFocusCard(
-                                        context: context,
-                                        themeProvider: themeProvider,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          )
-                        else ...[
-                          Container(
-                            key: _secAppearanceKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppSectionLabel(
-                                  context.t('settings.section_appearance'),
-                                ),
-                                _buildAppearanceCard(
-                                  context: context,
-                                  themeProvider: themeProvider,
-                                  isDark: isDark,
-                                ),
-                              ],
-                            ),
+                          _buildAccountCard(
+                            context: context,
+                            syncService: syncService,
+                            connectivity: connectivity,
+                            isDesktop: true,
                           ),
                           const SizedBox(height: 20),
-                          Container(
-                            key: _secFocusSocialKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppSectionLabel(
-                                  context.t('settings.section_focus'),
-                                ),
-                                _buildFocusCard(
-                                  context: context,
-                                  themeProvider: themeProvider,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-
-                        // Social & Alarmes
-                        if (user != null && useTwoCols)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    AppSectionLabel(
-                                      context.t(
-                                        'settings.section_social_focus',
-                                      ),
-                                    ),
-                                    _buildSocialCard(context),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 20),
-                              Expanded(
-                                child: Container(
-                                  key: _secAlarmsKey,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      AppSectionLabel(
-                                        context.t('settings.section_alarms'),
-                                      ),
-                                      _buildAlarmsCard(
-                                        context: context,
-                                        themeProvider: themeProvider,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          )
-                        else ...[
-                          if (user != null) ...[
-                            AppSectionLabel(
-                              context.t('settings.section_social_focus'),
-                            ),
-                            _buildSocialCard(context),
-                            const SizedBox(height: 20),
-                          ],
-                          Container(
-                            key: _secAlarmsKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppSectionLabel(
-                                  context.t('settings.section_alarms'),
-                                ),
-                                _buildAlarmsCard(
-                                  context: context,
-                                  themeProvider: themeProvider,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 24),
-
-                        // Aide & À propos
-                        if (useTwoCols)
-                          Container(
-                            key: _secHelpAboutKey,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      AppSectionLabel(
-                                        context.t('settings.section_help'),
-                                      ),
-                                      _buildHelpCard(context),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 20),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      AppSectionLabel(
-                                        context.t('settings.section_about'),
-                                      ),
-                                      _buildAboutCard(context),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        else
-                          Container(
-                            key: _secHelpAboutKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppSectionLabel(
-                                  context.t('settings.section_help'),
-                                ),
-                                _buildHelpCard(context),
-                                const SizedBox(height: 20),
-                                AppSectionLabel(
-                                  context.t('settings.section_about'),
-                                ),
-                                _buildAboutCard(context),
-                              ],
-                            ),
-                          ),
-
-                        // Administration (admin uniquement)
-                        if (_userRole == 'admin') ...[
-                          const SizedBox(height: 24),
-                          Container(
-                            key: _secAdminKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppSectionLabel(
-                                  context.t('settings.section_admin'),
-                                ),
-                                _buildAdminCard(context),
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        // Session & Sécurité
-                        if (user != null) ...[
-                          const SizedBox(height: 24),
                           AppSectionLabel(
-                            context.t('settings.section_danger_zone'),
+                            context.t('settings.section_appearance'),
                           ),
-                          AppCard(
-                            padding: const EdgeInsets.all(20),
-                            highlightColor: c.error.withValues(alpha: 0.4),
-                            child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 16,
-                              runSpacing: 14,
-                              children: [
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 420,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        context.t(
-                                          'settings.section_danger_zone',
-                                        ),
-                                        style: context.text.titleSmall,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        context.t('settings.danger_zone_desc'),
-                                        style: context.text.bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Wrap(
-                                  spacing: 12,
-                                  runSpacing: 10,
-                                  children: [
-                                    AppButton(
-                                      label: context.t('settings.logout'),
-                                      icon: Icons.logout_rounded,
-                                      color: c.error,
-                                      onPressed: _handleLogout,
-                                    ),
-                                    AppButton(
-                                      label: context.t(
-                                        'settings.delete_account',
-                                      ),
-                                      icon: Icons.delete_forever_rounded,
-                                      variant: AppButtonVariant.outlined,
-                                      color: c.error,
-                                      onPressed: _handleDeleteAccount,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                          _buildAppearanceCard(
+                            context: context,
+                            themeProvider: themeProvider,
+                            isDark: isDark,
                           ),
+                          const SizedBox(height: 20),
+                          AppSectionLabel(context.t('settings.section_focus')),
+                          _buildFocusCard(
+                            context: context,
+                            themeProvider: themeProvider,
+                          ),
+                          const SizedBox(height: 20),
+                          AppSectionLabel(context.t('settings.section_alarms')),
+                          _buildAlarmsCard(
+                            context: context,
+                            themeProvider: themeProvider,
+                          ),
+                          const SizedBox(height: 20),
+                          AppSectionLabel(context.t('settings.section_help')),
+                          _buildHelpCard(context),
                         ],
-                      ],
-                    ),
-                  );
-                },
+                      )
+                    : AnimatedSwitcher(
+                        duration: AppDurations.fast,
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, anim) =>
+                            FadeTransition(opacity: anim, child: child),
+                        child: buildSelectedCategory(),
+                      ),
               ),
             ),
           ),
@@ -1305,6 +1212,7 @@ class _ParametresPageState extends State<ParametresPage>
   Widget _buildDesktopNavItem({
     required BuildContext context,
     required IconData icon,
+    required IconData activeIcon,
     required String label,
     required bool active,
     required VoidCallback onTap,
@@ -1312,42 +1220,56 @@ class _ParametresPageState extends State<ParametresPage>
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: active ? c.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
+      child: AnimatedContainer(
+        duration: AppDurations.fast,
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: active ? c.primaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            decoration: active
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border(
-                      left: BorderSide(color: c.primary, width: 3),
-                    ),
-                  )
-                : null,
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 19,
-                  color: active ? c.primary : c.textSecondary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.bodyMedium?.copyWith(
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      color: active ? c.primary : c.textPrimary,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            hoverColor: active
+                ? Colors.transparent
+                : c.primary.withValues(alpha: 0.06),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: AppDurations.fast,
+                    curve: Curves.easeOutCubic,
+                    width: 3.5,
+                    height: active ? 20 : 0,
+                    decoration: BoxDecoration(
+                      color: c.primary,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
-                ),
-              ],
+                  SizedBox(width: active ? 10 : 13.5),
+                  Icon(
+                    active ? activeIcon : icon,
+                    size: 19,
+                    color: active ? c.primary : c.textSecondary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodyMedium?.copyWith(
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        color: active ? c.primary : c.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

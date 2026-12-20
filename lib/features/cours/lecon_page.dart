@@ -1563,51 +1563,64 @@ class _LeconPageState extends State<LeconPage> {
     final c = context.colors;
     return Padding(
       padding: EdgeInsets.only(left: indented ? 14 : 0, bottom: 3),
-      child: Material(
-        color: isActive ? c.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
+      child: AnimatedContainer(
+        duration: AppDurations.fast,
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: isActive ? c.primaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: isActive
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border(
-                      left: BorderSide(color: c.primary, width: 3),
-                    ),
-                  )
-                : null,
-            child: Row(
-              children: [
-                Icon(
-                  isCompleted
-                      ? Icons.check_circle_rounded
-                      : (isActive
-                            ? Icons.radio_button_checked_rounded
-                            : Icons.circle_outlined),
-                  size: 16,
-                  color: isCompleted
-                      ? c.success
-                      : (isActive ? c.primary : c.textDisabled),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.bodySmall?.copyWith(
-                      color: isActive
-                          ? c.primary
-                          : (isCompleted ? c.textPrimary : c.textSecondary),
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      height: 1.3,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: AppDurations.fast,
+                    curve: Curves.easeOutCubic,
+                    width: 3,
+                    height: isActive ? 18 : 0,
+                    decoration: BoxDecoration(
+                      color: c.primary,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
-                ),
-              ],
+                  SizedBox(width: isActive ? 7 : 10),
+                  Icon(
+                    isCompleted
+                        ? Icons.check_circle_rounded
+                        : (isActive
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.circle_outlined),
+                    size: 16,
+                    color: isCompleted
+                        ? c.success
+                        : (isActive ? c.primary : c.textDisabled),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall?.copyWith(
+                        color: isActive
+                            ? c.primary
+                            : (isCompleted ? c.textPrimary : c.textSecondary),
+                        fontWeight: isActive
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
