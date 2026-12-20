@@ -42,7 +42,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    AppL10n.loadFromJsonStrings(frRaw, enRaw);
+    AppL10n.loadFromJsonStrings(frJson: frRaw, enJson: enRaw);
     LocaleProvider.setCurrentLanguageCodeForTest('fr');
   });
 
@@ -79,16 +79,16 @@ void main() {
   group('AppL10n lookup & interpolation', () {
     test('tr / trForCode / trOr work with params and fallback', () {
       AppL10n.loadFromJsonStrings(
-        jsonEncode({
+        frJson: jsonEncode({
           'demo': {'hello': 'Bonjour {name}', 'plain': 'Salut'},
         }),
-        jsonEncode({
+        enJson: jsonEncode({
           'demo': {'hello': 'Hello {name}', 'plain': 'Hi'},
         }),
       );
 
-      expect(AppL10n.trForCode('fr', 'demo.hello', {'name': 'Ada'}), 'Bonjour Ada');
-      expect(AppL10n.trForCode('en', 'demo.hello', {'name': 'Ada'}), 'Hello Ada');
+      expect(AppL10n.trForCode('demo.hello', 'fr', {'name': 'Ada'}), 'Bonjour Ada');
+      expect(AppL10n.trForCode('demo.hello', 'en', {'name': 'Ada'}), 'Hello Ada');
       expect(AppL10n.trOr('demo.missing', 'Fallback {x}', {'x': '42'}), 'Fallback 42');
 
       LocaleProvider.setCurrentLanguageCodeForTest('en');

@@ -69,7 +69,7 @@ class AppL10n {
     String fallback, [
     Map<String, String>? params,
   ]) {
-    if (_loaded) {
+    if (_loaded && (_fr.containsKey(key) || _en.containsKey(key))) {
       return tr(key, params);
     }
     var text = fallback;

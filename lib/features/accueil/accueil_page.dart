@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/providers/defis_provider.dart';
-import '../../core/providers/locale_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/schedule_provider.dart';
