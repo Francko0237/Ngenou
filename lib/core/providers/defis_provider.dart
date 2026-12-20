@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../database/database_helper.dart';
+import '../localization/app_l10n.dart';
 import '../models/daily_challenge.dart';
 import '../models/deep_seek_model.dart';
+import '../providers/locale_provider.dart';
 import '../services/deep_seek_service.dart';
 import '../utils/error_formatter.dart';
 import '../../modules/modules_registry.dart';
@@ -17,7 +19,7 @@ class DefisProvider with ChangeNotifier {
   List<DailyChallengeSession> _history = [];
   bool _isLoading = false;
   String? _errorMessage;
-  String _statsSummary = 'Aucun défi quotidien relevé pour le moment.';
+  String _statsSummary = AppL10n.tr('defis.empty_stats');
 
   DailyChallengeSession? get todaySession => _todaySession;
   List<DailyChallengeSession> get history => _history;
@@ -36,7 +38,7 @@ class DefisProvider with ChangeNotifier {
       _todaySession = await _db.getDailyChallengeSessionForDate(todayStr);
       await loadHistoryAndStats();
     } catch (e) {
-      _errorMessage = "Erreur lors du chargement : ${formatUserError(e)}";
+      _errorMessage = AppL10n.tr('defis.load_error', {'error': formatUserError(e)});
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -61,16 +63,71 @@ class DefisProvider with ChangeNotifier {
     try {
       final matieres = ModulesRegistry.matieres;
       if (matieres.isEmpty) {
-        throw Exception("Aucune matière disponible pour générer des défis.");
+        throw Exception(AppL10n.tr('defis.no_subjects'));
       }
 
       final dateStr = DateTime.now().toIso8601String().substring(0, 10);
+      final isEn = LocaleProvider.isEnglishGlobal;
       final matieresStr = matieres
-          .map((m) => "- ID: '${m.id}', Nom: '${m.nom}'")
+          .map((m) => isEn ? "- ID: '${m.id}', Name: '${m.nom}'" : "- ID: '${m.id}', Nom: '${m.nom}'")
           .join('\n');
 
-      final prompt =
-          '''
+      final prompt = isEn
+          ? '''
+Generate a series of daily learning challenges for the date $dateStr.
+The user's active subjects are:
+$matieresStr
+
+GENERATION INSTRUCTIONS:
+1. Generate between 4 and 6 multiple-choice questions (MCQ) evenly distributed across the subjects.
+2. ${inclutAlgo ? 'Generate exactly 1 algorithm exercise using French pseudocode syntax (type: "algo"). Write the problem title and description strictly in ENGLISH, but keep keywords (Algorithme, Var, Debut, Fin, Lire, Ecrire, Si/Alors/Sinon/FinSi, Pour/FinPour, Tant que/FinTantQue) in French pseudocode so the built-in interpreter can execute it.' : 'Do NOT generate any algorithm exercise (MCQs only).'}
+3. The output format must be a valid JSON object with a "challenges" key.
+4. Return ONLY raw JSON, without markdown fences.
+5. Write ALL questions, options, explanations, and titles strictly in ENGLISH.
+
+ABSOLUTE RULES FOR THE ALGORITHM EXERCISE:
+- Use ONLY the <- operator (left arrow) for assignment. NEVER := or = to assign.
+- Correct example: x <- 3    FORBIDDEN: x := 3    FORBIDDEN: x = 3
+- The pseudocode must follow this syntax: Algorithme, Var, Debut, Fin, Lire, Ecrire, Si/Alors/Sinon/FinSi, Pour/FinPour, Tant que/FinTantQue.
+- The problem statement (explication) must be very clear, simple, with concrete input and output examples.
+- The exercise must be solvable by a beginner in 5 minutes maximum.
+
+MCQ STRUCTURE (type: "qcm"):
+{
+  "id": "defi_qcm_1",
+  "type": "qcm",
+  "matiereId": "subject_ID",
+  "matiereNom": "Subject_Name",
+  "question": "Question statement?",
+  "options": ["Option A", "Option B", "Option C", "Option D"],
+  "bonneReponseIndex": 0,
+  "explication": "Clear pedagogical explanation of the correct answer."
+}
+
+ALGORITHM STRUCTURE (type: "algo"):
+{
+  "id": "defi_algo_1",
+  "type": "algo",
+  "matiereId": "algo",
+  "matiereNom": "Algorithms",
+  "question": "Short title (e.g., Compute the sum)",
+  "explication": "Clear statement in 3 parts:\\n1. WHAT THE PROGRAM MUST DO (1 simple sentence)\\n2. INPUTS: describe each variable read (e.g., Lire n — a positive integer)\\n3. OUTPUT: what Ecrire must print (e.g., Ecrire the sum)\\n\\nEXAMPLE:\\nInput: n = 3, values = 10, 20, 30\\nExpected output: 60",
+  "codeInitial": "Algorithme ChallengeName\\nVar\\n   \\nDebut\\n   \\nFin",
+  "codeSolution": "Algorithme ChallengeName\\nVar\\n   n, i, somme, valeur : Entier;\\nDebut\\n   somme <- 0;\\n   Lire(n);\\n   Pour i <- 1 a n Faire\\n      Lire(valeur);\\n      somme <- somme + valeur;\\n   FinPour;\\n   Ecrire(somme);\\nFin",
+  "algoTests": [
+    {
+      "inputs": ["3", "10", "20", "30"],
+      "expectedOutput": "60"
+    }
+  ]
+}
+
+CRITICAL RULE for codeInitial:
+- codeInitial must be an EMPTY SKELETON: Algorithme + Var with declared variable names + Debut + Fin.
+- Do NOT put the solution logic inside codeInitial. It is only the starting point the user sees.
+- codeSolution is the complete correct solution you generate. It uses <- for assignment.
+'''
+          : '''
 Génère une série de défis quotidiens d'apprentissage pour la date $dateStr.
 Les matières actives de l'utilisateur sont :
 $matieresStr
@@ -109,7 +166,7 @@ STRUCTURE ALGORITHME (type: "algo") :
   "question": "Titre court (ex: Calcul de la moyenne)",
   "explication": "Énoncé clair en 3 parties :\\n1. CE QUE LE PROGRAMME DOIT FAIRE (1 phrase simple)\\n2. ENTRÉES : décris chaque variable lue (ex: Lire n — un entier positif)\\n3. SORTIE : ce qu'Ecrire doit afficher (ex: Ecrire la somme)\\n\\nEXEMPLE :\\nEntrée : n = 3, valeurs = 10, 20, 30\\nSortie attendue : 60",
   "codeInitial": "Algorithme NomDuDéfi\\nVar\\n   \\nDebut\\n   \\nFin",
-  "codeSolution": "Algorithme NomDuDéfi\\nVar\\n   n, i, somme : Entier;\\nDebut\\n   somme <- 0;\\n   Lire(n);\\n   Pour i <- 1 a n Faire\\n      Lire(valeur);\\n      somme <- somme + valeur;\\n   FinPour;\\n   Ecrire(somme);\\nFin",
+  "codeSolution": "Algorithme NomDuDéfi\\nVar\\n   n, i, somme, valeur : Entier;\\nDebut\\n   somme <- 0;\\n   Lire(n);\\n   Pour i <- 1 a n Faire\\n      Lire(valeur);\\n      somme <- somme + valeur;\\n   FinPour;\\n   Ecrire(somme);\\nFin",
   "algoTests": [
     {
       "inputs": ["3", "10", "20", "30"],
@@ -136,16 +193,14 @@ RÈGLE CRITIQUE pour codeInitial :
       final decoded = jsonDecode(cleanJsonStr) as Map<String, dynamic>;
 
       if (!decoded.containsKey('challenges')) {
-        throw Exception(
-          "Le JSON retourné ne contient pas la clé 'challenges'.",
-        );
+        throw Exception(AppL10n.tr('defis.invalid_json'));
       }
 
       final List<dynamic> list = decoded['challenges'];
       final challenges = list.map((c) => DailyChallenge.fromJson(c)).toList();
 
       if (challenges.isEmpty) {
-        throw Exception("Aucun défi généré par l'IA.");
+        throw Exception(AppL10n.tr('defis.none_generated'));
       }
 
       _todaySession = DailyChallengeSession(

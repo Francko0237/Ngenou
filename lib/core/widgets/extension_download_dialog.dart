@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../localization/app_l10n.dart';
 import '../models/ngenou_extension.dart';
 import '../services/extensions_service.dart';
 
@@ -28,8 +29,8 @@ Future<bool> promptExtensionDownload(
   final ext = service.getExtensionById(extensionId);
   if (ext == null) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Extension introuvable dans le catalogue.'),
+      SnackBar(
+        content: Text(AppL10n.tr('feedback.ext_not_found')),
       ),
     );
     return false;
@@ -89,8 +90,7 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
     } else {
       setState(() {
         _isDownloading = false;
-        _errorMessage =
-            'Échec du téléchargement. Vérifiez votre connexion internet.';
+        _errorMessage = AppL10n.tr('feedback.ext_download_failed');
       });
     }
   }
@@ -148,7 +148,7 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          widget.featureName ?? 'Module additionnel requis',
+                          widget.featureName ?? context.t('feedback.ext_required_badge'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -208,9 +208,9 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
                       Icon(Icons.folder_zip_rounded,
                           size: 18, color: extColor),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Taille :',
-                        style: TextStyle(
+                      Text(
+                        context.t('feedback.ext_size'),
+                        style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                         ),
@@ -242,7 +242,7 @@ class _ExtensionDownloadModalState extends State<_ExtensionDownloadModal> {
                           color: isDark ? Colors.white54 : Colors.black45),
                       const SizedBox(width: 8),
                       Text(
-                        'Auteur :',
+                        context.t('feedback.ext_author'),
                         style: TextStyle(
                           fontSize: 12,
                           color: isDark ? Colors.white60 : Colors.black54,

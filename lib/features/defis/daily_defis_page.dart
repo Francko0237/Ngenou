@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/daily_challenge.dart';
 import '../../core/models/deep_seek_model.dart';
 import '../../core/providers/defis_provider.dart';
@@ -61,40 +62,33 @@ class _DailyDefisPageState extends State<DailyDefisPage>
         spotShape: SpotShape.roundedRect,
         spotRadius: 14,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        category: 'DÉFIS DU JOUR',
+        category: context.tRead('tutorials.defis_cat_tabs'),
         icon: Icons.local_fire_department_rounded,
-        title: 'Tes défis quotidiens',
-        description:
-            "Chaque jour, l'IA génère une série de défis personnalisés selon tes matières. Passe du défi d'aujourd'hui à ton historique avec ces onglets.",
-        highlights: const ["Aujourd'hui", 'Historique'],
+        title: context.tRead('tutorials.defis_title_tabs'),
+        description: context.tRead('tutorials.defis_desc_tabs'),
+        highlights: context.tRead('tutorials.defis_hl_tabs').split('|'),
       ),
       TutorialStep(
         targetKey: _modelSelectorKey,
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        category: 'INTELLIGENCE ARTIFICIELLE',
+        category: context.tRead('tutorials.defis_cat_ai'),
         icon: Icons.auto_awesome_rounded,
-        title: 'Choisis ton modèle IA',
-        description:
-            'Sélectionne le modèle IA qui va générer tes défis. Le modèle Flash est rapide, le modèle Pro est plus précis et approfondi.',
-        highlights: const ['Flash : rapide', 'Pro : approfondi'],
+        title: context.tRead('tutorials.defis_title_ai'),
+        description: context.tRead('tutorials.defis_desc_ai'),
+        highlights: context.tRead('tutorials.defis_hl_ai').split('|'),
       ),
       TutorialStep(
         targetKey: _bodyKey,
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.all(16),
-        category: 'CONTENU',
+        category: context.tRead('tutorials.defis_cat_body'),
         icon: Icons.quiz_rounded,
-        title: 'Lance tes défis ici',
-        description:
-            "Configure le type de défis (QCM, exercice algo), puis appuie sur «\u00a0Générer mes défis du jour\u00a0». L'IA te prépare une session personnalisée en quelques secondes.",
-        highlights: const [
-          'QCM par matière',
-          'Exercice algo optionnel',
-          '+20 XP par session',
-        ],
+        title: context.tRead('tutorials.defis_title_body'),
+        description: context.tRead('tutorials.defis_desc_body'),
+        highlights: context.tRead('tutorials.defis_hl_body').split('|'),
       ),
     ];
   }
@@ -129,7 +123,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text('Défis quotidiens', style: context.text.titleLarge),
+                Text(context.t('defis.title'), style: context.text.titleLarge),
               ],
             ),
             backgroundColor: Colors.transparent,
@@ -146,9 +140,9 @@ class _DailyDefisPageState extends State<DailyDefisPage>
               indicatorColor: c.primary,
               indicatorSize: TabBarIndicatorSize.tab,
               labelStyle: context.text.labelLarge,
-              tabs: const [
-                Tab(text: "Aujourd'hui"),
-                Tab(text: 'Historique'),
+              tabs: [
+                Tab(text: context.t('defis.today_tab')),
+                Tab(text: context.t('defis.history_tab')),
               ],
             ),
           ),
@@ -223,12 +217,12 @@ class _DailyDefisPageState extends State<DailyDefisPage>
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            "L'IA génère vos défis…",
+            context.t('defis.generating_title'),
             style: context.text.titleLarge,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Basé sur vos matières, personnalisé pour vous',
+            context.t('defis.generating_sub'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -259,7 +253,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Erreur de génération',
+              context.t('defis.gen_error_title'),
               style: context.text.titleLarge,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -270,7 +264,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: 'Réessayer',
+              label: context.t('common.retry'),
               icon: Icons.refresh_rounded,
               onPressed: () {
                 provider.clearError();
@@ -341,7 +335,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Défi du jour',
+                  context.t('defis.hero_title'),
                   style: context.text.headlineMedium?.copyWith(
                     color: isDark ? c.textPrimary : Colors.white,
                     fontWeight: FontWeight.w800,
@@ -349,7 +343,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  "L'IA génère une série de 5 défis\npersonnalisés selon vos matières",
+                  context.t('defis.hero_subtitle'),
                   textAlign: TextAlign.center,
                   style: context.text.bodyMedium?.copyWith(
                     color: isDark
@@ -365,20 +359,20 @@ class _DailyDefisPageState extends State<DailyDefisPage>
           // Info cards
           Row(
             children: [
-              _infoCard(context, Icons.quiz_rounded, '4–5 QCM', 'Par matière'),
+              _infoCard(context, Icons.quiz_rounded, context.t('defis.info_qcm_title'), context.t('defis.info_qcm_sub')),
               const SizedBox(width: AppSpacing.sm),
               _infoCard(
                 context,
                 Icons.terminal_rounded,
-                '1 Algo',
-                'Code terminal',
+                context.t('defis.info_algo_title'),
+                context.t('defis.info_algo_sub'),
               ),
               const SizedBox(width: AppSpacing.sm),
               _infoCard(
                 context,
                 Icons.touch_app_rounded,
-                'Libre',
-                "Choisissez l'ordre",
+                context.t('defis.info_free_title'),
+                context.t('defis.info_free_sub'),
               ),
             ],
           ),
@@ -386,16 +380,16 @@ class _DailyDefisPageState extends State<DailyDefisPage>
           // Toggle algo
           AppSwitchTile(
             icon: Icons.terminal_rounded,
-            title: "Exercice d'algorithmique",
+            title: context.t('defis.algo_switch'),
             subtitle: _inclutAlgo
-                ? '1 exercice de code terminal inclus (par défaut)'
-                : "Uniquement des QCM pour aujourd'hui",
+                ? context.t('defis.algo_switch_sub')
+                : context.t('defis.algo_switch_off'),
             value: _inclutAlgo,
             onChanged: (v) => setState(() => _inclutAlgo = v),
           ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(
-            label: 'Générer mes défis du jour',
+            label: context.t('defis.generate_btn'),
             icon: Icons.auto_awesome_rounded,
             fullWidth: true,
             onPressed: () => provider.generateTodaySession(
@@ -525,7 +519,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '$done / $total défis réalisés',
+                    context.t('defis.done_progress', {'done': '$done', 'total': '$total'}),
                     style: context.text.labelLarge?.copyWith(
                       color: c.textSecondary,
                       fontSize: 13,
@@ -574,7 +568,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
               if (session.completed) ...[
                 const SizedBox(height: 10),
                 AppBadge(
-                  label: 'Session complétée ! Score final : $score/$total',
+                  label: context.t('defis.session_completed', {'score': '$score', 'total': '$total'}),
                   icon: Icons.check_circle_rounded,
                   tone: AppSemanticTone.success,
                 ),
@@ -625,15 +619,15 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     if (!answered) {
       statusColor = c.textSecondary;
       statusIcon = Icons.play_circle_outline_rounded;
-      statusLabel = 'À faire';
+      statusLabel = context.t('defis.status_todo');
     } else if (isCorrect) {
       statusColor = c.success;
       statusIcon = Icons.check_circle_rounded;
-      statusLabel = 'Réussi';
+      statusLabel = context.t('defis.status_passed');
     } else {
       statusColor = c.error;
       statusIcon = Icons.cancel_rounded;
-      statusLabel = 'Incorrect';
+      statusLabel = context.t('defis.status_incorrect');
     }
 
     final typeColor = isAlgo ? c.warning : c.primary;
@@ -678,7 +672,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
                         size: 14,
                       ),
                       Text(
-                        isAlgo ? 'Algorithme' : 'QCM',
+                        isAlgo ? context.t('defis.type_algo') : context.t('defis.type_qcm'),
                         style: context.text.labelSmall?.copyWith(
                           color: typeColor,
                         ),
@@ -750,7 +744,7 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     showAppModalBottomSheet<void>(
       context: context,
       builder: (ctx) => AppBottomSheet(
-        title: 'Défi ${index + 1} · QCM',
+        title: ctx.t('defis.challenge_qcm_title', {'index': '${index + 1}'}),
         heightFactor: 0.88,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.md + 4),
@@ -782,7 +776,7 @@ class _ModelPickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppBottomSheet(
-      title: "Modèle d'IA",
+      title: context.t('defis.ai_model_title'),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md + 4,
@@ -795,7 +789,7 @@ class _ModelPickerSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Choisissez le modèle pour la génération',
+              context.t('defis.ai_model_sub'),
               style: context.text.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),

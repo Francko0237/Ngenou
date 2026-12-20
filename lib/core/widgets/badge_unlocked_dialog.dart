@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:confetti/confetti.dart';
+import '../localization/app_l10n.dart';
 import '../models/badge.dart';
 
 class BadgeUnlockedDialog extends StatefulWidget {
@@ -140,7 +141,7 @@ class _BadgeUnlockedDialogState extends State<BadgeUnlockedDialog>
 
                   // Title
                   Text(
-                    'FÉLICITATIONS !',
+                    context.t('badges.congrats'),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
@@ -150,7 +151,7 @@ class _BadgeUnlockedDialogState extends State<BadgeUnlockedDialog>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Nouveau Badge Débloqué',
+                    context.t('badges.new_unlocked'),
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
@@ -211,9 +212,9 @@ class _BadgeUnlockedDialogState extends State<BadgeUnlockedDialog>
                       foregroundColor: Colors.white,
                       elevation: 4,
                     ),
-                    child: const Text(
-                      'Super !',
-                      style: TextStyle(
+                    child: Text(
+                      context.t('badges.awesome'),
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),

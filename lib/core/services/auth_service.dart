@@ -7,6 +7,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import '../database/database_helper.dart';
+import '../localization/app_l10n.dart';
+import '../providers/locale_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'email_service.dart';
 import 'supabase_credentials.dart';
@@ -290,7 +292,7 @@ class AuthService {
         documentName != null &&
         documentName.trim().isNotEmpty) {
       if (documentBytes.lengthInBytes > 5 * 1024 * 1024) {
-        throw Exception('Le justificatif ne doit pas dépasser 5 Mo.');
+        throw Exception(AppL10n.tr('errors.doc_max_5mb'));
       }
       cleanDocName = documentName.trim().replaceAll(RegExp(r'[^\w.\-]'), '_');
       final ts = DateTime.now().millisecondsSinceEpoch;
@@ -377,6 +379,64 @@ class AuthService {
     }
   }
 
+  /// Met à jour la langue préférée dans Supabase (profiles + userMetadata).
+  /// Tolère l'absence de réseau ou de colonne (avant migration SQL).
+  static Future<void> updatePreferredLanguage(String lang) async {
+    final normalized = lang == 'fr' ? 'fr' : 'en';
+    final uid = currentUser?.id;
+    if (uid == null) return;
+    try {
+      await _client
+          .from('profiles')
+          .update({'preferred_language': normalized})
+          .eq('id', uid);
+    } catch (e) {
+      debugPrint('[AuthService] updatePreferredLanguage profiles error: $e');
+    }
+    try {
+      await _client.auth.updateUser(
+        UserAttributes(data: {'preferred_language': normalized}),
+      );
+    } catch (e) {
+      debugPrint('[AuthService] updatePreferredLanguage metadata error: $e');
+    }
+  }
+
+  /// Synchronise la langue après connexion / récupération de compte :
+  /// - Si la BD contient 'fr' ou 'en', elle écrase la préférence locale.
+  /// - Sinon, on enregistre la langue locale actuelle dans la BD.
+  static Future<void> syncLanguageAfterSignIn() async {
+    final user = currentUser;
+    if (user == null) return;
+    try {
+      String? remoteLang;
+      try {
+        final row = await _client
+            .from('profiles')
+            .select('preferred_language')
+            .eq('id', user.id)
+            .maybeSingle();
+        final v = row?['preferred_language'] as String?;
+        if (v == 'fr' || v == 'en') remoteLang = v;
+      } catch (_) {}
+
+      if (remoteLang == null) {
+        final metaLang = user.userMetadata?['preferred_language'] as String?;
+        if (metaLang == 'fr' || metaLang == 'en') {
+          remoteLang = metaLang;
+        }
+      }
+
+      if (remoteLang != null) {
+        await LocaleProvider.applyRemoteLanguage(remoteLang);
+      } else {
+        await updatePreferredLanguage(LocaleProvider.currentLanguageCode);
+      }
+    } catch (e) {
+      debugPrint('[AuthService] syncLanguageAfterSignIn error: $e');
+    }
+  }
+
   static Future<void> updateUsername(String username) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localUsernameKey, username);
@@ -449,6 +509,7 @@ class AuthService {
           'role': role,
           if (schoolLevel != null) 'school_level': schoolLevel,
           'auth_method': 'phone',
+          'preferred_language': LocaleProvider.currentLanguageCode,
         },
       );
     } on AuthException catch (e) {
@@ -516,6 +577,7 @@ class AuthService {
       }
     }
     await prefs.setString(_localPhoneKey, phone);
+    await syncLanguageAfterSignIn();
 
     return response;
   }
@@ -540,6 +602,7 @@ class AuthService {
           'role': role,
           if (schoolLevel != null) 'school_level': schoolLevel,
           'auth_method': 'email',
+          'preferred_language': LocaleProvider.currentLanguageCode,
         },
       );
     } on AuthException catch (e) {
@@ -641,6 +704,7 @@ class AuthService {
         await prefs.setString(_localLevelKey, normalized);
       }
     }
+    await syncLanguageAfterSignIn();
 
     return response;
   }
@@ -1417,6 +1481,7 @@ class AuthService {
         await prefs.setString(_localLevelKey, customLevel);
       }
     }
+    await syncLanguageAfterSignIn();
 
     // Envoi de l'e-mail de bienvenue lors de la première connexion (ex: Google / OAuth)
     final user = _client.auth.currentUser;

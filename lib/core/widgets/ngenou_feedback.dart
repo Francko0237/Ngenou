@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../localization/app_l10n.dart';
 import '../theme/app_colors.dart';
 import '../utils/error_formatter.dart';
 
@@ -42,7 +43,7 @@ void showUserErrorSnackBar(
       action: onRetry == null
           ? null
           : SnackBarAction(
-              label: 'Réessayer',
+              label: AppL10n.tr('common.retry'),
               textColor: Colors.white,
               onPressed: onRetry,
             ),
@@ -134,8 +135,8 @@ class NgenouErrorView extends StatelessWidget {
               Text(
                 title ??
                     (network
-                        ? 'Connexion impossible'
-                        : 'Un problème est survenu'),
+                        ? context.t('feedback.conn_impossible')
+                        : context.t('feedback.generic_problem')),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 17,
@@ -157,7 +158,7 @@ class NgenouErrorView extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Réessayer'),
+                  label: Text(context.t('common.retry')),
                 ),
               ],
             ],

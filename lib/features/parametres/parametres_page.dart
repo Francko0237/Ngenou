@@ -7,8 +7,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as path_helper;
 import 'package:path_provider/path_provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
+import '../../core/providers/locale_provider.dart';
 import '../../core/providers/theme_provider.dart';
 import '../../core/providers/schedule_provider.dart';
+import '../../core/widgets/language_switcher.dart';
 import '../../core/services/focus_mode_service.dart';
 import '../../core/services/schedule_notification_service.dart';
 import '../../core/services/adaptive_feed_service.dart';
@@ -1023,27 +1026,43 @@ class _ParametresPageState extends State<ParametresPage>
                     ),
                   ],
                   const SizedBox(height: 20),
-                  const AppSectionLabel('Apparence'),
+                  AppSectionLabel(context.t('settings.section_appearance')),
                   AppCard(
                     key: _keyAppearanceCard,
                     padding: EdgeInsets.zero,
-                    child: AppSettingsTile(
-                      icon: isDark
-                          ? Icons.dark_mode_rounded
-                          : Icons.light_mode_rounded,
-                      iconColor: isDark ? c.primary : c.warning,
-                      title: 'Thème',
-                      subtitle: isDark ? 'Mode sombre' : 'Mode clair',
-                      trailing: Switch(
-                        value: isDark,
-                        onChanged: (val) => themeProvider.toggleTheme(
-                          val ? ThemeMode.dark : ThemeMode.light,
+                    child: Column(
+                      children: [
+                        AppSettingsTile(
+                          icon: isDark
+                              ? Icons.dark_mode_rounded
+                              : Icons.light_mode_rounded,
+                          iconColor: isDark ? c.primary : c.warning,
+                          title: context.t('settings.theme'),
+                          subtitle: isDark
+                              ? context.t('settings.theme_dark')
+                              : context.t('settings.theme_light'),
+                          trailing: Switch(
+                            value: isDark,
+                            onChanged: (val) => themeProvider.toggleTheme(
+                              val ? ThemeMode.dark : ThemeMode.light,
+                            ),
+                          ),
                         ),
-                      ),
+                        Divider(height: 1, color: c.divider),
+                        AppSettingsTile(
+                          icon: Icons.language_rounded,
+                          iconColor: c.info,
+                          title: context.t('settings.language'),
+                          subtitle: context.isEn
+                              ? context.t('settings.language_subtitle_en')
+                              : context.t('settings.language_subtitle_fr'),
+                          trailing: const LanguagePillSwitcher(),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const AppSectionLabel('Concentration'),
+                  AppSectionLabel(context.t('settings.section_focus')),
                   AppCard(
                     key: _keyFocusCard,
                     padding: EdgeInsets.zero,
@@ -1052,12 +1071,12 @@ class _ParametresPageState extends State<ParametresPage>
                         AppSettingsTile(
                           icon: Icons.center_focus_strong_rounded,
                           iconColor: c.info,
-                          title: 'Mode Focus',
+                          title: context.t('settings.focus_mode'),
                           subtitle: themeProvider.isFocusMode
                               ? (themeProvider.notificationsSilenced
-                                    ? 'Actif — notifications silencieuses et fil en pause'
-                                    : 'Actif — fil en pause (accordez "Ne pas déranger")')
-                              : 'Plein écran, silence des distractions et pause du fil social',
+                                    ? context.t('settings.focus_active_silenced')
+                                    : context.t('settings.focus_active_no_dnd'))
+                              : context.t('settings.focus_inactive'),
                           trailing: Switch(
                             value: themeProvider.isFocusMode,
                             onChanged: (val) => _onFocusModeChanged(
@@ -1074,8 +1093,8 @@ class _ParametresPageState extends State<ParametresPage>
                           AppSettingsTile(
                             icon: Icons.notifications_off_outlined,
                             iconColor: c.warning,
-                            title: 'Autoriser le silence',
-                            subtitle: 'Accès "Ne pas déranger" requis',
+                            title: context.t('settings.allow_dnd'),
+                            subtitle: context.t('settings.allow_dnd_sub'),
                             onTap: () =>
                                 _openNotificationPermissionSettings(context),
                           ),

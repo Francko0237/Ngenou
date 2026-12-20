@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import '../providers/locale_provider.dart';
 
 /// Service TTS singleton multiplateforme :
 /// - Android / iOS / Windows : moteur natif via `flutter_tts`
@@ -80,14 +81,18 @@ class TtsService {
       return;
     }
 
+    await _tts.setLanguage(
+      LocaleProvider.isEnglishGlobal ? 'en-US' : 'fr-FR',
+    );
     await _tts.speak(clean);
   }
 
   Future<void> _speakLinux(String cleanText, String msgId) async {
+    final lang = LocaleProvider.isEnglishGlobal ? 'en' : 'fr';
     final candidates = <({String cmd, List<String> args})>[
-      (cmd: 'spd-say', args: ['-l', 'fr', '-r', '-10', '-w', cleanText]),
-      (cmd: 'espeak-ng', args: ['-v', 'fr', '-s', '145', cleanText]),
-      (cmd: 'espeak', args: ['-v', 'fr', '-s', '145', cleanText]),
+      (cmd: 'spd-say', args: ['-l', lang, '-r', '-10', '-w', cleanText]),
+      (cmd: 'espeak-ng', args: ['-v', lang, '-s', '145', cleanText]),
+      (cmd: 'espeak', args: ['-v', lang, '-s', '145', cleanText]),
     ];
 
     for (final c in candidates) {

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/projet.dart';
 import '../../../core/providers/custom_courses_provider.dart';
 import '../../../core/providers/progression_provider.dart';
@@ -578,7 +579,7 @@ class _CoursTabState extends State<CoursTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ressources & Outils',
+                          context.t('courses.resources_tools'),
                           style: context.text.titleSmall,
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -586,32 +587,32 @@ class _CoursTabState extends State<CoursTab> {
                           context: context,
                           icon: Icons.public_rounded,
                           color: c.info,
-                          title: 'Catalogue public',
-                          subtitle: 'Explorer les cours partagés',
+                          title: context.t('courses.public_catalog'),
+                          subtitle: context.t('courses.public_catalog_sub'),
                           onTap: () => context.push('/catalogue'),
                         ),
                         _desktopToolTile(
                           context: context,
                           icon: Icons.auto_awesome_rounded,
                           color: c.warning,
-                          title: 'Créateur de cours IA',
-                          subtitle: 'Programme sur mesure',
+                          title: context.t('courses.ai_builder'),
+                          subtitle: context.t('courses.ai_builder_sub'),
                           onTap: () => context.push('/course-builder'),
                         ),
                         _desktopToolTile(
                           context: context,
                           icon: Icons.extension_rounded,
                           color: AppBrandPalette.aiAccent,
-                          title: 'Extensions interactives',
-                          subtitle: 'Maths, terminal et outils',
+                          title: context.t('courses.extensions'),
+                          subtitle: context.t('courses.extensions_sub'),
                           onTap: () => context.push('/extensions'),
                         ),
                         _desktopToolTile(
                           context: context,
                           icon: Icons.bar_chart_rounded,
                           color: primary,
-                          title: 'Bilan & Progression',
-                          subtitle: 'Scores, courbes et badges',
+                          title: context.t('courses.progress_report'),
+                          subtitle: context.t('courses.progress_report_sub'),
                           onTap: () => context.push('/progression'),
                         ),
                       ],

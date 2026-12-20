@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/daily_challenge.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_chip.dart';
@@ -200,7 +201,7 @@ class _QcmSolveWidgetState extends State<QcmSolveWidget>
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Explication',
+                            context.t('defis.explanation'),
                             style: context.text.titleSmall,
                           ),
                         ],
@@ -224,7 +225,7 @@ class _QcmSolveWidgetState extends State<QcmSolveWidget>
         if (_revealed) ...[
           const SizedBox(height: 20),
           AppButton(
-            label: 'Défi suivant',
+            label: context.t('defis.next_challenge'),
             icon: Icons.arrow_forward_rounded,
             fullWidth: true,
             onPressed: widget.onNext,

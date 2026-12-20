@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../config/ai_config.dart';
 import '../models/deep_seek_model.dart';
 
@@ -281,19 +282,16 @@ class QuotaGuard {
   }
 
   static String _fallbackMessage(AiOperationType type, int limit) {
+    final params = {'limit': limit.toString()};
     switch (type) {
       case AiOperationType.chat:
-        return 'Quota journalier Ngenou Pro atteint ($limit tokens). '
-            'Basculement automatique sur Ngenou Flash pour continuer.';
+        return AppL10n.tr('errors.quota_chat_fallback', params);
       case AiOperationType.course:
-        return 'Limite journalière de $limit générations de cours en mode Pro atteinte. '
-            'Le cours sera généré avec Ngenou Flash.';
+        return AppL10n.tr('errors.quota_course_fallback', params);
       case AiOperationType.project:
-        return 'Limite journalière de $limit projets en mode Pro atteinte. '
-            'Le projet sera généré avec Ngenou Flash.';
+        return AppL10n.tr('errors.quota_project_fallback', params);
       case AiOperationType.challenge:
-        return 'Limite journalière de $limit défis en mode Pro atteinte. '
-            'Les défis seront générés avec Ngenou Flash.';
+        return AppL10n.tr('errors.quota_challenge_fallback', params);
     }
   }
 
@@ -301,17 +299,13 @@ class QuotaGuard {
   static String _blockedMessage(AiOperationType type) {
     switch (type) {
       case AiOperationType.chat:
-        return '⚠️ Le mode Ngenou Pro n\'est pas disponible pour le chat en ce moment. '
-            'Passe en mode Flash pour continuer à discuter.';
+        return AppL10n.tr('errors.quota_chat_blocked');
       case AiOperationType.course:
-        return '⚠️ La génération de cours en mode Ngenou Pro n\'est pas disponible aujourd\'hui. '
-            'Passe en mode Flash pour générer ce cours.';
+        return AppL10n.tr('errors.quota_course_blocked');
       case AiOperationType.project:
-        return '⚠️ La génération de projets en mode Ngenou Pro n\'est pas disponible aujourd\'hui. '
-            'Passe en mode Flash pour créer ce projet.';
+        return AppL10n.tr('errors.quota_project_blocked');
       case AiOperationType.challenge:
-        return '⚠️ La génération de défis en mode Ngenou Pro n\'est pas disponible aujourd\'hui. '
-            'Passe en mode Flash pour générer tes défis.';
+        return AppL10n.tr('errors.quota_challenge_blocked');
     }
   }
 

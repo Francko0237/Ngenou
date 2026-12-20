@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/providers/defis_provider.dart';
+import '../../core/providers/locale_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/schedule_provider.dart';
@@ -15,6 +16,7 @@ import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../social/notifications_page.dart';
 import '../social/public_profile_page.dart';
@@ -66,28 +68,28 @@ class _AccueilPageState extends State<AccueilPage> {
   int _unreadNotifs = 0;
   final ValueNotifier<int> _composerSignal = ValueNotifier<int>(0);
 
-  static const List<AppBottomNavItem> _navItems = [
-    AppBottomNavItem(
-      label: 'Découvrir',
-      icon: Icons.explore_outlined,
-      activeIcon: Icons.explore_rounded,
-    ),
-    AppBottomNavItem(
-      label: 'Communauté',
-      icon: Icons.groups_outlined,
-      activeIcon: Icons.groups_rounded,
-    ),
-    AppBottomNavItem(
-      label: 'Cours',
-      icon: Icons.auto_stories_outlined,
-      activeIcon: Icons.auto_stories_rounded,
-    ),
-    AppBottomNavItem(
-      label: 'Quotidien',
-      icon: Icons.calendar_today_outlined,
-      activeIcon: Icons.calendar_month_rounded,
-    ),
-  ];
+  List<AppBottomNavItem> _buildNavItems(BuildContext context) => [
+        AppBottomNavItem(
+          label: context.t('nav.discover'),
+          icon: Icons.explore_outlined,
+          activeIcon: Icons.explore_rounded,
+        ),
+        AppBottomNavItem(
+          label: context.t('nav.community'),
+          icon: Icons.groups_outlined,
+          activeIcon: Icons.groups_rounded,
+        ),
+        AppBottomNavItem(
+          label: context.t('nav.courses'),
+          icon: Icons.auto_stories_outlined,
+          activeIcon: Icons.auto_stories_rounded,
+        ),
+        AppBottomNavItem(
+          label: context.t('nav.daily'),
+          icon: Icons.calendar_today_outlined,
+          activeIcon: Icons.calendar_month_rounded,
+        ),
+      ];
 
   @override
   void initState() {
@@ -569,7 +571,7 @@ class _AccueilPageState extends State<AccueilPage> {
                         compact: isCompactSidebar,
                         selectedIndex: _navIndex,
                         onDestinationSelected: _onTabChanged,
-                        items: _navItems,
+                        items: _buildNavItems(context),
                         username: _username,
                         publishKey: _keyDecouvrirPublish,
                         onPublish: () {
@@ -630,7 +632,7 @@ class _AccueilPageState extends State<AccueilPage> {
                     key: _keyBottomBar,
                     selectedIndex: _navIndex,
                     onDestinationSelected: _onTabChanged,
-                    items: _navItems,
+                    items: _buildNavItems(context),
                   ),
           ),
 

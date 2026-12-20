@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/providers/schedule_provider.dart';
@@ -93,55 +94,43 @@ class _TasksHubPageState extends State<TasksHubPage> {
         spotShape: SpotShape.roundedRect,
         spotRadius: 18,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        category: 'NAVIGATION TEMPORELLE',
+        category: context.tRead('tutorials.tasks_cat_nav'),
         icon: Icons.calendar_today_rounded,
-        title: 'Navigue entre les jours',
-        description:
-            'Appuie sur Hier, Auj. ou Demain pour voir tes tâches de chaque jour. Tu peux planifier à l\'avance ou rattraper ce que tu as manqué.',
-        highlights: const ['Hier', 'Aujourd\'hui', 'Demain'],
+        title: context.tRead('tutorials.tasks_title_nav'),
+        description: context.tRead('tutorials.tasks_desc_nav'),
+        highlights: context.tRead('tutorials.tasks_hl_nav').split('|'),
       ),
       TutorialStep(
         targetKey: _taskListKey,
         spotShape: SpotShape.roundedRect,
         spotRadius: 20,
         padding: const EdgeInsets.all(12),
-        category: 'TES TÂCHES',
+        category: context.tRead('tutorials.tasks_cat_list'),
         icon: Icons.checklist_rounded,
-        title: 'Tes tâches du jour',
-        description:
-            'Retrouve ici toutes tes tâches planifiées. Coche une tâche pour la marquer comme terminée, ou appuie dessus pour voir les options (reporter, modifier, supprimer).',
-        highlights: const [
-          'Cocher = terminé',
-          'Appuyer = options',
-          'Reporter possible',
-        ],
+        title: context.tRead('tutorials.tasks_title_list'),
+        description: context.tRead('tutorials.tasks_desc_list'),
+        highlights: context.tRead('tutorials.tasks_hl_list').split('|'),
       ),
       TutorialStep(
         targetKey: _fabKey,
         spotShape: SpotShape.circle,
         spotRadius: 36,
-        category: 'AJOUTER',
+        category: context.tRead('tutorials.tasks_cat_add'),
         icon: Icons.add_rounded,
-        title: 'Ajouter une tâche',
-        description:
-            'Ce bouton ouvre le formulaire d\'ajout de tâche. Tu peux y définir le titre, la matière, la priorité et la date.',
-        highlights: const ['Titre', 'Matière', 'Priorité', 'Date'],
+        title: context.tRead('tutorials.tasks_title_add'),
+        description: context.tRead('tutorials.tasks_desc_add'),
+        highlights: context.tRead('tutorials.tasks_hl_add').split('|'),
       ),
       TutorialStep(
         targetKey: _bottomNavKey,
         spotShape: SpotShape.roundedRect,
         spotRadius: 12,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        category: 'HISTORIQUE',
+        category: context.tRead('tutorials.tasks_cat_hist'),
         icon: Icons.history_rounded,
-        title: 'Consulte ton historique',
-        description:
-            'Dans l\'onglet Historique, retrouve toutes tes tâches passées. Tu peux les filtrer par statut ou les rechercher par nom.',
-        highlights: const [
-          'Filtre par statut',
-          'Recherche par nom',
-          'Tâches antérieures',
-        ],
+        title: context.tRead('tutorials.tasks_title_hist'),
+        description: context.tRead('tutorials.tasks_desc_hist'),
+        highlights: context.tRead('tutorials.tasks_hl_hist').split('|'),
       ),
     ];
   }
@@ -275,7 +264,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text('Mes tâches', style: context.text.titleLarge),
+                Text(context.t('tasks.page_title'), style: context.text.titleLarge),
               ],
             ),
             backgroundColor: c.background,
@@ -317,14 +306,14 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 _reloadHistory();
               }
             },
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.history_rounded),
-                label: 'Historique',
+                icon: const Icon(Icons.history_rounded),
+                label: context.t('tasks.history_tab'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.today_rounded),
-                label: 'Recent',
+                icon: const Icon(Icons.today_rounded),
+                label: context.t('tasks.recent_tab'),
               ),
             ],
           ),
@@ -382,7 +371,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
               child: Row(
                 children: [
                   _DateChip(
-                    label: 'Hier',
+                    label: context.t('tasks.yesterday'),
                     sub: TaskFormat.shortDate(
                       _today.subtract(const Duration(days: 1)),
                     ),
@@ -395,14 +384,14 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   ),
                   const SizedBox(width: 10),
                   _DateChip(
-                    label: 'Auj.',
+                    label: context.t('tasks.today_short'),
                     sub: TaskFormat.shortDate(_today),
                     selected: TaskFormat.isSameDay(_selectedDay, _today),
                     onTap: () => _selectDay(_today),
                   ),
                   const SizedBox(width: 10),
                   _DateChip(
-                    label: 'Demain',
+                    label: context.t('tasks.tomorrow'),
                     sub: TaskFormat.shortDate(
                       _today.add(const Duration(days: 1)),
                     ),
@@ -423,7 +412,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
               child: Row(
                 children: [
                   Text(
-                    '${_todayTasks.length} tâche${_todayTasks.length > 1 ? 's' : ''}',
+                    context.t('tasks.count', {'count': '${_todayTasks.length}'}),
                     style: context.text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
@@ -451,9 +440,9 @@ class _TasksHubPageState extends State<TasksHubPage> {
             if (_todayTasks.isEmpty) {
               return AppEmptyState(
                 icon: Icons.task_alt_rounded,
-                title: 'Aucune tâche ce jour',
-                subtitle: 'Ajoutez une tâche ou générez un emploi du temps',
-                actionLabel: 'Ajouter une tâche',
+                title: context.t('tasks.empty_day_title'),
+                subtitle: context.t('tasks.empty_day_sub'),
+                actionLabel: context.t('tasks.add_task'),
                 onAction: () async {
                   final newDate = await showAddTaskSheet(
                     context,
@@ -487,7 +476,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Toutes les tâches du jour sont terminées 🎉',
+                context.t('tasks.all_done_msg'),
                 style: context.text.bodyMedium,
               ),
             );
@@ -511,7 +500,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Tâches d\'avant-hier et plus anciennes',
+                context.t('tasks.history_subtitle'),
                 style: context.text.bodySmall?.copyWith(
                   color: c.textSecondary,
                   fontWeight: FontWeight.w600,
@@ -522,7 +511,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
               AppTextField(
                 controller: _searchCtrl,
                 onChanged: _onSearchChanged, // debounced
-                hintText: 'Rechercher…',
+                hintText: context.t('tasks.search_hint'),
                 prefixIcon: Icons.search_rounded,
               ),
             ],
@@ -535,7 +524,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
           child: Row(
             children: [
               _FilterTab(
-                label: 'Toutes',
+                label: context.t('tasks.filter_all'),
                 selected: _historyFilter == 'all',
                 onTap: () async {
                   setState(() => _historyFilter = 'all');
@@ -543,7 +532,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 },
               ),
               _FilterTab(
-                label: 'Effectuées',
+                label: context.t('tasks.filter_completed'),
                 selected: _historyFilter == 'completed',
                 onTap: () async {
                   setState(() => _historyFilter = 'completed');
@@ -551,7 +540,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 },
               ),
               _FilterTab(
-                label: 'Annulées',
+                label: context.t('tasks.filter_cancelled'),
                 selected: _historyFilter == 'cancelled',
                 onTap: () async {
                   setState(() => _historyFilter = 'cancelled');
@@ -565,11 +554,10 @@ class _TasksHubPageState extends State<TasksHubPage> {
           child: _loadingHistory
               ? const Center(child: CircularProgressIndicator())
               : _historyTasks.isEmpty
-              ? const AppEmptyState(
+              ? AppEmptyState(
                   icon: Icons.history_rounded,
-                  title: 'Aucune tâche antérieure',
-                  subtitle:
-                      'Les tâches d\'avant-hier et plus anciennes apparaîtront ici.',
+                  title: context.t('tasks.empty_history_title'),
+                  subtitle: context.t('tasks.empty_history_sub'),
                 )
               : RefreshIndicator(
                   onRefresh: () async {

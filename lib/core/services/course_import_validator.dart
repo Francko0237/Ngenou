@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../localization/app_l10n.dart';
 import '../models/custom_course_package.dart';
 
 class CourseValidationResult {
@@ -373,7 +374,7 @@ class CourseImportValidator {
         if (decoded is! Map<String, dynamic>) {
           return CourseValidationResult(
             isValid: false,
-            errors: ['Le cours doit commencer par { et finir par }.'],
+            errors: [AppL10n.tr('course_validator.must_be_object')],
           );
         }
         root = decoded;
@@ -388,7 +389,7 @@ class CourseImportValidator {
     } catch (e) {
       return CourseValidationResult(
         isValid: false,
-        errors: ['Format de cours invalide : ${e.toString()}'],
+        errors: [AppL10n.tr('course_validator.invalid_format', {'error': e.toString()})],
       );
     }
 
@@ -397,42 +398,39 @@ class CourseImportValidator {
 
     final version = root['schemaVersion'] as String?;
     if (version == null || version.isEmpty) {
-      errors.add(
-        'Champ obligatoire manquant : schemaVersion (utilisez "1.0").',
-      );
+      errors.add(AppL10n.tr('course_validator.missing_version'));
     } else if (version != CustomCoursePackage.schemaVersion) {
-      errors.add(
-        'schemaVersion "$version" non supportée. Version attendue : ${CustomCoursePackage.schemaVersion}.',
-      );
+      errors.add(AppL10n.tr('course_validator.unsupported_version', {
+        'version': version,
+        'expected': CustomCoursePackage.schemaVersion,
+      }));
     }
 
     final matiere = root['matiere'];
     if (matiere is! Map<String, dynamic>) {
-      errors.add('Champ obligatoire manquant ou invalide : matiere.');
+      errors.add(AppL10n.tr('course_validator.missing_matiere'));
     } else {
       _requireString(matiere, 'id', errors, prefix: 'matiere');
       _requireString(matiere, 'nom', errors, prefix: 'matiere');
       final id = matiere['id'] as String?;
       if (id != null && !id.startsWith('custom_')) {
-        errors.add(
-          'matiere.id doit commencer par "custom_" (ex: custom_physique_01).',
-        );
+        errors.add(AppL10n.tr('course_validator.matiere_id_prefix'));
       }
     }
 
     final notions = root['notions'];
     if (notions is! List || notions.isEmpty) {
-      errors.add('Le tableau "notions" doit contenir au moins 1 chapitre.');
+      errors.add(AppL10n.tr('course_validator.notions_empty'));
     }
 
     final lecons = root['lecons'] is List ? root['lecons'] as List<dynamic> : null;
     if (lecons == null || lecons.isEmpty) {
-      errors.add('Le tableau "lecons" doit contenir au moins 1 leçon.');
+      errors.add(AppL10n.tr('course_validator.lecons_empty'));
     }
 
     final exercices = root['exercices'] is List ? root['exercices'] as List<dynamic> : null;
     if (exercices == null || exercices.isEmpty) {
-      errors.add('Le tableau "exercices" doit contenir au moins 1 exercice.');
+      errors.add(AppL10n.tr('course_validator.exercices_empty'));
     }
 
     if (errors.isNotEmpty) {
@@ -443,7 +441,7 @@ class CourseImportValidator {
     for (var i = 0; i < (notions as List).length; i++) {
       final n = notions[i];
       if (n is! Map<String, dynamic>) {
-        errors.add('notions[$i] : objet invalide.');
+        errors.add(AppL10n.tr('course_validator.invalid_object', {'prefix': 'notions', 'index': '$i'}));
         continue;
       }
       _requireString(n, 'id', errors, prefix: 'notions[$i]');
@@ -451,13 +449,11 @@ class CourseImportValidator {
       final niveau = n['niveau'] as String?;
       if (niveau == null ||
           !['debutant', 'intermediaire', 'avance'].contains(niveau)) {
-        errors.add(
-          'notions[$i].niveau : doit être "debutant", "intermediaire" ou "avance".',
-        );
+        errors.add(AppL10n.tr('course_validator.invalid_level', {'index': '$i'}));
       }
       final nid = n['id'] as String?;
       if (nid != null) {
-        if (notionIds.contains(nid)) errors.add('ID de notion dupliqué : $nid');
+        if (notionIds.contains(nid)) errors.add(AppL10n.tr('course_validator.duplicate_notion_id', {'id': nid}));
         notionIds.add(nid);
       }
     }
@@ -466,7 +462,7 @@ class CourseImportValidator {
     for (var i = 0; i < (lecons ?? []).length; i++) {
       final l = lecons![i];
       if (l is! Map<String, dynamic>) {
-        errors.add('lecons[$i] : objet invalide.');
+        errors.add(AppL10n.tr('course_validator.invalid_object', {'prefix': 'lecons', 'index': '$i'}));
         continue;
       }
       _requireString(l, 'id', errors, prefix: 'lecons[$i]');
@@ -475,12 +471,12 @@ class CourseImportValidator {
       _requireString(l, 'contenu', errors, prefix: 'lecons[$i]');
       final lid = l['id'] as String?;
       if (lid != null) {
-        if (leconIds.contains(lid)) errors.add('ID de leçon dupliqué : $lid');
+        if (leconIds.contains(lid)) errors.add(AppL10n.tr('course_validator.duplicate_lesson_id', {'id': lid}));
         leconIds.add(lid);
       }
       final nid = l['notionId'] as String?;
       if (nid != null && !notionIds.contains(nid)) {
-        errors.add('lecons[$i] : notionId "$nid" introuvable dans notions.');
+        errors.add(AppL10n.tr('course_validator.missing_notion_ref', {'prefix': 'lecons', 'index': '$i', 'id': nid}));
       }
     }
 
@@ -492,7 +488,7 @@ class CourseImportValidator {
     for (var i = 0; i < (exercices ?? []).length; i++) {
       final e = exercices![i];
       if (e is! Map<String, dynamic>) {
-        errors.add('exercices[$i] : objet invalide.');
+        errors.add(AppL10n.tr('course_validator.invalid_object', {'prefix': 'exercices', 'index': '$i'}));
         continue;
       }
       _requireString(e, 'id', errors, prefix: 'exercices[$i]');
@@ -500,35 +496,31 @@ class CourseImportValidator {
       _requireString(e, 'question', errors, prefix: 'exercices[$i]');
       final type = e['type'] as String?;
       if (type == null || !['qcm', 'editeur'].contains(type)) {
-        errors.add(
-          'exercices[$i].type : doit être "qcm" ou "editeur" (QRO non supporté).',
-        );
+        errors.add(AppL10n.tr('course_validator.invalid_exercise_type', {'index': '$i'}));
         continue;
       }
       if (type == 'editeur' && !hasTerminal) {
-        errors.add(
-          'exercices[$i] : type "editeur" interdit (meta.hasTerminal doit être true).',
-        );
+        errors.add(AppL10n.tr('course_validator.editor_forbidden', {'index': '$i'}));
       }
       final nid = e['notionId'] as String?;
       if (nid != null && !notionIds.contains(nid)) {
-        errors.add('exercices[$i] : notionId "$nid" introuvable dans notions.');
+        errors.add(AppL10n.tr('course_validator.missing_notion_ref', {'prefix': 'exercices', 'index': '$i', 'id': nid}));
       }
       if (type == 'qcm') {
         final opts = e['options'];
         if (opts is! List || opts.length < 2) {
-          errors.add('exercices[$i] : QCM requiert au moins 2 options.');
+          errors.add(AppL10n.tr('course_validator.qcm_min_options', {'index': '$i'}));
         }
         final idx = e['bonneReponseIndex'];
         if (idx is! int) {
-          errors.add('exercices[$i] : bonneReponseIndex obligatoire pour QCM.');
+          errors.add(AppL10n.tr('course_validator.qcm_index_required', {'index': '$i'}));
         } else if (opts is List && (idx < 0 || idx >= opts.length)) {
-          errors.add('exercices[$i] : bonneReponseIndex hors limites.');
+          errors.add(AppL10n.tr('course_validator.qcm_index_oob', {'index': '$i'}));
         }
       }
       if (type == 'editeur') {
         if ((e['codeInitial'] as String?)?.isEmpty ?? true) {
-          errors.add('exercices[$i] : codeInitial recommandé pour editeur.');
+          errors.add(AppL10n.tr('course_validator.editor_code_recommended', {'index': '$i'}));
         }
       }
     }
@@ -538,13 +530,13 @@ class CourseImportValidator {
         (l) => l is Map && l['notionId'] == nid,
       );
       if (!hasLecon) {
-        errors.add('La notion "$nid" n\'a aucune leçon associée.');
+        errors.add(AppL10n.tr('course_validator.notion_no_lesson', {'id': nid}));
       }
       final hasExo = (exercices ?? []).any(
         (e) => e is Map && e['notionId'] == nid,
       );
       if (!hasExo) {
-        errors.add('La notion "$nid" n\'a aucun exercice associé.');
+        errors.add(AppL10n.tr('course_validator.notion_no_exercise', {'id': nid}));
       }
     }
 
@@ -562,7 +554,7 @@ class CourseImportValidator {
     } catch (e) {
       return CourseValidationResult(
         isValid: false,
-        errors: ['Erreur de conversion : ${e.toString()}'],
+        errors: [AppL10n.tr('course_validator.conversion_error', {'error': e.toString()})],
       );
     }
   }
@@ -575,7 +567,7 @@ class CourseImportValidator {
   }) {
     final v = map[key];
     if (v is! String || v.trim().isEmpty) {
-      errors.add('$prefix.$key : chaîne non vide obligatoire.');
+      errors.add(AppL10n.tr('course_validator.required_string', {'prefix': prefix, 'key': key}));
     }
   }
 }

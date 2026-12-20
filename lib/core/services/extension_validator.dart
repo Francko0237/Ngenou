@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:path/path.dart' as p;
+import '../localization/app_l10n.dart';
 import '../models/ngenou_extension.dart';
 
 class ExtensionValidationResult {
@@ -15,8 +16,8 @@ class ExtensionValidationResult {
 
   bool get hasWarnings => warnings.isNotEmpty;
   String get summary => isValid
-      ? 'Extension conforme aux spécifications Ngenou.'
-      : 'Non-conforme (${errors.length} erreur${errors.length > 1 ? 's' : ''}).';
+      ? AppL10n.tr('ext_validator.summary_valid')
+      : AppL10n.tr('ext_validator.summary_invalid', {'count': '${errors.length}'});
 }
 
 /// Validateur autonome pour certifier qu'une extension respecte le standard Ngenou
@@ -45,48 +46,45 @@ class ExtensionValidator {
 
     // 1. Identifiant
     if (ext.id.trim().isEmpty) {
-      errors.add("L'identifiant 'id' est manquant.");
+      errors.add(AppL10n.tr('ext_validator.missing_id'));
     } else if (!_idRegex.hasMatch(ext.id)) {
-      errors.add(
-        "L'identifiant '${ext.id}' est invalide (doit contenir 3 à 32 caractères minuscules, chiffres ou tirets bas).",
-      );
+      errors.add(AppL10n.tr('ext_validator.invalid_id', {'id': ext.id}));
     }
 
     // 2. Nom
     if (ext.nom.trim().isEmpty) {
-      errors.add("Le nom 'nom' de l'extension est obligatoire.");
+      errors.add(AppL10n.tr('ext_validator.missing_name'));
     } else if (ext.nom.length < 3) {
-      warnings.add("Le nom est très court (< 3 caractères).");
+      warnings.add(AppL10n.tr('ext_validator.short_name'));
     }
 
     // 3. Auteur
     if (ext.auteur.trim().isEmpty) {
-      errors.add("L'auteur 'auteur' doit être renseigné.");
+      errors.add(AppL10n.tr('ext_validator.missing_author'));
     }
 
     // 4. Version
     if (ext.version.trim().isEmpty) {
-      errors.add("Le champ 'version' est obligatoire.");
+      errors.add(AppL10n.tr('ext_validator.missing_version'));
     } else if (!_semverRegex.hasMatch(ext.version)) {
-      warnings.add(
-        "La version '${ext.version}' ne respecte pas le format sémantique (ex: 1.0.0).",
-      );
+      warnings.add(AppL10n.tr('ext_validator.invalid_semver', {'version': ext.version}));
     }
 
     // 5. Type
     if (!supportedTypes.contains(ext.type)) {
-      warnings.add(
-        "Le type '${ext.type}' n'est pas standardisé (types officiels : ${supportedTypes.join(', ')}).",
-      );
+      warnings.add(AppL10n.tr('ext_validator.unstandard_type', {
+        'type': ext.type,
+        'types': supportedTypes.join(', '),
+      }));
     }
 
     // 6. Niveaux scolaires
     if (ext.niveaux.isEmpty) {
-      warnings.add("Aucun niveau scolaire ('niveaux') n'est spécifié.");
+      warnings.add(AppL10n.tr('ext_validator.no_levels'));
     } else {
       for (final lvl in ext.niveaux) {
         if (!allowedLevels.contains(lvl.toLowerCase())) {
-          warnings.add("Niveau inconnu : '$lvl'.");
+          warnings.add(AppL10n.tr('ext_validator.unknown_level', {'level': lvl}));
         }
       }
     }
@@ -108,7 +106,7 @@ class ExtensionValidator {
     final List<String> warnings = List.from(metaResult.warnings);
 
     if (!await directory.exists()) {
-      errors.add("Le dossier d'installation de l'extension est introuvable.");
+      errors.add(AppL10n.tr('ext_validator.dir_missing'));
       return ExtensionValidationResult(
         isValid: false,
         errors: errors,
@@ -120,7 +118,7 @@ class ExtensionValidator {
     for (final fileName in ext.files) {
       final file = File(p.join(directory.path, fileName));
       if (!await file.exists()) {
-        errors.add("Fichier requis manquant : '$fileName'.");
+        errors.add(AppL10n.tr('ext_validator.file_missing', {'file': fileName}));
       }
     }
 
@@ -128,9 +126,7 @@ class ExtensionValidator {
     if (ext.entrypoint != null && ext.entrypoint!.isNotEmpty) {
       final entryFile = File(p.join(directory.path, ext.entrypoint!));
       if (!await entryFile.exists()) {
-        errors.add(
-          "Le point d'entrée déclaré '${ext.entrypoint}' est introuvable.",
-        );
+        errors.add(AppL10n.tr('ext_validator.entrypoint_missing', {'entry': ext.entrypoint!}));
       }
     }
 

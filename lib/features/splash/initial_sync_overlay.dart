@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/providers/defis_provider.dart';
 import '../../core/providers/progression_provider.dart';
@@ -60,18 +61,18 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
   late final Animation<double> _pulseScale;
 
   int _currentStep = 0;
-  String _statusMessage = 'Connexion à votre compte cloud...';
+  String _statusMessage = AppL10n.tr('splash.sync_init');
   bool _canSkipOffline = false;
   Timer? _offlineTimer;
   Timer? _stepTimer;
   bool _isCompleted = false;
 
-  final List<String> _steps = [
-    'Connexion sécurisée à Supabase',
-    'Récupération de vos cours & projets',
-    'Synchronisation de vos progressions & scores',
-    'Restauration de vos messages & discussions',
-    'Finalisation de votre espace personnel',
+  List<String> get _steps => [
+    AppL10n.tr('splash.sync_step_0'),
+    AppL10n.tr('splash.sync_step_1'),
+    AppL10n.tr('splash.sync_step_2'),
+    AppL10n.tr('splash.sync_step_3'),
+    AppL10n.tr('splash.sync_step_4'),
   ];
 
   @override
@@ -108,11 +109,11 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
 
   Future<void> _startInitialSync() async {
     try {
-      _advanceStep(0, 'Connexion à votre compte Supabase...');
+      _advanceStep(0, AppL10n.tr('splash.sync_connecting'));
 
       _stepTimer = Timer(const Duration(milliseconds: 700), () {
         if (mounted && !_isCompleted) {
-          _advanceStep(1, 'Téléchargement de vos cours & projets...');
+          _advanceStep(1, AppL10n.tr('splash.sync_downloading'));
         }
       });
 
@@ -123,11 +124,11 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
       );
 
       if (!mounted) return;
-      _advanceStep(2, 'Mise à jour des progressions & défis...');
+      _advanceStep(2, AppL10n.tr('splash.sync_updating'));
       await Future.delayed(const Duration(milliseconds: 400));
 
       if (!mounted) return;
-      _advanceStep(3, 'Restauration des messages & tâches...');
+      _advanceStep(3, AppL10n.tr('splash.sync_restoring'));
 
       // Rechargement immédiat des providers avec les données fraîches
       if (mounted) {
@@ -145,7 +146,7 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
       }
 
       if (!mounted) return;
-      _advanceStep(4, 'Votre espace est prêt !');
+      _advanceStep(4, AppL10n.tr('splash.sync_ready'));
       await Future.delayed(const Duration(milliseconds: 600));
 
       // Marquer la sync initiale comme achevée
@@ -241,14 +242,14 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
                     // ── Titre & Explication ──────────────────────────────────
                     Text(
                       _isCompleted
-                          ? 'Synchronisation réussie !'
-                          : 'Synchronisation de votre compte',
+                          ? context.t('splash.sync_done_title')
+                          : context.t('splash.sync_title'),
                       textAlign: TextAlign.center,
                       style: context.text.headlineMedium,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Veuillez patienter quelques instants pendant que nous rapatrions vos données pour configurer votre appareil.',
+                      context.t('splash.sync_sub'),
                       textAlign: TextAlign.center,
                       style: context.text.bodyMedium?.copyWith(height: 1.45),
                     ),
@@ -353,7 +354,7 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
                     if (_canSkipOffline && !_isCompleted) ...[
                       const SizedBox(height: AppSpacing.lg),
                       AppButton(
-                        label: 'Continuer en mode hors-ligne',
+                        label: context.t('splash.sync_continue_offline'),
                         icon: Icons.offline_bolt_rounded,
                         variant: AppButtonVariant.text,
                         color: c.textSecondary,

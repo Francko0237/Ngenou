@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../localization/app_l10n.dart';
 import '../models/matiere.dart';
 import '../models/notion.dart';
 import '../models/lecon.dart';
@@ -116,7 +117,7 @@ class PdfExportService {
                         ),
                       ),
                     pw.Text(
-                      'IA ÉDUCATION',
+                      AppL10n.tr('pdf.subtitle_header'),
                       style: pw.TextStyle(
                         font: font,
                         fontSize: 10,
@@ -145,7 +146,7 @@ class PdfExportService {
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
                           pw.Text(
-                            'COURS GÉNÉRÉ PAR IA',
+                            AppL10n.tr('pdf.cover_badge'),
                             style: pw.TextStyle(
                               font: font,
                               fontSize: 12,
@@ -189,7 +190,7 @@ class PdfExportService {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text(
-                      'Document de formation personnalisé',
+                      AppL10n.tr('pdf.cover_footer'),
                       style: pw.TextStyle(
                         font: font,
                         fontSize: 10,
@@ -223,7 +224,7 @@ class PdfExportService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
-                'SOMMAIRE',
+                AppL10n.tr('pdf.toc_title'),
                 style: pw.TextStyle(
                   font: fontBold,
                   fontSize: 26,
@@ -274,7 +275,7 @@ class PdfExportService {
                         ),
                       ),
                       pw.Text(
-                        '${_countLeconsForNotion(lecons, notion.id)} leçons',
+                        AppL10n.tr('pdf.lessons_count', {'count': '${_countLeconsForNotion(lecons, notion.id)}'}),
                         style: pw.TextStyle(
                           font: font,
                           fontSize: 11,
@@ -323,7 +324,7 @@ class PdfExportService {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
-                        'CHAPITRE',
+                        AppL10n.tr('pdf.chapter_label'),
                         style: pw.TextStyle(
                           font: font,
                           fontSize: 11,
@@ -355,7 +356,7 @@ class PdfExportService {
                 ),
                 pw.SizedBox(height: 35),
                 pw.Text(
-                  'Liste des leçons',
+                  AppL10n.tr('pdf.lessons_list'),
                   style: pw.TextStyle(
                     font: fontBold,
                     fontSize: 16,
@@ -477,7 +478,7 @@ class PdfExportService {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         pw.Text(
-                          'FOCUS & ANALOGIE PÉDAGOGIQUE',
+                          AppL10n.tr('pdf.focus_analogy'),
                           style: pw.TextStyle(
                             font: fontBold,
                             fontSize: 11,
@@ -516,7 +517,7 @@ class PdfExportService {
                 alignment: pw.Alignment.centerRight,
                 margin: const pw.EdgeInsets.only(bottom: 15),
                 child: pw.Text(
-                  '${matiere.nom} - Exercices - ${notion.titre}',
+                  AppL10n.tr('pdf.exercises_header', {'name': matiere.nom, 'title': notion.titre}),
                   style: pw.TextStyle(
                     font: font,
                     fontSize: 8,
@@ -542,7 +543,7 @@ class PdfExportService {
             build: (context) {
               return [
                 pw.Text(
-                  'EXERCICES D\'ENTRAÎNEMENT',
+                  AppL10n.tr('pdf.exercises_title'),
                   style: pw.TextStyle(
                     font: fontBold,
                     fontSize: 18,
@@ -574,7 +575,12 @@ class PdfExportService {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         pw.Text(
-                          'Exercice $idx : ${ex.type == TypeExercice.qcm ? "QCM" : "Code / Éditeur"}',
+                          AppL10n.tr('pdf.exercise_label', {
+                            'idx': '$idx',
+                            'type': ex.type == TypeExercice.qcm
+                                ? AppL10n.tr('pdf.type_qcm')
+                                : AppL10n.tr('pdf.type_editor'),
+                          }),
                           style: pw.TextStyle(
                             font: fontBold,
                             fontSize: 12,
@@ -655,7 +661,7 @@ class PdfExportService {
                             child: pw.Row(
                               crossAxisAlignment: pw.CrossAxisAlignment.start,
                               children: [
-                                pw.Text('Réponse & Explication : ', style: pw.TextStyle(font: fontBold, fontSize: 9, color: PdfColors.green800)),
+                                pw.Text(AppL10n.tr('pdf.answer_explanation'), style: pw.TextStyle(font: fontBold, fontSize: 9, color: PdfColors.green800)),
                                 pw.Expanded(
                                   child: pw.Text(
                                     cleanedExplication,
@@ -720,7 +726,7 @@ class PdfExportService {
                   ),
                 pw.SizedBox(height: 30),
                 pw.Text(
-                  'Bon apprentissage !',
+                  AppL10n.tr('pdf.closing_title'),
                   style: pw.TextStyle(
                     font: fontBold,
                     fontSize: 26,
@@ -729,7 +735,7 @@ class PdfExportService {
                 ),
                 pw.SizedBox(height: 12),
                 pw.Text(
-                  'Continuez à progresser avec l\'application Ngenou',
+                  AppL10n.tr('pdf.closing_sub'),
                   style: pw.TextStyle(
                     font: font,
                     fontSize: 13,
@@ -739,7 +745,9 @@ class PdfExportService {
                 ),
                 pw.Spacer(),
                 pw.Text(
-                  'Généré le ${DateTime.now().day.toString().padLeft(2, '0')}/${DateTime.now().month.toString().padLeft(2, '0')}/${DateTime.now().year}',
+                  AppL10n.tr('pdf.generated_on', {
+                    'date': '${DateTime.now().day.toString().padLeft(2, '0')}/${DateTime.now().month.toString().padLeft(2, '0')}/${DateTime.now().year}',
+                  }),
                   style: pw.TextStyle(
                     font: font,
                     fontSize: 10,
@@ -748,7 +756,7 @@ class PdfExportService {
                 ),
                 pw.SizedBox(height: 4),
                 pw.Text(
-                  '© 2026 Ngenou. Tous droits réservés.',
+                  AppL10n.tr('pdf.copyright'),
                   style: pw.TextStyle(
                     font: font,
                     fontSize: 10,
@@ -775,8 +783,8 @@ class PdfExportService {
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: '📚 Cours "${matiere.nom}" exporté depuis Ngenou',
-        subject: 'Cours: ${matiere.nom}',
+        text: AppL10n.tr('pdf.share_course_text', {'name': matiere.nom}),
+        subject: AppL10n.tr('pdf.share_course_subject', {'name': matiere.nom}),
       );
       return file.path;
     } else {
@@ -804,7 +812,7 @@ class PdfExportService {
         // En cas d'erreur de permissions sur Android, on utilise le sélecteur natif
         try {
           savedPath = await FilePicker.saveFile(
-            dialogTitle: 'Enregistrer le cours PDF',
+            dialogTitle: AppL10n.tr('pdf.save_dialog_title'),
             fileName: fileName,
             bytes: output,
           );
@@ -815,7 +823,7 @@ class PdfExportService {
       if (savedPath == null) {
         try {
           savedPath = await FilePicker.saveFile(
-            dialogTitle: 'Enregistrer le cours PDF',
+            dialogTitle: AppL10n.tr('pdf.save_dialog_title'),
             fileName: fileName,
             bytes: output,
           );
@@ -842,18 +850,16 @@ class PdfExportService {
     required int exercisesDone,
     required String successRate,
   }) async {
-    final text =
-        '''🎓 Ma progression sur Ngenou
+    final text = AppL10n.tr('pdf.share_progress_text', {
+      'name': matiereName,
+      'percent': progressPercent.toStringAsFixed(0),
+      'done': '$completedNotions',
+      'total': '$totalNotions',
+      'exos': '$exercisesDone',
+      'rate': successRate,
+    });
 
-📚 Cours: $matiereName
-📊 Progression: ${progressPercent.toStringAsFixed(0)}%
-✅ Chapitres complétés: $completedNotions/$totalNotions
-📝 Exercices réalisés: $exercisesDone
-🎯 Taux de réussite: $successRate%
-
-Apprends, progresse, maîtrise avec Ngenou! 🚀''';
-
-    await Share.share(text, subject: 'Ma progression - $matiereName');
+    await Share.share(text, subject: AppL10n.tr('pdf.share_progress_subject', {'name': matiereName}));
   }
 
   static String _sanitizeString(String text) {

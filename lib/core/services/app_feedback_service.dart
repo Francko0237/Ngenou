@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import 'auth_service.dart';
 
 class AppFeedbackItem {
@@ -57,7 +58,7 @@ class AppFeedbackService {
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) {
-      throw Exception('Connecte-toi pour envoyer ton avis.');
+      throw Exception(AppL10n.tr('errors.must_sign_in_feedback'));
     }
     final platform = kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase();
 

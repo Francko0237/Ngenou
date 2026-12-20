@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_post.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/services/adaptive_feed_service.dart';
@@ -25,13 +26,15 @@ import '../widgets/decouvrir_right_panel.dart';
 import '../widgets/first_steps_checklist_card.dart';
 
 enum _FeedFilter {
-  forYou('Pour toi'),
-  following('Abonnements'),
-  questions('Questions & Entraide'),
-  creations('Créations');
+  forYou('discover.filter_for_you'),
+  following('discover.filter_following'),
+  questions('discover.filter_questions'),
+  creations('discover.filter_creations');
 
-  final String label;
-  const _FeedFilter(this.label);
+  final String key;
+  const _FeedFilter(this.key);
+
+  String localized(BuildContext context) => context.t(key);
 }
 
 class DecouvrirTab extends StatefulWidget {
@@ -380,7 +383,9 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
         const SizedBox(height: 12),
         if (!isDesktop) ...[
           AppTabBar(
-            labels: _FeedFilter.values.map((f) => f.label).toList(),
+            labels: _FeedFilter.values
+                .map((f) => f.localized(context))
+                .toList(),
             selectedIndex: _filter.index,
             scrollable: true,
             onChanged: (idx) => setState(() => _filter = _FeedFilter.values[idx]),
@@ -497,7 +502,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Bonjour, ${widget.username}',
+                                context.t('discover.greeting', {'name': widget.username}),
                                 style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w800,
@@ -510,7 +515,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Découvertes, questions et partages de la communauté',
+                                context.t('discover.subtitle'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: tokens.textSecondary,
@@ -544,9 +549,9 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                           key: widget.publishKey,
                           onPressed: _openComposer,
                           icon: const Icon(Icons.edit_rounded, size: 16),
-                          label: const Text(
-                            'Publier',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          label: Text(
+                            context.t('nav.publish'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           style: FilledButton.styleFrom(
                             backgroundColor: primary,
@@ -618,7 +623,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Bonjour, ${widget.username}',
+                                      context.t('discover.greeting', {'name': widget.username}),
                                       style: TextStyle(
                                         fontSize: 22,
                                         fontWeight: FontWeight.w800,
@@ -630,7 +635,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      'Découvertes, questions et partages de la communauté',
+                                      context.t('discover.subtitle'),
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         color: tokens.textSecondary,
@@ -663,7 +668,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
                           const SizedBox(height: 12),
                           AppTabBar(
                             labels: _FeedFilter.values
-                                .map((f) => f.label)
+                                .map((f) => f.localized(context))
                                 .toList(),
                             selectedIndex: _filter.index,
                             scrollable: true,

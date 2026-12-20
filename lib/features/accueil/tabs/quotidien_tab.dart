@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/providers/defis_provider.dart';
 import '../../../core/providers/schedule_provider.dart';
@@ -41,10 +42,13 @@ class QuotidienTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ─── En-tête de section ─────────────────────────────────────────
-              Text('Mon Quotidien 📅', style: context.text.headlineMedium),
+              Text(
+                context.t('daily.title'),
+                style: context.text.headlineMedium,
+              ),
               const SizedBox(height: 3),
               Text(
-                'Organisation, tâches et discipline de révision',
+                context.t('daily.subtitle'),
                 style: context.text.bodySmall,
               ),
               const SizedBox(height: 18),
@@ -59,11 +63,11 @@ class QuotidienTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "Tâches d'aujourd'hui",
+                    context.t('daily.today_tasks'),
                     style: context.text.titleLarge?.copyWith(fontSize: 18),
                   ),
                   AppButton(
-                    label: 'Tout voir',
+                    label: context.t('common.see_all'),
                     icon: Icons.arrow_forward_rounded,
                     variant: AppButtonVariant.text,
                     onPressed: () => context.push('/taches'),
@@ -80,11 +84,11 @@ class QuotidienTab extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Emploi du temps & Planning',
+                    context.t('daily.schedule_title'),
                     style: context.text.titleLarge?.copyWith(fontSize: 18),
                   ),
                   AppButton(
-                    label: 'Gérer',
+                    label: context.t('common.manage'),
                     icon: Icons.tune_rounded,
                     variant: AppButtonVariant.text,
                     onPressed: () => context.push('/planning'),
@@ -162,7 +166,7 @@ class QuotidienTab extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            'Défi Quotidien',
+                            context.t('daily.daily_challenge'),
                             style: context.text.titleSmall?.copyWith(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -184,7 +188,7 @@ class QuotidienTab extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              isComplete ? 'Validé 🎉' : '+20 XP',
+                              isComplete ? context.t('daily.validated_badge') : '+20 XP',
                               style: context.text.labelSmall?.copyWith(
                                 fontSize: 10.5,
                                 color: AppBrandPalette.onGradient,
@@ -196,10 +200,10 @@ class QuotidienTab extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         isComplete
-                            ? 'Score : $score/$total — Objectif du jour atteint !'
+                            ? context.t('daily.score_reached', {'score': '$score', 'total': '$total'})
                             : hasSession
-                            ? '$score/$total réussis · Cliquez pour terminer'
-                            : '3 minutes • 5 questions rapides générées par IA',
+                            ? context.t('daily.score_progress', {'score': '$score', 'total': '$total'})
+                            : context.t('daily.hero_default_sub'),
                         style: context.text.bodySmall?.copyWith(
                           fontSize: 12,
                           color: AppBrandPalette.onGradientMuted,
@@ -218,7 +222,7 @@ class QuotidienTab extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                   child: Text(
-                    isComplete ? 'Revoir' : 'Lancer ▶',
+                    isComplete ? context.t('daily.review') : context.t('daily.launch'),
                     style: context.text.labelSmall?.copyWith(
                       fontSize: 12,
                       color: c.primary,
@@ -267,21 +271,21 @@ class QuotidienTab extends StatelessWidget {
                   children: [
                     Text(
                       count > 0
-                          ? '$count tâche${count > 1 ? 's' : ''} programmée${count > 1 ? 's' : ''}'
-                          : 'Aucune tâche urgente',
+                          ? context.t('daily.tasks_scheduled', {'count': '$count'})
+                          : context.t('daily.no_urgent_tasks'),
                       style: context.text.titleSmall?.copyWith(fontSize: 14),
                     ),
                     Text(
                       count > 0
-                          ? 'Gardez le cap pour votre révision'
-                          : 'Planifiez votre travail dès maintenant',
+                          ? context.t('daily.keep_pace')
+                          : context.t('daily.plan_now'),
                       style: context.text.bodySmall?.copyWith(fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
               AppButton(
-                label: 'Ajouter',
+                label: context.t('daily.add'),
                 icon: Icons.add_rounded,
                 variant: AppButtonVariant.outlined,
                 onPressed: () => context.push('/taches', extra: 'add'),
@@ -376,13 +380,13 @@ class QuotidienTab extends StatelessWidget {
               children: [
                 Text(
                   schedulesCount > 0
-                      ? '$schedulesCount créneau${schedulesCount > 1 ? 'x' : ''} configuré${schedulesCount > 1 ? 's' : ''}'
-                      : 'Générer un emploi du temps IA',
+                      ? context.t('daily.slots_configured', {'count': '$schedulesCount'})
+                      : context.t('daily.generate_ai_schedule'),
                   style: context.text.titleSmall?.copyWith(fontSize: 14),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Rappels automatiques et calendrier hebdomadaire',
+                  context.t('daily.schedule_card_sub'),
                   style: context.text.bodySmall?.copyWith(fontSize: 11.5),
                 ),
               ],

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/ai_config.dart';
 import '../models/deep_seek_model.dart';
+import '../providers/locale_provider.dart';
 import '../services/quota_guard.dart';
 import 'auth_service.dart';
 
@@ -211,9 +212,12 @@ class AiTutorService {
     final username = await AuthService.getUsername();
 
     // ── BLOC 1 : System prompt statique ──────────────────────────────────
-    final staticPrompt = effectiveModel == DeepSeekModel.pro
+    final baseStaticPrompt = effectiveModel == DeepSeekModel.pro
         ? context.toStaticSystemPromptWithPro()
         : context.toStaticSystemPrompt();
+    final staticPrompt = LocaleProvider.isEnglishGlobal
+        ? '$baseStaticPrompt\n\nLANGUAGE: The user\'s app language is English. Respond clearly in English unless the user writes in another language or asks for another language.'
+        : baseStaticPrompt;
 
     // ── BLOC 2 : Sliding window ───────────────────────────────────────────
     final lastIsUser = history.isNotEmpty && history.last.role == 'user';

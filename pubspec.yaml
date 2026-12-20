@@ -30,6 +30,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   sqflite: ^2.3.0
   sqflite_common_ffi: ^2.3.0
   path: ^1.8.3
@@ -111,6 +113,7 @@ flutter:
   assets:
     - assets/images/
     - assets/audio/
+    - assets/l10n/
     - assets/icons/outline/bulb.svg
     - assets/icons/outline/flask.svg
     - assets/icons/outline/alert-triangle.svg

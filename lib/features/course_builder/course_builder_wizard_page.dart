@@ -10,6 +10,7 @@ import '../../core/services/deep_seek_service.dart';
 import '../../core/services/course_import_validator.dart';
 import '../../core/services/quota_guard.dart';
 import '../../core/providers/custom_courses_provider.dart';
+import '../../core/providers/locale_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/utils/error_formatter.dart';
@@ -49,7 +50,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
   final _classeCtrl = TextEditingController();
 
   String _objectif = 'comprehension';
-  String _langue = 'fr';
+  String _langue = LocaleProvider.currentLanguageCode;
   String _niveau = '';
   String _schoolLevel = 'secondaire';
   String? _coverImageUrl;

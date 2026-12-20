@@ -1,23 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/schedule_activity_type.dart';
 
 class TaskFormat {
-  static const _weekdays = [
-    'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche',
-  ];
-  static const _months = [
-    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-  ];
-  static const _monthsShort = [
-    'jan.', 'fév.', 'mar.', 'avr.', 'mai', 'juin',
-    'juil.', 'août', 'sep.', 'oct.', 'nov.', 'déc.',
-  ];
+  static String longDate(DateTime d) {
+    final weekdays = AppL10n.tr('schedule.days_full').split(',');
+    final months = AppL10n.tr('schedule.months_full').split(',');
+    return '${weekdays[d.weekday - 1].toLowerCase()} ${d.day} ${months[d.month - 1]}';
+  }
 
-  static String longDate(DateTime d) =>
-      '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
-
-  static String shortDate(DateTime d) => '${d.day} ${_monthsShort[d.month - 1]}';
+  static String shortDate(DateTime d) {
+    final monthsShort = AppL10n.tr('schedule.months_short').split(',');
+    return '${d.day} ${monthsShort[d.month - 1]}';
+  }
 
   static String time(DateTime d) {
     final h = d.hour.toString().padLeft(2, '0');
@@ -31,8 +26,8 @@ class TaskFormat {
   }
 
   static String weekdayShort(DateTime d) {
-    const days = ['LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.', 'DIM.'];
-    return '${days[d.weekday - 1]} ${d.day.toString().padLeft(2, '0')}';
+    final days = AppL10n.tr('schedule.days_short').split(',');
+    return '${days[d.weekday - 1].toUpperCase()}. ${d.day.toString().padLeft(2, '0')}';
   }
 
   static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);

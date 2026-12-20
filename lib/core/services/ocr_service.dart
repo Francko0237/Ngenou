@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import '../config/ai_config.dart';
+import '../localization/app_l10n.dart';
 
 /// Exception spécifique levée lorsqu'un PDF dépasse le plafond de pages.
 class PdfPageLimitException implements Exception {
@@ -15,8 +16,10 @@ class PdfPageLimitException implements Exception {
   });
 
   @override
-  String toString() =>
-      'Ce PDF contient $pageCount pages. La limite maximale autorisée est de $maxPages pages.';
+  String toString() => AppL10n.tr('ocr.pdf_page_limit', {
+        'pageCount': '$pageCount',
+        'maxPages': '$maxPages',
+      });
 }
 
 /// Résultat structuré d'une extraction locale de document/image.
@@ -87,7 +90,7 @@ class OcrService {
   }) {
     if (cleanedText.length <= maxChars) return cleanedText;
     final cut = cleanedText.substring(0, maxChars).trimRight();
-    return '$cut\n\n[... Contenu tronqué à $maxChars caractères pour préserver les tokens ...]';
+    return '$cut\n\n${AppL10n.tr('ocr.truncated', {'maxChars': '$maxChars'})}';
   }
 
   /// Compte approximativement le nombre de mots utiles dans un texte.
@@ -110,19 +113,20 @@ class OcrService {
   /// - Linux : Tesseract OCR natif
   static Future<String> extractTextFromImage(File imageFile) async {
     if (!await imageFile.exists()) {
-      throw Exception('Le fichier image sélectionné est introuvable.');
+      throw Exception(AppL10n.tr('ocr.image_not_found'));
     }
 
     final sizeBytes = await imageFile.length();
     if (sizeBytes == 0) {
-      throw Exception('L\'image sélectionnée est vide.');
+      throw Exception(AppL10n.tr('ocr.image_empty'));
     }
     if (sizeBytes > AiConfig.maxImageSizeBytes) {
       final mb = (sizeBytes / (1024 * 1024)).toStringAsFixed(1);
       final maxMb = (AiConfig.maxImageSizeBytes / (1024 * 1024)).toStringAsFixed(0);
-      throw Exception(
-        'Image trop volumineuse ($mb Mo). La taille maximale autorisée est de $maxMb Mo.',
-      );
+      throw Exception(AppL10n.tr('ocr.image_too_large', {
+        'mb': mb,
+        'maxMb': maxMb,
+      }));
     }
 
     String rawText;
@@ -133,16 +137,12 @@ class OcrService {
     } else if (Platform.isLinux) {
       rawText = await _extractImageLinuxTesseract(imageFile);
     } else {
-      throw Exception(
-        'La reconnaissance de texte (OCR) sur image n\'est pas prise en charge sur cette plateforme.',
-      );
+      throw Exception(AppL10n.tr('ocr.platform_unsupported'));
     }
 
     final cleaned = cleanExtractedText(rawText);
     if (cleaned.length < AiConfig.minOcrUsefulChars) {
-      throw Exception(
-        'Aucun texte lisible détecté sur cette image (photo floue, trop sombre ou sans texte).',
-      );
+      throw Exception(AppL10n.tr('ocr.no_readable_text'));
     }
     return cleaned;
   }
@@ -271,16 +271,14 @@ try {
 
     if (res.exitCode == 2 ||
         (res.stderr?.toString().contains('NO_WINRT_OCR_ENGINE') ?? false)) {
-      throw Exception(
-        'Aucun module de langue OCR Windows n\'est installé sur ce PC (Paramètres Windows > Langue).',
-      );
+      throw Exception(AppL10n.tr('ocr.windows_no_engine'));
     }
     if (res.exitCode != 0) {
       final errDetail = (res.stderr ?? '').toString().trim();
       throw Exception(
         errDetail.isNotEmpty
-            ? 'OCR Windows impossible : ${errDetail.split('\n').first}'
-            : 'Impossible d\'analyser cette image avec l\'OCR natif Windows.',
+            ? AppL10n.tr('ocr.windows_error_detail', {'detail': errDetail.split('\n').first})
+            : AppL10n.tr('ocr.windows_error'),
       );
     }
     return (res.stdout ?? '').toString().trim();
@@ -293,11 +291,7 @@ try {
         throw const ProcessException('tesseract', ['--version']);
       }
     } catch (_) {
-      throw Exception(
-        'OCR Linux indisponible : installez tesseract '
-        '(Ubuntu/Debian : sudo apt install tesseract-ocr tesseract-ocr-fra | '
-        'Fedora : sudo dnf install tesseract tesseract-langpack-fra).',
-      );
+      throw Exception(AppL10n.tr('ocr.linux_unavailable'));
     }
 
     final attempts = <List<String>>[
@@ -324,8 +318,8 @@ try {
     final err = (lastRes?.stderr ?? '').toString().trim();
     throw Exception(
       err.isNotEmpty
-          ? 'Échec OCR Tesseract : ${err.split('\n').first}'
-          : 'Échec de la reconnaissance de texte avec Tesseract sur cette image.',
+          ? AppL10n.tr('ocr.tesseract_error_detail', {'detail': err.split('\n').first})
+          : AppL10n.tr('ocr.tesseract_error'),
     );
   }
 
@@ -336,7 +330,7 @@ try {
     int maxPages = AiConfig.maxPdfPages,
   }) async {
     if (!await pdfFile.exists()) {
-      throw Exception('Le fichier PDF sélectionné est introuvable.');
+      throw Exception(AppL10n.tr('ocr.pdf_not_found'));
     }
 
     PdfDocument? document;
@@ -346,7 +340,7 @@ try {
 
       final pageCount = document.pages.count;
       if (pageCount == 0) {
-        throw Exception('Ce fichier PDF ne contient aucune page.');
+        throw _OcrKnownException(AppL10n.tr('ocr.pdf_no_pages'));
       }
       if (pageCount > maxPages) {
         throw PdfPageLimitException(pageCount: pageCount, maxPages: maxPages);
@@ -357,9 +351,7 @@ try {
       final cleaned = cleanExtractedText(rawText);
 
       if (cleaned.isEmpty) {
-        throw Exception(
-          'Ce PDF ne contient aucun texte sélectionnable (document probablement scanné en images).',
-        );
+        throw _OcrKnownException(AppL10n.tr('ocr.pdf_no_text'));
       }
 
       return OcrExtractionResult(
@@ -369,17 +361,10 @@ try {
       );
     } on PdfPageLimitException {
       rethrow;
+    } on _OcrKnownException {
+      rethrow;
     } catch (e) {
-      if (e is Exception &&
-          e.toString().contains('aucun texte sélectionnable')) {
-        rethrow;
-      }
-      if (e is Exception && e.toString().contains('aucune page')) {
-        rethrow;
-      }
-      throw Exception(
-        'Impossible de lire le PDF. Le fichier est peut-être corrompu ou protégé par mot de passe.',
-      );
+      throw Exception(AppL10n.tr('ocr.pdf_corrupt'));
     } finally {
       document?.dispose();
     }
@@ -398,7 +383,7 @@ try {
     int maxPdfPages = AiConfig.maxPdfPages,
   }) async {
     if (!await file.exists()) {
-      throw Exception('Le fichier sélectionné est introuvable.');
+      throw Exception(AppL10n.tr('ocr.file_not_found'));
     }
 
     final fileName = file.uri.pathSegments.isNotEmpty
@@ -424,15 +409,16 @@ try {
     if (textExtensions.contains(ext) || ext.isEmpty) {
       final sizeBytes = await file.length();
       if (sizeBytes == 0) {
-        throw Exception('Ce fichier texte est vide.');
+        throw Exception(AppL10n.tr('ocr.text_empty'));
       }
       if (sizeBytes > AiConfig.maxTextFileSizeBytes) {
         final mb = (sizeBytes / (1024 * 1024)).toStringAsFixed(1);
         final maxMb = (AiConfig.maxTextFileSizeBytes / (1024 * 1024))
             .toStringAsFixed(0);
-        throw Exception(
-          'Fichier trop volumineux ($mb Mo). La limite maximale est de $maxMb Mo.',
-        );
+        throw Exception(AppL10n.tr('ocr.text_too_large', {
+          'mb': mb,
+          'maxMb': maxMb,
+        }));
       }
 
       String raw;
@@ -444,7 +430,7 @@ try {
       }
       final cleaned = cleanExtractedText(raw);
       if (cleaned.isEmpty) {
-        throw Exception('Ce fichier ne contient aucun texte exploitable.');
+        throw Exception(AppL10n.tr('ocr.text_no_usable'));
       }
       return OcrExtractionResult(
         text: cleaned,
@@ -452,8 +438,16 @@ try {
       );
     }
 
-    throw Exception(
-      'Format ".$ext" non pris en charge. Formats acceptés : images, PDF (max $maxPdfPages pages), texte et fichiers de code.',
-    );
+    throw Exception(AppL10n.tr('ocr.format_unsupported', {
+      'ext': ext,
+      'maxPdfPages': '$maxPdfPages',
+    }));
   }
+}
+
+class _OcrKnownException implements Exception {
+  final String message;
+  const _OcrKnownException(this.message);
+  @override
+  String toString() => message;
 }

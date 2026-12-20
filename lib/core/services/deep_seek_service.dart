@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../config/ai_config.dart';
 import '../models/deep_seek_model.dart';
 import '../services/quota_guard.dart';
@@ -209,18 +210,18 @@ class DeepSeekService {
     // FunctionsException est levée automatiquement par le SDK si status != 2xx
     final data = response.data as Map<String, dynamic>?;
     if (data == null) {
-      throw Exception("Réponse vide de la Edge Function.");
+      throw Exception(AppL10n.tr('errors.ai_empty_edge'));
     }
 
     // Erreur applicative renvoyée par la fonction (ex: quota serveur)
     final error = data['error'] as String?;
     if (error != null) {
-      throw Exception('Erreur IA : $error');
+      throw Exception(AppL10n.tr('errors.ai_error_prefix', {'error': error}));
     }
 
     final content = (data['content'] as String?)?.trim() ?? '';
     if (content.isEmpty) {
-      throw Exception("Le modèle IA a retourné une réponse vide. Veuillez réessayer.");
+      throw Exception(AppL10n.tr('errors.ai_empty_model'));
     }
     final totalTokens = (data['total_tokens'] as num?)?.toInt() ?? 0;
 

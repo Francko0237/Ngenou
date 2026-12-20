@@ -4,9 +4,10 @@ import '../models/schedule_subject.dart';
 import '../models/study_task.dart';
 import '../models/study_schedule.dart';
 import '../models/week_occupancy.dart';
+import '../providers/locale_provider.dart';
 
 class SchedulePromptBuilder {
-  static const _dayAtmosphere = '''
+  static const _dayAtmosphereFr = '''
 - Lundi : reprise — énergie progressive, révision modérée en fin de journée, sommeil régulier.
 - Mardi : pic de concentration — bonnes sessions d'étude en fin d'après-midi / début de soirée.
 - Mercredi : milieu de semaine — alterner matières difficiles et plus légères, pause sociale utile.
@@ -15,20 +16,112 @@ class SchedulePromptBuilder {
 - Samedi : week-end — motivation faible même si libre, MAX 1 session courte (30–45 min), privilégier détente et sorties.
 - Dimanche : repos — sommeil récupérateur, révision TRÈS légère en fin d'après-midi si nécessaire, sinon détente.''';
 
+  static const _dayAtmosphereEn = '''
+- Monday: ramp-up — progressive energy, moderate evening revision, regular sleep.
+- Tuesday: focus peak — strong study sessions in late afternoon / early evening.
+- Wednesday: mid-week — alternate challenging and lighter subjects, include a helpful social break.
+- Thursday: high productivity — slightly longer sessions when the subject requires it.
+- Friday: accumulated fatigue — shorter sessions (25–40 min), more relaxation in the evening.
+- Saturday: weekend — lower motivation even if free, MAX 1 short session (30–45 min), prioritize rest and leisure.
+- Sunday: rest — restorative sleep, VERY light late-afternoon review if needed, otherwise relaxation.''';
+
   static String build({
     required String titre,
     required List<ScheduleSubject> subjects,
     required WeekOccupancy occupancy,
     required DateTime periodStart,
     required DateTime periodEnd,
+    bool? isEnglish,
   }) {
+    final useEn = isEnglish ?? LocaleProvider.isEnglishGlobal;
     final subjectsBlock = subjects
-        .map((s) => '- ${s.nom} (id: ${s.matiereId}, durée totale à couvrir: ${s.durationMinutes} min)')
+        .map(
+          (s) => useEn
+              ? '- ${s.nom} (id: ${s.matiereId}, total duration to cover: ${s.durationMinutes} min)'
+              : '- ${s.nom} (id: ${s.matiereId}, durée totale à couvrir: ${s.durationMinutes} min)',
+        )
         .join('\n');
 
-    final busyBlock = _occupancyText(occupancy);
+    final busyBlock = _occupancyText(occupancy, useEn);
     final rangeLabel = StudySchedule.dateRangeLabel(periodStart, periodEnd);
     final days = StudySchedule.dayCount(periodStart, periodEnd);
+
+    if (useEn) {
+      return '''# ROLE
+You are a time-management, learning-neuroscience, and student-wellbeing coach. Output ONLY raw JSON.
+
+# GOAL
+Build a COMPLETE, realistic study timetable over the period. The user specifies when they are OCCUPIED (unavailable). Intelligently fill the rest of each typical day with:
+- sleep (${occupancy.targetSleepHours}h target, day-adapted schedule for memory consolidation)
+- subject study sessions (respect total durations, 25–50 min sessions)
+- short breaks between study sessions (5–15 min)
+- planned leisure / breaks (social, games, shows, friends…)
+- meals if not already covered by occupied slots
+
+# TIMETABLE
+Title: $titre
+Period: $rangeLabel ($days calendar days — the weekly pattern will be repeated across each week)
+
+# SUBJECTS TO STUDY
+$subjectsBlock
+
+# OCCUPIED SLOTS (UNAVAILABLE — never overlap)
+$busyBlock
+
+# DAILY ATMOSPHERE & ENERGY
+$_dayAtmosphereEn
+
+# IMPORTANT RULES
+1. The "occupied" slots above are FIXED every week — reproduce them in the pattern.
+2. Do NOT schedule study during sleep or occupied slots.
+3. Weekends: even if mostly free, DO NOT OVERLOAD — learners dislike heavy studying on Saturday/Sunday.
+4. Vary study times across days (not always the exact same hour).
+5. Place sleep as a continuous block (typically 22:30–07:00 adapted per day).
+6. Include at least 1 "distraction" block per weekday, and more on weekends.
+7. dayOfWeek: 1=Monday … 7=Sunday.
+8. activityType: "study" | "sleep" | "breakTime" | "distraction" | "meal" | "occupied" | "other"
+9. For "study": matiereId and matiereNom are required. For all other types: descriptive label.
+10. LANGUAGE: Write ALL "label" values strictly in ENGLISH.
+
+# REQUIRED JSON SCHEMA
+{
+  "weeklyPattern": [
+    {
+      "dayOfWeek": 1,
+      "blocks": [
+        {
+          "activityType": "occupied",
+          "startTime": "08:00",
+          "durationMinutes": 240,
+          "label": "Classes"
+        },
+        {
+          "activityType": "sleep",
+          "startTime": "23:00",
+          "durationMinutes": 480,
+          "label": "Sleep"
+        },
+        {
+          "activityType": "study",
+          "matiereId": "exact_id",
+          "matiereNom": "Subject Name",
+          "startTime": "19:00",
+          "durationMinutes": 40,
+          "label": "Math Revision"
+        },
+        {
+          "activityType": "distraction",
+          "startTime": "21:00",
+          "durationMinutes": 45,
+          "label": "Free time"
+        }
+      ]
+    }
+  ]
+}
+
+Generate a pattern for EVERY day (1 to 7) with all blocks from wake-up to bedtime. JSON only.''';
+    }
 
     return '''# RÔLE
 Tu es un coach en gestion du temps, neurosciences de l'apprentissage et bien-être. Génère UNIQUEMENT un JSON brut.
@@ -52,7 +145,7 @@ $subjectsBlock
 $busyBlock
 
 # ATMOSPHÈRE & ÉNERGIE PAR JOUR
-$_dayAtmosphere
+$_dayAtmosphereFr
 
 # RÈGLES IMPORTANTES
 1. Les créneaux "occupied" ci-dessus sont FIXES chaque semaine — reproduis-les dans le modèle.
@@ -105,13 +198,24 @@ $_dayAtmosphere
 Génère un modèle pour CHAQUE jour (1 à 7) avec tous les blocs de la journée, du réveil au coucher. JSON uniquement.''';
   }
 
-  static String _occupancyText(WeekOccupancy o) {
+  static String _occupancyText(WeekOccupancy o, bool useEn) {
     String dayBlock(String title, DayOccupancy day) {
-      if (day.busyBlocks.isEmpty) return '$title : aucun créneau occupé (journée libre)';
+      if (day.busyBlocks.isEmpty) {
+        return useEn
+            ? '$title: no occupied slots (free day)'
+            : '$title : aucun créneau occupé (journée libre)';
+      }
       final lines = day.busyBlocks
           .map((b) => '  • ${b.startTime}–${b.endTime} : ${b.label}')
           .join('\n');
       return '$title :\n$lines';
+    }
+
+    if (useEn) {
+      return '''${dayBlock('Monday → Friday', o.weekdays)}
+${dayBlock('Saturday', o.saturday)}
+${dayBlock('Sunday', o.sunday)}
+Target sleep: ${o.targetSleepHours} h / night''';
     }
 
     return '''${dayBlock('Lundi → Vendredi', o.weekdays)}

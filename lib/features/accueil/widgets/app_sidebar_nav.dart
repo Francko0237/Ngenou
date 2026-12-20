@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
 import '../../../core/widgets/user_avatar.dart';
 import 'app_bottom_nav.dart';
@@ -103,7 +104,7 @@ class AppSidebarNav extends StatelessWidget {
                   // ── Bouton Publier bien visible ────────────────────────────
                   if (compact)
                     Tooltip(
-                      message: 'Publier (N)',
+                      message: context.t('nav.publish_shortcut'),
                       child: Center(
                         child: IconButton.filled(
                           key: publishKey,
@@ -135,9 +136,9 @@ class AppSidebarNav extends StatelessWidget {
                           ),
                         ),
                         icon: const Icon(Icons.edit_rounded, size: 18),
-                        label: const Text(
-                          'Publier',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        label: Text(
+                          context.t('nav.publish'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),

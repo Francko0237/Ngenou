@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 
 const _kOnboardingDone = 'ngenou_onboarding_done_v1';
 
@@ -42,53 +43,48 @@ class _OnboardingPageState extends State<OnboardingPage>
   late AnimationController _pulseController;
   late AnimationController _particleController;
 
-  final List<_OnboardingStep> _steps = const [
+  List<_OnboardingStep> get _steps => [
     _OnboardingStep(
       emoji: '🚀',
-      title: 'Bienvenue sur Ngenou',
-      subtitle: 'Ton assistant d\'apprentissage intelligent',
-      body:
-          'Une méthode moderne, stimulante et sans stress pour apprendre, pratiquer et exceller dans toutes tes matières.',
+      title: AppL10n.tr('onboarding.step0_title'),
+      subtitle: AppL10n.tr('onboarding.step0_sub'),
+      body: AppL10n.tr('onboarding.step0_body'),
       gradient: AppBrandPalette.welcomeGradient,
       accentColor: AppBrandPalette.welcomeAccent,
       illustrationKey: 'welcome',
     ),
     _OnboardingStep(
       emoji: '📚',
-      title: 'Cours & Notions',
-      subtitle: 'Apprends à ton propre rythme',
-      body:
-          'Chaque cours est découpé en notions claires. Lis la leçon, pratique quand tu le souhaites (les exercices sont facultatifs) et valide ta progression.',
+      title: AppL10n.tr('onboarding.step1_title'),
+      subtitle: AppL10n.tr('onboarding.step1_sub'),
+      body: AppL10n.tr('onboarding.step1_body'),
       gradient: AppBrandPalette.coursGradient,
       accentColor: AppBrandPalette.coursAccent,
       illustrationKey: 'cours',
     ),
     _OnboardingStep(
       emoji: '🤖',
-      title: 'Tuteur IA Ngenou',
-      subtitle: 'Une réponse claire 24h/24',
-      body:
-          'Un doute sur un théorème, un code ou une méthode ? Pose ta question à ton tuteur IA pour des explications simples, avec des exemples concrets.',
+      title: AppL10n.tr('onboarding.step2_title'),
+      subtitle: AppL10n.tr('onboarding.step2_sub'),
+      body: AppL10n.tr('onboarding.step2_body'),
       gradient: AppBrandPalette.aiGradient,
       accentColor: AppBrandPalette.aiAccent,
       illustrationKey: 'ai',
     ),
     _OnboardingStep(
       emoji: '🔥',
-      title: 'Séries & Progression',
-      subtitle: 'Reste motivé au quotidien',
-      body:
-          'Suis tes séries de jours actifs, le pourcentage de notions maîtrisées et synchronise tes révisions avec ton planning intelligent.',
+      title: AppL10n.tr('onboarding.step3_title'),
+      subtitle: AppL10n.tr('onboarding.step3_sub'),
+      body: AppL10n.tr('onboarding.step3_body'),
       gradient: AppBrandPalette.progressionGradient,
       accentColor: AppBrandPalette.progressionAccent,
       illustrationKey: 'progression',
     ),
     _OnboardingStep(
       emoji: '🎯',
-      title: 'Prêt pour le premier pas ?',
-      subtitle: '3 missions simples pour démarrer',
-      body:
-          'Ton tableau de bord t\'attend avec une checklist guidée : ouvre un cours, teste l\'IA et découvre ton bilan.',
+      title: AppL10n.tr('onboarding.step4_title'),
+      subtitle: AppL10n.tr('onboarding.step4_sub'),
+      body: AppL10n.tr('onboarding.step4_body'),
       gradient: AppBrandPalette.launchGradient,
       accentColor: AppBrandPalette.launchAccent,
       illustrationKey: 'launch',
@@ -248,7 +244,7 @@ class _OnboardingPageState extends State<OnboardingPage>
                             ),
                             icon: const Icon(Icons.close_rounded, size: 16),
                             label: Text(
-                              'Passer',
+                              context.t('common.skip'),
                               style: context.text.labelLarge?.copyWith(
                                 color: AppBrandPalette.onGradient,
                               ),

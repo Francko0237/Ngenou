@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/daily_challenge.dart';
 import '../../core/widgets/algo_code_editor.dart';
 import '../../core/widgets/app_button.dart';
@@ -80,7 +81,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
     showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Solution correcte'),
+        title: Text(context.tRead('defis.correct_solution')),
         content: SingleChildScrollView(
           child: Container(
             padding: const EdgeInsets.all(12),
@@ -101,7 +102,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Fermer'),
+            child: Text(context.tRead('common.close')),
           ),
         ],
       ),
@@ -119,7 +120,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
       _controller.text,
       (out) => setState(() => _outputController.text += '$out\n'),
       (promptMsg) async {
-        String prompt = promptMsg ?? 'Saisie attendue';
+        String prompt = promptMsg ?? context.tRead('defis.input_expected');
         String type = 'texte';
         if (promptMsg != null && promptMsg.contains('|')) {
           final parts = promptMsg.split('|');
@@ -139,23 +140,23 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                 bool validerSaisie() {
                   final val = tCtrl.text.trim();
                   if (val.isEmpty) {
-                    setDialogState(() => errorText = 'La valeur ne peut pas être vide');
+                    setDialogState(() => errorText = context.tRead('defis.input_empty'));
                     return false;
                   }
                   if (type == 'entier') {
                     if (int.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un entier valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_int'));
                       return false;
                     }
                   } else if (type == 'réel' || type == 'reel') {
                     if (double.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un nombre réel valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_real'));
                       return false;
                     }
                   } else if (type == 'booléen' || type == 'booleen') {
                     final lower = val.toLowerCase();
                     if (lower != 'vrai' && lower != 'faux' && lower != 'true' && lower != 'false') {
-                      setDialogState(() => errorText = 'Veuillez saisir vrai ou faux');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_bool'));
                       return false;
                     }
                   }
@@ -173,7 +174,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                         : TextInputType.text,
                     decoration: InputDecoration(
                       errorText: errorText,
-                      hintText: 'Entrez une valeur',
+                      hintText: context.tRead('defis.input_hint'),
                       border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) {
@@ -189,7 +190,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                           Navigator.pop(context);
                         }
                       },
-                      child: const Text('Valider'),
+                      child: Text(context.tRead('defis.validate')),
                     ),
                   ],
                 );
@@ -210,7 +211,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
     setState(() {
       _isRunning = true;
       _hasSubmitted = true;
-      _outputController.text = 'Évaluation en cours…\n';
+      _outputController.text = '${context.tRead('defis.evaluating')}\n';
       _errors = [];
     });
 
@@ -233,8 +234,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
         setState(() {
           _isRunning = false;
           _hasSubmitted = false; // Permettre une nouvelle tentative
-          _outputController.text =
-              '⚠️ Vous n\'avez pas encore écrit de solution.\nComplétez le code entre Debut et Fin.';
+          _outputController.text = context.tRead('defis.no_solution_written');
         });
         return;
       }
@@ -245,7 +245,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
         promptMsg,
       ) async {
         // Vraie saisie interactive — même comportement que le bouton "Tester"
-        String prompt = promptMsg ?? 'Saisie attendue';
+        String prompt = promptMsg ?? context.tRead('defis.input_expected');
         String type = 'texte';
         if (promptMsg != null && promptMsg.contains('|')) {
           final parts = promptMsg.split('|');
@@ -265,23 +265,23 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                 bool validerSaisie() {
                   final val = tCtrl.text.trim();
                   if (val.isEmpty) {
-                    setDialogState(() => errorText = 'La valeur ne peut pas être vide');
+                    setDialogState(() => errorText = context.tRead('defis.input_empty'));
                     return false;
                   }
                   if (type == 'entier') {
                     if (int.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un entier valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_int'));
                       return false;
                     }
                   } else if (type == 'réel' || type == 'reel') {
                     if (double.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un nombre réel valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_real'));
                       return false;
                     }
                   } else if (type == 'booléen' || type == 'booleen') {
                     final lower = val.toLowerCase();
                     if (lower != 'vrai' && lower != 'faux' && lower != 'true' && lower != 'false') {
-                      setDialogState(() => errorText = 'Veuillez saisir vrai ou faux');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_bool'));
                       return false;
                     }
                   }
@@ -299,7 +299,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                         : TextInputType.text,
                     decoration: InputDecoration(
                       errorText: errorText,
-                      hintText: 'Entrez une valeur',
+                      hintText: context.tRead('defis.input_hint'),
                       border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) {
@@ -315,7 +315,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                           Navigator.pop(context);
                         }
                       },
-                      child: const Text('Valider'),
+                      child: Text(context.tRead('defis.validate')),
                     ),
                   ],
                 );
@@ -332,7 +332,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
           _isSolved = false;
           _errors = executionErrors;
           _outputController.text =
-              '❌ Votre code contient des erreurs :\n'
+              '${context.tRead('defis.code_errors_prefix')}\n'
               '${executionErrors.map((e) => e.toString()).join('\n')}';
         });
         widget.onFailed();
@@ -343,24 +343,22 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
         _isRunning = false;
         _isSolved = true;
         _outputController.text =
-            '✅ Code exécuté avec succès !\n\n$executionOutput';
+            '${context.tRead('defis.code_success')}\n\n$executionOutput';
       });
       widget.onSolved();
       if (mounted) {
         showDialog(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('Défi validé ! 🎉'),
-            content: const Text(
-              'Votre code s\'exécute correctement. Défi réussi !',
-            ),
+            title: Text(context.tRead('defis.challenge_validated_title')),
+            content: Text(context.tRead('defis.challenge_validated_simple')),
             actions: [
               TextButton(
                 onPressed: () {
                   Navigator.pop(c);
                   Navigator.pop(context);
                 },
-                child: const Text('Continuer'),
+                child: Text(context.tRead('defis.continue_btn')),
               ),
             ],
           ),
@@ -388,14 +386,14 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
 
       if (executionErrors.isNotEmpty) {
         setState(() {
-          _outputController.text += '❌ Test ${i + 1}: Erreur de code.\n';
+          _outputController.text += '${context.tRead('defis.test_error', {'index': '${i + 1}'})}\n';
           _errors.addAll(executionErrors);
         });
         continue;
       }
 
       if (_compareOutputs(executionOutput, test.expectedOutput)) {
-        setState(() => _outputController.text += '✅ Test ${i + 1}: Réussi !\n');
+        setState(() => _outputController.text += '${context.tRead('defis.test_passed', {'index': '${i + 1}'})}\n');
         passed++;
       } else {
         final cleanExpected = test.expectedOutput
@@ -403,7 +401,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
             .trim();
         setState(
           () => _outputController.text +=
-              '❌ Test ${i + 1}: Échec.\n   Attendu  : "$cleanExpected"\n   Obtenu   : "${executionOutput.trim()}"\n',
+              '${context.tRead('defis.test_failed', {'index': '${i + 1}', 'expected': cleanExpected, 'actual': executionOutput.trim()})}\n',
         );
       }
     }
@@ -413,7 +411,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
       _isRunning = false;
       _isSolved = allPassed;
       _outputController.text +=
-          '\n=== RÉSULTAT FINAL ===\n$passed / ${tests.length} tests réussis\n';
+          '\n${context.tRead('defis.final_result', {'passed': '$passed', 'total': '${tests.length}'})}\n';
       if (!allPassed) {
         // Afficher ce qui était attendu pour chaque test raté
         final failedTests = tests.asMap().entries.where((e) {
@@ -423,7 +421,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
 
         if (failedTests.isNotEmpty) {
           _outputController.text +=
-              '\n── Ce que votre code aurait dû produire ──\n';
+              '\n${context.tRead('defis.expected_section')}\n';
           for (final entry in failedTests) {
             final i = entry.key;
             final t = entry.value;
@@ -431,13 +429,13 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                 .replaceAll('\\n', '\n')
                 .trim();
             final inputs = t.inputs.isNotEmpty
-                ? 'Entrées : ${t.inputs.join(', ')}\n   '
+                ? '${context.tRead('defis.inputs_label', {'inputs': t.inputs.join(', ')})}\n   '
                 : '';
             _outputController.text +=
-                'Test ${i + 1} : ${inputs}Sortie attendue : "$cleanExpected"\n';
+                '${context.tRead('defis.test_expected_line', {'index': '${i + 1}', 'inputs': inputs, 'expected': cleanExpected})}\n';
           }
         }
-        _outputController.text += '\nRelisez l\'énoncé et réessayez.';
+        _outputController.text += '\n${context.tRead('defis.reread_hint')}';
       }
     });
 
@@ -448,12 +446,12 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
         showDialog(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('Défi non réussi'),
-            content: const Text('Voulez-vous voir la solution correcte ?'),
+            title: Text(context.tRead('defis.failed_dialog_title')),
+            content: Text(context.tRead('defis.failed_dialog_body')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c),
-                child: const Text('Continuer à essayer'),
+                child: Text(context.tRead('defis.keep_trying')),
               ),
               ElevatedButton(
                 onPressed: () {
@@ -464,7 +462,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                   backgroundColor: Colors.orange,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('Voir la solution'),
+                child: Text(context.tRead('defis.show_solution')),
               ),
             ],
           ),
@@ -478,17 +476,15 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
         showDialog(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('Défi validé ! 🎉'),
-            content: const Text(
-              'Félicitations, vous avez résolu ce défi algorithmique avec succès !',
-            ),
+            title: Text(context.tRead('defis.challenge_validated_title')),
+            content: Text(context.tRead('defis.challenge_validated_congrats')),
             actions: [
               TextButton(
                 onPressed: () {
                   Navigator.pop(c);
                   Navigator.pop(context);
                 },
-                child: const Text('Continuer'),
+                child: Text(context.tRead('defis.continue_btn')),
               ),
             ],
           ),
@@ -514,7 +510,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
       backgroundColor: c.background,
       appBar: AppBar(
         title: Text(
-          'Défi #${widget.challengeIndex + 1} : Algorithme',
+          context.t('defis.challenge_algo_title', {'index': '${widget.challengeIndex + 1}'}),
           style: context.text.titleLarge,
         ),
       ),
@@ -551,14 +547,14 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                               tone: AppSemanticTone.warning,
                             ),
                             if (_isSolved)
-                              const AppBadge(
-                                label: 'Résolu',
+                              AppBadge(
+                                label: context.t('defis.solved_badge'),
                                 icon: Icons.check_circle_rounded,
                                 tone: AppSemanticTone.success,
                               ),
                             if (_hasSubmitted && !_isSolved)
-                              const AppBadge(
-                                label: 'Incorrect',
+                              AppBadge(
+                                label: context.t('defis.status_incorrect'),
                                 icon: Icons.cancel_rounded,
                                 tone: AppSemanticTone.error,
                               ),
@@ -613,7 +609,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                       borderRadius: BorderRadius.circular(AppRadius.button),
                       child: AlgoCodeEditor(
                         controller: _controller,
-                        hintText: 'Codez votre solution ici…',
+                        hintText: context.t('defis.code_hint'),
                         onRun: _isRunning ? null : _tester,
                       ),
                     ),
@@ -632,7 +628,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                     children: [
                       Expanded(
                         child: AppButton(
-                          label: 'Tester',
+                          label: context.t('defis.test_btn'),
                           icon: Icons.play_arrow_rounded,
                           variant: AppButtonVariant.outlined,
                           loading: _isRunning,
@@ -643,7 +639,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: AppButton(
-                          label: _hasSubmitted ? 'Soumis' : 'Soumettre',
+                          label: _hasSubmitted ? context.t('defis.submitted_btn') : context.t('defis.submit_btn'),
                           icon: _hasSubmitted
                               ? Icons.lock_rounded
                               : Icons.check_circle_rounded,
@@ -716,7 +712,7 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
                               builder: (context, value, _) {
                                 final text = value.text.isEmpty && _errors.isEmpty
                                     ? '…'
-                                    : '${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}';
+                                    : '${value.text}${_errors.isNotEmpty ? '\n${context.tRead('defis.errors_header')}\n${_errors.map((e) => e.toString()).join('\n')}' : ''}';
                                 return Text(
                                   text,
                                   style: TextStyle(

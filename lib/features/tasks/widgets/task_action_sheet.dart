@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -40,7 +41,7 @@ class _TaskActionSheet extends StatelessWidget {
             if (canEdit)
               _ActionTile(
                 icon: Icons.edit_rounded,
-                label: 'Modifier',
+                label: context.t('common.edit'),
                 color: c.primary,
                 onTap: () async {
                   Navigator.pop(context);
@@ -50,7 +51,7 @@ class _TaskActionSheet extends StatelessWidget {
                   );
                   if (newDate != null && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Tâche mise à jour')),
+                      SnackBar(content: Text(context.tRead('tasks.updated_snack'))),
                     );
                   }
                 },
@@ -58,7 +59,7 @@ class _TaskActionSheet extends StatelessWidget {
             if (canEdit)
               _ActionTile(
                 icon: Icons.check_circle_rounded,
-                label: 'Marquer comme effectuée',
+                label: context.t('tasks.mark_done'),
                 color: c.success,
                 onTap: () async {
                   await provider.completeTask(task.id);
@@ -68,7 +69,7 @@ class _TaskActionSheet extends StatelessWidget {
             if (canEdit)
               _ActionTile(
                 icon: Icons.cancel_outlined,
-                label: 'Annuler la tâche',
+                label: context.t('tasks.cancel_task'),
                 color: c.warning,
                 onTap: () async {
                   await provider.cancelTask(task.id);
@@ -78,7 +79,7 @@ class _TaskActionSheet extends StatelessWidget {
             if (task.isManual || canEdit)
               _ActionTile(
                 icon: Icons.delete_outline_rounded,
-                label: 'Supprimer',
+                label: context.t('common.delete'),
                 color: c.error,
                 onTap: () async {
                   await provider.deleteTask(task.id);
@@ -88,7 +89,7 @@ class _TaskActionSheet extends StatelessWidget {
             if (!canEdit && task.status == TaskStatus.completed)
               _ActionTile(
                 icon: Icons.restore_rounded,
-                label: 'Remettre en attente',
+                label: context.t('tasks.restore_pending'),
                 color: c.warning,
                 onTap: () async {
                   await provider.updateTaskDetails(

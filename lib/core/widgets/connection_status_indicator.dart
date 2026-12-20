@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../localization/app_l10n.dart';
 import '../services/connectivity_service.dart';
 
 class ConnectionStatusIndicator extends StatefulWidget {
@@ -37,7 +38,9 @@ class _ConnectionStatusIndicatorState extends State<ConnectionStatusIndicator>
     final color = isOnline ? const Color(0xFF2ECC71) : const Color(0xFFE74C3C);
 
     return Tooltip(
-      message: isOnline ? "Connecté à Internet" : "Mode Hors-ligne actif",
+      message: isOnline
+          ? context.t('feedback.connected_internet')
+          : context.t('feedback.offline_active'),
       child: AnimatedBuilder(
         animation: _pulseController,
         builder: (context, child) {

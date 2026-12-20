@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/daily_challenge.dart';
 import '../../../core/widgets/algo_code_editor.dart';
 import '../../../algo_interpreter/syntax_highlighter.dart';
@@ -69,7 +70,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
       _controller.text,
       (out) => setState(() => _outputController.text += '$out\n'),
       (promptMsg) async {
-        String prompt = promptMsg ?? 'Saisie attendue';
+        String prompt = promptMsg ?? context.tRead('defis.input_expected');
         String type = 'texte';
         if (promptMsg != null && promptMsg.contains('|')) {
           final parts = promptMsg.split('|');
@@ -89,23 +90,23 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
                 bool validerSaisie() {
                   final val = tCtrl.text.trim();
                   if (val.isEmpty) {
-                    setDialogState(() => errorText = 'La valeur ne peut pas être vide');
+                    setDialogState(() => errorText = context.tRead('defis.input_empty'));
                     return false;
                   }
                   if (type == 'entier') {
                     if (int.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un entier valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_int'));
                       return false;
                     }
                   } else if (type == 'réel' || type == 'reel') {
                     if (double.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un nombre réel valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_real'));
                       return false;
                     }
                   } else if (type == 'booléen' || type == 'booleen') {
                     final lower = val.toLowerCase();
                     if (lower != 'vrai' && lower != 'faux' && lower != 'true' && lower != 'false') {
-                      setDialogState(() => errorText = 'Veuillez saisir vrai ou faux');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_bool'));
                       return false;
                     }
                   }
@@ -123,7 +124,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
                         : TextInputType.text,
                     decoration: InputDecoration(
                       errorText: errorText,
-                      hintText: 'Entrez une valeur',
+                      hintText: context.tRead('defis.input_hint'),
                       border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) {
@@ -139,7 +140,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
                           Navigator.pop(context);
                         }
                       },
-                      child: const Text('Valider'),
+                      child: Text(context.tRead('defis.validate')),
                     ),
                   ],
                 );
@@ -158,7 +159,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
   Future<void> _soumettre() async {
     setState(() {
       _isRunning = true;
-      _outputController.text = 'Évaluation en cours…\n';
+      _outputController.text = '${context.tRead('defis.evaluating')}\n';
       _errors = [];
     });
 
@@ -166,7 +167,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
     if (tests.isEmpty) {
       setState(() {
         _isRunning = false;
-        _outputController.text = 'Aucun test automatique défini.\n✅ Exercice validé manuellement.';
+        _outputController.text = context.tRead('defis.no_auto_tests');
         _isSolved = true;
       });
       widget.onSolved();
@@ -191,24 +192,24 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
       );
 
       if (executionErrors.isNotEmpty) {
-        setState(() => _outputController.text += '❌ Test ${i + 1}: Erreur syntaxe/exécution.\n');
+        setState(() => _outputController.text += '${context.tRead('defis.test_syntax_err', {'index': '${i + 1}'})}\n');
         setState(() => _errors.addAll(executionErrors));
         continue;
       }
 
       if (_compareOutputs(executionOutput, test.expectedOutput)) {
-        setState(() => _outputController.text += '✅ Test ${i + 1}: Réussi !\n');
+        setState(() => _outputController.text += '${context.tRead('defis.test_passed', {'index': '${i + 1}'})}\n');
         passed++;
       } else {
         final cleanExpected = test.expectedOutput.replaceAll('\\n', '\n').trim();
         setState(() => _outputController.text +=
-            '❌ Test ${i + 1}: Échec. Attendu "$cleanExpected", Obtenu "${executionOutput.trim()}"\n');
+            '${context.tRead('defis.test_failed', {'index': '${i + 1}', 'expected': cleanExpected, 'actual': executionOutput.trim()})}\n');
       }
     }
 
     setState(() {
       _isRunning = false;
-      _outputController.text += '\n=== RÉSULTAT ===\n$passed / ${tests.length} tests réussis';
+      _outputController.text += '\n${context.tRead('defis.final_result', {'passed': '$passed', 'total': '${tests.length}'})}';
     });
 
     if (passed == tests.length) {
@@ -283,7 +284,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
             height: 220,
             child: AlgoCodeEditor(
               controller: _controller,
-              hintText: 'Codez votre solution ici…',
+              hintText: context.t('defis.code_hint'),
               onRun: _isRunning ? null : _tester,
             ),
           ),
@@ -298,7 +299,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
                 icon: _isRunning
                     ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.play_arrow_rounded, size: 18),
-                label: const Text('Tester'),
+                label: Text(context.t('defis.test_btn')),
                 onPressed: _isRunning ? null : _tester,
               ),
             ),
@@ -308,7 +309,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
                 icon: _isRunning
                     ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.check_circle_rounded, size: 18),
-                label: const Text('Soumettre'),
+                label: Text(context.t('defis.submit_btn')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primary,
                   foregroundColor: Colors.white,
@@ -351,7 +352,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
                   builder: (context, value, _) {
                     final text = value.text.isEmpty && _errors.isEmpty
                         ? '…'
-                        : '${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}';
+                        : '${value.text}${_errors.isNotEmpty ? '\n${context.tRead('defis.errors_header')}\n${_errors.map((e) => e.toString()).join('\n')}' : ''}';
                     return SingleChildScrollView(
                       child: Text(
                         text,
@@ -385,10 +386,10 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
               children: [
                 const Icon(Icons.check_circle_rounded, color: Colors.green, size: 22),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Exercice validé ! 🎉',
-                    style: TextStyle(
+                    context.t('defis.exercise_validated'),
+                    style: const TextStyle(
                       color: Colors.green,
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
@@ -397,7 +398,7 @@ class _AlgoChallengeWidgetState extends State<AlgoChallengeWidget> {
                 ),
                 TextButton(
                   onPressed: widget.onNext,
-                  child: const Text('Suivant →'),
+                  child: Text(context.t('defis.next_arrow')),
                 ),
               ],
             ),

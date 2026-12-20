@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
+import '../../core/providers/locale_provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/providers/theme_provider.dart';
@@ -11,6 +13,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/language_switcher.dart';
 
 /// Largeur maximale du formulaire sur desktop.
 const double _kFormMaxWidth = 440.0;
@@ -65,8 +68,7 @@ class _LoginPageState extends State<LoginPage> {
     final wasReset = await AuthService.consumeAppResetNotice();
     if (wasReset && mounted) {
       setState(() {
-        _infoMessage =
-            "L'application a été réinitialisée pour une mise à jour. Veuillez vous reconnecter ou créer un nouveau compte.";
+        _infoMessage = context.tRead('auth.app_reset_notice');
       });
     }
   }
@@ -480,7 +482,7 @@ class _LoginPageState extends State<LoginPage> {
           else
             _buildMobileTabletLayout(isDark, isTablet),
 
-          // ── Toggle thème en haut à droite ──
+          // ── Toggle langue & thème en haut à droite ──
           SafeArea(
             child: Align(
               alignment: Alignment.topRight,
@@ -489,7 +491,14 @@ class _LoginPageState extends State<LoginPage> {
                   right: AppSpacing.sm,
                   top: AppSpacing.sm,
                 ),
-                child: _buildDarkModeToggle(isDark),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const LanguagePillSwitcher(),
+                    const SizedBox(width: AppSpacing.xs),
+                    _buildDarkModeToggle(isDark),
+                  ],
+                ),
               ),
             ),
           ),
@@ -549,7 +558,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      "Apprenez. Progressez. Réussissez.",
+                      context.t('auth.tagline'),
                       textAlign: TextAlign.center,
                       style: context.text.bodyMedium,
                     ),
@@ -654,19 +663,24 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_isSignUp) ...[
-          _buildFieldLabel("NOM D'UTILISATEUR"),
+          _buildFieldLabel(
+            context.t('auth.username_label'),
+          ),
           const SizedBox(height: 6),
           AppTextFormField(
             controller: _usernameController,
-            hintText: "Votre nom d'utilisateur",
+            hintText: context.t('auth.username_hint'),
             prefixIcon: Icons.person_rounded,
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? "Champ requis." : null,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? context.tRead('common.required_field')
+                : null,
           ),
           const SizedBox(height: 18),
         ],
         _buildFieldLabel(
-          _isPhoneMode ? "NUMÉRO DE TÉLÉPHONE" : "ADRESSE E-MAIL",
+          _isPhoneMode
+              ? context.t('auth.phone_label')
+              : context.t('auth.email_label'),
         ),
         const SizedBox(height: 6),
         if (_isPhoneMode)
@@ -677,9 +691,13 @@ class _LoginPageState extends State<LoginPage> {
             keyboardType: TextInputType.phone,
             inputFormatters: const [_PhoneDigitsFormatter(maxDigits: 9)],
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return "Champ requis.";
+              if (v == null || v.trim().isEmpty) {
+                return context.tRead('common.required_field');
+              }
               final digits = v.trim().replaceAll(RegExp(r'\D'), '');
-              if (digits.length < 9) return "9 chiffres requis.";
+              if (digits.length < 9) {
+                return context.tRead('auth.digits_required');
+              }
               return null;
             },
           )
@@ -690,9 +708,11 @@ class _LoginPageState extends State<LoginPage> {
             prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return "Champ requis.";
+              if (v == null || v.trim().isEmpty) {
+                return context.tRead('common.required_field');
+              }
               if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(v)) {
-                return "E-mail invalide.";
+                return context.tRead('auth.invalid_email');
               }
               return null;
             },
@@ -701,7 +721,7 @@ class _LoginPageState extends State<LoginPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildFieldLabel("MOT DE PASSE"),
+            _buildFieldLabel(context.t('auth.password_label')),
             if (!_isSignUp)
               TextButton(
                 onPressed: _showForgotPasswordDialog,
@@ -712,7 +732,7 @@ class _LoginPageState extends State<LoginPage> {
                   foregroundColor: c.textSecondary,
                 ),
                 child: Text(
-                  "Mot de passe oublié ?",
+                  context.t('auth.forgot_password'),
                   style: context.text.labelSmall,
                 ),
               ),
@@ -735,8 +755,12 @@ class _LoginPageState extends State<LoginPage> {
             onPressed: () => setState(() => _showPassword = !_showPassword),
           ),
           validator: (v) {
-            if (v == null || v.isEmpty) return "Champ requis.";
-            if (v.length < 6) return "6 caractères minimum.";
+            if (v == null || v.isEmpty) {
+              return context.tRead('common.required_field');
+            }
+            if (v.length < 6) {
+              return context.tRead('auth.password_min');
+            }
             return null;
           },
         ),
@@ -858,7 +882,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildFooterText() {
     return Text(
-      "En continuant, vous acceptez les Conditions et la Confidentialité de NGENOU",
+      context.t('auth.footer_terms'),
       textAlign: TextAlign.center,
       style: context.text.bodySmall?.copyWith(
         color: context.colors.textDisabled,
@@ -957,15 +981,17 @@ class _LoginPageState extends State<LoginPage> {
         ),
         const SizedBox(height: 20),
         Text(
-          _isSignUp ? "Créer un compte" : "Bon retour !",
+          _isSignUp
+              ? context.t('auth.create_account_title')
+              : context.t('auth.welcome_back'),
           textAlign: TextAlign.center,
           style: context.text.headlineMedium,
         ),
         const SizedBox(height: 6),
         Text(
           _isSignUp
-              ? "Rejoignez Ngenou pour sauvegarder votre progression."
-              : "Connectez-vous pour retrouver vos cours.",
+              ? context.t('auth.signup_subtitle')
+              : context.t('auth.login_subtitle'),
           textAlign: TextAlign.center,
           style: context.text.bodyMedium,
         ),
@@ -980,7 +1006,7 @@ class _LoginPageState extends State<LoginPage> {
         Row(
           children: [
             Text(
-              "Vous êtes :",
+              context.t('auth.you_are'),
               style: context.text.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -992,7 +1018,7 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Expanded(
               child: _roleCard(
-                label: "Élève / Étudiant",
+                label: context.t('auth.role_student'),
                 icon: Icons.school_rounded,
                 selected: _selectedRole == 'student',
                 onTap: () => setState(() => _selectedRole = 'student'),
@@ -1001,7 +1027,7 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(width: 12),
             Expanded(
               child: _roleCard(
-                label: "Enseignant",
+                label: context.t('auth.role_teacher'),
                 icon: Icons.person_pin_rounded,
                 selected: _selectedRole == 'teacher',
                 onTap: () => setState(() => _selectedRole = 'teacher'),
@@ -1060,16 +1086,19 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildSchoolLevelSelector() {
-    const levels = [
-      {'key': 'primaire', 'label': 'Primaire'},
-      {'key': 'secondaire', 'label': 'Secondaire'},
-      {'key': 'superieur', 'label': 'Supérieur'},
+    final levels = [
+      {'key': 'primaire', 'label': context.t('auth.level_primary')},
+      {'key': 'secondaire', 'label': context.t('auth.level_secondary')},
+      {'key': 'superieur', 'label': context.t('auth.level_higher')},
     ];
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text("Niveau :", style: context.text.bodyMedium),
+        Text(
+          context.t('auth.level_label'),
+          style: context.text.bodyMedium,
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Wrap(
@@ -1102,13 +1131,13 @@ class _LoginPageState extends State<LoginPage> {
       child: Row(
         children: [
           _modeTab(
-            "Téléphone",
+            context.t('auth.mode_phone'),
             _isPhoneMode,
             isDark,
             () => setState(() => _isPhoneMode = true),
           ),
           _modeTab(
-            "E-mail",
+            context.t('auth.mode_email'),
             !_isPhoneMode,
             isDark,
             () => setState(() => _isPhoneMode = false),
@@ -1152,7 +1181,9 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildSubmitButton() {
     return AppButton(
-      label: _isSignUp ? "Créer mon compte" : "Se connecter",
+      label: _isSignUp
+          ? context.t('auth.create_my_account')
+          : context.t('auth.sign_in'),
       icon: Icons.arrow_forward_rounded,
       loading: _isLoading,
       fullWidth: true,
@@ -1169,7 +1200,7 @@ class _LoginPageState extends State<LoginPage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
-            "ou",
+            context.t('common.or'),
             style: context.text.labelSmall?.copyWith(color: c.textDisabled),
           ),
         ),
@@ -1208,7 +1239,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(width: 10),
           Text(
-            "Continuer avec Google",
+            context.t('auth.continue_google'),
             style: context.text.labelLarge?.copyWith(color: c.textPrimary),
           ),
         ],
@@ -1279,10 +1310,14 @@ class _LoginPageState extends State<LoginPage> {
           style: context.text.bodyMedium,
           children: [
             TextSpan(
-              text: _isSignUp ? "Déjà un compte ? " : "Nouveau sur Ngenou ? ",
+              text: _isSignUp
+                  ? context.t('auth.already_account')
+                  : context.t('auth.new_to_ngenou'),
             ),
             TextSpan(
-              text: _isSignUp ? "Se connecter" : "Créer un compte",
+              text: _isSignUp
+                  ? context.t('auth.sign_in')
+                  : context.t('auth.create_account_link'),
               style: context.text.bodyMedium?.copyWith(
                 color: c.primary,
                 fontWeight: FontWeight.w700,

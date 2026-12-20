@@ -1,3 +1,5 @@
+import '../localization/app_l10n.dart';
+
 /// Indique si [error] correspond à un problème de réseau / connectivité.
 bool isNetworkError(Object error) {
   final raw = error.toString().toLowerCase();
@@ -42,51 +44,51 @@ String formatUserError(Object error) {
       raw.contains('errno = 111') || // ECONNREFUSED
       raw.contains('errno = 121') || // ERROR_SEM_TIMEOUT
       raw.contains('errno = 7')) {
-    return 'Pas de connexion internet ou serveur inaccessible. Vérifiez votre réseau et réessayez.';
+    return AppL10n.tr('errors.network');
   }
 
   // ── Timeout ─────────────────────────────────────────────────────────────
   if (raw.contains('timeout') ||
       raw.contains('timed out') ||
       raw.contains('timeoutexception')) {
-    return 'La connexion a pris trop de temps. Vérifiez votre réseau et réessayez.';
+    return AppL10n.tr('errors.timeout');
   }
 
   // ── Stockage / Fichiers ─────────────────────────────────────────────────
   if (raw.contains('storageexception') || raw.contains('payload too large')) {
     if (raw.contains('maximum allowed size') || raw.contains('too large') || raw.contains('413')) {
-      return 'Le fichier est trop volumineux. Choisissez un fichier plus léger.';
+      return AppL10n.tr('errors.file_too_large');
     }
     if (raw.contains('mime type') || raw.contains('not allowed')) {
-      return 'Ce format de fichier n\'est pas autorisé.';
+      return AppL10n.tr('errors.file_format_not_allowed');
     }
-    return 'Impossible d\'envoyer le fichier pour le moment. Réessayez.';
+    return AppL10n.tr('errors.file_upload_failed');
   }
 
   // ── Permissions / RLS / Auth ────────────────────────────────────────────
   if (raw.contains('row-level security') ||
       raw.contains('permission denied') ||
       raw.contains('42501')) {
-    return 'Vous n\'avez pas l\'autorisation d\'effectuer cette action.';
+    return AppL10n.tr('errors.permission_denied');
   }
 
   if (raw.contains('user from sub claim') ||
       raw.contains('user_not_found') ||
       raw.contains('session_not_found') ||
       raw.contains('invalid_claim')) {
-    return "L'application a été réinitialisée. Veuillez vous reconnecter ou créer un nouveau compte.";
+    return AppL10n.tr('errors.app_reset');
   }
 
   if (raw.contains('jwt expired') ||
       raw.contains('refresh_token') ||
       raw.contains('session')) {
     if (raw.contains('expired') || raw.contains('invalid')) {
-      return 'Votre session a expiré. Reconnectez-vous pour continuer.';
+      return AppL10n.tr('errors.session_expired');
     }
   }
 
   if (raw.contains('duplicate key') || raw.contains('unique constraint') || raw.contains('23505')) {
-    return 'Cette action ou cet élément existe déjà.';
+    return AppL10n.tr('errors.already_exists');
   }
 
   // ── Edge Function Supabase ──────────────────────────────────────────────
@@ -95,13 +97,13 @@ String formatUserError(Object error) {
       raw.contains('edge function') ||
       raw.contains('non-2xx status code') ||
       raw.contains('failed to send')) {
-    return 'Le service IA est temporairement inaccessible. Vérifiez votre connexion et réessayez.';
+    return AppL10n.tr('errors.ai_unreachable');
   }
 
   // ── Supabase générique ──────────────────────────────────────────────────
   if (raw.contains('postgrestexception') ||
       raw.contains('supabase') && raw.contains('error')) {
-    return 'Erreur de communication avec le serveur. Réessayez.';
+    return AppL10n.tr('errors.server_communication');
   }
 
   // ── Clé API manquante ────────────────────────────────────────────────────
@@ -109,35 +111,35 @@ String formatUserError(Object error) {
       raw.contains('api key') ||
       raw.contains('non configurée') ||
       raw.contains('dart-define')) {
-    return 'Le service IA n\'est pas encore configuré sur le serveur.';
+    return AppL10n.tr('errors.ai_not_configured');
   }
 
   // ── Erreur API (code HTTP) ───────────────────────────────────────────────
   if (raw.contains('erreur api 401') ||
       raw.contains('status code 401') ||
       raw.contains('unauthorized')) {
-    return 'Accès refusé ou session expirée. Veuillez vous reconnecter ou relancer l\'application.';
+    return AppL10n.tr('errors.unauthorized');
   }
 
   if (raw.contains('erreur api 429') ||
       raw.contains('status code 429') ||
       raw.contains('rate limit') ||
       raw.contains('too many requests')) {
-    return 'Trop de requêtes envoyées. Attendez quelques secondes puis réessayez.';
+    return AppL10n.tr('errors.rate_limit');
   }
 
   if (raw.contains('erreur api 5') ||
       raw.contains('status code 5') ||
       raw.contains('server error') ||
       raw.contains('internal server')) {
-    return 'Le service est temporairement indisponible. Réessayez dans quelques instants.';
+    return AppL10n.tr('errors.server_unavailable');
   }
 
   // ── Réponse vide ────────────────────────────────────────────────────────
   if (raw.contains('réponse vide') ||
       raw.contains('empty response') ||
       raw.contains('choices.isempty')) {
-    return 'Le service n\'a pas pu générer une réponse. Veuillez réessayer.';
+    return AppL10n.tr('errors.empty_response');
   }
 
   // ── JSON invalide ────────────────────────────────────────────────────────
@@ -145,17 +147,17 @@ String formatUserError(Object error) {
       raw.contains('formatexception') ||
       raw.contains('invalid json') ||
       raw.contains('unexpected character')) {
-    return 'La structure du contenu généré n\'a pas pu être validée. Veuillez relancer la génération.';
+    return AppL10n.tr('errors.invalid_generated_json');
   }
 
   // ── Alarmes exactes ──────────────────────────────────────────────────────
   if (raw.contains('exact_alarms_not_permitted')) {
-    return 'Autorisez les alarmes exactes : Paramètres → Applications → Ngenou → Alarmes et rappels.';
+    return AppL10n.tr('errors.exact_alarms_not_permitted');
   }
 
   // ── Pas de matières ─────────────────────────────────────────────────────
   if (raw.contains('aucune matière') || raw.contains('no module')) {
-    return 'Aucun cours trouvé. Ajoutez d\'abord un cours ou un projet pour générer des défis.';
+    return AppL10n.tr('errors.no_courses_for_challenges');
   }
 
   // ── Erreur générique lisible (déjà formatée par le dev) ─────────────────
@@ -175,5 +177,5 @@ String formatUserError(Object error) {
   }
 
   // ── Fallback générique ──────────────────────────────────────────────────
-  return 'Une erreur inattendue s\'est produite. Réessayez ou redémarrez l\'application.';
+  return AppL10n.tr('errors.unexpected');
 }

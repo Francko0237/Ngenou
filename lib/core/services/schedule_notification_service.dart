@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 import '../database/database_helper.dart';
+import '../localization/app_l10n.dart';
 import '../models/study_task.dart';
 import 'file_provider_helper.dart';
 
@@ -47,8 +48,8 @@ class ScheduleNotificationService {
     }
 
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const linux = LinuxInitializationSettings(defaultActionName: 'Ouvrir');
-    const initSettings = InitializationSettings(android: android, linux: linux);
+    final linux = LinuxInitializationSettings(defaultActionName: AppL10n.tr('alarm.open_action'));
+    final initSettings = InitializationSettings(android: android, linux: linux);
 
     await _plugin.initialize(
       initSettings,
@@ -136,8 +137,8 @@ class ScheduleNotificationService {
     await plugin.createNotificationChannel(
       AndroidNotificationChannel(
         channelId,
-        'Alarmes Ngenou',
-        description: 'Alarmes de révision — Ngenou',
+        AppL10n.tr('alarm.channel_name'),
+        description: AppL10n.tr('alarm.channel_desc'),
         importance: Importance.max,
         playSound: true,
         sound: notifSound,
@@ -440,7 +441,7 @@ class ScheduleNotificationService {
 
     return AndroidNotificationDetails(
       channelId,
-      'Alarmes Ngenou',
+      AppL10n.tr('alarm.channel_name'),
       importance: Importance.max,
       priority: Priority.max,
       fullScreenIntent: true,
@@ -454,14 +455,14 @@ class ScheduleNotificationService {
       additionalFlags: Int32List.fromList(<int>[4]), // FLAG_INSISTENT
       largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
       color: const Color(0xFF4A90D9),
-      actions: const [
+      actions: [
         AndroidNotificationAction(
           'revise',
-          'Aller réviser',
+          AppL10n.tr('alarm.action_revise'),
           showsUserInterface: true,
         ),
-        AndroidNotificationAction('snooze', '+5 min'),
-        AndroidNotificationAction('dismiss', 'Annuler'),
+        AndroidNotificationAction('snooze', AppL10n.tr('alarm.action_snooze')),
+        AndroidNotificationAction('dismiss', AppL10n.tr('alarm.action_dismiss')),
       ],
     );
   }
@@ -483,8 +484,8 @@ class ScheduleNotificationService {
 
     await _zonedScheduleWithFallback(
       notifId: notifId,
-      title: 'Heure de réviser !',
-      body: '${task.matiereNom} — ${task.durationMinutes} min',
+      title: AppL10n.tr('alarm.notif_title'),
+      body: AppL10n.tr('alarm.notif_body', {'subject': task.matiereNom, 'duration': '${task.durationMinutes}'}),
       scheduledDate: tz.TZDateTime.from(task.scheduledAt, tz.local),
       details: NotificationDetails(
         android: androidDetails,
@@ -603,8 +604,8 @@ class ScheduleNotificationService {
 
     await _plugin.show(
       notifId,
-      'Heure de réviser !',
-      '${task.matiereNom} — ${task.durationMinutes} sec',
+      AppL10n.tr('alarm.notif_title'),
+      AppL10n.tr('alarm.notif_body_sec', {'subject': task.matiereNom, 'duration': '${task.durationMinutes}'}),
       NotificationDetails(
         android: androidDetails,
         linux: const LinuxNotificationDetails(

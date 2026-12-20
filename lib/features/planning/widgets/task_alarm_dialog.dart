@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_task.dart';
 import '../../../modules/modules_registry.dart';
 
@@ -233,7 +234,7 @@ class _TaskAlarmDialogState extends State<TaskAlarmDialog>
 
               // ── Titre ─────────────────────────────────────────────────────
               Text(
-                'Heure de réviser !',
+                context.t('schedule.alarm_title'),
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
@@ -275,7 +276,7 @@ class _TaskAlarmDialogState extends State<TaskAlarmDialog>
               ),
               const SizedBox(height: 6),
               Text(
-                'La tâche reste en attente tant que vous ne l\'avez pas cochée.',
+                context.t('schedule.alarm_pending_hint'),
                 style: TextStyle(
                   fontSize: 12,
                   color: isDark ? Colors.grey[600] : Colors.grey[500],
@@ -290,14 +291,14 @@ class _TaskAlarmDialogState extends State<TaskAlarmDialog>
                   // Annuler
                   TextButton(
                     onPressed: () => Navigator.pop(context, 'dismiss'),
-                    child: const Text('Annuler'),
+                    child: Text(context.t('common.cancel')),
                   ),
                   const SizedBox(width: 4),
                   // +5 min
                   OutlinedButton.icon(
                     onPressed: () => Navigator.pop(context, 'snooze'),
                     icon: const Icon(Icons.snooze_rounded, size: 16),
-                    label: const Text('+5 min'),
+                    label: Text(context.t('alarm.action_snooze')),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(color: primary.withValues(alpha: 0.6)),
                     ),
@@ -307,7 +308,7 @@ class _TaskAlarmDialogState extends State<TaskAlarmDialog>
                   ElevatedButton.icon(
                     onPressed: () => Navigator.pop(context, 'revise'),
                     icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text('Réviser'),
+                    label: Text(context.t('schedule.alarm_study')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primary,
                       foregroundColor: Colors.white,
@@ -367,9 +368,9 @@ Future<void> _navigateToTaskCourseFromDialog(
   final allMatieres = ModulesRegistry.matieres;
   if (allMatieres.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Aucun cours disponible. Importez un cours d\'abord.'),
-        duration: Duration(seconds: 3),
+      SnackBar(
+        content: Text(context.tRead('schedule.alarm_no_course')),
+        duration: const Duration(seconds: 3),
       ),
     );
     return;
@@ -378,7 +379,7 @@ Future<void> _navigateToTaskCourseFromDialog(
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Choisir un cours à réviser'),
+      title: Text(ctx.t('schedule.alarm_pick_course')),
       content: SizedBox(
         width: double.maxFinite,
         child: ListView.builder(
@@ -400,7 +401,7 @@ Future<void> _navigateToTaskCourseFromDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Annuler'),
+          child: Text(ctx.t('common.cancel')),
         ),
       ],
     ),

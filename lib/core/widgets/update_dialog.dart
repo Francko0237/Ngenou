@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../localization/app_l10n.dart';
 
 /// Boîte de dialogue de mise à jour pour l'application Ngenou (Mobile & PC Windows)
 class UpdateDialog extends StatelessWidget {
@@ -87,8 +88,8 @@ class UpdateDialog extends StatelessWidget {
                 children: [
                   Text(
                     forceUpdate
-                        ? 'Mise à jour requise'
-                        : 'Mise à jour disponible',
+                        ? context.t('update.required_title')
+                        : context.t('update.title'),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -97,7 +98,7 @@ class UpdateDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Version $versionName',
+                    context.t('update.version_label', {'version': versionName}),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -140,7 +141,7 @@ class UpdateDialog extends StatelessWidget {
                 ],
                 if (features.isNotEmpty) ...[
                   Text(
-                    'Nouveautés :',
+                    context.t('update.whats_new'),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -202,7 +203,7 @@ class UpdateDialog extends StatelessWidget {
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(
-                'Plus tard',
+                context.t('update.later'),
                 style: TextStyle(
                   color: subtextColor,
                   fontWeight: FontWeight.w600,
@@ -224,7 +225,9 @@ class UpdateDialog extends StatelessWidget {
               size: 18,
             ),
             label: Text(
-              Platform.isWindows ? 'Télécharger pour Windows' : 'Télécharger l\'APK',
+              Platform.isWindows
+                  ? context.t('update.download_windows')
+                  : context.t('update.download_apk'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),

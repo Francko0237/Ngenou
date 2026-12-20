@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/providers/locale_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/providers/schedule_provider.dart';
 import 'core/providers/custom_courses_provider.dart';
@@ -534,10 +536,21 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
+    final localeProvider = context.watch<LocaleProvider>();
 
     return MaterialApp.router(
       title: 'Ngenou',
       debugShowCheckedModeBanner: false,
+      locale: localeProvider.locale,
+      supportedLocales: const [
+        Locale('fr'),
+        Locale('en'),
+      ],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       themeMode: themeProvider.themeMode,
       theme: AppTheme.buildLight(themeProvider.accentLight),
       darkTheme: AppTheme.buildDark(themeProvider.accentDark),

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/services/schedule_notification_service.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
@@ -136,7 +137,9 @@ class _BrandSetupPageState extends State<BrandSetupPage>
 
                 // Titre
                 Text(
-                  _allOk ? 'Tout est prêt !' : 'Autorisations nécessaires',
+                  _allOk
+                      ? context.t('splash.setup_ready_title')
+                      : context.t('splash.setup_needed_title'),
                   style: context.text.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -145,8 +148,8 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                 // Sous-titre
                 Text(
                   _allOk
-                      ? 'Ngenou peut maintenant vous envoyer des alarmes correctement.'
-                      : 'Activez les options ci-dessous pour que vos alarmes sonnent bien.',
+                      ? context.t('splash.setup_ready_sub')
+                      : context.t('splash.setup_needed_sub'),
                   style: context.text.bodyLarge?.copyWith(height: 1.6),
                   textAlign: TextAlign.center,
                 ),
@@ -156,10 +159,9 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                 if (!_batteryOk) ...[
                   _PermissionCard(
                     icon: Icons.battery_charging_full_rounded,
-                    title: 'Fonctionnement en arrière-plan',
-                    description:
-                        'Permet à Ngenou de sonner même quand votre écran est éteint.',
-                    buttonLabel: 'Appuyer ici puis "Autoriser"',
+                    title: context.t('splash.battery_title'),
+                    description: context.t('splash.battery_desc'),
+                    buttonLabel: context.t('splash.battery_btn'),
                     onTap: _requestBattery,
                   ),
                   const SizedBox(height: 12),
@@ -169,10 +171,9 @@ class _BrandSetupPageState extends State<BrandSetupPage>
                 if (!_notifOk) ...[
                   _PermissionCard(
                     icon: Icons.notifications_rounded,
-                    title: 'Notifications',
-                    description:
-                        'Nécessaire pour recevoir les alarmes et rappels de révision.',
-                    buttonLabel: 'Activer les notifications',
+                    title: context.t('splash.notif_title'),
+                    description: context.t('splash.notif_desc'),
+                    buttonLabel: context.t('splash.notif_btn'),
                     onTap: _requestNotif,
                   ),
                   const SizedBox(height: 12),
@@ -182,7 +183,9 @@ class _BrandSetupPageState extends State<BrandSetupPage>
 
                 // Bouton terminer
                 AppButton(
-                  label: _allOk ? 'C\'est parti !' : 'Continuer quand même',
+                  label: _allOk
+                      ? context.t('splash.lets_go')
+                      : context.t('splash.continue_anyway'),
                   icon: _allOk
                       ? Icons.rocket_launch_rounded
                       : Icons.arrow_forward_rounded,

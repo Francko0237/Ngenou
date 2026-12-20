@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/app_card.dart';
 import '../../modules/algorithmique/defis/defi_data.dart';
 import 'defi_solve_page.dart';
@@ -14,7 +15,7 @@ class DefisListPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text('Mode Défis', style: context.text.titleLarge),
+        title: Text(context.t('defis.mode_title'), style: context.text.titleLarge),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),

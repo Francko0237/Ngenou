@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/providers/theme_provider.dart';
 
 /// Overlay de splash posé AU-DESSUS du [MaterialApp].
@@ -184,7 +185,7 @@ class _SplashOverlayState extends State<SplashOverlay>
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
-                                  'Apprends. Progresse. Maîtrise.',
+                                  AppL10n.tr('splash.tagline'),
                                   style: textTheme.bodyMedium?.copyWith(
                                     letterSpacing: 1.1,
                                     color: tokens.textSecondary,

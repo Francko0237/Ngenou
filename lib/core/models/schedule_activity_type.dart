@@ -1,3 +1,5 @@
+import '../localization/app_l10n.dart';
+
 enum ScheduleActivityType {
   study,
   sleep,
@@ -8,13 +10,13 @@ enum ScheduleActivityType {
   other;
 
   String get label => switch (this) {
-        ScheduleActivityType.study => 'Révision',
-        ScheduleActivityType.sleep => 'Sommeil',
-        ScheduleActivityType.breakTime => 'Pause',
-        ScheduleActivityType.distraction => 'Détente',
-        ScheduleActivityType.meal => 'Repas',
-        ScheduleActivityType.occupied => 'Occupé',
-        ScheduleActivityType.other => 'Autre',
+        ScheduleActivityType.study => AppL10n.tr('schedule.activity_study'),
+        ScheduleActivityType.sleep => AppL10n.tr('schedule.activity_sleep'),
+        ScheduleActivityType.breakTime => AppL10n.tr('schedule.activity_break'),
+        ScheduleActivityType.distraction => AppL10n.tr('schedule.activity_distraction'),
+        ScheduleActivityType.meal => AppL10n.tr('schedule.activity_meal'),
+        ScheduleActivityType.occupied => AppL10n.tr('schedule.activity_occupied'),
+        ScheduleActivityType.other => AppL10n.tr('schedule.activity_other'),
       };
 
   bool get triggersAlarm => this == ScheduleActivityType.study;

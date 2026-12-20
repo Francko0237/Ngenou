@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_schedule.dart';
 import '../../../core/providers/schedule_provider.dart';
 import '../../../core/utils/error_formatter.dart';
@@ -57,10 +58,9 @@ class _PlanningPageState extends State<PlanningPage> {
                       ),
                       child: AppEmptyState(
                         icon: Icons.calendar_month_rounded,
-                        title: 'Aucun emploi du temps',
-                        subtitle:
-                            'Créez un planning personnalisé avec l\'IA pour organiser vos révisions efficacement.',
-                        actionLabel: 'Créer mon planning',
+                        title: context.t('schedule.no_schedule'),
+                        subtitle: context.t('schedule.no_schedule_sub'),
+                        actionLabel: context.t('schedule.create_my_schedule'),
                         onAction: () => _openWizard(context),
                       ),
                     ),
@@ -98,7 +98,7 @@ class _PlanningPageState extends State<PlanningPage> {
         elevation: 3,
         icon: const Icon(Icons.add_rounded),
         label: Text(
-          'Nouveau planning',
+          context.t('schedule.new_schedule'),
           style: context.text.labelLarge?.copyWith(color: c.onPrimary),
         ),
       ),
@@ -125,14 +125,14 @@ class _PlanningPageState extends State<PlanningPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Emploi du temps',
+              context.t('schedule.page_title'),
               style: context.text.headlineMedium?.copyWith(fontSize: 22),
             ),
             if (!provider.isLoading)
               Text(
                 provider.schedules.isEmpty
-                    ? 'Aucun planning'
-                    : '${provider.schedules.length} planning${provider.schedules.length > 1 ? 's' : ''}',
+                    ? context.t('schedule.no_schedule')
+                    : context.t('schedule.count', {'count': '${provider.schedules.length}'}),
                 style: context.text.bodySmall,
               ),
           ],
@@ -183,20 +183,21 @@ class _PlanningPageState extends State<PlanningPage> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
-        title: Text('Régénérer ?', style: context.text.titleLarge),
+        title: Text(context.t('schedule.regen_title'), style: context.text.titleLarge),
         content: Text(
-          'L\'IA va recréer un nouvel emploi du temps pour ${StudySchedule.dateRangeLabel(schedule.periodStart, schedule.periodEnd)}. '
-          'Les tâches actuelles seront remplacées.',
+          context.t('schedule.regen_body', {
+            'range': StudySchedule.dateRangeLabel(schedule.periodStart, schedule.periodEnd),
+          }),
           style: context.text.bodyMedium,
         ),
         actions: [
           AppButton(
-            label: 'Annuler',
+            label: context.t('common.cancel'),
             variant: AppButtonVariant.text,
             onPressed: () => Navigator.pop(ctx, false),
           ),
           AppButton(
-            label: 'Régénérer',
+            label: context.t('schedule.regen_action'),
             onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
@@ -213,7 +214,7 @@ class _PlanningPageState extends State<PlanningPage> {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Planning régénéré avec succès !'),
+              content: Text(context.tRead('schedule.regen_success')),
               backgroundColor: c.primary,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
@@ -248,19 +249,19 @@ class _PlanningPageState extends State<PlanningPage> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
-        title: Text('Supprimer ?', style: context.text.titleLarge),
+        title: Text(context.t('schedule.delete_title'), style: context.text.titleLarge),
         content: Text(
-          'Cet emploi du temps et toutes ses tâches seront supprimés définitivement.',
+          context.t('schedule.delete_body'),
           style: context.text.bodyMedium,
         ),
         actions: [
           AppButton(
-            label: 'Annuler',
+            label: context.t('common.cancel'),
             variant: AppButtonVariant.text,
             onPressed: () => Navigator.pop(ctx, false),
           ),
           AppButton(
-            label: 'Supprimer',
+            label: context.t('common.delete'),
             color: c.error,
             onPressed: () => Navigator.pop(ctx, true),
           ),
@@ -304,9 +305,9 @@ class _ScheduleCard extends StatelessWidget {
 
   String get _statusLabel {
     final now = DateTime.now();
-    if (now.isBefore(schedule.periodStart)) return 'À venir';
-    if (now.isAfter(schedule.periodEnd)) return 'Terminé';
-    return 'En cours';
+    if (now.isBefore(schedule.periodStart)) return AppL10n.tr('schedule.status_upcoming');
+    if (now.isAfter(schedule.periodEnd)) return AppL10n.tr('schedule.status_done');
+    return AppL10n.tr('schedule.status_active');
   }
 
   Color _statusColor(AppColorTokens c) {
@@ -414,13 +415,13 @@ class _ScheduleCard extends StatelessWidget {
                           children: [
                             _chip(
                               context,
-                              '${schedule.subjects.length} matière${schedule.subjects.length > 1 ? 's' : ''}',
+                              context.t('schedule.subjects_count', {'count': '${schedule.subjects.length}'}),
                               Icons.book_rounded,
                             ),
                             if (_daysLeft > 0)
                               _chip(
                                 context,
-                                '$_daysLeft j. restant${_daysLeft > 1 ? 's' : ''}',
+                                context.t('schedule.days_left', {'count': '$_daysLeft'}),
                                 Icons.timer_outlined,
                               ),
                           ],
@@ -447,7 +448,7 @@ class _ScheduleCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Progression',
+                        context.t('schedule.progress'),
                         style: context.text.bodySmall?.copyWith(
                           fontSize: 11,
                           color: c.textSecondary,
@@ -536,12 +537,12 @@ class _CardMenu extends StatelessWidget {
       elevation: 8,
       icon: Icon(Icons.more_vert_rounded, color: c.textSecondary, size: 20),
       itemBuilder: (_) => [
-        _menuItem(context, 'edit', Icons.edit_outlined, 'Modifier'),
+        _menuItem(context, 'edit', Icons.edit_outlined, context.t('common.edit')),
         _menuItem(
           context,
           'regen',
           Icons.auto_awesome_rounded,
-          'Régénérer avec l\'IA',
+          context.t('schedule.regen_ai_menu'),
           color: c.primary,
         ),
         const PopupMenuDivider(),
@@ -549,7 +550,7 @@ class _CardMenu extends StatelessWidget {
           context,
           'delete',
           Icons.delete_outline_rounded,
-          'Supprimer',
+          context.t('common.delete'),
           color: c.error,
         ),
       ],
@@ -596,15 +597,15 @@ class _RegenerationLoadingDialogState
   int _messageIndex = 0;
   late final Timer _timer;
 
-  final List<String> _messages = [
-    'Initialisation de la régénération...',
-    'Suppression de l\'ancien planning...',
-    'Consultation de l\'IA Ngenou...',
-    'Analyse de vos préférences...',
-    'Optimisation des plages horaires...',
-    'Génération des tâches de révision...',
-    'Planification des alarmes...',
-    'Finalisation de votre emploi du temps...',
+  List<String> get _messages => [
+    AppL10n.tr('schedule.regen_msg_0'),
+    AppL10n.tr('schedule.regen_msg_1'),
+    AppL10n.tr('schedule.regen_msg_2'),
+    AppL10n.tr('schedule.regen_msg_3'),
+    AppL10n.tr('schedule.regen_msg_4'),
+    AppL10n.tr('schedule.regen_msg_5'),
+    AppL10n.tr('schedule.regen_msg_6'),
+    AppL10n.tr('schedule.regen_msg_7'),
   ];
 
   @override
@@ -653,7 +654,7 @@ class _RegenerationLoadingDialogState
               ],
             ),
             const SizedBox(height: 20),
-            Text('Régénération en cours', style: context.text.titleLarge),
+            Text(context.t('schedule.regen_in_progress'), style: context.text.titleLarge),
             const SizedBox(height: 10),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 600),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/models/defi.dart';
 import '../../algo_interpreter/syntax_highlighter.dart';
 import '../../algo_interpreter/interpreter.dart';
@@ -40,7 +41,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
         _outputController.text += "$out\n";
       },
       (promptMsg) async {
-        String prompt = promptMsg ?? "Saisie attendue";
+        String prompt = promptMsg ?? context.tRead('defis.input_expected');
         String type = "texte";
         if (promptMsg != null && promptMsg.contains('|')) {
           final parts = promptMsg.split('|');
@@ -60,23 +61,23 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                 bool validerSaisie() {
                   final val = tCtrl.text.trim();
                   if (val.isEmpty) {
-                    setDialogState(() => errorText = 'La valeur ne peut pas être vide');
+                    setDialogState(() => errorText = context.tRead('defis.input_empty'));
                     return false;
                   }
                   if (type == 'entier') {
                     if (int.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un entier valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_int'));
                       return false;
                     }
                   } else if (type == 'réel' || type == 'reel') {
                     if (double.tryParse(val) == null) {
-                      setDialogState(() => errorText = 'Veuillez saisir un nombre réel valide');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_real'));
                       return false;
                     }
                   } else if (type == 'booléen' || type == 'booleen') {
                     final lower = val.toLowerCase();
                     if (lower != 'vrai' && lower != 'faux' && lower != 'true' && lower != 'false') {
-                      setDialogState(() => errorText = 'Veuillez saisir vrai ou faux');
+                      setDialogState(() => errorText = context.tRead('defis.input_invalid_bool'));
                       return false;
                     }
                   }
@@ -94,7 +95,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                         : TextInputType.text,
                     decoration: InputDecoration(
                       errorText: errorText,
-                      hintText: 'Entrez une valeur',
+                      hintText: context.tRead('defis.input_hint'),
                       border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) {
@@ -110,7 +111,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                           Navigator.pop(context);
                         }
                       },
-                      child: const Text("Valider"),
+                      child: Text(context.tRead('defis.validate')),
                     ),
                   ],
                 );
@@ -156,7 +157,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
   void _soumettreAutomatiquement() async {
     setState(() {
       _isRunning = true;
-      _outputController.text = "Évaluation en cours...\n";
+      _outputController.text = "${context.tRead('defis.evaluating')}\n";
       _errors = [];
     });
 
@@ -182,13 +183,13 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
 
       if (executionErrors.isNotEmpty) {
         _outputController.text +=
-            "❌ Test ${i + 1}: Erreur de syntaxe/exécution.\n";
+            "${context.tRead('defis.test_syntax_err', {'index': '${i + 1}'})}\n";
         setState(() => _errors.addAll(executionErrors));
         continue;
       }
 
       if (_compareOutputs(executionOutput, test.expectedOutput)) {
-        _outputController.text += "✅ Test ${i + 1}: Réussi !\n";
+        _outputController.text += "${context.tRead('defis.test_passed', {'index': '${i + 1}'})}\n";
         passed++;
       } else {
         String cleanExpected = test.expectedOutput
@@ -196,7 +197,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
             .trim();
         String cleanActual = executionOutput.trim();
         _outputController.text +=
-            "❌ Test ${i + 1}: Échec. Attendu '$cleanExpected', Obtenu '$cleanActual'\n";
+            "${context.tRead('defis.test_failed', {'index': '${i + 1}', 'expected': cleanExpected, 'actual': cleanActual})}\n";
       }
     }
 
@@ -204,24 +205,22 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
     setState(() {
       _isRunning = false;
       _outputController.text +=
-          "\n=== RÉSULTAT FINAL ===\nScore : $score / 10\n";
+          "\n${context.tRead('defis.final_score_result', {'score': '$score'})}\n";
     });
 
     if (passed == widget.defi.tests.length) {
       showDialog(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text("Défi accompli ! 🎉"),
-          content: const Text(
-            "Félicitations, vous avez validé ce défi avec 10/10 !",
-          ),
+          title: Text(context.tRead('defis.defi_done_title')),
+          content: Text(context.tRead('defis.defi_done_body')),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(c);
                 Navigator.pop(context, true); // true = défi résolu avec succès
               },
-              child: const Text("Continuer"),
+              child: Text(context.tRead('defis.continue_btn')),
             ),
           ],
         ),
@@ -236,7 +235,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
 
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppBar(title: Text("Défi: ${widget.defi.titre}")),
+      appBar: AppBar(title: Text(context.t('defis.defi_title_prefix', {'title': widget.defi.titre}))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -272,7 +271,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                   child: AlgoCodeEditor(
                     key: _editorKey,
                     controller: _controller,
-                    hintText: "Codez la solution ici...",
+                    hintText: context.t('defis.code_hint'),
                     onRun: _isRunning ? null : _testerMAnuellement,
                   ),
                 ),
@@ -288,7 +287,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.bug_report, size: 16),
-                      label: const Text("Tester", style: TextStyle(fontSize: 12)),
+                      label: Text(context.t('defis.test_btn'), style: const TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -310,9 +309,9 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                               ),
                             )
                           : const Icon(Icons.check_circle, size: 16),
-                      label: const Text(
-                        "Soumettre",
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        context.t('defis.submit_btn'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
@@ -341,7 +340,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Résultat Évaluation :",
+                            context.t('defis.eval_result_label'),
                             style: TextStyle(
                               fontSize: 13,
                               color: c.success,
@@ -357,7 +356,7 @@ class _DefiSolvePageState extends State<DefiSolvePage> {
                                 final textToShow =
                                     value.text.isEmpty && _errors.isEmpty
                                     ? "..."
-                                    : "${value.text}${_errors.isNotEmpty ? '\n--- Erreurs ---\n${_errors.map((e) => e.toString()).join('\n')}' : ''}";
+                                    : "${value.text}${_errors.isNotEmpty ? '\n${context.tRead('defis.errors_header')}\n${_errors.map((e) => e.toString()).join('\n')}' : ''}";
 
                                 return TextField(
                                   controller: TextEditingController(

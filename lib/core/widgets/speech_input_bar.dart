@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../providers/locale_provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// Barre de saisie avec Speech-to-Text style Gemini.
@@ -122,7 +123,7 @@ class _SpeechInputBarState extends State<SpeechInputBar>
           });
         }
       },
-      localeId: 'fr_FR',
+      localeId: LocaleProvider.isEnglishGlobal ? 'en_US' : 'fr_FR',
       listenFor: const Duration(seconds: 30),
       pauseFor: const Duration(seconds: 4),
       partialResults: true,

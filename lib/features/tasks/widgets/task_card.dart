@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/widgets/app_chip.dart';
@@ -121,13 +122,13 @@ class TaskCard extends StatelessWidget {
                                     ),
                                     _PriorityBadge(priority: task.priority),
                                     if (task.isLate && task.isPending)
-                                      const AppBadge(
-                                        label: 'Retard',
+                                      AppBadge(
+                                        label: context.t('tasks.late_badge'),
                                         tone: AppSemanticTone.error,
                                       ),
                                     if (isDone)
-                                      const AppBadge(
-                                        label: 'Effectuée',
+                                      AppBadge(
+                                        label: context.t('tasks.done_badge'),
                                         tone: AppSemanticTone.success,
                                       ),
                                     if (isCancelled)
@@ -181,7 +182,7 @@ class _CancelledChip extends StatelessWidget {
         border: Border.all(color: c.border),
       ),
       child: Text(
-        'Annulée',
+        context.t('tasks.cancelled_badge'),
         style: context.text.labelSmall?.copyWith(color: c.textSecondary),
       ),
     );

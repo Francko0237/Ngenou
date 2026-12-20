@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../localization/app_l10n.dart';
 import 'schedule_subject.dart';
 import 'week_occupancy.dart';
 
@@ -29,16 +30,19 @@ class StudySchedule {
       dateOnly(end).difference(dateOnly(start)).inDays + 1;
 
   static String formatDate(DateTime d) {
-    const months = [
-      'jan.', 'fév.', 'mar.', 'avr.', 'mai', 'juin',
-      'juil.', 'août', 'sep.', 'oct.', 'nov.', 'déc.',
-    ];
-    return '${d.day} ${months[d.month - 1]} ${d.year}';
+    final months = AppL10n.tr('schedule.months_short').split(',');
+    final monthLabel = (d.month >= 1 && d.month <= months.length)
+        ? months[d.month - 1]
+        : '${d.month}';
+    return '${d.day} $monthLabel ${d.year}';
   }
 
   static String dateRangeLabel(DateTime start, DateTime end) {
     final days = dayCount(start, end);
-    return '${formatDate(start)} → ${formatDate(end)} ($days jours)';
+    final daysStr = days == 1
+        ? AppL10n.tr('schedule.day_count_one')
+        : AppL10n.tr('schedule.days_count', {'days': '$days'});
+    return '${formatDate(start)} → ${formatDate(end)} ($daysStr)';
   }
 
   StudySchedule copyWith({

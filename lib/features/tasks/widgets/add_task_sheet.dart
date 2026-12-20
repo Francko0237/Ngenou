@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/study_task.dart';
 import '../../../core/models/task_priority.dart';
 import '../../../core/providers/schedule_provider.dart';
@@ -152,7 +153,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
 
     final matieres = ModulesRegistry.matieres;
     return AppBottomSheet(
-      title: isNew ? 'Nouvelle tâche' : 'Modifier la tâche',
+      title: isNew ? context.t('tasks.new_task') : context.t('tasks.edit_task'),
       heightFactor: 0.9,
       child: Form(
         key: _formKey,
@@ -172,7 +173,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                 controller: _titleCtrl,
                 textInputAction: TextInputAction.done,
                 autofocus: isNew,
-                hintText: 'Ex : Réviser le chapitre 3',
+                hintText: context.t('tasks.title_hint'),
                 prefixIcon: Icons.drive_file_rename_outline_rounded,
                 style: context.text.bodyLarge?.copyWith(
                   fontWeight: FontWeight.w600,
@@ -180,7 +181,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) {
-                    return 'Indiquez un titre pour la tâche';
+                    return context.tRead('tasks.title_required');
                   }
                   return null;
                 },
@@ -188,7 +189,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
               const SizedBox(height: 12),
 
               // ── Section : Date & heure ──
-              const _SectionLabel(label: 'QUAND'),
+              _SectionLabel(label: context.t('tasks.section_when')),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -212,7 +213,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
               const SizedBox(height: 16),
 
               // ── Section : Durée ──
-              const _SectionLabel(label: 'DURÉE'),
+              _SectionLabel(label: context.t('tasks.section_duration')),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -235,7 +236,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'Durée estimée',
+                              context.t('tasks.estimated_duration'),
                               style: context.text.bodyMedium?.copyWith(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -279,7 +280,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
               const SizedBox(height: 16),
 
               // ── Section : Priorité ──
-              const _SectionLabel(label: 'PRIORITÉ'),
+              _SectionLabel(label: context.t('tasks.section_priority')),
               const SizedBox(height: 8),
               Row(
                 children: TaskPriority.values.map((p) {
@@ -345,7 +346,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
               const SizedBox(height: 16),
 
               // ── Section : Matière ──
-              const _SectionLabel(label: 'MATIÈRE (optionnel)'),
+              _SectionLabel(label: context.t('tasks.section_subject')),
               const SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(
@@ -376,14 +377,14 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                     color: c.textPrimary,
                   ),
                   hint: Text(
-                    'Aucune matière',
+                    context.t('tasks.no_subject'),
                     style: context.text.bodyMedium?.copyWith(
                       color: c.textSecondary,
                       fontSize: 14,
                     ),
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Aucune')),
+                    DropdownMenuItem(value: null, child: Text(context.t('tasks.none'))),
                     ...matieres.map(
                       (m) => DropdownMenuItem(
                         value: m.id,
@@ -398,7 +399,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
 
               // ── Bouton de sauvegarde ──
               AppButton(
-                label: isNew ? 'Ajouter la tâche' : 'Enregistrer',
+                label: isNew ? context.t('tasks.add_task') : context.t('common.save'),
                 icon: isNew ? Icons.add_rounded : Icons.save_rounded,
                 loading: _saving,
                 fullWidth: true,

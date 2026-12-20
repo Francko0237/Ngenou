@@ -8,6 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import 'dart:io';
 
 import 'app.dart';
+import 'core/providers/locale_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/providers/progression_provider.dart';
 import 'core/providers/custom_courses_provider.dart';
@@ -143,9 +144,18 @@ void main() async {
     });
   }
 
+  // Initialiser la langue (détection unique au premier lancement)
+  final localeProvider = await LocaleProvider.create();
+
+  // Synchronisation silencieuse de la langue avec la BD si déjà connecté
+  if (AuthService.isAuthenticated) {
+    Future.microtask(() => AuthService.syncLanguageAfterSignIn());
+  }
+
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: localeProvider),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => ProgressionProvider()),
         ChangeNotifierProvider(create: (_) => CustomCoursesProvider()),

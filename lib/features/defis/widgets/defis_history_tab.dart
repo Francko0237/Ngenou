@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/localization/app_l10n.dart';
 import '../../../core/providers/defis_provider.dart';
 import '../../../core/models/daily_challenge.dart';
 
@@ -52,7 +53,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
 
             // Liste des sessions
             Text(
-              'Sessions passées',
+              context.t('defis.history_past_sessions'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
@@ -84,7 +85,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
             ),
             const SizedBox(height: 20),
             Text(
-              'Aucun historique pour l\'instant',
+              context.t('defis.history_empty_title'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
@@ -93,7 +94,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Complétez votre premier défi du jour\npour voir votre historique et progression ici.',
+              context.t('defis.history_empty_sub'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
@@ -153,13 +154,13 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.analytics_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 8),
+              const Icon(Icons.analytics_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 8),
               Text(
-                'Statistiques globales',
-                style: TextStyle(
+                AppL10n.tr('defis.history_stats_title'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
@@ -173,14 +174,14 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
             children: [
               _statItem(
                 '$completed/$total',
-                'Sessions\ncomplétées',
+                AppL10n.tr('defis.history_sessions_done'),
                 Icons.check_circle_rounded,
                 Colors.white,
               ),
               Container(width: 1, height: 50, color: Colors.white24),
               _statItem(
                 '${successRate.toStringAsFixed(0)}%',
-                'Taux de\nréussite',
+                AppL10n.tr('defis.history_success_rate'),
                 Icons.trending_up_rounded,
                 rateColor == Colors.green
                     ? Colors.greenAccent
@@ -191,7 +192,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
               Container(width: 1, height: 50, color: Colors.white24),
               _statItem(
                 '$total',
-                'Sessions\ntotales',
+                AppL10n.tr('defis.history_sessions_total'),
                 Icons.calendar_today_rounded,
                 Colors.white,
               ),
@@ -253,7 +254,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
               Icon(Icons.show_chart_rounded, color: primary, size: 20),
               const SizedBox(width: 8),
               Text(
-                'Évolution (7 derniers jours)',
+                AppL10n.tr('defis.history_evolution'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -416,7 +417,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
                         ],
                         if (!session.completed) ...[
                           const SizedBox(width: 6),
-                          _typeTag('Incomplet', Colors.grey, isDark),
+                          _typeTag(AppL10n.tr('defis.history_incomplete'), Colors.grey, isDark),
                         ],
                       ],
                     ),
@@ -611,7 +612,9 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
                                 if (c.type == 'qcm' && c.userAnswerIndex != null) ...[
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Votre réponse : ${c.options.length > c.userAnswerIndex! ? c.options[c.userAnswerIndex!] : "?"}',
+                                    AppL10n.tr('defis.history_your_answer', {
+                                      'answer': c.options.length > c.userAnswerIndex! ? c.options[c.userAnswerIndex!] : '?',
+                                    }),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: isCorrect ? Colors.green : Colors.red.shade400,
@@ -642,7 +645,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
   String _formatDateShort(String dateStr) {
     try {
       final d = DateTime.parse(dateStr);
-      const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jui', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+      final months = AppL10n.tr('schedule.months_short').split(',');
       return '${d.day} ${months[d.month - 1]}';
     } catch (_) {
       return dateStr;
@@ -652,8 +655,8 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
   String _formatDateFull(String dateStr) {
     try {
       final d = DateTime.parse(dateStr);
-      const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-      const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+      final months = AppL10n.tr('schedule.months_full').split(',');
+      final days = AppL10n.tr('schedule.days_short').split(',');
       return '${days[d.weekday - 1]}. ${d.day} ${months[d.month - 1]} ${d.year}';
     } catch (_) {
       return dateStr;
