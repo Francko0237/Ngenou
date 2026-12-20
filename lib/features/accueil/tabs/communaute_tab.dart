@@ -64,7 +64,7 @@ class _CommunauteTabState extends State<CommunauteTab> {
                     context.t('community.my_garden'),
                   ],
                   selectedIndex: _section,
-                  scrollable: true,
+                  scrollable: false,
                   onChanged: (idx) => setState(() => _section = idx),
                 ),
               ),

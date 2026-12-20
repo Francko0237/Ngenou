@@ -12,12 +12,17 @@ import '../../core/services/chat_media_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
 import 'post_composer_page.dart';
 import 'public_profile_page.dart';
 import 'widgets/group_form_dialog.dart';
+import 'widgets/post_card.dart';
 import 'widgets/rich_chat_widgets.dart';
 import 'widgets/social_post_card.dart';
 
@@ -119,10 +124,12 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     });
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     setState(() => _loading = true);
     try {
-      final groups = await SocialGroupsService.fetchVisibleGroups();
+      final groups = await SocialGroupsService.fetchVisibleGroups(
+        forceRefresh: forceRefresh,
+      );
       final updated = groups.firstWhere(
         (g) => g.id == _group.id,
         orElse: () => _group,
@@ -131,7 +138,10 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
       if (_group.isMember) {
         final results = await Future.wait([
-          SocialPostsService.fetchGroupPosts(_group.id),
+          SocialPostsService.fetchGroupPosts(
+            _group.id,
+            forceRefresh: forceRefresh,
+          ),
           SocialGroupsService.fetchGroupMessages(_group.id),
           SocialGroupsService.fetchMembers(_group.id),
           _isProject
@@ -171,7 +181,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     try {
       if (_group.joinPolicy == GroupJoinPolicy.open) {
         await SocialGroupsService.joinOpenGroup(_group.id);
-        await _load();
+        await _load(forceRefresh: true);
       } else if (_group.joinPolicy == GroupJoinPolicy.approval) {
         await SocialGroupsService.requestToJoinGroup(_group.id);
         if (mounted) {
@@ -210,6 +220,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   itemBuilder: (_, i) {
                     final f = invitable[i];
                     return ListTile(
+                      leading: UserAvatar(
+                        name: f.username,
+                        avatarUrl: f.avatarUrl,
+                        radius: 18,
+                      ),
                       title: Text(f.username),
                       trailing: TextButton(
                         onPressed: () async {
@@ -247,6 +262,21 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     );
   }
 
+  Future<void> _openGroupPostComposer() async {
+    final created = await Navigator.push<SocialPost>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PostComposerPage(
+          groupId: _group.id,
+          groupName: _group.name,
+        ),
+      ),
+    );
+    if (created != null && mounted) {
+      setState(() => _posts.insert(0, created));
+    }
+  }
+
   String _categoryLabel(BuildContext context, GroupCategory cat) {
     return switch (cat) {
       GroupCategory.community => context.t('social_chat.cat_community'),
@@ -261,6 +291,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     };
   }
 
+  String _joinPolicyLabel(BuildContext context, GroupJoinPolicy j) {
+    return switch (j) {
+      GroupJoinPolicy.open => context.t('social_chat.join_open'),
+      GroupJoinPolicy.approval => context.t('social_chat.join_approval'),
+      GroupJoinPolicy.inviteOnly => context.t('social_chat.join_invite_only'),
+    };
+  }
+
   String _memberRoleLabel(BuildContext context, String role) {
     return switch (role) {
       'owner' => context.t('social_chat.role_owner'),
@@ -270,59 +308,594 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     };
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (!_group.isMember) {
-      return Scaffold(
-        appBar: AppBar(title: Text(_group.name)),
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
+  AppSemanticTone _memberRoleTone(String role) {
+    return switch (role) {
+      'owner' => AppSemanticTone.question,
+      'admin' => AppSemanticTone.info,
+      'moderator' => AppSemanticTone.success,
+      _ => AppSemanticTone.neutral,
+    };
+  }
+
+  List<String> _parseRules(String raw) {
+    final source = raw.trim().isNotEmpty
+        ? raw.trim()
+        : context.t('social_chat.default_group_rules');
+    final blocks = source
+        .split(RegExp(r'\n\s*\n+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (blocks.length > 1) return blocks;
+    final lines = source
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    return lines.isEmpty ? [source] : lines;
+  }
+
+  ({String label, IconData icon, Color color}) _auditMeta(
+    BuildContext context,
+    String rawAction,
+  ) {
+    final c = context.colors;
+    final action = rawAction.toLowerCase().trim();
+    return switch (action) {
+      'group_created' => (
+        label: context.t('social_chat.audit_group_created'),
+        icon: Icons.rocket_launch_outlined,
+        color: c.primary,
+      ),
+      'group_updated' || 'update_group' => (
+        label: context.t('social_chat.audit_group_updated'),
+        icon: Icons.tune_rounded,
+        color: c.info,
+      ),
+      'warn' || 'member_warned' => (
+        label: context.t('social_chat.audit_member_warned'),
+        icon: Icons.warning_amber_rounded,
+        color: c.warning,
+      ),
+      'mute' || 'member_muted' => (
+        label: context.t('social_chat.audit_member_muted'),
+        icon: Icons.volume_off_rounded,
+        color: c.warning,
+      ),
+      'unmute' || 'member_unmuted' => (
+        label: context.t('social_chat.audit_member_unmuted'),
+        icon: Icons.volume_up_rounded,
+        color: c.success,
+      ),
+      'ban' || 'member_banned' => (
+        label: context.t('social_chat.audit_member_banned'),
+        icon: Icons.block_rounded,
+        color: c.error,
+      ),
+      'set_role' || 'role_changed' => (
+        label: context.t('social_chat.audit_role_changed'),
+        icon: Icons.admin_panel_settings_outlined,
+        color: c.info,
+      ),
+      'transfer_ownership' => (
+        label: context.t('social_chat.audit_ownership_transferred'),
+        icon: Icons.swap_horiz_rounded,
+        color: c.questionBadge,
+      ),
+      'claim_ownership' => (
+        label: context.t('social_chat.audit_ownership_claimed'),
+        icon: Icons.workspace_premium_outlined,
+        color: c.questionBadge,
+      ),
+      'approve_join' || 'join_approved' => (
+        label: context.t('social_chat.audit_join_approved'),
+        icon: Icons.check_circle_outline_rounded,
+        color: c.success,
+      ),
+      'reject_join' || 'join_rejected' => (
+        label: context.t('social_chat.audit_join_rejected'),
+        icon: Icons.cancel_outlined,
+        color: c.error,
+      ),
+      _ => (
+        label: rawAction
+            .replaceAll('_', ' ')
+            .replaceFirstMapped(
+              RegExp(r'^[a-z]'),
+              (m) => m.group(0)!.toUpperCase(),
+            ),
+        icon: Icons.history_rounded,
+        color: c.textSecondary,
+      ),
+    };
+  }
+
+  String _formatShortDate(DateTime d) {
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    final hh = d.hour.toString().padLeft(2, '0');
+    final min = d.minute.toString().padLeft(2, '0');
+    return '$dd/$mm • $hh:$min';
+  }
+
+  Widget _buildGroupEmblem({required double size}) {
+    final c = context.colors;
+    final cover = _group.coverUrl;
+    if (cover != null && cover.trim().isNotEmpty) {
+      return UserAvatar(
+        name: _group.name,
+        avatarUrl: cover,
+        radius: size / 2,
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: c.primaryContainer,
+        borderRadius: BorderRadius.circular(size * 0.34),
+        border: Border.all(color: c.primary.withValues(alpha: 0.25)),
+      ),
+      child: Icon(
+        groupIconFromKey(_group.iconKey, isProject: _isProject),
+        color: c.primary,
+        size: size * 0.52,
+      ),
+    );
+  }
+
+  Widget _buildGroupHeroCard({bool compact = false}) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final membersCount =
+        _members.isNotEmpty ? _members.length : _group.membersCount;
+
+    return Container(
+      padding: EdgeInsets.all(compact ? 14 : 18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            c.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+            c.cardSurface,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.border),
+        boxShadow: isDark ? null : AppShadows.cardLight(),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _group.name,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
+              _buildGroupEmblem(size: compact ? 48 : 56),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _group.name,
+                      style: context.text.titleLarge?.copyWith(
+                        fontSize: compact ? 17 : 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (_group.description.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        _group.description.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall?.copyWith(
+                          color: c.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                '${_categoryLabel(context, _group.category)} • ${_visibilityLabel(context, _group.visibility)} • ${context.t('social_chat.members_short', {'count': '${_group.membersCount}'})}',
-                style: const TextStyle(color: Colors.grey),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              AppBadge(
+                label: _categoryLabel(context, _group.category),
+                icon: _isProject
+                    ? Icons.rocket_launch_outlined
+                    : Icons.groups_outlined,
+                tone: _isProject
+                    ? AppSemanticTone.success
+                    : AppSemanticTone.primary,
               ),
-              if (_group.description.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Text(_group.description),
-              ],
-              if (_group.rules.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  context.t('social_chat.group_rules_title'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                Text(_group.rules),
-              ],
-              const SizedBox(height: 24),
-              if (_group.joinPolicy == GroupJoinPolicy.inviteOnly)
-                Text(context.t('social_chat.join_invite_only_hint'))
-              else
-                FilledButton.icon(
-                  onPressed: _joinOrRequest,
-                  icon: const Icon(Icons.group_add_rounded),
-                  label: Text(
-                    _group.joinPolicy == GroupJoinPolicy.open
-                        ? context.t('social_chat.join_group_btn')
-                        : context.t('social_chat.request_to_join_btn'),
-                  ),
+              AppBadge(
+                label: _visibilityLabel(context, _group.visibility),
+                icon: _group.visibility == GroupVisibility.public
+                    ? Icons.public_rounded
+                    : Icons.lock_outline_rounded,
+                tone: _group.visibility == GroupVisibility.public
+                    ? AppSemanticTone.info
+                    : AppSemanticTone.warning,
+              ),
+              AppBadge(
+                label: context.t('social_chat.members_short', {
+                  'count': '$membersCount',
+                }),
+                icon: Icons.people_outline_rounded,
+                tone: AppSemanticTone.neutral,
+              ),
+              if (_group.myRole != null && _group.myRole != 'member')
+                AppBadge(
+                  label: _memberRoleLabel(context, _group.myRole!),
+                  icon: _group.isOwner
+                      ? Icons.workspace_premium_outlined
+                      : Icons.shield_outlined,
+                  tone: _memberRoleTone(_group.myRole!),
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopSidebar() {
+    final c = context.colors;
+    final membersCount =
+        _members.isNotEmpty ? _members.length : _group.membersCount;
+    final rulesList = _parseRules(_group.rules);
+
+    Widget statTile(IconData icon, String label, String value) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        decoration: BoxDecoration(
+          color: c.subtleSurface,
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 15, color: c.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.labelLarge?.copyWith(fontSize: 12.5),
+                  ),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodySmall?.copyWith(
+                      fontSize: 10.5,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }
+
+    return SizedBox(
+      width: 300,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(0, 12, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PostCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 18, color: c.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        context.t('social_chat.group_about_title'),
+                        style: context.text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_group.description.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _group.description.trim(),
+                      style: context.text.bodySmall?.copyWith(
+                        color: c.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: statTile(
+                          Icons.people_outline_rounded,
+                          context.t('social_chat.tab_members_count', {
+                            'count': '',
+                          }).replaceAll('()', '').trim(),
+                          '$membersCount',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: statTile(
+                          Icons.article_outlined,
+                          context.t('social_chat.tab_posts'),
+                          '${_posts.length}',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: statTile(
+                          _group.visibility == GroupVisibility.public
+                              ? Icons.public_rounded
+                              : Icons.lock_outline_rounded,
+                          context.t('social_chat.visibility_label'),
+                          _visibilityLabel(context, _group.visibility),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: statTile(
+                          Icons.door_front_door_outlined,
+                          context.t('social_chat.join_policy_label'),
+                          _joinPolicyLabel(context, _group.joinPolicy),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  AppButton(
+                    label: context.t('social_chat.invite_friend_title'),
+                    icon: Icons.person_add_outlined,
+                    variant: AppButtonVariant.tonal,
+                    fullWidth: true,
+                    onPressed: _inviteFriendDialog,
+                  ),
+                  if (_group.canManageRoles) ...[
+                    const SizedBox(height: 8),
+                    AppButton(
+                      label: context.t('social_chat.group_settings_title'),
+                      icon: Icons.settings_outlined,
+                      variant: AppButtonVariant.outlined,
+                      fullWidth: true,
+                      onPressed: _editGroupInfoDialog,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            PostCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.shield_outlined, size: 18, color: c.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          context.t('social_chat.group_rules_title'),
+                          style: context.text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...List.generate(
+                    rulesList.length > 3 ? 3 : rulesList.length,
+                    (i) => Padding(
+                      padding: EdgeInsets.only(bottom: i == 2 ? 0 : 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: c.primaryContainer,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: c.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              rulesList[i].replaceFirst(
+                                RegExp(r'^\d+\.\s*'),
+                                '',
+                              ),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.bodySmall?.copyWith(
+                                color: c.textSecondary,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNonMemberView(BuildContext context) {
+    final c = context.colors;
+    final rulesList = _parseRules(_group.rules);
+
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        title: Text(_group.name, style: context.text.titleLarge),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildGroupHeroCard(),
+                if (_group.rules.trim().isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  PostCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.shield_outlined,
+                              size: 18,
+                              color: c.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              context.t('social_chat.group_rules_title'),
+                              style: context.text.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        ...List.generate(
+                          rulesList.length,
+                          (i) => _buildRuleRow(context, i, rulesList[i]),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                if (_group.joinPolicy == GroupJoinPolicy.inviteOnly)
+                  AppCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Icon(Icons.mail_outline_rounded, color: c.warning),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            context.t('social_chat.join_invite_only_hint'),
+                            style: context.text.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  AppButton(
+                    label: _group.joinPolicy == GroupJoinPolicy.open
+                        ? context.t('social_chat.join_group_btn')
+                        : context.t('social_chat.request_to_join_btn'),
+                    icon: Icons.group_add_rounded,
+                    fullWidth: true,
+                    onPressed: _joinOrRequest,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRuleRow(BuildContext context, int idx, String rawRule) {
+    final c = context.colors;
+    final clean = rawRule.replaceFirst(RegExp(r'^\d+\.\s*'), '');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.primaryContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '${idx + 1}',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: c.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              clean,
+              style: context.text.bodyMedium?.copyWith(
+                color: c.textPrimary,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_group.isMember) {
+      return _buildNonMemberView(context);
+    }
+
+    final c = context.colors;
+    final isDesktop = context.isDesktop;
+    final showSidePanel = MediaQuery.of(context).size.width >= 1120;
+    final showHeroOnMobile = _tabIndex != 1; // Plus d'espace vertical sur Tchat
 
     final tabLabels = [
       context.t('social_chat.tab_posts'),
@@ -334,19 +907,72 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       context.t('social_chat.tab_governance'),
     ];
 
+    final mainColumn = Column(
+      children: [
+        if (isDesktop || showHeroOnMobile)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
+            child: AnimatedSize(
+              duration: AppDurations.fast,
+              curve: Curves.easeOutCubic,
+              child: _buildGroupHeroCard(compact: !isDesktop),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            AppSpacing.sm,
+          ),
+          child: Center(
+            child: AppTabBar(
+              labels: tabLabels,
+              selectedIndex: _tabIndex,
+              scrollable: true,
+              onChanged: (idx) {
+                setState(() => _tabIndex = idx);
+                _tabController.animateTo(idx);
+              },
+            ),
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildPostsTab(),
+                    _buildChatTab(),
+                    if (_isProject) _buildProjectTab(),
+                    _buildMembersTab(),
+                    _buildGovernanceTab(),
+                  ],
+                ),
+        ),
+      ],
+    );
+
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: c.background,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        backgroundColor: c.background,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: c.divider),
+        ),
         title: Row(
           children: [
-            UserAvatar(
-              name: _group.name,
-              avatarUrl: _group.coverUrl,
-              radius: 14,
-            ),
-            const SizedBox(width: AppSpacing.sm),
+            _buildGroupEmblem(size: 30),
+            const SizedBox(width: AppSpacing.sm + 2),
             Expanded(
               child: Text(
                 _group.name,
@@ -362,51 +988,31 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           if (_group.canManageRoles)
             IconButton(
               tooltip: context.t('social_chat.group_settings_title'),
-              icon: const Icon(Icons.settings_outlined),
+              icon: Icon(Icons.settings_outlined, color: c.textPrimary),
               onPressed: _editGroupInfoDialog,
             ),
           IconButton(
             tooltip: context.t('social_chat.invite_friend_title'),
-            icon: const Icon(Icons.person_add_outlined),
+            icon: Icon(Icons.person_add_outlined, color: c.textPrimary),
             onPressed: _inviteFriendDialog,
           ),
+          const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: AppTabBar(
-              labels: tabLabels,
-              selectedIndex: _tabIndex,
-              scrollable: true,
-              onChanged: (idx) {
-                setState(() => _tabIndex = idx);
-                _tabController.animateTo(idx);
-              },
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildPostsTab(),
-                      _buildChatTab(),
-                      if (_isProject) _buildProjectTab(),
-                      _buildMembersTab(),
-                      _buildGovernanceTab(),
-                    ],
-                  ),
-          ),
-        ],
-      ),
+      body: isDesktop
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: mainColumn),
+                    if (showSidePanel) _buildDesktopSidebar(),
+                  ],
+                ),
+              ),
+            )
+          : mainColumn,
     );
   }
 
@@ -517,7 +1123,11 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       children: [
         Expanded(
           child: _messages.isEmpty
-              ? Center(child: Text(context.t('social_chat.group_chat_empty')))
+              ? AppEmptyState(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: context.t('social_chat.tab_chat'),
+                  subtitle: context.t('social_chat.group_chat_empty'),
+                )
               : ListView.builder(
                   controller: _chatScrollCtrl,
                   padding: const EdgeInsets.all(14),
@@ -588,57 +1198,105 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Widget _buildPostsTab() {
-    return Stack(
-      children: [
-        if (_posts.isEmpty)
-          RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
+    final c = context.colors;
+    final myName =
+        (AuthService.currentUser?.userMetadata?['username'] as String?) ?? 'N';
+    final canPost = _group.myStatus != 'muted';
+
+    final composerCard = canPost
+        ? PostCard(
+            onTap: _openGroupPostComposer,
+            child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Center(
-                    child: Text(context.t('social_chat.group_posts_empty')),
+                UserAvatar(
+                  name: myName,
+                  avatarUrl: AuthService.cachedAvatarUrl,
+                  radius: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.subtleSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Text(
+                      context.t('social_chat.group_composer_hint', {
+                        'name': _group.name,
+                      }),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall?.copyWith(
+                        fontSize: 13,
+                        color: c.textSecondary,
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 10),
+                Icon(Icons.edit_rounded, size: 18, color: c.primary),
               ],
             ),
           )
-        else
-          RefreshIndicator(
-            onRefresh: _load,
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-              itemCount: _posts.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (_, idx) => SocialPostCard(
-                post: _posts[idx],
-                onPostRemoved: _load,
-                onAuthorBlocked: (_) => _load(),
-              ),
-            ),
+        : null;
+
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: c.primary,
+          onRefresh: () => _load(forceRefresh: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
+            children: [
+              if (composerCard != null) ...[
+                composerCard,
+                const SizedBox(height: 14),
+              ],
+              if (_posts.isEmpty)
+                PostCard(
+                  child: AppEmptyState(
+                    icon: Icons.forum_outlined,
+                    title: context.t('social_chat.group_posts_empty_title'),
+                    subtitle: context.t('social_chat.group_posts_empty'),
+                    actionLabel: canPost ? context.t('common.publish') : null,
+                    onAction: canPost ? _openGroupPostComposer : null,
+                  ),
+                )
+              else
+                ...List.generate(
+                  _posts.length,
+                  (idx) => Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: SocialPostCard(
+                      post: _posts[idx],
+                      onPostRemoved: () => _load(forceRefresh: true),
+                      onAuthorBlocked: (_) => _load(forceRefresh: true),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        if (_group.myStatus != 'muted')
+        ),
+        if (canPost && _posts.isNotEmpty && !context.isDesktop)
           Positioned(
             right: 16,
             bottom: 16,
             child: FloatingActionButton.extended(
-              onPressed: () async {
-                final created = await Navigator.push<SocialPost>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PostComposerPage(
-                      groupId: _group.id,
-                      groupName: _group.name,
-                    ),
-                  ),
-                );
-                if (created != null && mounted) {
-                  setState(() => _posts.insert(0, created));
-                }
-              },
-              icon: const Icon(Icons.edit_rounded),
-              label: Text(context.t('common.publish')),
+              onPressed: _openGroupPostComposer,
+              backgroundColor: c.primary,
+              foregroundColor: c.onPrimary,
+              shape: const StadiumBorder(),
+              icon: const Icon(Icons.edit_rounded, size: 18),
+              label: Text(
+                context.t('common.publish'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
       ],
@@ -654,7 +1312,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           context.tRead('social_chat.group_info_saved'),
         );
       }
-      _load();
+      _load(forceRefresh: true);
     }
   }
 
@@ -665,7 +1323,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         status: 'todo',
         completionNote: '',
       );
-      _load();
+      _load(forceRefresh: true);
       return;
     }
 
@@ -704,7 +1362,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         status: 'done',
         completionNote: note,
       );
-      _load();
+      _load(forceRefresh: true);
     }
   }
 
@@ -769,7 +1427,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       ),
     );
     titleCtrl.dispose();
-    if (ok == true) _load();
+    if (ok == true) _load(forceRefresh: true);
   }
 
   Future<void> _uploadProjectFile() async {
@@ -784,148 +1442,245 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         bytes: f.bytes!,
         fileName: f.name,
       );
-      _load();
+      _load(forceRefresh: true);
     } catch (e) {
       if (mounted) showUserErrorSnackBar(context, e);
     }
   }
 
   Widget _buildProjectTab() {
+    final c = context.colors;
     final doneCount = _tasks.where((t) => t.status == 'done').length;
     final progress = _tasks.isEmpty ? 0.0 : doneCount / _tasks.length;
+    final pct = (progress * 100).round();
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding - 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.t('social_chat.project_progress', {
-                    'done': '$doneCount',
-                    'total': '${_tasks.length}',
-                  }),
-                  style: context.text.titleSmall,
+        PostCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: c.primaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Icon(
+                      Icons.rocket_launch_outlined,
+                      size: 18,
+                      color: c.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      context.t('social_chat.project_progress', {
+                        'done': '$doneCount',
+                        'total': '${_tasks.length}',
+                      }),
+                      style: context.text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  AppBadge(
+                    label: '$pct%',
+                    tone: pct == 100
+                        ? AppSemanticTone.success
+                        : AppSemanticTone.primary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 8,
+                  backgroundColor: c.subtleSurface,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    pct == 100 ? c.success : c.primary,
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                LinearProgressIndicator(value: progress),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: AppSpacing.sm + 6),
+        const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               context.t('social_chat.collab_tasks_title'),
-              style: context.text.titleSmall,
+              style: context.text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
-            TextButton.icon(
+            AppButton(
+              label: context.t('social_chat.add_btn'),
+              icon: Icons.add_task_rounded,
+              variant: AppButtonVariant.tonal,
               onPressed: _addTaskDialog,
-              icon: const Icon(Icons.add_task_rounded, size: 18),
-              label: Text(context.t('social_chat.add_btn')),
             ),
           ],
         ),
+        const SizedBox(height: 10),
         if (_tasks.isEmpty)
-          Text(
-            context.t('social_chat.no_project_tasks'),
-            style: context.text.bodyMedium,
+          PostCard(
+            child: AppEmptyState(
+              icon: Icons.task_alt_rounded,
+              title: context.t('social_chat.collab_tasks_title'),
+              subtitle: context.t('social_chat.no_project_tasks'),
+            ),
           )
         else
           ..._tasks.map(
-            (t) => Card(
-              child: ListTile(
-                leading: Checkbox(
-                  value: t.status == 'done',
-                  onChanged: (v) => _toggleTaskWithNote(t, v == true),
-                ),
-                title: Text(
-                  t.title,
-                  style: TextStyle(
-                    decoration: t.status == 'done'
-                        ? TextDecoration.lineThrough
-                        : null,
+            (t) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                  leading: Checkbox(
+                    value: t.status == 'done',
+                    onChanged: (v) => _toggleTaskWithNote(t, v == true),
                   ),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (t.assignedToName != null)
-                      Text(
-                        context.t('social_chat.assigned_to', {
-                          'name': t.assignedToName!,
-                        }),
-                      ),
-                    if (t.completionNote.isNotEmpty)
-                      Text(
-                        context.t('social_chat.note_prefix', {
-                          'note': t.completionNote,
-                        }),
-                        style: TextStyle(
-                          fontStyle: FontStyle.italic,
-                          color: context.colors.success,
-                        ),
-                      ),
-                  ],
+                  title: Text(
+                    t.title,
+                    style: context.text.titleSmall?.copyWith(
+                      decoration: t.status == 'done'
+                          ? TextDecoration.lineThrough
+                          : null,
+                      color: t.status == 'done'
+                          ? c.textSecondary
+                          : c.textPrimary,
+                    ),
+                  ),
+                  subtitle: (t.assignedToName != null ||
+                          t.completionNote.isNotEmpty)
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (t.assignedToName != null)
+                              Text(
+                                context.t('social_chat.assigned_to', {
+                                  'name': t.assignedToName!,
+                                }),
+                                style: context.text.bodySmall,
+                              ),
+                            if (t.completionNote.isNotEmpty)
+                              Text(
+                                context.t('social_chat.note_prefix', {
+                                  'note': t.completionNote,
+                                }),
+                                style: context.text.bodySmall?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: c.success,
+                                ),
+                              ),
+                          ],
+                        )
+                      : null,
                 ),
               ),
             ),
           ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               context.t('social_chat.resources_title'),
-              style: context.text.titleSmall,
+              style: context.text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
-            TextButton.icon(
+            AppButton(
+              label: context.t('social_chat.share_file_btn'),
+              icon: Icons.upload_file_rounded,
+              variant: AppButtonVariant.tonal,
               onPressed: _uploadProjectFile,
-              icon: const Icon(Icons.upload_file_rounded, size: 18),
-              label: Text(context.t('social_chat.share_file_btn')),
             ),
           ],
         ),
+        const SizedBox(height: 10),
         if (_resources.isEmpty)
-          Text(
-            context.t('social_chat.no_shared_files'),
-            style: context.text.bodyMedium,
+          PostCard(
+            child: AppEmptyState(
+              icon: Icons.folder_open_rounded,
+              title: context.t('social_chat.resources_title'),
+              subtitle: context.t('social_chat.no_shared_files'),
+            ),
           )
         else
           ..._resources.map(
-            (r) => Card(
-              child: ListTile(
-                leading: const Icon(Icons.insert_drive_file_outlined),
-                title: Text(r.title),
-                subtitle: Text(
-                  context.t('social_chat.shared_by', {
-                    'name': r.uploaderName,
-                  }),
+            (r) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.download_rounded),
-                  onPressed: () async {
-                    if (r.filePath != null) {
-                      final url =
-                          await SocialGroupsService.getGroupResourceSignedUrl(
-                            r.filePath!,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: c.primaryContainer,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                      ),
+                      child: Icon(
+                        Icons.insert_drive_file_outlined,
+                        color: c.primary,
+                        size: 19,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            r.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.titleSmall,
+                          ),
+                          Text(
+                            context.t('social_chat.shared_by', {
+                              'name': r.uploaderName,
+                            }),
+                            style: context.text.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.download_rounded, color: c.primary),
+                      onPressed: () async {
+                        if (r.filePath != null) {
+                          final url =
+                              await SocialGroupsService
+                                  .getGroupResourceSignedUrl(r.filePath!);
+                          await launchUrl(
+                            Uri.parse(url),
+                            mode: LaunchMode.externalApplication,
                           );
-                      await launchUrl(
-                        Uri.parse(url),
-                        mode: LaunchMode.externalApplication,
-                      );
-                    } else if (r.externalUrl != null) {
-                      await launchUrl(
-                        Uri.parse(r.externalUrl!),
-                        mode: LaunchMode.externalApplication,
-                      );
-                    }
-                  },
+                        } else if (r.externalUrl != null) {
+                          await launchUrl(
+                            Uri.parse(r.externalUrl!),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        }
+                      },
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -935,48 +1690,83 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Widget _buildMembersTab() {
+    final c = context.colors;
     final myUid = AuthService.currentUser?.id;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         if (_group.canModerate && _joinRequests.isNotEmpty) ...[
-          Text(
-            context.t('social_chat.pending_join_requests'),
-            style: context.text.titleSmall,
+          Row(
+            children: [
+              Text(
+                context.t('social_chat.pending_join_requests'),
+                style: context.text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppBadge(
+                label: '${_joinRequests.length}',
+                tone: AppSemanticTone.warning,
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 10),
           ..._joinRequests.map(
-            (r) => Card(
-              child: ListTile(
-                title: Text(r.username),
-                subtitle: r.message.isNotEmpty ? Text(r.message) : null,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
+            (r) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
                   children: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.close_rounded,
-                        color: context.colors.error,
+                    UserAvatar(name: r.username, radius: 19),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(r.username, style: context.text.titleSmall),
+                          if (r.message.isNotEmpty)
+                            Text(
+                              r.message,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.bodySmall,
+                            ),
+                        ],
                       ),
+                    ),
+                    IconButton.filledTonal(
+                      style: IconButton.styleFrom(
+                        backgroundColor: c.error.withValues(alpha: 0.14),
+                        foregroundColor: c.error,
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () async {
                         await SocialGroupsService.reviewJoinRequest(
                           requestId: r.id,
                           approve: false,
                         );
-                        _load();
+                        _load(forceRefresh: true);
                       },
                     ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.check_rounded,
-                        color: context.colors.success,
+                    const SizedBox(width: 6),
+                    IconButton.filledTonal(
+                      style: IconButton.styleFrom(
+                        backgroundColor: c.success.withValues(alpha: 0.14),
+                        foregroundColor: c.success,
                       ),
+                      icon: const Icon(Icons.check_rounded, size: 18),
                       onPressed: () async {
                         await SocialGroupsService.reviewJoinRequest(
                           requestId: r.id,
                           approve: true,
                         );
-                        _load();
+                        _load(forceRefresh: true);
                       },
                     ),
                   ],
@@ -984,24 +1774,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 16),
         ],
         ..._members.map((m) {
           final isMe = m.userId == myUid;
-          return Card(
-            child: ListTile(
-              leading: UserAvatar(
-                name: m.username,
-                avatarUrl: null,
-                radius: 20,
-              ),
-              title: Text(
-                m.username,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                '${_memberRoleLabel(context, m.role)}${m.status == 'muted' ? context.t('social_chat.muted_suffix') : ''}',
-              ),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -1011,8 +1791,60 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   ),
                 ),
               ),
-              trailing: (!isMe && _group.canModerate && m.role != 'owner')
-                  ? PopupMenuButton<String>(
+              child: Row(
+                children: [
+                  UserAvatar(
+                    name: m.username,
+                    avatarUrl: m.avatarUrl,
+                    radius: 21,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.username,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            AppBadge(
+                              label: _memberRoleLabel(context, m.role),
+                              icon: m.role == 'owner'
+                                  ? Icons.workspace_premium_outlined
+                                  : m.role == 'admin' || m.role == 'moderator'
+                                  ? Icons.shield_outlined
+                                  : null,
+                              tone: _memberRoleTone(m.role),
+                            ),
+                            if (m.status == 'muted')
+                              AppBadge(
+                                label: context
+                                    .t('social_chat.muted_suffix')
+                                    .replaceAll(RegExp(r'[•·()\s]+'), ' ')
+                                    .trim(),
+                                icon: Icons.volume_off_rounded,
+                                tone: AppSemanticTone.warning,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!isMe && _group.canModerate && m.role != 'owner')
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_vert_rounded,
+                        color: c.textSecondary,
+                      ),
                       onSelected: (action) async {
                         if (action == 'transfer') {
                           await SocialGroupsService.transferOwnership(
@@ -1041,7 +1873,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                             muteHours: 24,
                           );
                         }
-                        _load();
+                        _load(forceRefresh: true);
                       },
                       itemBuilder: (menuCtx) => [
                         if (_group.isOwner)
@@ -1096,8 +1928,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                           child: Text(menuCtx.tRead('social_chat.action_ban')),
                         ),
                       ],
-                    )
-                  : null,
+                    ),
+                ],
+              ),
             ),
           );
         }),
@@ -1106,72 +1939,315 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Widget _buildGovernanceTab() {
+    final c = context.colors;
+    final rulesList = _parseRules(_group.rules);
     final ownerInactive =
         DateTime.now().difference(_group.ownerLastActiveAt).inDays >= 30;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
       children: [
-        Text(
-          context.t('social_chat.group_rules_title'),
-          style: context.text.titleSmall,
-        ),
-        const SizedBox(height: AppSpacing.xs + 2),
-        Text(
-          _group.rules.isNotEmpty
-              ? _group.rules
-              : context.t('social_chat.default_group_rules'),
-        ),
-        const SizedBox(height: 16),
-        if (_group.canManageRoles) ...[
-          FilledButton.tonalIcon(
-            onPressed: _editGroupInfoDialog,
-            icon: const Icon(Icons.edit_outlined),
-            label: Text(context.t('social_chat.edit_group_info_btn')),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (!_group.isOwner)
-          OutlinedButton.icon(
-            onPressed: () async {
-              await SocialGroupsService.leaveGroup(_group.id);
-              if (mounted) Navigator.pop(context);
-            },
-            icon: const Icon(Icons.exit_to_app_rounded),
-            label: Text(context.t('social_chat.leave_group_btn')),
-          ),
-        if (ownerInactive &&
-            (_group.myRole == 'admin' || _group.myRole == 'moderator')) ...[
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () async {
-              await SocialGroupsService.claimInactiveOwnership(_group.id);
-              _load();
-            },
-            icon: const Icon(Icons.admin_panel_settings_rounded),
-            label: Text(context.t('social_chat.claim_ownership_btn')),
-          ),
-        ],
-        if (_group.canModerate) ...[
-          const SizedBox(height: 20),
-          Text(
-            context.t('social_chat.moderation_log_title'),
-            style: context.text.titleSmall,
-          ),
-          const SizedBox(height: 8),
-          if (_auditLogs.isEmpty)
-            Text(context.t('social_chat.no_audit_logs'))
-          else
-            ..._auditLogs.map(
-              (log) => ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  '${log.action} • ${log.actorName}'
-                  '${log.targetName != null ? ' → ${log.targetName}' : ''}',
-                ),
-                subtitle: log.details.isNotEmpty ? Text(log.details) : null,
+        // ── 1. Carte Charte & Règles ──────────────────────────────────────
+        PostCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: c.primaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Icon(
+                      Icons.shield_outlined,
+                      size: 20,
+                      color: c.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      context.t('social_chat.group_rules_title'),
+                      style: context.text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  if (_group.canManageRoles)
+                    IconButton(
+                      tooltip: context.t('social_chat.edit_group_info_btn'),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        size: 19,
+                        color: c.primary,
+                      ),
+                      onPressed: _editGroupInfoDialog,
+                    ),
+                ],
               ),
+              const SizedBox(height: 14),
+              ...List.generate(
+                rulesList.length,
+                (i) => _buildRuleRow(context, i, rulesList[i]),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // ── 2. Carte Gestion & Accès ──────────────────────────────────────
+        PostCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: c.info.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 20,
+                      color: c.info,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      context.t('social_chat.group_governance_manage_title'),
+                      style: context.text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  AppBadge(
+                    label: _visibilityLabel(context, _group.visibility),
+                    icon: _group.visibility == GroupVisibility.public
+                        ? Icons.public_rounded
+                        : Icons.lock_outline_rounded,
+                    tone: _group.visibility == GroupVisibility.public
+                        ? AppSemanticTone.info
+                        : AppSemanticTone.warning,
+                  ),
+                  AppBadge(
+                    label: _joinPolicyLabel(context, _group.joinPolicy),
+                    icon: Icons.door_front_door_outlined,
+                    tone: AppSemanticTone.neutral,
+                  ),
+                  if (_group.myRole != null)
+                    AppBadge(
+                      label: _memberRoleLabel(context, _group.myRole!),
+                      icon: Icons.badge_outlined,
+                      tone: _memberRoleTone(_group.myRole!),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (_group.canManageRoles) ...[
+                AppButton(
+                  label: context.t('social_chat.edit_group_info_btn'),
+                  icon: Icons.edit_outlined,
+                  fullWidth: true,
+                  onPressed: _editGroupInfoDialog,
+                ),
+                const SizedBox(height: 10),
+              ],
+              AppButton(
+                label: context.t('social_chat.invite_friend_title'),
+                icon: Icons.person_add_outlined,
+                variant: AppButtonVariant.tonal,
+                fullWidth: true,
+                onPressed: _inviteFriendDialog,
+              ),
+              if (ownerInactive &&
+                  (_group.myRole == 'admin' ||
+                      _group.myRole == 'moderator')) ...[
+                const SizedBox(height: 10),
+                AppButton(
+                  label: context.t('social_chat.claim_ownership_btn'),
+                  icon: Icons.admin_panel_settings_rounded,
+                  color: c.warning,
+                  fullWidth: true,
+                  onPressed: () async {
+                    await SocialGroupsService.claimInactiveOwnership(_group.id);
+                    _load(forceRefresh: true);
+                  },
+                ),
+              ],
+              if (!_group.isOwner) ...[
+                const SizedBox(height: 10),
+                AppButton(
+                  label: context.t('social_chat.leave_group_btn'),
+                  icon: Icons.exit_to_app_rounded,
+                  variant: AppButtonVariant.outlined,
+                  color: c.error,
+                  fullWidth: true,
+                  onPressed: () async {
+                    await SocialGroupsService.leaveGroup(_group.id);
+                    if (mounted) Navigator.pop(context);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        // ── 3. Carte Journal de modération (timeline) ─────────────────────
+        if (_group.canModerate) ...[
+          const SizedBox(height: 14),
+          PostCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: c.subtleSurface,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Icon(
+                        Icons.history_rounded,
+                        size: 20,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        context.t('social_chat.moderation_log_title'),
+                        style: context.text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    AppBadge(
+                      label: '${_auditLogs.length}',
+                      tone: AppSemanticTone.neutral,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (_auditLogs.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 18,
+                          color: c.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.t('social_chat.no_audit_logs'),
+                            style: context.text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ...List.generate(_auditLogs.length, (i) {
+                    final log = _auditLogs[i];
+                    final meta = _auditMeta(context, log.action);
+                    final isLast = i == _auditLogs.length - 1;
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: meta.color.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              meta.icon,
+                              size: 17,
+                              color: meta.color,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        meta.label,
+                                        style: context.text.titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      _formatShortDate(log.createdAt),
+                                      style: context.text.bodySmall?.copyWith(
+                                        fontSize: 11,
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${log.actorName}'
+                                  '${log.targetName != null ? ' → ${log.targetName}' : ''}',
+                                  style: context.text.bodySmall?.copyWith(
+                                    color: c.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (log.details.trim().isNotEmpty &&
+                                    log.details.trim().toLowerCase() !=
+                                        meta.label.toLowerCase()) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    log.details.trim(),
+                                    style: context.text.bodySmall?.copyWith(
+                                      color: c.textSecondary,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
             ),
+          ),
         ],
       ],
     );

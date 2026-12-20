@@ -157,27 +157,29 @@ class _FriendsPageState extends State<FriendsPage>
             AppSpacing.md,
             AppSpacing.xs,
           ),
-          child: AppTabBar(
-            labels: [
-              unreadTotal > 0
-                  ? context.t('social_chat.tab_messages_count', {
-                      'count': '$unreadTotal',
-                    })
-                  : context.t('social_chat.tab_messages'),
-              context.t('social_chat.tab_friends_count', {
-                'count': '${friends.length}',
-              }),
-              context.t('social_chat.tab_requests_count', {
-                'count': '${requests.length}',
-              }),
-              context.t('common.search'),
-            ],
-            selectedIndex: _tabIndex,
-            scrollable: true,
-            onChanged: (idx) {
-              setState(() => _tabIndex = idx);
-              _tabController.animateTo(idx);
-            },
+          child: Center(
+            child: AppTabBar(
+              labels: [
+                unreadTotal > 0
+                    ? context.t('social_chat.tab_messages_count', {
+                        'count': '$unreadTotal',
+                      })
+                    : context.t('social_chat.tab_messages'),
+                context.t('social_chat.tab_friends_count', {
+                  'count': '${friends.length}',
+                }),
+                context.t('social_chat.tab_requests_count', {
+                  'count': '${requests.length}',
+                }),
+                context.t('common.search'),
+              ],
+              selectedIndex: _tabIndex,
+              scrollable: true,
+              onChanged: (idx) {
+                setState(() => _tabIndex = idx);
+                _tabController.animateTo(idx);
+              },
+            ),
           ),
         ),
         Expanded(

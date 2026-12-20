@@ -163,6 +163,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         AppSemanticTone.error => c.error,
         AppSemanticTone.info => c.info,
         AppSemanticTone.question => c.questionBadge,
+        AppSemanticTone.neutral => c.textSecondary,
       };
 
   String _relativeTime(BuildContext context, DateTime dt) {

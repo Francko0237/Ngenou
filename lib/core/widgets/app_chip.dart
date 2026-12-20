@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../design/design_system.dart';
 
-enum AppSemanticTone { primary, success, warning, error, info, question }
+enum AppSemanticTone { primary, success, warning, error, info, question, neutral }
 
 /// Badge sémantique doux avec fond translucide.
 class AppBadge extends StatelessWidget {
@@ -23,6 +23,7 @@ class AppBadge extends StatelessWidget {
     AppSemanticTone.error => c.error,
     AppSemanticTone.info => c.info,
     AppSemanticTone.question => c.questionBadge,
+    AppSemanticTone.neutral => c.textSecondary,
   };
 
   @override

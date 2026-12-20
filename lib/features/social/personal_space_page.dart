@@ -96,23 +96,25 @@ class _PersonalSpacePageState extends State<PersonalSpacePage>
             AppSpacing.md,
             AppSpacing.xs,
           ),
-          child: AppTabBar(
-            labels: [
-              context.t('social_chat.tab_posts_count', {
-                'count': '${_myPosts.length}',
-              }),
-              context.t('social_chat.tab_saved_count', {
-                'count': '${_savedPosts.length}',
-              }),
-              context.t('social_chat.tab_creations_count', {
-                'count': '${_myCourses.length}',
-              }),
-            ],
-            selectedIndex: _tabIndex,
-            onChanged: (idx) {
-              setState(() => _tabIndex = idx);
-              _tabController.animateTo(idx);
-            },
+          child: Center(
+            child: AppTabBar(
+              labels: [
+                context.t('social_chat.tab_posts_count', {
+                  'count': '${_myPosts.length}',
+                }),
+                context.t('social_chat.tab_saved_count', {
+                  'count': '${_savedPosts.length}',
+                }),
+                context.t('social_chat.tab_creations_count', {
+                  'count': '${_myCourses.length}',
+                }),
+              ],
+              selectedIndex: _tabIndex,
+              onChanged: (idx) {
+                setState(() => _tabIndex = idx);
+                _tabController.animateTo(idx);
+              },
+            ),
           ),
         ),
         Expanded(

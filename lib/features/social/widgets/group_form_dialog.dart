@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,9 +6,11 @@ import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_group.dart';
 import '../../../core/services/social_groups_service.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 
-/// Dialogue responsive pour créer ou modifier un groupe.
+/// Dialogue moderne et responsive pour créer ou configurer un groupe / projet.
 class GroupFormDialog extends StatefulWidget {
   final SocialGroup? existing;
 
@@ -52,10 +55,16 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
     _visibility = g?.visibility ?? GroupVisibility.public;
     _joinPolicy = g?.joinPolicy ?? GroupJoinPolicy.open;
     _iconKey = g?.iconKey ?? 'groups';
+    _nameCtrl.addListener(_onPreviewChanged);
+  }
+
+  void _onPreviewChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _nameCtrl.removeListener(_onPreviewChanged);
     _nameCtrl.dispose();
     _descCtrl.dispose();
     _rulesCtrl.dispose();
@@ -175,20 +184,22 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
     };
   }
 
-  InputDecoration _fieldDecor(String label, {String? hint}) {
+  InputDecoration _fieldDecor(String label, {String? hint, IconData? icon}) {
     final c = context.colors;
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      prefixIcon: icon != null ? Icon(icon, size: 19, color: c.textSecondary) : null,
       filled: true,
       fillColor: c.subtleSurface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.input),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: c.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.input),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: c.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.input),
@@ -197,309 +208,548 @@ class _GroupFormDialogState extends State<GroupFormDialog> {
     );
   }
 
+  Widget _buildSectionLabel(BuildContext context, String label) {
+    return Text(
+      label,
+      style: context.text.labelLarge?.copyWith(
+        fontSize: 12.5,
+        color: context.colors.textSecondary,
+        letterSpacing: 0.2,
+      ),
+    );
+  }
+
+  Widget _buildSelectablePill({
+    required BuildContext context,
+    required bool selected,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: AppDurations.fast,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? c.primaryContainer : c.subtleSurface,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(
+              color: selected ? c.primary : c.border,
+              width: selected ? 1.3 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? c.primary : c.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: context.text.labelLarge?.copyWith(
+                  fontSize: 12.5,
+                  color: selected ? c.primary : c.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final existingCover = widget.existing?.coverUrl;
     final hasRemoteLogo =
         !_clearLogo && existingCover != null && existingCover.isNotEmpty;
+    final hasAnyLogo = _logoBytes != null || hasRemoteLogo;
+    final previewName = _nameCtrl.text.trim().isNotEmpty
+        ? _nameCtrl.text.trim()
+        : context.t('social_chat.group_preview_placeholder');
+    final maxDialogH = math.min(
+      760.0,
+      MediaQuery.of(context).size.height * 0.88,
+    );
+
+    final availablePolicies = GroupJoinPolicy.values
+        .where(
+          (j) =>
+              _visibility == GroupVisibility.public ||
+              j != GroupJoinPolicy.open,
+        )
+        .toList();
 
     return Dialog(
       backgroundColor: c.cardSurface,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.sheet),
+        side: BorderSide(color: c.border),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg - 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── En-tête ────────────────────────────────────────────────
-              Row(
+        constraints: BoxConstraints(maxWidth: 540, maxHeight: maxDialogH),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── En-tête fixe ─────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 14),
+              child: Row(
                 children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.primaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Icon(
+                      _isEdit ? Icons.tune_rounded : Icons.group_add_rounded,
+                      color: c.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       _isEdit
                           ? context.t('social_chat.group_settings_title')
                           : context.t('community.create_group'),
-                      style: context.text.titleLarge?.copyWith(fontSize: 19),
+                      style: context.text.titleLarge?.copyWith(fontSize: 18),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded),
+                    tooltip: context.t('common.close'),
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    icon: Icon(Icons.close_rounded, color: c.textSecondary),
                     onPressed: _saving
                         ? null
                         : () => Navigator.pop(context, false),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm + 6),
+            ),
+            Divider(height: 1, color: c.divider),
 
-              // ── Logo + sélecteur d'icône ───────────────────────────────
-              Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: c.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: _logoBytes != null
-                        ? Image.memory(
-                            _logoBytes!,
-                            fit: BoxFit.cover,
-                            width: 52,
-                            height: 52,
-                          )
-                        : hasRemoteLogo
-                        ? Image.network(
-                            existingCover,
-                            fit: BoxFit.cover,
-                            width: 52,
-                            height: 52,
-                          )
-                        : Icon(
-                            groupIconFromKey(_iconKey),
-                            color: c.primary,
-                            size: 26,
-                          ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm + 4),
-                  Expanded(
-                    child: Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs + 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _saving ? null : _pickLogo,
-                          icon: const Icon(Icons.image_outlined, size: 17),
-                          label: Text(
-                            _logoName ??
-                                context.t('social_chat.import_logo_btn'),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+            // ── Contenu scrollable ───────────────────────────────────────
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ── Aperçu identité sociale en direct ─────────────────
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            c.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+                            c.subtleSurface,
+                          ],
                         ),
-                        if (_logoBytes != null || hasRemoteLogo)
-                          TextButton(
-                            onPressed: _saving
-                                ? null
-                                : () => setState(() {
-                                    _logoBytes = null;
-                                    _logoName = null;
-                                    _clearLogo = true;
-                                  }),
-                            child: Text(context.t('social_chat.remove_btn')),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm + 2),
-
-              // ── Icônes ─────────────────────────────────────────────────
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: kGroupIconOptions.map((opt) {
-                    final selected = _iconKey == opt.key;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.xs + 2),
-                      child: Tooltip(
-                        message: _iconLabel(context, opt),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(AppRadius.chip),
-                          onTap: () => setState(() => _iconKey = opt.key),
-                          child: AnimatedContainer(
-                            duration: AppDurations.normal,
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? c.primaryContainer
-                                  : c.subtleSurface,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.chip,
-                              ),
-                              border: Border.all(
-                                color: selected ? c.primary : c.border,
-                              ),
-                            ),
-                            child: Icon(
-                              opt.icon,
-                              size: 18,
-                              color: selected ? c.primary : c.textSecondary,
-                            ),
-                          ),
-                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: c.border),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: c.cardSurface,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: c.border),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: _logoBytes != null
+                                    ? Image.memory(
+                                        _logoBytes!,
+                                        fit: BoxFit.cover,
+                                        width: 56,
+                                        height: 56,
+                                      )
+                                    : hasRemoteLogo
+                                    ? Image.network(
+                                        existingCover,
+                                        fit: BoxFit.cover,
+                                        width: 56,
+                                        height: 56,
+                                      )
+                                    : Icon(
+                                        groupIconFromKey(_iconKey),
+                                        color: c.primary,
+                                        size: 27,
+                                      ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        AppBadge(
+                                          label: context.t(
+                                            'social_chat.group_preview_badge',
+                                          ),
+                                          tone: AppSemanticTone.primary,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      previewName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.text.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: _nameCtrl.text.trim().isEmpty
+                                            ? c.textSecondary
+                                            : c.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        AppBadge(
+                                          label: _categoryLabel(
+                                            context,
+                                            _category,
+                                          ),
+                                          tone: _category ==
+                                                  GroupCategory.project
+                                              ? AppSemanticTone.success
+                                              : AppSemanticTone.primary,
+                                        ),
+                                        AppBadge(
+                                          label: _visibilityLabel(
+                                            context,
+                                            _visibility,
+                                          ),
+                                          tone: _visibility ==
+                                                  GroupVisibility.public
+                                              ? AppSemanticTone.info
+                                              : AppSemanticTone.warning,
+                                        ),
+                                        AppBadge(
+                                          label: _joinPolicyLabel(
+                                            context,
+                                            _joinPolicy,
+                                          ),
+                                          tone: AppSemanticTone.neutral,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              AppButton(
+                                label: _logoName ??
+                                    context.t('social_chat.import_logo_btn'),
+                                icon: Icons.image_outlined,
+                                variant: AppButtonVariant.tonal,
+                                onPressed: _saving ? null : _pickLogo,
+                              ),
+                              if (hasAnyLogo)
+                                AppButton(
+                                  label: context.t('social_chat.remove_btn'),
+                                  variant: AppButtonVariant.text,
+                                  color: c.error,
+                                  onPressed: _saving
+                                      ? null
+                                      : () => setState(() {
+                                          _logoBytes = null;
+                                          _logoName = null;
+                                          _clearLogo = true;
+                                        }),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
 
-              // ── Champs ─────────────────────────────────────────────────
-              TextField(
-                controller: _nameCtrl,
-                decoration: _fieldDecor(
-                  context.t('social_chat.group_name_label'),
-                  hint: context.t('social_chat.group_name_hint'),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm + 4),
-              TextField(
-                controller: _descCtrl,
-                maxLines: 2,
-                decoration: _fieldDecor(
-                  context.t('social_chat.description_label'),
-                  hint: context.t('social_chat.description_hint'),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm + 4),
+                    // ── Icône du groupe (Wrap : zéro coupure) ─────────────
+                    _buildSectionLabel(
+                      context,
+                      context.t('social_chat.group_icon_section'),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: kGroupIconOptions.map((opt) {
+                        final selected = _iconKey == opt.key;
+                        return Tooltip(
+                          message: _iconLabel(context, opt),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
+                            onTap: () => setState(() => _iconKey = opt.key),
+                            child: AnimatedContainer(
+                              duration: AppDurations.fast,
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? c.primaryContainer
+                                    : c.subtleSurface,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.chip,
+                                ),
+                                border: Border.all(
+                                  color: selected ? c.primary : c.border,
+                                  width: selected ? 1.4 : 1,
+                                ),
+                              ),
+                              child: Icon(
+                                opt.icon,
+                                size: 19,
+                                color: selected ? c.primary : c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 18),
 
-              if (!_isEdit) ...[
-                DropdownButtonFormField<GroupCategory>(
-                  initialValue: _category,
-                  decoration: _fieldDecor(
-                    context.t('social_chat.category_label'),
-                  ),
-                  items: GroupCategory.values
-                      .map(
-                        (cat) => DropdownMenuItem(
-                          value: cat,
-                          child: Text(_categoryLabel(context, cat)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() {
-                        _category = v;
-                        if (v == GroupCategory.project &&
-                            _iconKey == 'groups') {
-                          _iconKey = 'rocket';
-                        }
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm + 4),
-              ],
+                    // ── Identité ──────────────────────────────────────────
+                    TextField(
+                      controller: _nameCtrl,
+                      decoration: _fieldDecor(
+                        context.t('social_chat.group_name_label'),
+                        hint: context.t('social_chat.group_name_hint'),
+                        icon: Icons.badge_outlined,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _descCtrl,
+                      maxLines: 2,
+                      decoration: _fieldDecor(
+                        context.t('social_chat.description_label'),
+                        hint: context.t('social_chat.description_hint'),
+                        icon: Icons.notes_rounded,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
 
-              LayoutBuilder(
-                builder: (ctx, constraints) {
-                  final visField = DropdownButtonFormField<GroupVisibility>(
-                    initialValue: _visibility,
-                    decoration: _fieldDecor(
+                    // ── Catégorie (création uniquement) ───────────────────
+                    if (!_isEdit) ...[
+                      _buildSectionLabel(
+                        context,
+                        context.t('social_chat.category_label'),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: GroupCategory.values.map((cat) {
+                          final selected = _category == cat;
+                          final isProj = cat == GroupCategory.project;
+                          return Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: isProj ? 0 : 8,
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.button,
+                                  ),
+                                  onTap: () => setState(() {
+                                    _category = cat;
+                                    if (isProj && _iconKey == 'groups') {
+                                      _iconKey = 'rocket';
+                                    }
+                                  }),
+                                  child: AnimatedContainer(
+                                    duration: AppDurations.fast,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? c.primaryContainer
+                                          : c.subtleSurface,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.button,
+                                      ),
+                                      border: Border.all(
+                                        color: selected ? c.primary : c.border,
+                                        width: selected ? 1.4 : 1,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          isProj
+                                              ? Icons.rocket_launch_rounded
+                                              : Icons.groups_rounded,
+                                          size: 18,
+                                          color: selected
+                                              ? c.primary
+                                              : c.textSecondary,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            _categoryLabel(context, cat),
+                                            overflow: TextOverflow.ellipsis,
+                                            style: context.text.labelLarge
+                                                ?.copyWith(
+                                                  color: selected
+                                                      ? c.primary
+                                                      : c.textPrimary,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // ── Confidentialité ───────────────────────────────────
+                    _buildSectionLabel(
+                      context,
                       context.t('social_chat.visibility_label'),
                     ),
-                    items: GroupVisibility.values
-                        .map(
-                          (v) => DropdownMenuItem(
-                            value: v,
-                            child: Text(_visibilityLabel(context, v)),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setState(() {
-                          _visibility = v;
-                          if (v == GroupVisibility.private &&
-                              _joinPolicy == GroupJoinPolicy.open) {
-                            _joinPolicy = GroupJoinPolicy.inviteOnly;
-                          }
-                        });
-                      }
-                    },
-                  );
-                  final joinField = DropdownButtonFormField<GroupJoinPolicy>(
-                    initialValue: _joinPolicy,
-                    decoration: _fieldDecor(
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: GroupVisibility.values.map((v) {
+                        return _buildSelectablePill(
+                          context: context,
+                          selected: _visibility == v,
+                          icon: v == GroupVisibility.public
+                              ? Icons.public_rounded
+                              : Icons.lock_outline_rounded,
+                          label: _visibilityLabel(context, v),
+                          onTap: () => setState(() {
+                            _visibility = v;
+                            if (v == GroupVisibility.private &&
+                                _joinPolicy == GroupJoinPolicy.open) {
+                              _joinPolicy = GroupJoinPolicy.inviteOnly;
+                            }
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // ── Adhésion ──────────────────────────────────────────
+                    _buildSectionLabel(
+                      context,
                       context.t('social_chat.join_policy_label'),
                     ),
-                    items: GroupJoinPolicy.values
-                        .where(
-                          (j) =>
-                              _visibility == GroupVisibility.public ||
-                              j != GroupJoinPolicy.open,
-                        )
-                        .map(
-                          (j) => DropdownMenuItem(
-                            value: j,
-                            child: Text(_joinPolicyLabel(context, j)),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => _joinPolicy = v);
-                    },
-                  );
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: availablePolicies.map((j) {
+                        final icon = switch (j) {
+                          GroupJoinPolicy.open => Icons.door_front_door_outlined,
+                          GroupJoinPolicy.approval =>
+                            Icons.verified_user_outlined,
+                          GroupJoinPolicy.inviteOnly =>
+                            Icons.mail_outline_rounded,
+                        };
+                        return _buildSelectablePill(
+                          context: context,
+                          selected: _joinPolicy == j,
+                          icon: icon,
+                          label: _joinPolicyLabel(context, j),
+                          onTap: () => setState(() => _joinPolicy = j),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
 
-                  if (constraints.maxWidth < 380) {
-                    return Column(
-                      children: [
-                        visField,
-                        const SizedBox(height: AppSpacing.sm + 4),
-                        joinField,
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: visField),
-                      const SizedBox(width: AppSpacing.sm + 2),
-                      Expanded(child: joinField),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpacing.sm + 4),
-              TextField(
-                controller: _rulesCtrl,
-                maxLines: 2,
-                decoration: _fieldDecor(
-                  context.t('social_chat.rules_optional_label'),
+                    // ── Règles du groupe ──────────────────────────────────
+                    TextField(
+                      controller: _rulesCtrl,
+                      maxLines: 4,
+                      minLines: 3,
+                      decoration: _fieldDecor(
+                        context.t('social_chat.rules_optional_label'),
+                        icon: Icons.shield_outlined,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.lg),
+            ),
 
-              // ── Actions ────────────────────────────────────────────────
-              Row(
+            // ── Pied de page fixe ────────────────────────────────────────
+            Divider(height: 1, color: c.divider),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(
+                  AppButton(
+                    label: context.t('common.cancel'),
+                    variant: AppButtonVariant.text,
                     onPressed: _saving
                         ? null
                         : () => Navigator.pop(context, false),
-                    child: Text(context.t('common.cancel')),
                   ),
-                  const SizedBox(width: AppSpacing.sm + 2),
-                  FilledButton(
+                  const SizedBox(width: 8),
+                  AppButton(
+                    label: _isEdit
+                        ? context.t('common.save')
+                        : context.t('community.create_group'),
+                    icon: _isEdit ? Icons.check_rounded : Icons.add_rounded,
+                    loading: _saving,
                     onPressed: _saving ? null : _submit,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            _isEdit
-                                ? context.t('common.save')
-                                : context.t('community.create_group'),
-                          ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

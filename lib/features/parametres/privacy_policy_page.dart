@@ -260,6 +260,7 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage>
       AppSemanticTone.error => c.error,
       AppSemanticTone.info => c.info,
       AppSemanticTone.question => c.questionBadge,
+      AppSemanticTone.neutral => c.textSecondary,
     };
 
     return AppCard(

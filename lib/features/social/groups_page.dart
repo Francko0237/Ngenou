@@ -100,23 +100,28 @@ class _GroupsPageState extends State<GroupsPage>
             AppSpacing.md,
             AppSpacing.xs,
           ),
-          child: AppTabBar(
-            labels: [
-              context.t('social_chat.tab_my_groups_count', {
-                'count': '${myGroups.length}',
-              }),
-              context.t('social_chat.tab_discover_count', {
-                'count': '${discoverGroups.length}',
-              }),
-              context.t('social_chat.tab_invitations_count', {
-                'count': '${_invitations.length}',
-              }),
-            ],
-            selectedIndex: _tabIndex,
-            onChanged: (idx) {
-              setState(() => _tabIndex = idx);
-              _tabController.animateTo(idx);
-            },
+          child: LayoutBuilder(
+            builder: (_, constraints) => Center(
+              child: AppTabBar(
+                labels: [
+                  context.t('social_chat.tab_my_groups_count', {
+                    'count': '${myGroups.length}',
+                  }),
+                  context.t('social_chat.tab_discover_count', {
+                    'count': '${discoverGroups.length}',
+                  }),
+                  context.t('social_chat.tab_invitations_count', {
+                    'count': '${_invitations.length}',
+                  }),
+                ],
+                selectedIndex: _tabIndex,
+                scrollable: constraints.maxWidth < 380,
+                onChanged: (idx) {
+                  setState(() => _tabIndex = idx);
+                  _tabController.animateTo(idx);
+                },
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -152,8 +157,13 @@ class _GroupsPageState extends State<GroupsPage>
               onPressed: _showCreateGroupDialog,
               backgroundColor: context.colors.primary,
               foregroundColor: context.colors.onPrimary,
-              icon: const Icon(Icons.group_add_rounded),
-              label: Text(context.t('community.create_group')),
+              elevation: 3,
+              shape: const StadiumBorder(),
+              icon: const Icon(Icons.group_add_rounded, size: 19),
+              label: Text(
+                context.t('community.create_group'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
