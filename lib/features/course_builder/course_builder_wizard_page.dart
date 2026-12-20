@@ -11,6 +11,7 @@ import '../../core/services/course_import_validator.dart';
 import '../../core/services/quota_guard.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/providers/locale_provider.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/utils/error_formatter.dart';
@@ -68,12 +69,12 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
 
   // Étapes : 0 Infos · 1 Objectif · 2 Langue · 3 Documents · 4 Structure · 5 Génération
   static const _stepLabels = [
-    'Infos',
-    'Objectif',
-    'Langue',
-    'Documents',
-    'Structure',
-    'Générer',
+    'builder_ui.step_infos',
+    'builder_ui.step_objective',
+    'builder_ui.step_language',
+    'builder_ui.step_documents',
+    'builder_ui.step_structure',
+    'builder_ui.step_generate',
   ];
   static const int _totalSteps = 6;
 
@@ -161,8 +162,8 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
 
   String? _validate() {
     if (_step == 0) {
-      if (_nomCtrl.text.trim().isEmpty) return 'Indiquez le nom du cours.';
-      if (_classeCtrl.text.trim().isEmpty) return 'Précisez la classe ciblée.';
+      if (_nomCtrl.text.trim().isEmpty) return context.tRead('builder_ui.err_course_name');
+      if (_classeCtrl.text.trim().isEmpty) return context.tRead('builder_ui.err_target_class');
     }
     return null;
   }
@@ -237,13 +238,13 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       final text = isPdf
           ? await OcrService.extractTextFromPdf(f)
           : await OcrService.extractTextFromImage(f);
-      if (text.isEmpty) throw Exception("Aucun texte exploitable extrait.");
+      if (text.isEmpty) throw Exception(AppL10n.tr("builder_ui.ocr_empty"));
       setState(() {
         final cur = _docsCtrl.text.trim();
         _docsCtrl.text = cur.isEmpty ? text : '$cur\n\n---\n\n$text';
         _hasDocuments = true;
       });
-      if (mounted) _snack('Texte extrait avec succès !');
+      if (mounted) _snack(context.tRead('builder_ui.ocr_success'));
     } catch (e) {
       if (mounted) _snack(formatUserError(e));
     } finally {
@@ -274,7 +275,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
               model: _selectedModel,
               courseName: _nomCtrl.text.trim().isNotEmpty
                   ? _nomCtrl.text.trim()
-                  : 'Nouveau cours',
+                  : context.t('builder_ui.new_course_fallback'),
               onCancel: _confirmCancelGeneration,
             ),
           ),
@@ -291,7 +292,9 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
         backgroundColor: bgColor,
         appBar: AppBar(
           title: Text(
-            _step < _stepLabels.length ? _stepLabels[_step] : 'Créer un cours',
+            _step < _stepLabels.length
+                ? context.t(_stepLabels[_step])
+                : context.t('builder_ui.create_course_title'),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           leading: IconButton(
@@ -333,7 +336,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                   _WizardHeader(
                     step: _step,
                     totalSteps: _totalSteps,
-                    labels: _stepLabels,
+                    labels: _stepLabels.map((k) => context.t(k)).toList(),
                     primary: primary,
                     isDark: isDark,
                   ),
@@ -503,7 +506,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Extensions disponibles',
+                                mCtx.t('builder_ui.ext_available_title'),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -513,7 +516,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                                 ),
                               ),
                               Text(
-                                'Choisissez une extension pour ce cours',
+                                mCtx.t('builder_ui.ext_available_sub'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: isDark
@@ -546,7 +549,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                                         color: Colors.grey,
                                       ),
                                       const SizedBox(height: 10),
-                                      const Text('Aucune extension disponible'),
+                                      Text(mCtx.t('builder_ui.ext_none')),
                                       const SizedBox(height: 8),
                                       TextButton(
                                         onPressed: () async {
@@ -555,7 +558,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                                           );
                                           setModal(() {});
                                         },
-                                        child: const Text('Actualiser'),
+                                        child: Text(mCtx.t('common.refresh')),
                                       ),
                                     ],
                                   ),
@@ -700,7 +703,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => Navigator.pop(mCtx),
-                              child: const Text('Annuler'),
+                              child: Text(mCtx.t('common.cancel')),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -719,7 +722,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                                 }
                                 Navigator.pop(mCtx);
                               },
-                              child: const Text('Confirmer'),
+                              child: Text(mCtx.t('common.confirm')),
                             ),
                           ),
                         ],
@@ -742,29 +745,28 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(
+            const Icon(
               Icons.pause_circle_outline_rounded,
               color: Colors.orange,
               size: 26,
             ),
-            SizedBox(width: 10),
+            const SizedBox(width: 10),
             Text(
-              'Annuler la génération ?',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+              ctx.t('builder_ui.cancel_gen_title'),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
             ),
           ],
         ),
-        content: const Text(
-          'Voulez-vous interrompre la génération de ce cours ?\n\n'
-          'Vos informations, chapitres et paramètres actuels seront conservés pour que vous puissiez les modifier.',
-          style: TextStyle(fontSize: 14, height: 1.4),
+        content: Text(
+          ctx.t('builder_ui.cancel_gen_body'),
+          style: const TextStyle(fontSize: 14, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Poursuivre'),
+            child: Text(ctx.t('builder_ui.cancel_gen_keep')),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
@@ -773,7 +775,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
             ),
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.close_rounded, size: 18),
-            label: const Text('Oui, annuler'),
+            label: Text(ctx.t('builder_ui.cancel_gen_confirm')),
           ),
         ],
       ),
@@ -796,13 +798,13 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.cancel_outlined, color: Colors.white, size: 20),
-            SizedBox(width: 10),
+            const Icon(Icons.cancel_outlined, color: Colors.white, size: 20),
+            const SizedBox(width: 10),
             Text(
-              'Génération du cours annulée',
-              style: TextStyle(
+              context.tRead('builder_ui.gen_cancelled'),
+              style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
               ),
@@ -939,19 +941,19 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       if (mounted) {
         showDialog(
           context: context,
-          builder: (_) => AlertDialog(
+          builder: (ctx) => AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            title: const Text(
-              'Mode Pro indisponible',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            title: Text(
+              ctx.t('builder_ui.pro_unavailable_title'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             content: Text(e.message),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(ctx.t('builder_ui.ok')),
               ),
             ],
           ),
@@ -964,17 +966,17 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
         final isDark = Theme.of(context).brightness == Brightness.dark;
         showDialog(
           context: context,
-          builder: (_) => AlertDialog(
+          builder: (ctx) => AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: Colors.orange),
-                SizedBox(width: 8),
+                const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                const SizedBox(width: 8),
                 Text(
-                  'Génération interrompue',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  ctx.t('builder_ui.gen_interrupted_title'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -987,12 +989,12 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                   const SizedBox(height: 12),
                   Theme(
                     data: Theme.of(
-                      context,
+                      ctx,
                     ).copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
-                      title: const Text(
-                        'Détails',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      title: Text(
+                        ctx.t('builder_ui.details'),
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                       tilePadding: EdgeInsets.zero,
                       children: [
@@ -1021,16 +1023,16 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Fermer'),
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(ctx.t('common.close')),
               ),
               FilledButton.icon(
                 onPressed: () {
-                  Navigator.pop(context);
+                  Navigator.pop(ctx);
                   _generateWithDeepSeek();
                 },
                 icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Réessayer'),
+                label: Text(ctx.t('common.retry')),
               ),
             ],
           ),
@@ -1211,9 +1213,9 @@ class _WizardFooter extends StatelessWidget {
                   ),
                   foregroundColor: isDark ? Colors.white70 : Colors.black54,
                 ),
-                child: const Text(
-                  'Retour',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                child: Text(
+                  context.t('common.back'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -1238,7 +1240,7 @@ class _WizardFooter extends StatelessWidget {
                 size: 18,
               ),
               label: Text(
-                isLast ? 'Générer le cours' : 'Suivant',
+                isLast ? context.t('builder_ui.generate_course_btn') : context.t('common.next'),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
@@ -1363,18 +1365,18 @@ class _StepInfos extends StatelessWidget {
                 color: const Color(0xFF6C63FF).withValues(alpha: 0.3),
               ),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.verified_user_rounded,
                   color: Color(0xFF6C63FF),
                   size: 18,
                 ),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Compte Enseignant — Ce cours sera publié dans les cours publics.',
-                    style: TextStyle(
+                    context.t('builder_ui.teacher_badge_info'),
+                    style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFF6C63FF),
@@ -1387,7 +1389,7 @@ class _StepInfos extends StatelessWidget {
           const SizedBox(height: 16),
         ],
 
-        _SectionLabel(label: 'Nom du cours', isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.course_name_label'), isDark: isDark),
         const SizedBox(height: 8),
         TextFormField(
           controller: nomCtrl,
@@ -1397,7 +1399,7 @@ class _StepInfos extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
           decoration: InputDecoration(
-            hintText: 'Ex : Mathématiques 3ème',
+            hintText: context.t('builder_ui.course_name_hint'),
             hintStyle: TextStyle(
               color: isDark ? Colors.white30 : Colors.black26,
               fontWeight: FontWeight.w400,
@@ -1415,7 +1417,7 @@ class _StepInfos extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        _SectionLabel(label: 'Description courte (optionnel)', isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.short_desc_label'), isDark: isDark),
         const SizedBox(height: 8),
         TextFormField(
           controller: descCtrl,
@@ -1425,7 +1427,7 @@ class _StepInfos extends StatelessWidget {
             fontSize: 15,
           ),
           decoration: InputDecoration(
-            hintText: 'Décrivez brièvement ce cours…',
+            hintText: context.t('builder_ui.short_desc_hint'),
             hintStyle: TextStyle(
               color: isDark ? Colors.white30 : Colors.black26,
             ),
@@ -1446,12 +1448,12 @@ class _StepInfos extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _SectionLabel(label: 'Photo de couverture', isDark: isDark),
+            _SectionLabel(label: context.t('builder_ui.cover_photo_label'), isDark: isDark),
             if (coverImageUrl != null)
               GestureDetector(
                 onTap: onCoverDelete,
                 child: Text(
-                  'Supprimer',
+                  context.t('common.delete'),
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.red.shade400,
@@ -1471,13 +1473,13 @@ class _StepInfos extends StatelessWidget {
         const SizedBox(height: 18),
 
         // Niveau scolaire
-        _SectionLabel(label: "Niveau d'enseignement", isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.school_level_label'), isDark: isDark),
         const SizedBox(height: 8),
         Row(
           children: [
             _LevelChip(
               level: 'primaire',
-              label: 'Primaire',
+              label: context.t('builder_ui.level_primary'),
               icon: Icons.child_care_rounded,
               current: schoolLevel,
               primary: primary,
@@ -1487,7 +1489,7 @@ class _StepInfos extends StatelessWidget {
             const SizedBox(width: 8),
             _LevelChip(
               level: 'secondaire',
-              label: 'Secondaire',
+              label: context.t('builder_ui.level_secondary'),
               icon: Icons.school_rounded,
               current: schoolLevel,
               primary: primary,
@@ -1497,7 +1499,7 @@ class _StepInfos extends StatelessWidget {
             const SizedBox(width: 8),
             _LevelChip(
               level: 'superieur',
-              label: 'Supérieur',
+              label: context.t('builder_ui.level_higher'),
               icon: Icons.psychology_rounded,
               current: schoolLevel,
               primary: primary,
@@ -1509,7 +1511,7 @@ class _StepInfos extends StatelessWidget {
         const SizedBox(height: 16),
 
         // Classe
-        _SectionLabel(label: 'Classe ciblée', isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.target_class_label'), isDark: isDark),
         const SizedBox(height: 8),
         TextFormField(
           controller: classeCtrl,
@@ -1520,7 +1522,7 @@ class _StepInfos extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
           decoration: InputDecoration(
-            hintText: 'Ex : 3ème, CM2, Terminale…',
+            hintText: context.t('builder_ui.target_class_hint'),
             hintStyle: TextStyle(
               color: isDark ? Colors.white30 : Colors.black26,
             ),
@@ -1692,9 +1694,9 @@ class _CoverPicker extends StatelessWidget {
                     color: Colors.black87,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'Changer',
-                    style: TextStyle(
+                  child: Text(
+                    context.t('builder_ui.change'),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -1737,7 +1739,7 @@ class _CoverPicker extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Ajouter une couverture',
+              context.t('builder_ui.add_cover'),
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
@@ -1746,7 +1748,7 @@ class _CoverPicker extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'Galerie ou appareil photo',
+              context.t('builder_ui.cover_source_hint'),
               style: TextStyle(
                 fontSize: 11.5,
                 color: isDark ? Colors.white38 : Colors.black38,
@@ -1782,9 +1784,9 @@ class _CoverPicker extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Photo de couverture',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            Text(
+              context.tRead('builder_ui.cover_photo_label'),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
             ListTile(
@@ -1792,7 +1794,7 @@ class _CoverPicker extends StatelessWidget {
                 Icons.photo_library_rounded,
                 color: Color(0xFF3498DB),
               ),
-              title: const Text('Galerie'),
+              title: Text(context.tRead('builder_ui.gallery')),
               onTap: () {
                 Navigator.pop(context);
                 onPick(ImageSource.gallery);
@@ -1803,7 +1805,7 @@ class _CoverPicker extends StatelessWidget {
                 Icons.camera_alt_rounded,
                 color: Color(0xFF2ECC71),
               ),
-              title: const Text('Appareil photo'),
+              title: Text(context.tRead('builder_ui.camera')),
               onTap: () {
                 Navigator.pop(context);
                 onPick(ImageSource.camera);
@@ -1864,20 +1866,20 @@ class _StepObjectif extends StatelessWidget {
     (
       'revision',
       Icons.schedule_rounded,
-      'Révision',
-      'Fiches, rappels, QCM — préparer un contrôle rapidement.',
+      'builder_ui.obj_revision_title',
+      'builder_ui.obj_revision_desc',
     ),
     (
       'comprehension',
       Icons.school_rounded,
-      'Comprendre de A à Z',
-      'Progression terrain, exemples concrets, notions claires.',
+      'builder_ui.obj_comprehension_title',
+      'builder_ui.obj_comprehension_desc',
     ),
     (
       'culture',
       Icons.auto_stories_rounded,
-      'Culture & curiosité',
-      'Enrichissement, liens, ton narratif et stimulant.',
+      'builder_ui.obj_culture_title',
+      'builder_ui.obj_culture_desc',
     ),
   ];
 
@@ -1887,7 +1889,7 @@ class _StepObjectif extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
       children: [
         Text(
-          'Quel est votre objectif ?',
+          context.t('builder_ui.objective_heading'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -1896,7 +1898,7 @@ class _StepObjectif extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          "L'IA adaptera le style pédagogique en conséquence.",
+          context.t('builder_ui.objective_sub'),
           style: TextStyle(
             fontSize: 13,
             color: isDark ? Colors.white38 : Colors.black38,
@@ -1951,7 +1953,7 @@ class _StepObjectif extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          o.$3,
+                          context.t(o.$3),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
@@ -1962,7 +1964,7 @@ class _StepObjectif extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          o.$4,
+                          context.t(o.$4),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: isDark ? Colors.white54 : Colors.black45,
@@ -2026,7 +2028,7 @@ class _StepLangue extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
       children: [
         Text(
-          'Langue du contenu',
+          context.t('builder_ui.language_heading'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -2035,7 +2037,7 @@ class _StepLangue extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          "Dans quelle langue voulez-vous que l'IA génère les leçons ?",
+          context.t('builder_ui.language_sub'),
           style: TextStyle(
             fontSize: 13,
             color: isDark ? Colors.white38 : Colors.black38,
@@ -2175,7 +2177,7 @@ class _StepDocuments extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
       children: [
         Text(
-          'Documents & Images',
+          context.t('builder_ui.documents_heading'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -2184,7 +2186,7 @@ class _StepDocuments extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Optionnel — basez le cours sur vos propres supports.',
+          context.t('builder_ui.documents_sub'),
           style: TextStyle(
             fontSize: 13,
             color: isDark ? Colors.white38 : Colors.black38,
@@ -2196,7 +2198,7 @@ class _StepDocuments extends StatelessWidget {
             Expanded(
               child: _DocButton(
                 icon: Icons.camera_alt_rounded,
-                label: 'Photo',
+                label: context.t('builder_ui.doc_photo'),
                 isDark: isDark,
                 primary: primary,
                 onTap: isOcrProcessing ? null : onPickCamera,
@@ -2206,7 +2208,7 @@ class _StepDocuments extends StatelessWidget {
             Expanded(
               child: _DocButton(
                 icon: Icons.photo_library_rounded,
-                label: 'Galerie',
+                label: context.t('builder_ui.doc_gallery'),
                 isDark: isDark,
                 primary: primary,
                 onTap: isOcrProcessing ? null : onPickGallery,
@@ -2216,7 +2218,7 @@ class _StepDocuments extends StatelessWidget {
             Expanded(
               child: _DocButton(
                 icon: Icons.picture_as_pdf_rounded,
-                label: 'PDF',
+                label: context.t('builder_ui.doc_pdf'),
                 isDark: isDark,
                 primary: primary,
                 onTap: isOcrProcessing ? null : onPickPdf,
@@ -2230,13 +2232,13 @@ class _StepDocuments extends StatelessWidget {
           const SizedBox(height: 8),
           Center(
             child: Text(
-              'Extraction en cours…',
+              context.t('builder_ui.extracting_text'),
               style: TextStyle(color: isDark ? Colors.white54 : Colors.black45),
             ),
           ),
         ],
         const SizedBox(height: 16),
-        _SectionLabel(label: 'Texte extrait ou saisi', isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.extracted_text_label'), isDark: isDark),
         const SizedBox(height: 8),
         TextField(
           controller: docsCtrl,
@@ -2247,8 +2249,7 @@ class _StepDocuments extends StatelessWidget {
             fontSize: 14,
           ),
           decoration: InputDecoration(
-            hintText:
-                'Le texte extrait apparaîtra ici. Vous pouvez aussi saisir directement…',
+            hintText: context.t('builder_ui.extracted_text_hint'),
             hintStyle: TextStyle(
               color: isDark ? Colors.white30 : Colors.black26,
               fontSize: 13,
@@ -2372,10 +2373,10 @@ class _StepStructure extends StatelessWidget {
   });
 
   static const _niveaux = [
-    ('', 'Auto'),
-    ('debutant', 'Débutant'),
-    ('intermediaire', 'Intermédiaire'),
-    ('avance', 'Avancé'),
+    ('', 'builder_ui.level_auto'),
+    ('debutant', 'builder_ui.level_beginner'),
+    ('intermediaire', 'builder_ui.level_intermediate'),
+    ('avance', 'builder_ui.level_advanced'),
   ];
 
   static const _models = [
@@ -2398,7 +2399,7 @@ class _StepStructure extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
       children: [
         Text(
-          'Structure & Options',
+          context.t('builder_ui.structure_heading'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -2407,7 +2408,7 @@ class _StepStructure extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Tout est facultatif — l\'IA génère automatiquement si non précisé.',
+          context.t('builder_ui.structure_sub'),
           style: TextStyle(
             fontSize: 13,
             color: isDark ? Colors.white38 : Colors.black38,
@@ -2416,7 +2417,7 @@ class _StepStructure extends StatelessWidget {
         const SizedBox(height: 18),
 
         // Chapitres
-        _SectionLabel(label: 'Chapitres (facultatif)', isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.chapters_optional_label'), isDark: isDark),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -2428,7 +2429,7 @@ class _StepStructure extends StatelessWidget {
                   fontSize: 14,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Ex : Les fonctions',
+                  hintText: context.t('builder_ui.chapter_hint'),
                   hintStyle: TextStyle(
                     color: isDark ? Colors.white30 : Colors.black26,
                   ),
@@ -2516,7 +2517,7 @@ class _StepStructure extends StatelessWidget {
         const SizedBox(height: 18),
 
         // Niveau
-        _SectionLabel(label: 'Niveau (facultatif)', isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.level_optional_label'), isDark: isDark),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -2541,7 +2542,7 @@ class _StepStructure extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  n.$2,
+                  context.t(n.$2),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
@@ -2557,7 +2558,7 @@ class _StepStructure extends StatelessWidget {
         const SizedBox(height: 18),
 
         // Modèle IA
-        _SectionLabel(label: "Modèle d'IA", isDark: isDark),
+        _SectionLabel(label: context.t('builder_ui.ai_model_label'), isDark: isDark),
         const SizedBox(height: 8),
         Row(
           children: _models.map((m) {
@@ -2638,7 +2639,7 @@ class _StepStructure extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Extension pédagogique',
+                          context.t('builder_ui.pedagogical_ext_label'),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
@@ -2649,8 +2650,8 @@ class _StepStructure extends StatelessWidget {
                         ),
                         Text(
                           selectedExtension != null
-                              ? 'Active : ${selectedExtension!.nom}'
-                              : 'Associez un outil interactif (optionnel)',
+                              ? context.t('builder_ui.ext_active_prefix', {'name': selectedExtension!.nom})
+                              : context.t('builder_ui.ext_optional_sub'),
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark ? Colors.white38 : Colors.black38,
@@ -2686,8 +2687,8 @@ class _StepStructure extends StatelessWidget {
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: Text(
                     selectedExtension != null
-                        ? 'Changer l\'extension'
-                        : 'Choisir une extension',
+                        ? context.t('builder_ui.ext_change_btn')
+                        : context.t('builder_ui.ext_choose_btn'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
@@ -2741,22 +2742,22 @@ class _StepGeneration extends StatelessWidget {
         model: selectedModel,
         courseName: nomCtrl.text.trim().isNotEmpty
             ? nomCtrl.text.trim()
-            : 'Nouveau cours',
+            : context.t('builder_ui.new_course_fallback'),
         onCancel: onCancel,
       );
     }
 
     String objLabel() => switch (objectif) {
-      'revision' => 'Révision',
-      'culture' => 'Culture',
-      _ => 'Compréhension',
+      'revision' => context.t('builder_ui.obj_revision_short'),
+      'culture' => context.t('builder_ui.obj_culture_short'),
+      _ => context.t('builder_ui.obj_comprehension_short'),
     };
 
     return ListView(
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
       children: [
         Text(
-          'Prêt à générer !',
+          context.t('builder_ui.ready_heading'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -2765,7 +2766,7 @@ class _StepGeneration extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          "L'IA va créer les leçons, structurer les notions et concevoir les exercices.",
+          context.t('builder_ui.ready_sub'),
           style: TextStyle(
             fontSize: 13,
             color: isDark ? Colors.white38 : Colors.black38,
@@ -2780,7 +2781,7 @@ class _StepGeneration extends StatelessWidget {
             children: [
               _RecapRow(
                 icon: Icons.title_rounded,
-                label: 'Nom',
+                label: context.t('builder_ui.recap_name'),
                 value: nomCtrl.text,
                 primary: primary,
                 isDark: isDark,
@@ -2788,7 +2789,7 @@ class _StepGeneration extends StatelessWidget {
               _Divider(isDark: isDark),
               _RecapRow(
                 icon: Icons.flag_outlined,
-                label: 'Objectif',
+                label: context.t('builder_ui.recap_objective'),
                 value: objLabel(),
                 primary: primary,
                 isDark: isDark,
@@ -2796,7 +2797,7 @@ class _StepGeneration extends StatelessWidget {
               _Divider(isDark: isDark),
               _RecapRow(
                 icon: Icons.language_rounded,
-                label: 'Langue',
+                label: context.t('builder_ui.recap_language'),
                 value: langue == 'fr' ? 'Français' : 'English',
                 primary: primary,
                 isDark: isDark,
@@ -2804,27 +2805,29 @@ class _StepGeneration extends StatelessWidget {
               _Divider(isDark: isDark),
               _RecapRow(
                 icon: Icons.school_rounded,
-                label: 'Cycle & Classe',
+                label: context.t('builder_ui.recap_cycle_class'),
                 value:
-                    '${schoolLevel.toUpperCase()} — ${classeCtrl.text.trim().isNotEmpty ? classeCtrl.text.trim() : "Non précisée"}',
+                    '${schoolLevel.toUpperCase()} — ${classeCtrl.text.trim().isNotEmpty ? classeCtrl.text.trim() : context.t("builder_ui.not_specified")}',
                 primary: primary,
                 isDark: isDark,
               ),
               _Divider(isDark: isDark),
               _RecapRow(
                 icon: Icons.format_list_bulleted_rounded,
-                label: 'Structure',
+                label: context.t('builder_ui.recap_structure'),
                 value: chapitres.isEmpty
-                    ? 'Auto-générée'
-                    : '${chapitres.length} chapitre(s)',
+                    ? context.t('builder_ui.auto_generated')
+                    : context.t('builder_ui.chapters_count', {'count': '${chapitres.length}'}),
                 primary: primary,
                 isDark: isDark,
               ),
               _Divider(isDark: isDark),
               _RecapRow(
                 icon: Icons.image_outlined,
-                label: 'Couverture',
-                value: coverImageUrl != null ? 'Personnalisée' : 'Par défaut',
+                label: context.t('builder_ui.recap_cover'),
+                value: coverImageUrl != null
+                    ? context.t('builder_ui.cover_custom')
+                    : context.t('builder_ui.cover_default'),
                 primary: primary,
                 isDark: isDark,
               ),
@@ -2833,7 +2836,7 @@ class _StepGeneration extends StatelessWidget {
                 icon: selectedModel == DeepSeekModel.pro
                     ? Icons.auto_awesome
                     : Icons.bolt_rounded,
-                label: 'Modèle IA',
+                label: context.t('builder_ui.recap_model'),
                 value: 'Ngenou ${selectedModel.label}',
                 primary: primary,
                 isDark: isDark,
@@ -2858,8 +2861,7 @@ class _StepGeneration extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Appuyez sur "Générer le cours" pour lancer la création. '
-                  'L\'opération prend 15 à 45 secondes selon le modèle choisi.',
+                  context.t('builder_ui.gen_info_banner'),
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
@@ -2987,7 +2989,7 @@ class _CourseCreatedDialog extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             Text(
-              'Cours créé avec succès !',
+              context.t('builder_ui.course_created_title'),
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
@@ -3017,9 +3019,9 @@ class _CourseCreatedDialog extends StatelessWidget {
                   color: const Color(0xFF2ECC71).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
-                  '✅ Publié sur le catalogue',
-                  style: TextStyle(
+                child: Text(
+                  context.t('builder_ui.published_badge'),
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF2ECC71),
@@ -3040,9 +3042,9 @@ class _CourseCreatedDialog extends StatelessWidget {
                   ),
                 ),
                 icon: const Icon(Icons.edit_note_rounded, size: 18),
-                label: const Text(
-                  'Ouvrir dans le Studio',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                label: Text(
+                  context.t('builder_ui.open_in_studio'),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -3063,8 +3065,8 @@ class _CourseCreatedDialog extends StatelessWidget {
                   ),
                   foregroundColor: isDark ? Colors.white70 : Colors.black54,
                 ),
-                child: const Text(
-                  'Terminer',
+                child: Text(
+                  context.t('builder_ui.finish_btn'),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),

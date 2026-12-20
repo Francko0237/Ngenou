@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 
@@ -69,7 +70,7 @@ class ChatMediaService {
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) return null;
     if (bytes.lengthInBytes > _maxFileBytes) {
-      throw Exception('Document limité à 10 Mo maximum.');
+      throw Exception(AppL10n.tr('services.err_doc_max_10mb'));
     }
     return PickedChatMedia(
       bytes: bytes,
@@ -89,7 +90,7 @@ class ChatMediaService {
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) return null;
     if (bytes.lengthInBytes > _maxFileBytes) {
-      throw Exception('Fichier audio limité à 10 Mo maximum.');
+      throw Exception(AppL10n.tr('services.err_audio_max_10mb'));
     }
     return PickedChatMedia(
       bytes: bytes,
@@ -116,7 +117,7 @@ class ChatMediaService {
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) {
-      throw Exception('Connecte-toi pour envoyer un fichier.');
+      throw Exception(AppL10n.tr('services.err_login_send_file'));
     }
 
     final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');

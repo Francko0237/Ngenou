@@ -4,6 +4,7 @@ import 'package:do_not_disturb/do_not_disturb.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 import 'dart:io';
+import '../localization/app_l10n.dart';
 
 /// Gère le mode Focus : plein écran + silence des notifications (Android DND).
 class FocusModeService {
@@ -18,7 +19,7 @@ class FocusModeService {
         notificationsBlocked: false,
         needsPermission: false,
         message: Platform.isIOS
-            ? 'Mode Focus actif. Activez le mode Concentration iOS pour bloquer les notifications.'
+            ? AppL10n.tr('services.focus_ios_hint')
             : null,
       );
     }
@@ -47,10 +48,10 @@ class FocusModeService {
       );
     } catch (e) {
       debugPrint('FocusModeService enable DND error: $e');
-      return const FocusModeApplyResult(
+      return FocusModeApplyResult(
         notificationsBlocked: false,
         needsPermission: false,
-        message: 'Mode Focus actif, mais le silence des notifications a échoué.',
+        message: AppL10n.tr('services.focus_dnd_failed'),
       );
     }
   }

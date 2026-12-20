@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/design/design_system.dart';
+import '../../core/localization/app_l10n.dart';
 import '../../core/providers/fichiers_provider.dart';
 
 /// Page « Gestionnaire de Fichiers Algorithmiques » (/fichiers)
@@ -97,9 +98,9 @@ class _FichiersPageState extends State<FichiersPage> {
     final ctrl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => _NomFichierDialog(
-        title: 'Créer un fichier',
-        confirmLabel: 'Créer',
+      builder: (ctx) => _NomFichierDialog(
+        title: ctx.t('terminal_ui.create_file_title'),
+        confirmLabel: ctx.t('terminal_ui.create_btn'),
         icon: Icons.create_new_folder_rounded,
         controller: ctrl,
       ),
@@ -111,7 +112,7 @@ class _FichiersPageState extends State<FichiersPage> {
     if (error != null) {
       _showSnack(error, error: true);
     } else {
-      _showSnack('Fichier « $newName » créé.');
+      _showSnack(context.tRead('terminal_ui.file_created', {'name': newName}));
       if (MediaQuery.of(context).size.width >= 900) {
         _openFile(newName);
       }
@@ -122,9 +123,9 @@ class _FichiersPageState extends State<FichiersPage> {
     final ctrl = TextEditingController(text: oldName);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => _NomFichierDialog(
-        title: 'Renommer le fichier',
-        confirmLabel: 'Renommer',
+      builder: (ctx) => _NomFichierDialog(
+        title: ctx.t('terminal_ui.rename_file_title'),
+        confirmLabel: ctx.t('terminal_ui.rename_btn'),
         icon: Icons.drive_file_rename_outline_rounded,
         controller: ctrl,
       ),
@@ -141,15 +142,14 @@ class _FichiersPageState extends State<FichiersPage> {
       if (_openFileName == oldName) {
         setState(() => _openFileName = newName);
       }
-      _showSnack('Renommé en « $newName ».');
+      _showSnack(context.tRead('terminal_ui.file_renamed', {'name': newName}));
     }
   }
 
   Future<void> _confirmDelete(String name) async {
     final ok = await _showDeleteConfirmDialog(
-      title: 'Supprimer ce fichier ?',
-      message:
-          'Le fichier « $name » sera définitivement supprimé. Cette action est irréversible.',
+      title: context.tRead('terminal_ui.delete_file_title'),
+      message: context.tRead('terminal_ui.delete_file_body', {'name': name}),
     );
     if (ok != true || !mounted) return;
     final error = await context.read<FichiersProvider>().deleteFile(name);
@@ -160,7 +160,7 @@ class _FichiersPageState extends State<FichiersPage> {
       if (_openFileName == name) {
         _closeFile();
       }
-      _showSnack('Fichier « $name » supprimé.');
+      _showSnack(context.tRead('terminal_ui.file_deleted', {'name': name}));
     }
   }
 
@@ -218,7 +218,7 @@ class _FichiersPageState extends State<FichiersPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+              child: Text(ctx.t('common.cancel')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -229,7 +229,7 @@ class _FichiersPageState extends State<FichiersPage> {
                 ),
               ),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Supprimer'),
+              child: Text(ctx.t('common.delete')),
             ),
           ],
         );
@@ -254,13 +254,13 @@ class _FichiersPageState extends State<FichiersPage> {
       if (err != null) {
         _showSnack(err, error: true);
       } else {
-        _showSnack('Fichier « $importedName » importé.');
+        _showSnack(context.tRead('terminal_ui.file_imported', {'name': importedName}));
         if (MediaQuery.of(context).size.width >= 900) {
           _openFile(importedName);
         }
       }
     } catch (e) {
-      if (mounted) _showSnack('Erreur d\'import : $e', error: true);
+      if (mounted) _showSnack(context.tRead('terminal_ui.import_error', {'error': '$e'}), error: true);
     }
   }
 
@@ -268,27 +268,27 @@ class _FichiersPageState extends State<FichiersPage> {
     try {
       final path = await context.read<FichiersProvider>().getFilePath(name);
       if (path == null || !mounted) {
-        _showSnack('Fichier introuvable sur le disque.', error: true);
+        _showSnack(context.tRead('terminal_ui.file_not_found_disk'), error: true);
         return;
       }
 
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
         final savePath = await FilePicker.saveFile(
-          dialogTitle: 'Exporter $name',
+          dialogTitle: context.tRead('terminal_ui.export_dialog_title', {'name': name}),
           fileName: name,
         );
         if (savePath != null) {
           await File(path).copy(savePath);
-          if (mounted) _showSnack('Exporté vers $savePath');
+          if (mounted) _showSnack(context.tRead('terminal_ui.exported_to', {'path': savePath}));
         }
       } else {
         await Share.shareXFiles(
           [XFile(path)],
-          text: 'Fichier algorithmique Ngenou : $name',
+          text: context.tRead('terminal_ui.share_file_text', {'name': name}),
         );
       }
     } catch (e) {
-      if (mounted) _showSnack('Erreur d\'export : $e', error: true);
+      if (mounted) _showSnack(context.tRead('terminal_ui.export_error', {'error': '$e'}), error: true);
     }
   }
 
@@ -363,8 +363,8 @@ class _FichiersPageState extends State<FichiersPage> {
               Expanded(
                 child: Text(
                   index == null
-                      ? 'Nouvel enregistrement'
-                      : 'Modifier l\'enregistrement',
+                      ? ctx.t('terminal_ui.new_record_title')
+                      : ctx.t('terminal_ui.edit_record_title'),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 17,
@@ -394,7 +394,7 @@ class _FichiersPageState extends State<FichiersPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+              child: Text(ctx.t('common.cancel')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -405,7 +405,7 @@ class _FichiersPageState extends State<FichiersPage> {
                 ),
               ),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Enregistrer'),
+              child: Text(ctx.t('common.save')),
             ),
           ],
         );
@@ -475,7 +475,7 @@ class _FichiersPageState extends State<FichiersPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  index == null ? 'Ajouter (JSON)' : 'Modifier (JSON)',
+                  index == null ? ctx.t('terminal_ui.add_json_title') : ctx.t('terminal_ui.edit_json_title'),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 17,
@@ -488,8 +488,8 @@ class _FichiersPageState extends State<FichiersPage> {
             constraints: const BoxConstraints(minWidth: 320, maxWidth: 440),
             child: TextField(
               controller: ctrl,
-              decoration: const InputDecoration(
-                hintText: '{"Nom":"Dupont","Prenom":"Jean"} ou "texte"',
+              decoration: InputDecoration(
+                hintText: ctx.t('terminal_ui.json_hint'),
               ),
               maxLines: 4,
             ),
@@ -498,7 +498,7 @@ class _FichiersPageState extends State<FichiersPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+              child: Text(ctx.t('common.cancel')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -509,7 +509,7 @@ class _FichiersPageState extends State<FichiersPage> {
                 ),
               ),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Enregistrer'),
+              child: Text(ctx.t('common.save')),
             ),
           ],
         );
@@ -519,7 +519,7 @@ class _FichiersPageState extends State<FichiersPage> {
     try {
       final raw = ctrl.text.trim();
       if (raw.isEmpty) {
-        _showSnack('Le contenu ne peut pas être vide.', error: true);
+        _showSnack(context.tRead('terminal_ui.content_empty_error'), error: true);
         return;
       }
       final decoded = jsonDecode(raw);
@@ -546,14 +546,14 @@ class _FichiersPageState extends State<FichiersPage> {
       }
       await _reloadRecords();
     } catch (_) {
-      _showSnack('Format JSON invalide.', error: true);
+      _showSnack(context.tRead('terminal_ui.invalid_json_error'), error: true);
     }
   }
 
   Future<void> _confirmDeleteRecord(int index) async {
     final ok = await _showDeleteConfirmDialog(
-      title: 'Supprimer cet enregistrement ?',
-      message: 'La ligne ${index + 1} sera retirée du fichier.',
+      title: context.tRead('terminal_ui.delete_record_title'),
+      message: context.tRead('terminal_ui.delete_record_body', {'line': '${index + 1}'}),
     );
     if (ok != true || !mounted) return;
     final error = await context
@@ -604,7 +604,7 @@ class _FichiersPageState extends State<FichiersPage> {
         leading: inMobileFile
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Retour à la liste',
+                tooltip: context.t('terminal_ui.back_to_list'),
                 onPressed: _closeFile,
               )
             : null,
@@ -630,7 +630,7 @@ class _FichiersPageState extends State<FichiersPage> {
               child: Text(
                 inMobileFile
                     ? (_openFileName ?? '')
-                    : 'Gestionnaire de fichiers',
+                    : context.t('terminal_ui.files_page_title'),
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
@@ -644,14 +644,14 @@ class _FichiersPageState extends State<FichiersPage> {
             ? [
                 IconButton(
                   icon: const Icon(Icons.ios_share_rounded),
-                  tooltip: 'Exporter ce fichier',
+                  tooltip: context.t('terminal_ui.export_tooltip'),
                   onPressed: () {
                     if (_openFileName != null) _exportFile(_openFileName!);
                   },
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),
-                  tooltip: 'Rafraîchir',
+                  tooltip: context.t('terminal_ui.refresh_short'),
                   onPressed: _reloadRecords,
                 ),
                 const SizedBox(width: 4),
@@ -670,7 +670,12 @@ class _FichiersPageState extends State<FichiersPage> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '$fileCount fichier${fileCount > 1 ? 's' : ''}',
+                        context.t(
+                          fileCount > 1
+                              ? 'terminal_ui.files_count_many'
+                              : 'terminal_ui.files_count_one',
+                          {'count': '$fileCount'},
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -681,7 +686,7 @@ class _FichiersPageState extends State<FichiersPage> {
                   ),
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),
-                  tooltip: 'Actualiser la liste',
+                  tooltip: context.t('terminal_ui.refresh_list_tooltip'),
                   onPressed: () async {
                     await context.read<FichiersProvider>().loadFiles();
                     await _reloadRecords();
@@ -765,13 +770,13 @@ class _FichiersPageState extends State<FichiersPage> {
                 child: Icon(Icons.table_view_rounded, size: 36, color: accent),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Sélectionnez un fichier',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              Text(
+                context.t('terminal_ui.select_file_title'),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
-                'Choisissez un fichier à gauche pour inspecter et modifier ses enregistrements sous forme de tableau.',
+                context.t('terminal_ui.select_file_sub'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.5,
@@ -825,7 +830,7 @@ class _FichiersPageState extends State<FichiersPage> {
                   ElevatedButton.icon(
                     onPressed: provider.loadFiles,
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Réessayer'),
+                    label: Text(context.t('common.retry')),
                   ),
                 ],
               ),
@@ -894,7 +899,20 @@ class _FichiersPageState extends State<FichiersPage> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              '${provider.files.length} fichier${provider.files.length > 1 ? 's' : ''} · $totalRecords enregistrement${totalRecords > 1 ? 's' : ''}',
+                              context.t('terminal_ui.summary_counts', {
+                                'files': context.t(
+                                  provider.files.length > 1
+                                      ? 'terminal_ui.files_count_many'
+                                      : 'terminal_ui.files_count_one',
+                                  {'count': '${provider.files.length}'},
+                                ),
+                                'records': context.t(
+                                  totalRecords > 1
+                                      ? 'terminal_ui.records_count_many'
+                                      : 'terminal_ui.records_count_one',
+                                  {'count': '$totalRecords'},
+                                ),
+                              }),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13.5,
@@ -911,7 +929,7 @@ class _FichiersPageState extends State<FichiersPage> {
                       controller: _fileSearchCtrl,
                       onChanged: (v) => setState(() => _fileQuery = v.trim()),
                       decoration: InputDecoration(
-                        hintText: 'Rechercher un fichier...',
+                        hintText: context.t('terminal_ui.search_file_hint'),
                         prefixIcon: const Icon(Icons.search_rounded, size: 20),
                         suffixIcon: _fileQuery.isNotEmpty
                             ? IconButton(
@@ -971,16 +989,16 @@ class _FichiersPageState extends State<FichiersPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 16),
-                                const Text(
-                                  'Aucun fichier enregistré',
-                                  style: TextStyle(
+                                Text(
+                                  context.t('terminal_ui.no_files_title'),
+                                  style: const TextStyle(
                                     fontSize: 16.5,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Exécutez un algorithme avec Ouvrir "nom.txt" en 1 en Ecriture, ou créez un fichier ci-dessous.',
+                                  context.t('terminal_ui.no_files_sub'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 13,
@@ -999,7 +1017,7 @@ class _FichiersPageState extends State<FichiersPage> {
                   : filteredFiles.isEmpty
                   ? Center(
                       child: Text(
-                        'Aucun fichier ne correspond à « $_fileQuery ».',
+                        context.t('terminal_ui.no_file_match', {'query': _fileQuery}),
                         style: TextStyle(
                           color: isDark
                               ? context.colors.textSecondary
@@ -1119,7 +1137,20 @@ class _FichiersPageState extends State<FichiersPage> {
                             ),
                           ),
                         Text(
-                          '${_records.length} enregistrement${_records.length > 1 ? 's' : ''} · ${columns.length} colonne${columns.length > 1 ? 's' : ''}',
+                          context.t('terminal_ui.summary_counts', {
+                            'files': context.t(
+                              _records.length > 1
+                                  ? 'terminal_ui.records_count_many'
+                                  : 'terminal_ui.records_count_one',
+                              {'count': '${_records.length}'},
+                            ),
+                            'records': context.t(
+                              columns.length > 1
+                                  ? 'terminal_ui.cols_count_many'
+                                  : 'terminal_ui.cols_count_one',
+                              {'count': '${columns.length}'},
+                            ),
+                          }),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
@@ -1139,7 +1170,7 @@ class _FichiersPageState extends State<FichiersPage> {
                       OutlinedButton.icon(
                         onPressed: _showAddRecordDialog,
                         icon: const Icon(Icons.add_rounded, size: 17),
-                        label: const Text('Ajouter une ligne'),
+                        label: Text(context.t('terminal_ui.add_row_btn')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: accent,
                           side: BorderSide(color: accent.withValues(alpha: 0.45)),
@@ -1155,7 +1186,7 @@ class _FichiersPageState extends State<FichiersPage> {
                           color: accent,
                           size: 20,
                         ),
-                        tooltip: 'Renommer',
+                        tooltip: context.t('terminal_ui.rename_btn'),
                         onPressed: () => _showRenameDialog(_openFileName!),
                       ),
                       IconButton(
@@ -1164,7 +1195,7 @@ class _FichiersPageState extends State<FichiersPage> {
                           color: accent,
                           size: 20,
                         ),
-                        tooltip: 'Exporter',
+                        tooltip: context.t('terminal_ui.export_btn'),
                         onPressed: () => _exportFile(_openFileName!),
                       ),
                       IconButton(
@@ -1173,7 +1204,7 @@ class _FichiersPageState extends State<FichiersPage> {
                           color: context.colors.error,
                           size: 20,
                         ),
-                        tooltip: 'Supprimer le fichier',
+                        tooltip: context.t('terminal_ui.delete_file_tooltip'),
                         onPressed: () => _confirmDelete(_openFileName!),
                       ),
                     ],
@@ -1187,7 +1218,7 @@ class _FichiersPageState extends State<FichiersPage> {
               controller: _recordSearchCtrl,
               onChanged: (v) => setState(() => _recordQuery = v.trim()),
               decoration: InputDecoration(
-                hintText: 'Filtrer les enregistrements...',
+                hintText: context.t('terminal_ui.filter_records_hint'),
                 prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
                 suffixIcon: _recordQuery.isNotEmpty
                     ? IconButton(
@@ -1226,16 +1257,16 @@ class _FichiersPageState extends State<FichiersPage> {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
-                          'Ce fichier est vide',
-                          style: TextStyle(
+                        Text(
+                          context.t('terminal_ui.empty_file_title'),
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Ajoutez un premier enregistrement manuellement.',
+                          context.t('terminal_ui.empty_file_sub'),
                           style: TextStyle(
                             fontSize: 13,
                             color: isDark
@@ -1247,7 +1278,7 @@ class _FichiersPageState extends State<FichiersPage> {
                         ElevatedButton.icon(
                           onPressed: _showAddRecordDialog,
                           icon: const Icon(Icons.add_rounded),
-                          label: const Text('Ajouter un enregistrement'),
+                          label: Text(context.t('terminal_ui.add_record_btn')),
                         ),
                       ],
                     ),
@@ -1268,7 +1299,7 @@ class _FichiersPageState extends State<FichiersPage> {
                     child: filteredRecords.isEmpty
                         ? Center(
                             child: Text(
-                              'Aucun enregistrement ne correspond à « $_recordQuery ».',
+                              context.t('terminal_ui.no_record_match', {'query': _recordQuery}),
                               style: TextStyle(
                                 color: isDark
                                     ? context.colors.textSecondary
@@ -1313,10 +1344,10 @@ class _FichiersPageState extends State<FichiersPage> {
                                               ),
                                             ),
                                           ),
-                                          const DataColumn(
+                                          DataColumn(
                                             label: Text(
-                                              'Actions',
-                                              style: TextStyle(
+                                              context.t('terminal_ui.col_actions'),
+                                              style: const TextStyle(
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
@@ -1396,7 +1427,7 @@ class _FichiersPageState extends State<FichiersPage> {
                                                         size: 18,
                                                         color: accent,
                                                       ),
-                                                      tooltip: 'Modifier',
+                                                      tooltip: context.t('common.edit'),
                                                       onPressed: () =>
                                                           _showRecordEditDialog(
                                                             origIdx,
@@ -1412,7 +1443,7 @@ class _FichiersPageState extends State<FichiersPage> {
                                                         size: 18,
                                                         color: context.colors.error,
                                                       ),
-                                                      tooltip: 'Supprimer',
+                                                      tooltip: context.t('common.delete'),
                                                       onPressed: () =>
                                                           _confirmDeleteRecord(
                                                             origIdx,
@@ -1448,11 +1479,11 @@ class _FichiersPageState extends State<FichiersPage> {
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'Ajouter',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        label: Text(
+          context.t('terminal_ui.fab_add'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        tooltip: 'Ajouter un enregistrement',
+        tooltip: context.t('terminal_ui.add_record_btn'),
       );
     }
 
@@ -1463,7 +1494,7 @@ class _FichiersPageState extends State<FichiersPage> {
         if (_fabOpen) ...[
           _SpeedDialItem(
             icon: Icons.create_new_folder_rounded,
-            label: 'Créer un fichier',
+            label: context.t('terminal_ui.create_file_title'),
             color: accent,
             onTap: () {
               setState(() => _fabOpen = false);
@@ -1473,7 +1504,7 @@ class _FichiersPageState extends State<FichiersPage> {
           const SizedBox(height: 10),
           _SpeedDialItem(
             icon: Icons.upload_file_rounded,
-            label: 'Importer un fichier',
+            label: context.t('terminal_ui.fab_import_file'),
             color: context.colors.success,
             onTap: () {
               setState(() => _fabOpen = false);
@@ -1484,7 +1515,7 @@ class _FichiersPageState extends State<FichiersPage> {
             const SizedBox(height: 10),
             _SpeedDialItem(
               icon: Icons.add_box_rounded,
-              label: 'Ajouter une ligne dans $_openFileName',
+              label: context.t('terminal_ui.fab_add_row_in', {'file': _openFileName!}),
               color: context.colors.info,
               onTap: () {
                 setState(() => _fabOpen = false);
@@ -1496,7 +1527,7 @@ class _FichiersPageState extends State<FichiersPage> {
         ],
         FloatingActionButton.extended(
           onPressed: () => setState(() => _fabOpen = !_fabOpen),
-          tooltip: _fabOpen ? 'Fermer' : 'Gérer les fichiers',
+          tooltip: _fabOpen ? context.t('common.close') : context.t('terminal_ui.fab_manage'),
           backgroundColor: _fabOpen ? context.colors.error : accent,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
@@ -1508,7 +1539,7 @@ class _FichiersPageState extends State<FichiersPage> {
             child: const Icon(Icons.add_rounded),
           ),
           label: Text(
-            _fabOpen ? 'Fermer' : 'Nouveau',
+            _fabOpen ? context.t('common.close') : context.t('terminal_ui.fab_new'),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
@@ -1537,16 +1568,16 @@ class _FileCard extends StatelessWidget {
   });
 
   String _formatSize(int bytes) {
-    if (bytes < 1024) return '$bytes o';
-    return '${(bytes / 1024).toStringAsFixed(1)} Ko';
+    if (bytes < 1024) return AppL10n.tr('terminal_ui.size_bytes', {'n': '$bytes'});
+    return AppL10n.tr('terminal_ui.size_kb', {'n': (bytes / 1024).toStringAsFixed(1)});
   }
 
   String _formatDate(DateTime dt) {
     final now = DateTime.now();
     final diff = now.difference(dt);
-    if (diff.inSeconds < 60) return 'À l\'instant';
-    if (diff.inMinutes < 60) return 'Il y a ${diff.inMinutes} min';
-    if (diff.inHours < 24) return 'Il y a ${diff.inHours} h';
+    if (diff.inSeconds < 60) return AppL10n.tr('terminal_ui.time_now');
+    if (diff.inMinutes < 60) return AppL10n.tr('terminal_ui.time_min', {'n': '${diff.inMinutes}'});
+    if (diff.inHours < 24) return AppL10n.tr('terminal_ui.time_hour', {'n': '${diff.inHours}'});
     return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
   }
 
@@ -1634,7 +1665,7 @@ class _FileCard extends StatelessWidget {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            '${file.recordCount} enreg. · ${_formatSize(file.sizeBytes)} · ${_formatDate(file.lastModified)}',
+                            '${context.t('terminal_ui.rec_short', {'count': '${file.recordCount}'})} · ${_formatSize(file.sizeBytes)} · ${_formatDate(file.lastModified)}',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
@@ -1656,7 +1687,7 @@ class _FileCard extends StatelessWidget {
                       ? context.colors.textSecondary
                       : context.colors.textSecondary,
                 ),
-                tooltip: 'Options',
+                tooltip: context.t('terminal_ui.options_tooltip'),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -1676,7 +1707,7 @@ class _FileCard extends StatelessWidget {
                           color: accent,
                         ),
                         const SizedBox(width: 10),
-                        const Text('Renommer'),
+                        Text(context.t('terminal_ui.rename_btn')),
                       ],
                     ),
                   ),
@@ -1686,7 +1717,7 @@ class _FileCard extends StatelessWidget {
                       children: [
                         Icon(Icons.ios_share_rounded, size: 18, color: accent),
                         const SizedBox(width: 10),
-                        const Text('Exporter'),
+                        Text(context.t('terminal_ui.export_btn')),
                       ],
                     ),
                   ),
@@ -1701,7 +1732,7 @@ class _FileCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          'Supprimer',
+                          context.t('common.delete'),
                           style: TextStyle(color: context.colors.error),
                         ),
                       ],
@@ -1823,7 +1854,7 @@ class _NomFichierDialog extends StatelessWidget {
         child: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Ex: clients.txt'),
+          decoration: InputDecoration(hintText: context.t('terminal_ui.filename_hint')),
           onSubmitted: (_) => Navigator.pop(context, true),
         ),
       ),
@@ -1831,7 +1862,7 @@ class _NomFichierDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Annuler'),
+          child: Text(context.t('common.cancel')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(

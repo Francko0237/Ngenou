@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import 'auth_service.dart';
 import 'social_profile_service.dart';
 
@@ -75,7 +76,7 @@ class SocialFriendsService {
   /// Envoie une demande d'amitié à [targetUserId].
   static Future<void> sendFriendRequest(String targetUserId) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) throw Exception('Connecte-toi pour ajouter des amis.');
+    if (uid == null) throw Exception(AppL10n.tr('services.err_login_friends'));
     if (uid == targetUserId) return;
 
     // Si une ancienne demande refusée existait, on la supprime avant de ré-envoyer

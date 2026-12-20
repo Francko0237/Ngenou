@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import 'auth_service.dart';
 import 'social_friends_service.dart';
 import 'social_profile_service.dart';
@@ -163,11 +164,11 @@ class DirectMessagesService {
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) {
-      throw Exception('Connecte-toi pour envoyer un message.');
+      throw Exception(AppL10n.tr('services.err_login_message'));
     }
     final trimmed = body.trim();
     if (trimmed.isEmpty && mediaUrl == null) {
-      throw Exception('Le message ne peut pas être vide.');
+      throw Exception(AppL10n.tr('services.err_empty_message'));
     }
 
     bool invitationSent = false;

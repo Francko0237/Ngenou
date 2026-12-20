@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../widgets/update_dialog.dart';
 
 /// Service centralisé de vérification et de gestion des mises à jour dynamiques
@@ -56,7 +57,7 @@ class AppUpdateService {
         if (isManual && context.mounted) {
           _showFeedback(
             context,
-            'Votre application Ngenou est à jour (v$currentVersionName).',
+            AppL10n.tr('services.update_up_to_date', {'version': currentVersionName}),
             isSuccess: true,
           );
         }
@@ -103,7 +104,7 @@ class AppUpdateService {
         if (isManual && context.mounted) {
           _showFeedback(
             context,
-            'Votre application Ngenou est à jour (v$currentVersionName).',
+            AppL10n.tr('services.update_up_to_date', {'version': currentVersionName}),
             isSuccess: true,
           );
         }
@@ -113,7 +114,7 @@ class AppUpdateService {
       if (isManual && context.mounted) {
         _showFeedback(
           context,
-          'Impossible de vérifier les mises à jour. Vérifiez votre connexion Internet.',
+          AppL10n.tr('services.update_check_failed'),
           isSuccess: false,
         );
       }

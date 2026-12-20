@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../models/social_post.dart';
 
 class RankedPost {
@@ -236,24 +237,24 @@ class AdaptiveFeedService {
     String reasonFor(SocialPost p, {required bool isExplore}) {
       final age = now.difference(p.createdAt);
       if (uid != null && p.authorId == uid && age.inMinutes <= 15) {
-        return 'Ta nouvelle publication';
+        return AppL10n.tr('services.feed_your_new_post');
       }
       if (isExplore) {
-        return 'Découverte anti-bulle (${p.postType.label}) — pour élargir tes horizons';
+        return AppL10n.tr('services.feed_explore_bubble', {'type': p.postType.label});
       }
       if (p.audience == PostAudience.friends) {
-        return 'Publication de ton cercle d\'amis';
+        return AppL10n.tr('services.feed_friend_circle');
       }
       if (followingIds.contains(p.authorId)) {
-        return 'Tu suis ${p.authorName}';
+        return AppL10n.tr('services.feed_following', {'author': p.authorName});
       }
       if ((scores[p.postType.value] ?? 0.0) >= 1.5) {
-        return 'Basé sur ton intérêt récent pour « ${p.postType.label} »';
+        return AppL10n.tr('services.feed_interest', {'type': p.postType.label});
       }
       if (age.inHours < 6) {
-        return 'Nouveauté de la communauté';
+        return AppL10n.tr('services.feed_new_community');
       }
-      return 'Publication de la communauté';
+      return AppL10n.tr('services.feed_community');
     }
 
     // Intercaler ~20 % d'exploration (1 carte toutes les 5 cartes)

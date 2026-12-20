@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../localization/app_l10n.dart';
 
 /// Boîte de dialogue de mise à jour pour l'application mobile Ngenou
 class UpdateDialog extends StatelessWidget {
@@ -73,8 +74,8 @@ class UpdateDialog extends StatelessWidget {
                     children: [
                       Text(
                         forceUpdate
-                            ? 'Mise à jour obligatoire'
-                            : 'Nouvelle version disponible',
+                            ? context.t('update.required_title')
+                            : context.t('update.title'),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -82,7 +83,7 @@ class UpdateDialog extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Version $versionName',
+                        context.t('update.version_label', {'version': versionName}),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -122,9 +123,9 @@ class UpdateDialog extends StatelessWidget {
                 ),
                 if (features.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  const Text(
-                    'Au programme de cette version :',
-                    style: TextStyle(
+                  Text(
+                    context.t('update.whats_new'),
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFFF0B93A),
@@ -180,15 +181,15 @@ class UpdateDialog extends StatelessWidget {
                         color: const Color(0xFFFF5C5C).withValues(alpha: 0.3),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded,
+                        const Icon(Icons.warning_amber_rounded,
                             color: Color(0xFFFF5C5C), size: 18),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Cette mise à jour est requise pour continuer à utiliser l\'application.',
-                            style: TextStyle(
+                            context.t('update.mandatory'),
+                            style: const TextStyle(
                               color: Color(0xFFFF5C5C),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -207,15 +208,15 @@ class UpdateDialog extends StatelessWidget {
           if (!forceUpdate)
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Plus tard',
-                style: TextStyle(color: Color(0xFF9BA8C4)),
+              child: Text(
+                context.t('update.later'),
+                style: const TextStyle(color: Color(0xFF9BA8C4)),
               ),
             ),
           ElevatedButton.icon(
             onPressed: () => _handleDownload(context),
             icon: const Icon(Icons.download_rounded, size: 18),
-            label: const Text('Télécharger'),
+            label: Text(context.t('update.download')),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF3CC8E8),
               foregroundColor: const Color(0xFF060B1A),

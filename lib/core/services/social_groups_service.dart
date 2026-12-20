@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../models/social_group.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
@@ -12,7 +13,7 @@ class SocialGroupsService {
     required String fileName,
   }) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) throw Exception('Connecte-toi pour importer un logo.');
+    if (uid == null) throw Exception(AppL10n.tr('services.err_login_logo'));
 
     final compressed = await ImageCompressionHelper.compressImageBytes(
       bytes,
@@ -21,7 +22,7 @@ class SocialGroupsService {
     );
     final finalBytes = compressed.bytes;
     if (finalBytes.lengthInBytes > 2 * 1024 * 1024) {
-      throw Exception('Le logo compressé dépasse encore 2 Mo.');
+      throw Exception(AppL10n.tr('services.err_logo_too_large'));
     }
 
     final ext = compressed.isPng
@@ -148,7 +149,7 @@ class SocialGroupsService {
 
   static Future<void> joinOpenGroup(String groupId) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) throw Exception('Connecte-toi pour rejoindre un groupe.');
+    if (uid == null) throw Exception(AppL10n.tr('services.err_login_join_group'));
     await _client.from('group_members').insert({
       'group_id': groupId,
       'user_id': uid,
@@ -162,7 +163,7 @@ class SocialGroupsService {
     String message = '',
   }) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) throw Exception('Connecte-toi pour demander l\'adhésion.');
+    if (uid == null) throw Exception(AppL10n.tr('services.err_login_request_group'));
     await _client.from('group_join_requests').insert({
       'group_id': groupId,
       'user_id': uid,
@@ -508,7 +509,7 @@ class SocialGroupsService {
     String? replyToId,
   }) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) throw Exception('Connecte-toi pour envoyer un message.');
+    if (uid == null) throw Exception(AppL10n.tr('services.err_login_message'));
     await _client.from('group_messages').insert({
       'group_id': groupId,
       'sender_id': uid,
@@ -670,9 +671,9 @@ class SocialGroupsService {
     required String fileName,
   }) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) throw Exception('Connecte-toi pour partager un fichier.');
+    if (uid == null) throw Exception(AppL10n.tr('services.err_login_share_file'));
     if (bytes.lengthInBytes > 10 * 1024 * 1024) {
-      throw Exception('Le fichier ne doit pas dépasser 10 Mo.');
+      throw Exception(AppL10n.tr('services.err_file_max_10mb'));
     }
 
     final safeName = fileName.trim().replaceAll(RegExp(r'[^\w.\-]'), '_');

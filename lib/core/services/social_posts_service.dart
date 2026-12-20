@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../models/social_post.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
@@ -63,7 +64,7 @@ class SocialPostsService {
   }) async {
     final user = AuthService.currentUser;
     if (user == null) {
-      throw Exception('Vous devez être connecté pour publier.');
+      throw Exception(AppL10n.tr('services.err_login_publish'));
     }
 
     final mediaUrls = <String>[];
@@ -78,7 +79,7 @@ class SocialPostsService {
       );
       final finalBytes = compressed.bytes;
       if (finalBytes.lengthInBytes > 5 * 1024 * 1024) {
-        throw Exception('L\'image ne doit pas dépasser 5 Mo.');
+        throw Exception(AppL10n.tr('services.err_image_max_5mb'));
       }
       final ext = compressed.isPng
           ? 'png'
@@ -264,7 +265,7 @@ class SocialPostsService {
   static Future<SocialPost> resharePost(SocialPost original) async {
     if (original.audience != PostAudience.public || !original.allowReshare) {
       throw Exception(
-        'Ce contenu est restreint et ne peut pas être repartagé.',
+        AppL10n.tr('services.err_reshare_restricted'),
       );
     }
     final prefix = original.title != null && original.title!.isNotEmpty
@@ -376,7 +377,7 @@ class SocialPostsService {
   }) async {
     final user = AuthService.currentUser;
     if (user == null) {
-      throw Exception('Connecte-toi pour réagir.');
+      throw Exception(AppL10n.tr('services.err_login_react'));
     }
     if (current == target) {
       await _client
@@ -401,7 +402,7 @@ class SocialPostsService {
   }) async {
     final user = AuthService.currentUser;
     if (user == null) {
-      throw Exception('Connecte-toi pour enregistrer.');
+      throw Exception(AppL10n.tr('services.err_login_save'));
     }
     if (currentlySaved) {
       await _client
@@ -578,7 +579,7 @@ class SocialPostsService {
     required bool currentlyLiked,
   }) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) throw Exception('Connecte-toi pour aimer un commentaire.');
+    if (uid == null) throw Exception(AppL10n.tr('services.err_login_like_comment'));
     if (currentlyLiked) {
       await _client
           .from('post_comment_likes')
@@ -601,7 +602,7 @@ class SocialPostsService {
   }) async {
     final user = AuthService.currentUser;
     if (user == null) {
-      throw Exception('Connecte-toi pour commenter.');
+      throw Exception(AppL10n.tr('services.err_login_comment'));
     }
 
     final row = await _client
@@ -633,7 +634,7 @@ class SocialPostsService {
   }) async {
     final user = AuthService.currentUser;
     if (user == null) {
-      throw Exception('Connecte-toi pour signaler un contenu.');
+      throw Exception(AppL10n.tr('services.err_login_report'));
     }
     await _client.from('content_reports').insert({
       'reporter_id': user.id,

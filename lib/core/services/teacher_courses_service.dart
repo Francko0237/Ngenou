@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import '../models/custom_course_package.dart';
 import '../models/teacher_course_item.dart';
 import 'auth_service.dart';
@@ -160,7 +161,7 @@ class TeacherCoursesService {
   }) async {
     final user = AuthService.currentUser;
     if (user == null) {
-      throw Exception("Vous devez être connecté pour publier un cours.");
+      throw Exception(AppL10n.tr('services.err_login_publish_course'));
     }
 
     final teacherName = await AuthService.getUsername();

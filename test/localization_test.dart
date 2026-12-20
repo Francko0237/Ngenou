@@ -1,0 +1,199 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:ngenou/core/localization/app_l10n.dart';
+import 'package:ngenou/core/providers/locale_provider.dart';
+import 'package:ngenou/modules/algorithmique/algo_module.dart';
+import 'package:ngenou/modules/micro_ordi/micro_ordi_module_data.dart';
+import 'package:ngenou/modules/modules_registry.dart';
+
+void _flattenMap(
+  Map<String, dynamic> src,
+  String prefix,
+  Map<String, dynamic> out,
+) {
+  src.forEach((key, value) {
+    final fullKey = prefix.isEmpty ? key : '$prefix.$key';
+    if (value is Map<String, dynamic>) {
+      _flattenMap(value, fullKey, out);
+    } else {
+      out[fullKey] = value;
+    }
+  });
+}
+
+void main() {
+  late String frRaw;
+  late String enRaw;
+  late Map<String, dynamic> frFlat;
+  late Map<String, dynamic> enFlat;
+
+  setUpAll(() {
+    frRaw = File('assets/l10n/fr.json').readAsStringSync();
+    enRaw = File('assets/l10n/en.json').readAsStringSync();
+    frFlat = {};
+    enFlat = {};
+    _flattenMap(jsonDecode(frRaw) as Map<String, dynamic>, '', frFlat);
+    _flattenMap(jsonDecode(enRaw) as Map<String, dynamic>, '', enFlat);
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    AppL10n.loadFromJsonStrings(frRaw, enRaw);
+    LocaleProvider.setCurrentLanguageCodeForTest('fr');
+  });
+
+  group('JSON localization files (fr.json & en.json)', () {
+    test('are valid JSON with 100% key parity and no empty values', () {
+      final frKeys = frFlat.keys.toSet();
+      final enKeys = enFlat.keys.toSet();
+
+      final onlyInFr = frKeys.difference(enKeys);
+      final onlyInEn = enKeys.difference(frKeys);
+
+      expect(onlyInFr, isEmpty, reason: 'Keys missing from en.json: $onlyInFr');
+      expect(onlyInEn, isEmpty, reason: 'Keys missing from fr.json: $onlyInEn');
+
+      for (final entry in frFlat.entries) {
+        expect(entry.value, isA<String>(), reason: 'fr key ${entry.key} not String');
+        expect(
+          (entry.value as String).trim().isNotEmpty,
+          isTrue,
+          reason: 'fr key ${entry.key} is empty',
+        );
+      }
+      for (final entry in enFlat.entries) {
+        expect(entry.value, isA<String>(), reason: 'en key ${entry.key} not String');
+        expect(
+          (entry.value as String).trim().isNotEmpty,
+          isTrue,
+          reason: 'en key ${entry.key} is empty',
+        );
+      }
+    });
+  });
+
+  group('AppL10n lookup & interpolation', () {
+    test('tr / trForCode / trOr work with params and fallback', () {
+      AppL10n.loadFromJsonStrings(
+        jsonEncode({
+          'demo': {'hello': 'Bonjour {name}', 'plain': 'Salut'},
+        }),
+        jsonEncode({
+          'demo': {'hello': 'Hello {name}', 'plain': 'Hi'},
+        }),
+      );
+
+      expect(AppL10n.trForCode('fr', 'demo.hello', {'name': 'Ada'}), 'Bonjour Ada');
+      expect(AppL10n.trForCode('en', 'demo.hello', {'name': 'Ada'}), 'Hello Ada');
+      expect(AppL10n.trOr('demo.missing', 'Fallback {x}', {'x': '42'}), 'Fallback 42');
+
+      LocaleProvider.setCurrentLanguageCodeForTest('en');
+      expect(AppL10n.tr('demo.plain'), 'Hi');
+
+      LocaleProvider.setCurrentLanguageCodeForTest('fr');
+      expect(AppL10n.tr('demo.plain'), 'Salut');
+    });
+  });
+
+  group('LocaleProvider detection, persistence & remote override', () {
+    test('first launch detects fr as fr', () async {
+      final provider = await LocaleProvider.create(
+        deviceLanguageOverride: 'fr',
+      );
+      expect(provider.languageCode, 'fr');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LocaleProvider.prefKey), 'fr');
+    });
+
+    test('first launch detects en as en', () async {
+      final provider = await LocaleProvider.create(
+        deviceLanguageOverride: 'en',
+      );
+      expect(provider.languageCode, 'en');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LocaleProvider.prefKey), 'en');
+    });
+
+    test('first launch defaults unknown/unsupported language to en', () async {
+      final provider = await LocaleProvider.create(
+        deviceLanguageOverride: 'es',
+      );
+      expect(provider.languageCode, 'en');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LocaleProvider.prefKey), 'en');
+    });
+
+    test('first launch defaults empty language code to en', () async {
+      final provider = await LocaleProvider.create(
+        deviceLanguageOverride: '',
+      );
+      expect(provider.languageCode, 'en');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LocaleProvider.prefKey), 'en');
+    });
+
+    test('subsequent launch does NOT re-detect from device locale', () async {
+      SharedPreferences.setMockInitialValues({LocaleProvider.prefKey: 'fr'});
+      final provider = await LocaleProvider.create(
+        deviceLanguageOverride: 'en',
+      );
+      expect(provider.languageCode, 'fr');
+    });
+
+    test('setLanguage updates locale and persists to SharedPreferences', () async {
+      final provider = await LocaleProvider.create(
+        deviceLanguageOverride: 'fr',
+      );
+      await provider.setLanguage('en', syncToDb: false);
+      expect(provider.languageCode, 'en');
+      expect(provider.isEnglish, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LocaleProvider.prefKey), 'en');
+    });
+
+    test('applyRemoteLanguage overwrites local for fr/en and ignores invalid', () async {
+      SharedPreferences.setMockInitialValues({LocaleProvider.prefKey: 'fr'});
+      final provider = await LocaleProvider.create(
+        deviceLanguageOverride: 'fr',
+      );
+
+      await LocaleProvider.applyRemoteLanguage('de');
+      expect(provider.languageCode, 'fr');
+
+      await LocaleProvider.applyRemoteLanguage('en');
+      expect(provider.languageCode, 'en');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LocaleProvider.prefKey), 'en');
+    });
+  });
+
+  group('Built-in courses switch FR/EN while preserving exact IDs', () {
+    test('ModulesRegistry, AlgoModule, and MicroOrdiModuleData preserve IDs', () {
+      LocaleProvider.setCurrentLanguageCodeForTest('fr');
+      final frMatieres = ModulesRegistry.matieres;
+      final frAlgo = AlgoModule.matiere;
+      final frMo = MicroOrdiModuleData.matiere;
+      final frAlgoNotionIds = AlgoModule.notions.map((n) => n.id).toList();
+      final frMoNotionIds = MicroOrdiModuleData.notions.map((n) => n.id).toList();
+
+      LocaleProvider.setCurrentLanguageCodeForTest('en');
+      final enMatieres = ModulesRegistry.matieres;
+      final enAlgo = AlgoModule.matiere;
+      final enMo = MicroOrdiModuleData.matiere;
+      final enAlgoNotionIds = AlgoModule.notions.map((n) => n.id).toList();
+      final enMoNotionIds = MicroOrdiModuleData.notions.map((n) => n.id).toList();
+
+      expect(enMatieres.map((m) => m.id).toList(), frMatieres.map((m) => m.id).toList());
+      expect(enAlgo.id, 'algo');
+      expect(enMo.id, 'micro_ordi');
+      expect(enAlgoNotionIds, frAlgoNotionIds);
+      expect(enMoNotionIds, frMoNotionIds);
+      expect(enAlgo.description, isNot(equals(frAlgo.description)));
+      expect(enMo.nom, isNot(equals(frMo.nom)));
+    });
+  });
+}
