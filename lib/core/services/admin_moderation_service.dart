@@ -17,6 +17,7 @@ class ContentReportEntry {
   final String? targetUserId;
   final String? targetUserName;
   final String? targetUserRole;
+  final String? targetPostId;
   final String? contentPreview;
 
   const ContentReportEntry({
@@ -33,6 +34,7 @@ class ContentReportEntry {
     this.targetUserId,
     this.targetUserName,
     this.targetUserRole,
+    this.targetPostId,
     this.contentPreview,
   });
 
@@ -93,7 +95,7 @@ class AdminModerationService {
           try {
             final cRows = await _client
                 .from('post_comments')
-                .select('id, author_id, body, is_deleted')
+                .select('id, post_id, author_id, body, is_deleted')
                 .inFilter('id', commentIds);
             for (final cm in cRows as List) {
               commentMap[cm['id'].toString()] =
@@ -136,10 +138,12 @@ class AdminModerationService {
           final targetId = r['target_id'].toString();
 
           String? targetUserId;
+          String? targetPostId;
           String? preview;
           if (targetType == 'user') {
             targetUserId = targetId;
           } else if (targetType == 'post') {
+            targetPostId = targetId;
             final p = postMap[targetId];
             if (p != null) {
               targetUserId = p['author_id']?.toString();
@@ -151,6 +155,7 @@ class AdminModerationService {
             final cm = commentMap[targetId];
             if (cm != null) {
               targetUserId = cm['author_id']?.toString();
+              targetPostId = cm['post_id']?.toString();
               preview = (cm['body'] as String?)?.trim();
             }
           }
@@ -174,6 +179,7 @@ class AdminModerationService {
             targetUserId: targetUserId,
             targetUserName: tgtProf?['username'] as String?,
             targetUserRole: tgtProf?['role'] as String?,
+            targetPostId: targetPostId,
             contentPreview: preview,
           );
         }).toList();

@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/services/admin_moderation_service.dart';
+import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
+import '../social/post_detail_page.dart';
 import '../social/public_profile_page.dart';
 
 /// Tableau de bord administrateur pour traiter les signalements
@@ -118,6 +120,35 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     final hh = d.hour.toString().padLeft(2, '0');
     final min = d.minute.toString().padLeft(2, '0');
     return '$dd/$mm • $hh:$min';
+  }
+
+  Future<void> _openReportedPost(ContentReportEntry r) async {
+    final postId = r.targetPostId;
+    if (postId == null || postId.isEmpty) return;
+    try {
+      final post = await SocialPostsService.fetchPostById(postId);
+      if (!mounted) return;
+      if (post == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.tRead('admin.report_post_unavailable')),
+          ),
+        );
+        return;
+      }
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PostDetailPage(
+            post: post,
+            openCommentsOnLoad: r.targetType == 'comment',
+          ),
+        ),
+      );
+      if (mounted) await _load(forceRefresh: true);
+    } catch (e) {
+      if (mounted) showUserErrorSnackBar(context, e);
+    }
   }
 
   Future<void> _setStatus(ContentReportEntry r, String status) async {
@@ -414,7 +445,15 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (r.targetUserId != null)
+              if ((r.targetType == 'post' || r.targetType == 'comment') &&
+                  r.targetPostId != null)
+                AppButton(
+                  label: context.t('admin.report_view_post'),
+                  icon: Icons.article_outlined,
+                  variant: AppButtonVariant.tonal,
+                  onPressed: () => _openReportedPost(r),
+                )
+              else if (r.targetUserId != null)
                 AppButton(
                   label: context.t('admin.report_view_profile'),
                   icon: Icons.person_outline_rounded,

@@ -1843,6 +1843,8 @@
                   "report_by":  "Reported by {name}",
                   "report_target_label":  "Target: {name}",
                   "report_view_profile":  "View profile",
+                  "report_view_post":  "View post",
+                  "report_post_unavailable":  "This post is no longer available (deleted).",
                   "report_delete_content":  "Delete content",
                   "report_mark_reviewed":  "Mark reviewed",
                   "report_dismiss":  "Dismiss",

@@ -1843,6 +1843,8 @@
                   "report_by":  "Signalé par {name}",
                   "report_target_label":  "Cible : {name}",
                   "report_view_profile":  "Voir le profil",
+                  "report_view_post":  "Voir la publication",
+                  "report_post_unavailable":  "Cette publication n\u0027est plus disponible (supprimée).",
                   "report_delete_content":  "Supprimer le contenu",
                   "report_mark_reviewed":  "Marquer traité",
                   "report_dismiss":  "Rejeter",
