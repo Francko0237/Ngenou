@@ -11,6 +11,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_popup_menu.dart';
+import '../../../core/widgets/ngenou_branded_loader.dart';
 import 'schedule_detail_page.dart';
 import 'schedule_wizard_page.dart';
 
@@ -741,50 +742,63 @@ class _RegenerationLoadingDialogState
       child: AlertDialog(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.sheet),
+          side: BorderSide(color: c.border),
         ),
         backgroundColor: c.cardSurface,
-        contentPadding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(c.primary),
-                    strokeWidth: 4,
+        contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              NgenouBrandSignature(
+                label: context.t('schedule_wizard.gen_brand_badge'),
+                compact: true,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const NgenouBrandMedallion(
+                size: 92,
+                badgeIcon: Icons.auto_awesome_rounded,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                context.t('schedule.regen_in_progress'),
+                textAlign: TextAlign.center,
+                style: context.text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm + 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: c.subtleSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: c.border),
+                ),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 500),
+                  transitionBuilder: (child, anim) =>
+                      FadeTransition(opacity: anim, child: child),
+                  child: Text(
+                    _messages[_messageIndex],
+                    key: ValueKey(_messageIndex),
+                    textAlign: TextAlign.center,
+                    style: context.text.bodyMedium?.copyWith(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
-                Icon(Icons.auto_awesome_rounded, size: 26, color: c.primary),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(context.t('schedule.regen_in_progress'), style: context.text.titleLarge),
-            const SizedBox(height: 10),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 600),
-              transitionBuilder: (child, anim) =>
-                  FadeTransition(opacity: anim, child: child),
-              child: Text(
-                _messages[_messageIndex],
-                key: ValueKey(_messageIndex),
-                textAlign: TextAlign.center,
-                style: context.text.bodyMedium,
               ),
-            ),
-            const SizedBox(height: 20),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                minHeight: 4,
-                backgroundColor: c.primary.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation<Color>(c.primary),
-              ),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.md),
+              const NgenouShimmerProgressBar(height: 6),
+            ],
+          ),
         ),
       ),
     );

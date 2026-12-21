@@ -15,6 +15,7 @@ import '../../core/services/sync_service.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/ngenou_branded_loader.dart';
 
 /// Vérifie si la synchronisation initiale bloquante doit être affichée pour l'utilisateur actuel.
 Future<bool> shouldShowInitialSync() async {
@@ -55,11 +56,7 @@ class InitialSyncOverlay extends StatefulWidget {
   State<InitialSyncOverlay> createState() => _InitialSyncOverlayState();
 }
 
-class _InitialSyncOverlayState extends State<InitialSyncOverlay>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseController;
-  late final Animation<double> _pulseScale;
-
+class _InitialSyncOverlayState extends State<InitialSyncOverlay> {
   int _currentStep = 0;
   String _statusMessage = AppL10n.tr('splash.sync_init');
   bool _canSkipOffline = false;
@@ -78,15 +75,6 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-
-    _pulseScale = Tween<double>(begin: 0.95, end: 1.05).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-
     // Après 8 secondes, permettre de continuer hors-ligne si le réseau est lent
     _offlineTimer = Timer(const Duration(seconds: 8), () {
       if (mounted && !_isCompleted) {
@@ -101,7 +89,6 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
 
   @override
   void dispose() {
-    _pulseController.dispose();
     _offlineTimer?.cancel();
     _stepTimer?.cancel();
     super.dispose();
@@ -186,6 +173,9 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final progressValue =
+        _isCompleted ? 1.0 : (_currentStep + 1) / _steps.length;
+    final progressPercent = (progressValue * 100).round();
 
     return PopScope(
       canPop: false, // Bloquer le bouton retour physique pendant la synchronisation
@@ -203,41 +193,20 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // ── Halo & Icône animée ──────────────────────────────────
-                    ScaleTransition(
-                      scale: _pulseScale,
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [
-                              c.primary,
-                              c.primary.withValues(alpha: 0.7),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: c.primary.withValues(alpha: 0.35),
-                              blurRadius: 28,
-                              spreadRadius: 4,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          _isCompleted
-                              ? Icons.check_circle_rounded
-                              : Icons.cloud_sync_rounded,
-                          color: c.onPrimary,
-                          size: 48,
-                        ),
-                      ),
+                    // ── Signature de marque Ngenou ───────────────────────────
+                    NgenouBrandSignature(
+                      label: context.t('splash.sync_brand_badge'),
+                      accentColor: _isCompleted ? c.success : c.primary,
                     ),
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // ── Médaillon officiel animé Ngenou ──────────────────────
+                    NgenouBrandMedallion(
+                      size: 124,
+                      badgeIcon: Icons.cloud_sync_rounded,
+                      completed: _isCompleted,
+                    ),
+                    const SizedBox(height: AppSpacing.lg + 4),
 
                     // ── Titre & Explication ──────────────────────────────────
                     Text(
@@ -266,44 +235,75 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
                         children: [
                           Row(
                             children: [
-                              SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    c.primary,
+                              if (_isCompleted)
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 18,
+                                  color: c.success,
+                                )
+                              else
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      c.primary,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: AppDurations.normal,
+                                  child: Align(
+                                    key: ValueKey(_statusMessage),
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      _statusMessage,
+                                      style: context.text.labelLarge?.copyWith(
+                                        color: _isCompleted
+                                            ? c.success
+                                            : c.primary,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: (_isCompleted ? c.success : c.primary)
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                ),
                                 child: Text(
-                                  _statusMessage,
-                                  style: context.text.labelLarge?.copyWith(
-                                    color: c.primary,
+                                  '$progressPercent%',
+                                  style: context.text.labelSmall?.copyWith(
+                                    color: _isCompleted ? c.success : c.primary,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 18),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            child: LinearProgressIndicator(
-                              value: (_currentStep + 1) / _steps.length,
-                              minHeight: 6,
-                              backgroundColor: c.subtleSurface,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                _isCompleted ? c.success : c.primary,
-                              ),
-                            ),
+                          const SizedBox(height: 16),
+                          NgenouShimmerProgressBar(
+                            value: progressValue,
+                            color: _isCompleted ? c.success : c.primary,
+                            height: 7,
                           ),
                           const SizedBox(height: 18),
                           Divider(height: 1, color: c.divider),
                           const SizedBox(height: 14),
 
-                          // Liste des étapes avec check
+                          // Liste des étapes avec indicateurs animés
                           ...List.generate(_steps.length, (index) {
                             final isDone = _currentStep > index || _isCompleted;
                             final isCurrent =
@@ -313,20 +313,46 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay>
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    isDone
-                                        ? Icons.check_circle_rounded
-                                        : (isCurrent
-                                            ? Icons.radio_button_checked_rounded
-                                            : Icons.radio_button_off_rounded),
-                                    size: 18,
-                                    color: isDone
-                                        ? c.success
-                                        : (isCurrent
-                                            ? c.primary
-                                            : c.textDisabled),
+                                  AnimatedContainer(
+                                    duration: AppDurations.normal,
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isDone
+                                          ? c.success.withValues(alpha: 0.14)
+                                          : (isCurrent
+                                                ? c.primaryContainer
+                                                : c.subtleSurface),
+                                      border: Border.all(
+                                        color: isDone
+                                            ? c.success
+                                            : (isCurrent
+                                                  ? c.primary
+                                                  : c.border),
+                                        width: 1.4,
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: isDone
+                                          ? Icon(
+                                              Icons.check_rounded,
+                                              size: 13,
+                                              color: c.success,
+                                            )
+                                          : (isCurrent
+                                                ? Container(
+                                                    width: 7,
+                                                    height: 7,
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      color: c.primary,
+                                                    ),
+                                                  )
+                                                : null),
+                                    ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
                                       _steps[index],

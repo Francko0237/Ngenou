@@ -1,12 +1,17 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import '../../../core/models/deep_seek_model.dart';
-import '../../../core/localization/app_l10n.dart';
 
-/// Écran d'attente interactif, dynamique et animé pendant la génération d'un cours par l'IA.
-/// Comprend une variation cyclique de 12 illustrations SVG avec messages contextuels,
-/// un compteur de temps écoulé, un carrousel d'astuces pédagogiques et un bouton d'annulation.
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/design/design_system.dart';
+import '../../../core/localization/app_l10n.dart';
+import '../../../core/models/deep_seek_model.dart';
+import '../../../core/widgets/ngenou_branded_loader.dart';
+
+/// Écran d'attente interactif, dynamique et signé Ngenou pendant la génération
+/// d'un cours par l'IA.
+/// Conserve les 12 étapes SVG cycliques, le chronomètre, le carrousel d'astuces
+/// pédagogiques et le bouton d'annulation.
 class CourseGenerationWaitingView extends StatefulWidget {
   final bool isDark;
   final Color primary;
@@ -43,9 +48,7 @@ class _StageInfo {
 }
 
 class _CourseGenerationWaitingViewState
-    extends State<CourseGenerationWaitingView> with TickerProviderStateMixin {
-  late final AnimationController _spinController;
-  late final AnimationController _pulseController;
+    extends State<CourseGenerationWaitingView> {
   Timer? _stageTimer;
   Timer? _elapsedTimer;
   int _currentStageIndex = 0;
@@ -57,73 +60,73 @@ class _CourseGenerationWaitingViewState
       svgAsset: 'assets/icons/outline/bulb.svg',
       title: 'builder_ui.stage_0_title',
       subtitle: 'builder_ui.stage_0_sub',
-      accentColor: Color(0xFFF59E0B), // Ambre éclatant
+      accentColor: Color(0xFFF59E0B),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/book.svg',
       title: 'builder_ui.stage_1_title',
       subtitle: 'builder_ui.stage_1_sub',
-      accentColor: Color(0xFF3B82F6), // Bleu royal
+      accentColor: Color(0xFF3B82F6),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/brain.svg',
       title: 'builder_ui.stage_2_title',
       subtitle: 'builder_ui.stage_2_sub',
-      accentColor: Color(0xFF8B5CF6), // Violet profond
+      accentColor: Color(0xFF8B5CF6),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/notes.svg',
       title: 'builder_ui.stage_3_title',
       subtitle: 'builder_ui.stage_3_sub',
-      accentColor: Color(0xFF10B981), // Émeraude
+      accentColor: Color(0xFF10B981),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/checklist.svg',
       title: 'builder_ui.stage_4_title',
       subtitle: 'builder_ui.stage_4_sub',
-      accentColor: Color(0xFF06B6D4), // Cyan
+      accentColor: Color(0xFF06B6D4),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/puzzle.svg',
       title: 'builder_ui.stage_5_title',
       subtitle: 'builder_ui.stage_5_sub',
-      accentColor: Color(0xFFEC4899), // Rose vif
+      accentColor: Color(0xFFEC4899),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/flask.svg',
       title: 'builder_ui.stage_6_title',
       subtitle: 'builder_ui.stage_6_sub',
-      accentColor: Color(0xFF14B8A6), // Turquoise
+      accentColor: Color(0xFF14B8A6),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/code.svg',
       title: 'builder_ui.stage_7_title',
       subtitle: 'builder_ui.stage_7_sub',
-      accentColor: Color(0xFF6366F1), // Indigo
+      accentColor: Color(0xFF6366F1),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/target.svg',
       title: 'builder_ui.stage_8_title',
       subtitle: 'builder_ui.stage_8_sub',
-      accentColor: Color(0xFFF97316), // Orange vibrant
+      accentColor: Color(0xFFF97316),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/school.svg',
       title: 'builder_ui.stage_9_title',
       subtitle: 'builder_ui.stage_9_sub',
-      accentColor: Color(0xFF0284C7), // Bleu ciel profond
+      accentColor: Color(0xFF0284C7),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/star.svg',
       title: 'builder_ui.stage_10_title',
       subtitle: 'builder_ui.stage_10_sub',
-      accentColor: Color(0xFFEAB308), // Or doré
+      accentColor: Color(0xFFEAB308),
     ),
     _StageInfo(
       svgAsset: 'assets/icons/outline/rocket.svg',
       title: 'builder_ui.stage_11_title',
       subtitle: 'builder_ui.stage_11_sub',
-      accentColor: Color(0xFFEF4444), // Corail éclatant
+      accentColor: Color(0xFFEF4444),
     ),
   ];
 
@@ -139,16 +142,6 @@ class _CourseGenerationWaitingViewState
   @override
   void initState() {
     super.initState();
-
-    _spinController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat();
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
 
     _stageTimer = Timer.periodic(const Duration(milliseconds: 2800), (_) {
       if (mounted) {
@@ -172,8 +165,6 @@ class _CourseGenerationWaitingViewState
 
   @override
   void dispose() {
-    _spinController.dispose();
-    _pulseController.dispose();
     _stageTimer?.cancel();
     _elapsedTimer?.cancel();
     super.dispose();
@@ -200,481 +191,455 @@ class _CourseGenerationWaitingViewState
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final stage = _stages[_currentStageIndex];
     final isPro = widget.model == DeepSeekModel.pro;
-    final textMain = widget.isDark ? Colors.white : const Color(0xFF1E293B);
-    final textMuted =
-        widget.isDark ? Colors.grey[400] : const Color(0xFF64748B);
-    final cardBg = widget.isDark ? const Color(0xFF1E1E26) : Colors.white;
-    final borderColor =
-        widget.isDark ? const Color(0xFF2C2C38) : const Color(0xFFE2E8F0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // ─── En-tête : Modèle, chrono et bouton annuler rapide ──────────
-                  Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          // Bouton d'annulation en haut à gauche
-                          Tooltip(
-                            message: context.t('builder_ui.cancel_generation'),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: widget.onCancel,
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: widget.isDark
-                                        ? Colors.white.withValues(alpha: 0.07)
-                                        : Colors.black.withValues(alpha: 0.05),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 18,
-                                    color: widget.isDark
-                                        ? Colors.white70
-                                        : Colors.black87,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          // Badge du modèle IA utilisé
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isPro
-                                  ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
-                                  : widget.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isPro
-                                    ? const Color(0xFF8B5CF6).withValues(alpha: 0.35)
-                                    : widget.primary.withValues(alpha: 0.28),
-                                width: 1,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  isPro
-                                      ? Icons.diamond_rounded
-                                      : Icons.bolt_rounded,
-                                  size: 14,
-                                  color: isPro
-                                      ? const Color(0xFF8B5CF6)
-                                      : widget.primary,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isPro ? 'DeepSeek Pro' : 'DeepSeek Flash',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: isPro
-                                        ? const Color(0xFF8B5CF6)
-                                        : widget.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // Chronomètre écoulé
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: widget.isDark
-                                  ? Colors.white.withValues(alpha: 0.07)
-                                  : Colors.black.withValues(alpha: 0.05),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.timer_outlined,
-                                  size: 13,
-                                  color: widget.isDark
-                                      ? Colors.white60
-                                      : Colors.black54,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  _formatElapsed(_elapsedSeconds),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w600,
-                                    color: widget.isDark
-                                        ? Colors.white70
-                                        : Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // Nom du cours en cours de création
-                      if (widget.courseName.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: borderColor, width: 0.8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.auto_stories_rounded,
-                                size: 15,
-                                color: widget.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  widget.courseName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: textMain,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // ─── Centre : Animation SVG dynamique & interactive ──────────
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Zone d'illustration centrale avec anneau rotatif et halo pulsé
-                      GestureDetector(
-                        onHorizontalDragEnd: (details) {
-                          if (details.primaryVelocity != null) {
-                            if (details.primaryVelocity! < 0) {
-                              _nextStage();
-                            } else if (details.primaryVelocity! > 0) {
-                              _previousStage();
-                            }
-                          }
-                        },
-                        onTap: _nextStage,
-                        child: Stack(
-                          alignment: Alignment.center,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 560,
+                minHeight: constraints.maxHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.md,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // ─── En-tête : Fermer, Signature Ngenou, Modèle & Chrono ──
+                    Column(
+                      children: [
+                        Row(
                           children: [
-                            // Halo rotatif externe
-                            RotationTransition(
-                              turns: _spinController,
-                              child: Container(
-                                width: 140,
-                                height: 140,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: SweepGradient(
-                                    colors: [
-                                      stage.accentColor.withValues(alpha: 0.05),
-                                      stage.accentColor.withValues(alpha: 0.75),
-                                      stage.accentColor.withValues(alpha: 0.05),
-                                    ],
+                            Tooltip(
+                              message: context.t(
+                                'builder_ui.cancel_generation',
+                              ),
+                              child: Material(
+                                color: c.cardSurface,
+                                shape: CircleBorder(
+                                  side: BorderSide(color: c.border),
+                                ),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: widget.onCancel,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: c.textSecondary,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-
-                            // Carte intérieure avec respiration d'échelle et ombre portée lumineuse
-                            ScaleTransition(
-                              scale: Tween<double>(begin: 0.94, end: 1.05).animate(
-                                CurvedAnimation(
-                                  parent: _pulseController,
-                                  curve: Curves.easeInOut,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Center(
+                                child: NgenouBrandSignature(
+                                  label: context.t(
+                                    'builder_ui.gen_brand_badge',
+                                  ),
+                                  accentColor: c.primary,
+                                  compact: constraints.maxWidth < 430,
                                 ),
                               ),
-                              child: Container(
-                                width: 114,
-                                height: 114,
-                                decoration: BoxDecoration(
-                                  color: cardBg,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: stage.accentColor.withValues(alpha: 0.5),
-                                    width: 2.2,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: stage.accentColor.withValues(
-                                        alpha: widget.isDark ? 0.35 : 0.22,
-                                      ),
-                                      blurRadius: 28,
-                                      spreadRadius: 2,
-                                    ),
-                                  ],
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.cardSurface,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
                                 ),
-                                child: Center(
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 400),
-                                    transitionBuilder: (child, anim) {
-                                      return FadeTransition(
-                                        opacity: anim,
-                                        child: ScaleTransition(
-                                          scale: anim,
-                                          child: child,
-                                        ),
-                                      );
-                                    },
-                                    child: SvgPicture.asset(
-                                      stage.svgAsset,
-                                      key: ValueKey<String>(stage.svgAsset),
-                                      width: 48,
-                                      height: 48,
-                                      colorFilter: ColorFilter.mode(
-                                        stage.accentColor,
-                                        BlendMode.srcIn,
-                                      ),
+                                border: Border.all(color: c.border),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.timer_outlined,
+                                    size: 13,
+                                    color: c.textSecondary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    _formatElapsed(_elapsedSeconds),
+                                    style: context.text.labelSmall?.copyWith(
+                                      fontFamily: 'monospace',
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary,
                                     ),
                                   ),
-                                ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
 
-                      const SizedBox(height: 24),
+                        const SizedBox(height: 12),
 
-                      // Étape courante (ex : Étape 4 sur 12)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: stage.accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          context.t('builder_ui.step_of', {
-                            'current': '${_currentStageIndex + 1}',
-                            'total': '${_stages.length}',
-                          }),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.3,
-                            color: stage.accentColor,
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // Titre animé de l'étape
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 350),
-                        child: Text(
-                          context.t(stage.title),
-                          key: ValueKey<String>(stage.title),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: textMain,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      // Sous-titre / description didactique
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 350),
-                          child: Text(
-                            context.t(stage.subtitle),
-                            key: ValueKey<String>(stage.subtitle),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              height: 1.4,
-                              color: textMuted,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // Indicateurs à bulles interactifs (12 points)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(_stages.length, (idx) {
-                          final isActive = idx == _currentStageIndex;
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() => _currentStageIndex = idx);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                              width: isActive ? 22 : 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: isActive
-                                    ? stage.accentColor
-                                    : (widget.isDark
-                                        ? Colors.white24
-                                        : Colors.black12),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // ─── Pied de page : Astuce interactive + Bouton Annuler ─────────
-                  Column(
-                    children: [
-                      // Carte interactive "Le saviez-vous ?"
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _tipIndex = (_tipIndex + 1) % _tips.length;
-                          });
-                        },
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: borderColor, width: 0.8),
-                          ),
-                          child: Row(
-                            children: [
+                        // Nom du cours + badge modèle
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            if (widget.courseName.isNotEmpty)
                               Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  shape: BoxShape.circle,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7,
                                 ),
-                                child: const Icon(
-                                  Icons.lightbulb_outline_rounded,
-                                  size: 16,
-                                  color: Color(0xFFF59E0B),
+                                decoration: BoxDecoration(
+                                  color: c.cardSurface,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.auto_stories_rounded,
+                                      size: 15,
+                                      color: c.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        widget.courseName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.text.labelMedium
+                                            ?.copyWith(
+                                              color: c.textPrimary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 300),
-                                  child: Text(
-                                    context.t(_tips[_tipIndex]),
-                                    key: ValueKey<int>(_tipIndex),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1.35,
-                                      color: textMuted,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isPro
+                                    ? const Color(0xFF8B5CF6)
+                                        .withValues(alpha: 0.14)
+                                    : c.primaryContainer,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                                border: Border.all(
+                                  color: isPro
+                                      ? const Color(0xFF8B5CF6)
+                                          .withValues(alpha: 0.34)
+                                      : c.primary.withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isPro
+                                        ? Icons.diamond_rounded
+                                        : Icons.bolt_rounded,
+                                    size: 14,
+                                    color: isPro
+                                        ? const Color(0xFF8B5CF6)
+                                        : c.primary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    isPro ? 'DeepSeek Pro' : 'DeepSeek Flash',
+                                    style: context.text.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: isPro
+                                          ? const Color(0xFF8B5CF6)
+                                          : c.primary,
                                     ),
                                   ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // ─── Centre : Médaillon Ngenou + Étape interactive ────────
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GestureDetector(
+                          onHorizontalDragEnd: (details) {
+                            if (details.primaryVelocity != null) {
+                              if (details.primaryVelocity! < 0) {
+                                _nextStage();
+                              } else if (details.primaryVelocity! > 0) {
+                                _previousStage();
+                              }
+                            }
+                          },
+                          child: NgenouBrandMedallion(
+                            size: 132,
+                            accentColor: stage.accentColor,
+                            onTap: _nextStage,
+                            badgeChild: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 350),
+                              transitionBuilder: (child, anim) =>
+                                  FadeTransition(
+                                    opacity: anim,
+                                    child: ScaleTransition(
+                                      scale: anim,
+                                      child: child,
+                                    ),
+                                  ),
+                              child: SvgPicture.asset(
+                                stage.svgAsset,
+                                key: ValueKey<String>(stage.svgAsset),
+                                width: 20,
+                                height: 20,
+                                colorFilter: const ColorFilter.mode(
+                                  Colors.white,
+                                  BlendMode.srcIn,
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                Icons.touch_app_outlined,
-                                size: 14,
-                                color: textMuted?.withValues(alpha: 0.5),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
 
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 20),
 
-                      // Bouton Annuler la génération
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: widget.onCancel,
-                          icon: const Icon(
-                            Icons.stop_circle_outlined,
-                            size: 19,
-                            color: Colors.redAccent,
+                        // Étape courante (ex : Étape 4 sur 12)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 4,
                           ),
-                          label: Text(
-                            context.t('builder_ui.cancel_generation'),
-                            style: const TextStyle(
-                              color: Colors.redAccent,
+                          decoration: BoxDecoration(
+                            color: stage.accentColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            context.t('builder_ui.step_of', {
+                              'current': '${_currentStageIndex + 1}',
+                              'total': '${_stages.length}',
+                            }),
+                            style: context.text.labelSmall?.copyWith(
                               fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: Colors.redAccent.withValues(alpha: 0.45),
-                              width: 1.2,
-                            ),
-                            backgroundColor:
-                                Colors.redAccent.withValues(alpha: 0.08),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              letterSpacing: 0.3,
+                              color: stage.accentColor,
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+
+                        const SizedBox(height: 12),
+
+                        // Titre animé de l'étape
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 350),
+                          child: Text(
+                            context.t(stage.title),
+                            key: ValueKey<String>(stage.title),
+                            textAlign: TextAlign.center,
+                            style: context.text.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: c.textPrimary,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        // Sous-titre / description didactique
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 350),
+                            child: Text(
+                              context.t(stage.subtitle),
+                              key: ValueKey<String>(stage.subtitle),
+                              textAlign: TextAlign.center,
+                              style: context.text.bodyMedium?.copyWith(
+                                height: 1.45,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Barre de progression fluide aux couleurs de l'étape
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 320),
+                          child: NgenouShimmerProgressBar(
+                            color: stage.accentColor,
+                            height: 6,
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Indicateurs à bulles interactifs (12 points)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(_stages.length, (idx) {
+                            final isActive = idx == _currentStageIndex;
+                            return GestureDetector(
+                              onTap: () {
+                                setState(() => _currentStageIndex = idx);
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 2.5,
+                                ),
+                                width: isActive ? 22 : 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: isActive
+                                      ? stage.accentColor
+                                      : c.border,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // ─── Pied de page : Astuce interactive + Annuler ──────────
+                    Column(
+                      children: [
+                        Material(
+                          color: c.cardSurface,
+                          borderRadius: BorderRadius.circular(AppRadius.card),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            onTap: () {
+                              setState(() {
+                                _tipIndex = (_tipIndex + 1) % _tips.length;
+                              });
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.card,
+                                ),
+                                border: Border.all(color: c.border),
+                                boxShadow: isDark
+                                    ? null
+                                    : AppShadows.cardLight(),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(7),
+                                    decoration: BoxDecoration(
+                                      color: c.warning.withValues(alpha: 0.14),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.lightbulb_outline_rounded,
+                                      size: 16,
+                                      color: c.warning,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 300,
+                                      ),
+                                      child: Text(
+                                        context.t(_tips[_tipIndex]),
+                                        key: ValueKey<int>(_tipIndex),
+                                        style: context.text.bodySmall?.copyWith(
+                                          height: 1.4,
+                                          color: c.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.touch_app_outlined,
+                                    size: 15,
+                                    color: c.textDisabled,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: widget.onCancel,
+                            icon: Icon(
+                              Icons.stop_circle_outlined,
+                              size: 18,
+                              color: c.error,
+                            ),
+                            label: Text(
+                              context.t('builder_ui.cancel_generation'),
+                              style: context.text.labelLarge?.copyWith(
+                                color: c.error,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(
+                                color: c.error.withValues(alpha: 0.4),
+                              ),
+                              backgroundColor: c.error.withValues(alpha: 0.07),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.button,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

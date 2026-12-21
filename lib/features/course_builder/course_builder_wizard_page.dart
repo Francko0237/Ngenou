@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'widgets/course_generation_waiting_view.dart';
+import '../../core/design/design_system.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/models/deep_seek_model.dart';
 import '../../core/services/course_prompt_builder.dart';
@@ -267,7 +268,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
           if (!didPop) _confirmCancelGeneration();
         },
         child: Scaffold(
-          backgroundColor: bgColor,
+          backgroundColor: context.colors.background,
           body: SafeArea(
             child: CourseGenerationWaitingView(
               isDark: isDark,

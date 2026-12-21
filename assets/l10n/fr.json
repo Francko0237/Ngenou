@@ -1129,7 +1129,8 @@
                    "sync_step_2":  "Synchronisation de vos progressions \u0026 scores",
                    "sync_step_3":  "Restauration de vos messages \u0026 discussions",
                    "sync_step_4":  "Finalisation de votre espace personnel",
-                   "sync_continue_offline":  "Continuer en mode hors-ligne"
+                   "sync_continue_offline":  "Continuer en mode hors-ligne",
+                   "sync_brand_badge":  "Ngenou · Synchronisation"
                },
     "onboarding":  {
                        "step0_title":  "Bienvenue sur Ngenou",
@@ -1306,7 +1307,8 @@
                             "load_new_4":  "Création des sessions d\u0027apprentissage...",
                             "load_new_5":  "Optimisation de l\u0027agenda...",
                             "load_new_6":  "Planification des rappels...",
-                            "load_new_7":  "Finalisation de l\u0027emploi du temps..."
+                            "load_new_7":  "Finalisation de l\u0027emploi du temps...",
+                            "gen_brand_badge":  "Ngenou · Planning"
                         },
     "schedule_detail":  {
                             "date":  "Date",
@@ -1639,7 +1641,19 @@
                         "voice_ready":  "Vocal prêt ({duration})",
                         "voice_preview_hint":  "Écoutez ou confirmez l\u0027envoi",
                         "delete_voice_tooltip":  "Supprimer le vocal",
-                        "attach_tooltip":  "Joindre image, document ou audio"
+                        "attach_tooltip":  "Joindre image, document ou audio",
+                        "attach_sheet_title":  "Joindre un fichier",
+                        "attach_image_sub":  "Photo ou image depuis l\u0027appareil",
+                        "attach_document_sub":  "PDF, fiche ou document",
+                        "dm_view_profile":  "Voir le profil",
+                        "dm_refresh":  "Actualiser",
+                        "dm_contact_info":  "À propos",
+                        "dm_messages_count":  "{count} message(s)",
+                        "dm_shared_files_count":  "{count} fichier(s)",
+                        "dm_scroll_bottom":  "Aller aux derniers messages",
+                        "dm_react_tooltip":  "Réagir",
+                        "dm_reply_tooltip":  "Répondre",
+                        "dm_interests_label":  "Centres d\u0027intérêt"
                     },
     "social_posts":  {
                          "type_discovery":  "Découverte",
@@ -2321,7 +2335,8 @@
                        "course_created_title":  "Cours créé avec succès !",
                        "published_badge":  "✅ Publié sur le catalogue",
                        "open_in_studio":  "Ouvrir dans le Studio",
-                       "finish_btn":  "Terminer"
+                       "finish_btn":  "Terminer",
+                       "gen_brand_badge":  "Ngenou · Studio IA"
                    },
     "progression_ui":  {
                            "tab_stats":  "Statistiques",

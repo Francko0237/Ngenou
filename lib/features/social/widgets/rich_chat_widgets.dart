@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -94,25 +95,31 @@ class ChatDateDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Center(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.06),
+            color: c.cardSurface,
             borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: c.border),
           ),
-          child: Text(_label(context), style: context.text.labelSmall),
+          child: Text(
+            _label(context),
+            style: context.text.labelSmall?.copyWith(
+              color: c.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class ChatMessageBubble extends StatelessWidget {
+class ChatMessageBubble extends StatefulWidget {
   final ChatMessageModel message;
   final String myUid;
   final bool showSenderName;
@@ -130,9 +137,18 @@ class ChatMessageBubble extends StatelessWidget {
     required this.onToggleReaction,
   });
 
-  bool get _isMine => message.senderId == myUid;
+  @override
+  State<ChatMessageBubble> createState() => _ChatMessageBubbleState();
+}
+
+class _ChatMessageBubbleState extends State<ChatMessageBubble> {
+  bool _hovered = false;
+
+  bool get _isMine => widget.message.senderId == widget.myUid;
 
   void _showActionsSheet(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog<void>(
       context: context,
       barrierColor: Colors.black38,
@@ -143,12 +159,10 @@ class ChatMessageBubble extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 24),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: context.colors.cardSurface,
+              color: c.elevatedSurface,
               borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: context.colors.border),
-              boxShadow: AppShadows.desktopDialog(
-                isDark: Theme.of(context).brightness == Brightness.dark,
-              ),
+              border: Border.all(color: c.border),
+              boxShadow: AppShadows.desktopDialog(isDark: isDark),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -157,20 +171,19 @@ class ChatMessageBubble extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: kDefaultChatEmojis.map((emoji) {
                     final already =
-                        message.reactions[emoji]?.contains(myUid) ?? false;
+                        widget.message.reactions[emoji]?.contains(widget.myUid) ??
+                        false;
                     return InkWell(
                       borderRadius: BorderRadius.circular(999),
                       onTap: () {
                         Navigator.pop(ctx);
-                        onToggleReaction(emoji);
+                        widget.onToggleReaction(emoji);
                       },
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: already
-                              ? Theme.of(
-                                  context,
-                                ).primaryColor.withValues(alpha: 0.18)
+                              ? c.primaryContainer
                               : Colors.transparent,
                           shape: BoxShape.circle,
                         ),
@@ -182,18 +195,18 @@ class ChatMessageBubble extends StatelessWidget {
                     );
                   }).toList(),
                 ),
-                const Divider(height: 16),
+                Divider(height: 16, color: c.divider),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        onReply();
+                        widget.onReply();
                       },
                       icon: const Icon(Icons.reply_rounded, size: 18),
                       label: Text(
-                        context.tRead('social_chat.reply_to_this_message'),
+                        ctx.tRead('social_chat.reply_to_this_message'),
                       ),
                     ),
                   ],
@@ -206,222 +219,278 @@ class ChatMessageBubble extends StatelessWidget {
     );
   }
 
+  Widget _hoverActionButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    final c = context.colors;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: c.cardSurface,
+        shape: CircleBorder(side: BorderSide(color: c.border)),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Icon(icon, size: 15, color: c.textSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final isDesktop = context.isDesktop;
+    final message = widget.message;
     final local = message.createdAt.toLocal();
     final timeStr =
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 
     final hasReactions = message.reactions.values.any((l) => l.isNotEmpty);
 
-    return Align(
-      alignment: _isMine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: hasReactions ? 10 : 6),
-        child: Column(
-          crossAxisAlignment: _isMine
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
-          children: [
-            GestureDetector(
-              onLongPress: () => _showActionsSheet(context),
-              child: Container(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width * 0.76,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: _isMine
-                      ? primary
-                      : (isDark
-                            ? const Color(0xFF1F2330)
-                            : context.colors.cardSurface),
-                  borderRadius: BorderRadius.only(
-                    topLeft: const Radius.circular(16),
-                    topRight: const Radius.circular(16),
-                    bottomLeft: Radius.circular(_isMine ? 16 : 4),
-                    bottomRight: Radius.circular(_isMine ? 4 : 16),
-                  ),
-                  border: _isMine
-                      ? null
-                      : Border.all(color: context.colors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxBubbleWidth = math.min(constraints.maxWidth * 0.78, 520.0);
+
+        final quickActions = (isDesktop && _hovered)
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (showSenderName && !_isMine) ...[
-                      GestureDetector(
-                        onTap: onTapSender,
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                message.senderName,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: primary,
-                                  decoration: onTapSender != null
-                                      ? TextDecoration.underline
-                                      : null,
-                                  decorationColor: primary.withValues(
-                                    alpha: 0.45,
-                                  ),
-                                ),
-                              ),
-                              if (onTapSender != null) ...[
-                                const SizedBox(width: 2),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 13,
-                                  color: primary.withValues(alpha: 0.8),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (message.replyToId != null &&
-                        message.replyToPreview != null) ...[
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _isMine
-                              ? Colors.black.withValues(alpha: 0.16)
-                              : (isDark
-                                    ? Colors.white.withValues(alpha: 0.06)
-                                    : Colors.black.withValues(alpha: 0.05)),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border(
-                            left: BorderSide(
-                              color: _isMine ? Colors.white70 : primary,
-                              width: 3,
-                            ),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              message.replyToSenderName ??
-                                  context.t('social_chat.notif_type_message'),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: _isMine ? Colors.white : primary,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              message.replyToPreview!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: _isMine
-                                    ? Colors.white.withValues(alpha: 0.85)
-                                    : (isDark
-                                          ? Colors.white70
-                                          : Colors.black54),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    _buildContent(context, isDark),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          timeStr,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: _isMine
-                                ? Colors.white70
-                                : Colors.grey.shade500,
-                          ),
-                        ),
-                        if (_isMine) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                            message.isDelivered
-                                ? Icons.done_all_rounded
-                                : Icons.done_rounded,
-                            size: 14.5,
-                            color: message.isRead
-                                ? const Color(0xFF7DD3FC)
-                                : Colors.white70,
-                          ),
-                        ],
-                      ],
+                    _hoverActionButton(
+                      icon: Icons.add_reaction_outlined,
+                      tooltip: context.t('social_chat.dm_react_tooltip'),
+                      onPressed: () => _showActionsSheet(context),
+                    ),
+                    const SizedBox(width: 4),
+                    _hoverActionButton(
+                      icon: Icons.reply_rounded,
+                      tooltip: context.t('social_chat.dm_reply_tooltip'),
+                      onPressed: widget.onReply,
                     ),
                   ],
                 ),
+              )
+            : const SizedBox.shrink();
+
+        final bubble = GestureDetector(
+          onLongPress: () => _showActionsSheet(context),
+          onSecondaryTap: () => _showActionsSheet(context),
+          child: Container(
+            constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            decoration: BoxDecoration(
+              color: _isMine ? c.primary : c.cardSurface,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(18),
+                topRight: const Radius.circular(18),
+                bottomLeft: Radius.circular(_isMine ? 18 : 4),
+                bottomRight: Radius.circular(_isMine ? 4 : 18),
               ),
+              border: _isMine ? null : Border.all(color: c.border),
+              boxShadow: (_isMine || isDark) ? null : AppShadows.cardLight(),
             ),
-            if (hasReactions)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Wrap(
-                  spacing: 4,
-                  children: message.reactions.entries
-                      .where((e) => e.value.isNotEmpty)
-                      .map((e) {
-                        final mine = e.value.contains(myUid);
-                        return GestureDetector(
-                          onTap: () => onToggleReaction(e.key),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: mine
-                                  ? primary.withValues(alpha: 0.16)
-                                  : context.colors.cardSurface,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                              border: Border.all(
-                                color: mine ? primary : context.colors.border,
-                              ),
-                            ),
-                            child: Text(
-                              '${e.key} ${e.value.length}',
-                              style: const TextStyle(fontSize: 11.5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.showSenderName && !_isMine) ...[
+                  GestureDetector(
+                    onTap: widget.onTapSender,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            message.senderName,
+                            style: context.text.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: c.primary,
+                              decoration: widget.onTapSender != null
+                                  ? TextDecoration.underline
+                                  : null,
+                              decorationColor: c.primary.withValues(alpha: 0.45),
                             ),
                           ),
-                        );
-                      })
-                      .toList(),
+                          if (widget.onTapSender != null) ...[
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 13,
+                              color: c.primary.withValues(alpha: 0.8),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                if (message.replyToId != null &&
+                    message.replyToPreview != null) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _isMine
+                          ? Colors.black.withValues(alpha: 0.16)
+                          : c.subtleSurface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border(
+                        left: BorderSide(
+                          color: _isMine
+                              ? c.onPrimary.withValues(alpha: 0.78)
+                              : c.primary,
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          message.replyToSenderName ??
+                              context.t('social_chat.notif_type_message'),
+                          style: context.text.labelSmall?.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _isMine ? c.onPrimary : c.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          message.replyToPreview!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.bodySmall?.copyWith(
+                            color: _isMine
+                                ? c.onPrimary.withValues(alpha: 0.85)
+                                : c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                _buildContent(context),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      timeStr,
+                      style: context.text.labelSmall?.copyWith(
+                        fontSize: 10.5,
+                        color: _isMine
+                            ? c.onPrimary.withValues(alpha: 0.78)
+                            : c.textSecondary,
+                      ),
+                    ),
+                    if (_isMine) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        message.isDelivered
+                            ? Icons.done_all_rounded
+                            : Icons.done_rounded,
+                        size: 14.5,
+                        color: message.isRead
+                            ? c.info.withValues(alpha: 0.95)
+                            : c.onPrimary.withValues(alpha: 0.78),
+                      ),
+                    ],
+                  ],
                 ),
+              ],
+            ),
+          ),
+        );
+
+        return MouseRegion(
+          onEnter: isDesktop ? (_) => setState(() => _hovered = true) : null,
+          onExit: isDesktop ? (_) => setState(() => _hovered = false) : null,
+          child: Align(
+            alignment: _isMine ? Alignment.centerRight : Alignment.centerLeft,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: hasReactions ? 10 : 6),
+              child: Column(
+                crossAxisAlignment: _isMine
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (_isMine) quickActions,
+                      Flexible(child: bubble),
+                      if (!_isMine) quickActions,
+                    ],
+                  ),
+                  if (hasReactions)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: message.reactions.entries
+                            .where((e) => e.value.isNotEmpty)
+                            .map((e) {
+                              final mine = e.value.contains(widget.myUid);
+                              return GestureDetector(
+                                onTap: () => widget.onToggleReaction(e.key),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: mine
+                                        ? c.primaryContainer
+                                        : c.cardSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    border: Border.all(
+                                      color: mine ? c.primary : c.border,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${e.key} ${e.value.length}',
+                                    style: context.text.labelSmall?.copyWith(
+                                      color: mine ? c.primary : c.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            })
+                            .toList(),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildContent(BuildContext context, bool isDark) {
-    final textColor = _isMine
-        ? Colors.white
-        : (isDark ? Colors.white : Colors.black87);
+  Widget _buildContent(BuildContext context) {
+    final c = context.colors;
+    final message = widget.message;
+    final textColor = _isMine ? c.onPrimary : c.textPrimary;
 
     switch (message.messageType) {
       case 'image':
@@ -460,15 +529,20 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 260),
+                    constraints: const BoxConstraints(maxHeight: 280),
                     child: Image.network(
                       message.mediaUrl!,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.broken_image_outlined,
-                        color: Colors.white70,
+                      errorBuilder: (_, __, ___) => Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: _isMine
+                              ? c.onPrimary.withValues(alpha: 0.78)
+                              : c.textSecondary,
+                        ),
                       ),
                     ),
                   ),
@@ -479,7 +553,11 @@ class ChatMessageBubble extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 message.body,
-                style: TextStyle(fontSize: 14.5, color: textColor),
+                style: context.text.bodyMedium?.copyWith(
+                  fontSize: 14.5,
+                  color: textColor,
+                  height: 1.38,
+                ),
               ),
             ],
           ],
@@ -493,6 +571,7 @@ class ChatMessageBubble extends StatelessWidget {
             docName.toLowerCase().endsWith('.pdf') ||
             (message.mediaUrl?.toLowerCase().contains('.pdf') ?? false);
         return InkWell(
+          borderRadius: BorderRadius.circular(10),
           onTap: () async {
             final url = message.mediaUrl;
             if (url == null) return;
@@ -511,30 +590,38 @@ class ChatMessageBubble extends StatelessWidget {
             }
           },
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
               color: _isMine
                   ? Colors.black.withValues(alpha: 0.16)
-                  : (isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.05)),
-              borderRadius: BorderRadius.circular(10),
+                  : c.subtleSurface,
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  isPdf
-                      ? Icons.picture_as_pdf_rounded
-                      : Icons.insert_drive_file_rounded,
-                  color: _isMine
-                      ? Colors.white
-                      : (isPdf
-                            ? const Color(0xFFE11D48)
-                            : Theme.of(context).primaryColor),
-                  size: 26,
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _isMine
+                        ? c.onPrimary.withValues(alpha: 0.18)
+                        : (isPdf
+                              ? c.error.withValues(alpha: 0.12)
+                              : c.primaryContainer),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    isPdf
+                        ? Icons.picture_as_pdf_rounded
+                        : Icons.insert_drive_file_rounded,
+                    color: _isMine
+                        ? c.onPrimary
+                        : (isPdf ? c.error : c.primary),
+                    size: 22,
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Flexible(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,7 +630,7 @@ class ChatMessageBubble extends StatelessWidget {
                         docName,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: context.text.bodyMedium?.copyWith(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: textColor,
@@ -553,15 +640,16 @@ class ChatMessageBubble extends StatelessWidget {
                         isPdf
                             ? context.t('social_chat.tap_to_read_in_app')
                             : context.t('social_chat.tap_to_open'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: _isMine ? Colors.white70 : Colors.grey,
+                        style: context.text.labelSmall?.copyWith(
+                          color: _isMine
+                              ? c.onPrimary.withValues(alpha: 0.78)
+                              : c.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Icon(
                   isPdf ? Icons.visibility_rounded : Icons.download_rounded,
                   size: 18,
@@ -577,7 +665,10 @@ class ChatMessageBubble extends StatelessWidget {
         if (message.mediaUrl == null) {
           return Text(
             message.body,
-            style: TextStyle(fontSize: 14.5, color: textColor),
+            style: context.text.bodyMedium?.copyWith(
+              fontSize: 14.5,
+              color: textColor,
+            ),
           );
         }
         return _ChatAudioPlayerTile(
@@ -593,7 +684,11 @@ class ChatMessageBubble extends StatelessWidget {
       default:
         return Text(
           message.body,
-          style: TextStyle(fontSize: 14.5, color: textColor),
+          style: context.text.bodyMedium?.copyWith(
+            fontSize: 14.5,
+            color: textColor,
+            height: 1.38,
+          ),
         );
     }
   }
@@ -691,11 +786,8 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
 
   @override
   Widget build(BuildContext context) {
-    final fg = widget.isMine
-        ? Colors.white
-        : (Theme.of(context).brightness == Brightness.dark
-              ? Colors.white
-              : Colors.black87);
+    final c = context.colors;
+    final fg = widget.isMine ? c.onPrimary : c.textPrimary;
     final totalMs = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
     final progress = (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
 
@@ -706,11 +798,9 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
           IconButton.filled(
             style: IconButton.styleFrom(
               backgroundColor: widget.isMine
-                  ? Colors.white.withValues(alpha: 0.22)
-                  : Theme.of(context).primaryColor.withValues(alpha: 0.14),
-              foregroundColor: widget.isMine
-                  ? Colors.white
-                  : Theme.of(context).primaryColor,
+                  ? c.onPrimary.withValues(alpha: 0.22)
+                  : c.primaryContainer,
+              foregroundColor: widget.isMine ? c.onPrimary : c.primary,
               visualDensity: VisualDensity.compact,
             ),
             onPressed: _toggle,
@@ -727,8 +817,7 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
                   widget.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: context.text.labelMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),
@@ -764,7 +853,7 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
                       _playing || _position.inSeconds > 0
                           ? '${_fmt(_position)} / ${_fmt(_duration)}'
                           : _fmt(_duration),
-                      style: TextStyle(
+                      style: context.text.labelSmall?.copyWith(
                         fontSize: 10.5,
                         color: fg.withValues(alpha: 0.78),
                       ),
@@ -779,20 +868,16 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
                         ),
                         decoration: BoxDecoration(
                           color: widget.isMine
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : Theme.of(
-                                  context,
-                                ).primaryColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
+                              ? c.onPrimary.withValues(alpha: 0.22)
+                              : c.primaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         child: Text(
                           _speedLabel,
-                          style: TextStyle(
+                          style: context.text.labelSmall?.copyWith(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
-                            color: widget.isMine
-                                ? Colors.white
-                                : Theme.of(context).primaryColor,
+                            color: widget.isMine ? c.onPrimary : c.primary,
                           ),
                         ),
                       ),
@@ -906,6 +991,7 @@ class ChatComposerBar extends StatefulWidget {
     int? durationMs,
   })
   onSendMedia;
+  final bool flatTopBorder;
 
   const ChatComposerBar({
     super.key,
@@ -916,6 +1002,7 @@ class ChatComposerBar extends StatefulWidget {
     required this.onCancelReply,
     required this.onSendText,
     required this.onSendMedia,
+    this.flatTopBorder = true,
   });
 
   @override
@@ -1168,430 +1255,588 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(
-                Icons.image_rounded,
-                color: Color(0xFF1877F2),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final c = ctx.colors;
+        final isDesktop = ctx.isDesktop;
+
+        Widget optionCard({
+          required IconData icon,
+          required Color color,
+          required String title,
+          required String subtitle,
+          required VoidCallback onTap,
+        }) {
+          return Material(
+            color: c.subtleSurface,
+            borderRadius: BorderRadius.circular(AppRadius.button),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.button),
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, color: color, size: 22),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: ctx.text.titleSmall?.copyWith(fontSize: 14.5),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: ctx.text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: c.textSecondary,
+                    ),
+                  ],
+                ),
               ),
-              title: Text(context.tRead('social_chat.attach_image')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickAndStage('image');
-              },
             ),
-            ListTile(
-              leading: const Icon(
-                Icons.insert_drive_file_rounded,
-                color: Color(0xFFF59E0B),
+          );
+        }
+
+        final sheet = Container(
+          margin: isDesktop
+              ? const EdgeInsets.only(bottom: 16, left: 16, right: 16)
+              : EdgeInsets.zero,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          decoration: BoxDecoration(
+            color: c.cardSurface,
+            borderRadius: isDesktop
+                ? BorderRadius.circular(AppRadius.sheet)
+                : const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.sheet),
+                  ),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.divider,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
               ),
-              title: Text(context.tRead('social_chat.attach_document')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickAndStage('document');
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.audiotrack_rounded,
-                color: Color(0xFF8B5CF6),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  ctx.tRead('social_chat.attach_sheet_title'),
+                  style: ctx.text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-              title: Text(context.tRead('social_chat.attach_audio')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickAndStage('audio');
-              },
+              const SizedBox(height: 12),
+              optionCard(
+                icon: Icons.image_rounded,
+                color: c.primary,
+                title: ctx.tRead('social_chat.attach_image'),
+                subtitle: ctx.tRead('social_chat.attach_image_sub'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndStage('image');
+                },
+              ),
+              const SizedBox(height: 10),
+              optionCard(
+                icon: Icons.insert_drive_file_rounded,
+                color: c.warning,
+                title: ctx.tRead('social_chat.attach_document'),
+                subtitle: ctx.tRead('social_chat.attach_document_sub'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndStage('document');
+                },
+              ),
+            ],
+          ),
+        );
+
+        if (isDesktop) {
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: sheet,
             ),
-          ],
-        ),
-      ),
+          );
+        }
+        return sheet;
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
+    final c = context.colors;
     final minStr = (_recordSeconds ~/ 60).toString().padLeft(2, '0');
     final secStr = (_recordSeconds % 60).toString().padLeft(2, '0');
     final voiceSecs = (_pendingVoiceDurationMs / 1000).round();
     final voiceStr =
         '${voiceSecs ~/ 60}:${(voiceSecs % 60).toString().padLeft(2, '0')}';
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-        decoration: BoxDecoration(
-          color: context.colors.cardSurface,
-          border: Border(top: BorderSide(color: context.colors.border)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.sending)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const LinearProgressIndicator(minHeight: 3),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.t('social_chat.sending_in_progress'),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (widget.replyTo != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border(left: BorderSide(color: primary, width: 3)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.t('social_chat.reply_to_sender', {
-                              'name': widget.replyTo!.senderName,
-                            }),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: primary,
-                            ),
-                          ),
-                          Text(
-                            widget.replyTo!.shortPreview,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: widget.onCancelReply,
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                    ),
-                  ],
-                ),
-              ),
-            if (_pendingMedia != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: primary.withValues(alpha: isDark ? 0.14 : 0.07),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: primary.withValues(alpha: 0.25)),
-                ),
-                child: Row(
-                  children: [
-                    if (_pendingMedia!.messageType == 'image')
+    return Focus(
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape &&
+            widget.replyTo != null) {
+          widget.onCancelReply();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: c.cardSurface,
+            border: widget.flatTopBorder
+                ? Border(top: BorderSide(color: c.border))
+                : Border.all(color: c.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.sending)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.memory(
-                          _pendingMedia!.bytes,
-                          width: 52,
-                          height: 52,
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    else
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: primary.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          _pendingMedia!.messageType == 'audio'
-                              ? Icons.audiotrack_rounded
-                              : (_pendingMedia!.fileName.toLowerCase().endsWith(
-                                      '.pdf',
-                                    )
-                                    ? Icons.picture_as_pdf_rounded
-                                    : Icons.insert_drive_file_rounded),
-                          color: primary,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        child: LinearProgressIndicator(
+                          minHeight: 3,
+                          backgroundColor: c.subtleSurface,
+                          valueColor: AlwaysStoppedAnimation<Color>(c.primary),
                         ),
                       ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _pendingMedia!.fileName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            context.t('social_chat.ready_to_send', {
-                              'size': _formatBytes(
-                                context,
-                                _pendingMedia!.bytes.lengthInBytes,
-                              ),
-                            }),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: isDark ? Colors.white60 : Colors.black54,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 4),
+                      Text(
+                        context.t('social_chat.sending_in_progress'),
+                        style: context.text.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: c.primary,
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: context.t('social_chat.remove_btn'),
-                      onPressed: widget.sending
-                          ? null
-                          : () => setState(() => _pendingMedia = null),
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                    ),
-                    FilledButton.icon(
-                      onPressed: widget.sending ? null : _confirmSendMedia,
-                      icon: const Icon(Icons.send_rounded, size: 16),
-                      label: Text(context.t('common.send')),
-                    ),
-                  ],
-                ),
-              ),
-            if (_pendingVoiceBytes != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2ECC71).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFF2ECC71).withValues(alpha: 0.35),
+                    ],
                   ),
                 ),
-                child: Row(
-                  children: [
-                    IconButton.filled(
-                      style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFF2ECC71),
-                        foregroundColor: Colors.white,
+              if (widget.replyTo != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border(left: BorderSide(color: c.primary, width: 3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.t('social_chat.reply_to_sender', {
+                                'name': widget.replyTo!.senderName,
+                              }),
+                              style: context.text.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: c.primary,
+                              ),
+                            ),
+                            Text(
+                              widget.replyTo!.shortPreview,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.bodySmall?.copyWith(
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
                         visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: _togglePreviewPlayback,
-                      icon: Icon(
-                        _playingPreview
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.t('social_chat.voice_ready', {
-                              'duration': voiceStr,
-                            }),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                            ),
-                          ),
-                          Text(
-                            context.t('social_chat.voice_preview_hint'),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: context.t('social_chat.delete_voice_tooltip'),
-                      onPressed: widget.sending
-                          ? null
-                          : () async {
-                              await _previewPlayer.stop();
-                              if (mounted) {
-                                setState(() {
-                                  _pendingVoiceBytes = null;
-                                  _pendingVoiceDurationMs = 0;
-                                });
-                              }
-                            },
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: Colors.redAccent,
-                      ),
-                    ),
-                    FilledButton.icon(
-                      onPressed: widget.sending ? null : _confirmSendVoice,
-                      icon: const Icon(Icons.send_rounded, size: 16),
-                      label: Text(context.t('common.send')),
-                    ),
-                  ],
-                ),
-              ),
-            if (_recording)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: context.t('common.cancel'),
-                      onPressed: _cancelRecording,
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: Colors.redAccent,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.fiber_manual_record_rounded,
-                      color: Colors.redAccent,
-                      size: 14,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$minStr:$secStr',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 28,
-                        child: CustomPaint(
-                          painter: _SinusoidWavePainter(
-                            bars: List<double>.from(_waveBars),
-                            phase: _wavePhase,
-                            color: primary,
-                          ),
+                        onPressed: widget.onCancelReply,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: c.textSecondary,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: widget.sending ? null : _finishToPreview,
-                      icon: const Icon(Icons.stop_circle_rounded, size: 18),
-                      label: Text(context.t('common.done')),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: context.t('social_chat.attach_tooltip'),
-                    onPressed: widget.sending ? null : _openAttachmentSheet,
-                    icon: const Icon(Icons.attach_file_rounded),
+                    ],
                   ),
-                  Expanded(
-                    child: TextField(
-                      controller: widget.controller,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (v) {
-                        if (v.trim().isNotEmpty && !widget.sending) {
-                          widget.onSendText(v.trim());
-                        }
-                      },
-                      decoration: InputDecoration(
-                        hintText: widget.hintText,
-                        filled: true,
-                        fillColor: context.colors.subtleSurface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                          borderSide: BorderSide(
-                            color: context.colors.primary,
-                            width: 1.5,
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: 10,
-                        ),
-                      ),
+                ),
+              if (_pendingMedia != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: c.primaryContainer.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: c.primary.withValues(alpha: 0.28),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  if (_hasText)
-                    FilledButton(
-                      onPressed: widget.sending
-                          ? null
-                          : () => widget.onSendText(
-                              widget.controller.text.trim(),
-                            ),
-                      style: FilledButton.styleFrom(
-                        shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(13),
-                      ),
-                      child: widget.sending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                  child: Row(
+                    children: [
+                      if (_pendingMedia!.messageType == 'image')
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.memory(
+                            _pendingMedia!.bytes,
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      else
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: c.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            _pendingMedia!.messageType == 'audio'
+                                ? Icons.audiotrack_rounded
+                                : (_pendingMedia!.fileName
+                                          .toLowerCase()
+                                          .endsWith('.pdf')
+                                      ? Icons.picture_as_pdf_rounded
+                                      : Icons.insert_drive_file_rounded),
+                            color: c.primary,
+                          ),
+                        ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _pendingMedia!.fileName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleSmall?.copyWith(
+                                fontSize: 13.5,
                               ),
-                            )
-                          : const Icon(Icons.send_rounded, size: 20),
-                    )
-                  else
-                    FilledButton.tonal(
-                      onPressed: widget.sending ? null : _startRecording,
-                      style: FilledButton.styleFrom(
-                        shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(13),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              context.t('social_chat.ready_to_send', {
+                                'size': _formatBytes(
+                                  context,
+                                  _pendingMedia!.bytes.lengthInBytes,
+                                ),
+                              }),
+                              style: context.text.labelSmall?.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: const Icon(Icons.mic_rounded, size: 22),
+                      IconButton(
+                        tooltip: context.t('social_chat.remove_btn'),
+                        onPressed: widget.sending
+                            ? null
+                            : () => setState(() => _pendingMedia = null),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: widget.sending ? null : _confirmSendMedia,
+                        icon: const Icon(Icons.send_rounded, size: 16),
+                        label: Text(context.t('common.send')),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_pendingVoiceBytes != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.success.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: c.success.withValues(alpha: 0.35),
                     ),
-                ],
-              ),
-          ],
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton.filled(
+                        style: IconButton.styleFrom(
+                          backgroundColor: c.success,
+                          foregroundColor: Colors.white,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: _togglePreviewPlayback,
+                        icon: Icon(
+                          _playingPreview
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.t('social_chat.voice_ready', {
+                                'duration': voiceStr,
+                              }),
+                              style: context.text.titleSmall?.copyWith(
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              context.t('social_chat.voice_preview_hint'),
+                              style: context.text.labelSmall?.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.t('social_chat.delete_voice_tooltip'),
+                        onPressed: widget.sending
+                            ? null
+                            : () async {
+                                await _previewPlayer.stop();
+                                if (mounted) {
+                                  setState(() {
+                                    _pendingVoiceBytes = null;
+                                    _pendingVoiceDurationMs = 0;
+                                  });
+                                }
+                              },
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: c.error,
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: widget.sending ? null : _confirmSendVoice,
+                        icon: const Icon(Icons.send_rounded, size: 16),
+                        label: Text(context.t('common.send')),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_recording)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.error.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: c.error.withValues(alpha: 0.22)),
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: context.t('common.cancel'),
+                        onPressed: _cancelRecording,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: c.error,
+                        ),
+                      ),
+                      Icon(
+                        Icons.fiber_manual_record_rounded,
+                        color: c.error,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '$minStr:$secStr',
+                        style: context.text.labelLarge?.copyWith(
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SizedBox(
+                          height: 28,
+                          child: CustomPaint(
+                            painter: _SinusoidWavePainter(
+                              bars: List<double>.from(_waveBars),
+                              phase: _wavePhase,
+                              color: c.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        onPressed: widget.sending ? null : _finishToPreview,
+                        icon: const Icon(Icons.stop_circle_rounded, size: 18),
+                        label: Text(context.t('common.done')),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Tooltip(
+                        message: context.t('social_chat.attach_tooltip'),
+                        child: Material(
+                          color: c.subtleSurface,
+                          shape: CircleBorder(
+                            side: BorderSide(color: c.border),
+                          ),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: widget.sending ? null : _openAttachmentSheet,
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Icon(
+                                Icons.add_rounded,
+                                size: 20,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: widget.controller,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (v) {
+                          if (v.trim().isNotEmpty && !widget.sending) {
+                            widget.onSendText(v.trim());
+                          }
+                        },
+                        decoration: InputDecoration(
+                          hintText: widget.hintText,
+                          filled: true,
+                          fillColor: c.subtleSurface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22),
+                            borderSide: BorderSide(color: c.border),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22),
+                            borderSide: BorderSide(color: c.border),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22),
+                            borderSide: BorderSide(color: c.primary, width: 1.5),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 1),
+                      child: _hasText
+                          ? FilledButton(
+                              onPressed: widget.sending
+                                  ? null
+                                  : () => widget.onSendText(
+                                      widget.controller.text.trim(),
+                                    ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: c.primary,
+                                foregroundColor: c.onPrimary,
+                                shape: const CircleBorder(),
+                                padding: const EdgeInsets.all(12),
+                                minimumSize: const Size(44, 44),
+                              ),
+                              child: widget.sending
+                                  ? SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: c.onPrimary,
+                                      ),
+                                    )
+                                  : const Icon(Icons.send_rounded, size: 19),
+                            )
+                          : FilledButton.tonal(
+                              onPressed: widget.sending ? null : _startRecording,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: c.primaryContainer,
+                                foregroundColor: c.primary,
+                                shape: const CircleBorder(),
+                                padding: const EdgeInsets.all(12),
+                                minimumSize: const Size(44, 44),
+                              ),
+                              child: const Icon(Icons.mic_rounded, size: 20),
+                            ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

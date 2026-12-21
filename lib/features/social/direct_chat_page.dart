@@ -10,6 +10,7 @@ import '../../core/services/direct_messages_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/widgets/app_chip.dart';
+import '../../core/widgets/app_popup_menu.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
 import 'public_profile_page.dart';
@@ -31,6 +32,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
   bool _sending = false;
   bool _actingFriend = false;
   bool _promptDismissed = false;
+  bool _showScrollDown = false;
 
   List<DirectMessage> _messages = [];
   ChatMessageModel? _replyTo;
@@ -45,6 +47,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
   @override
   void initState() {
     super.initState();
+    _scrollCtrl.addListener(_onScrollChanged);
     _load();
     _channel = DirectMessagesService.subscribeToConversation(
       widget.otherUser.id,
@@ -52,11 +55,22 @@ class _DirectChatPageState extends State<DirectChatPage> {
     );
   }
 
+  void _onScrollChanged() {
+    if (!_scrollCtrl.hasClients) return;
+    final distance =
+        _scrollCtrl.position.maxScrollExtent - _scrollCtrl.offset;
+    final shouldShow = distance > 260;
+    if (shouldShow != _showScrollDown && mounted) {
+      setState(() => _showScrollDown = shouldShow);
+    }
+  }
+
   @override
   void dispose() {
     if (_channel != null) {
       Supabase.instance.client.removeChannel(_channel!);
     }
+    _scrollCtrl.removeListener(_onScrollChanged);
     _msgCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -348,11 +362,475 @@ class _DirectChatPageState extends State<DirectChatPage> {
     );
   }
 
+  void _openOtherProfile() {
+    final u = widget.otherUser;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            PublicProfilePage(userId: u.id, initialName: u.username),
+      ),
+    ).then((_) => _load());
+  }
+
+  int get _sharedFilesCount =>
+      _messages.where((m) => m.messageType == 'image' || m.messageType == 'document').length;
+
+  Widget _roleBadge() {
+    final u = widget.otherUser;
+    if (u.role == 'admin') {
+      return AppBadge(
+        label: context.t('social_chat.role_platform_admin'),
+        icon: Icons.shield_rounded,
+        tone: AppSemanticTone.warning,
+      );
+    }
+    if (u.role == 'teacher') {
+      return AppBadge(
+        label: context.t('social_chat.role_verified_teacher'),
+        icon: Icons.verified_rounded,
+        tone: AppSemanticTone.info,
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildIncomingFriendBanner(bool isDark) {
+    final c = context.colors;
+    final u = widget.otherUser;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.sm + 4,
+        AppSpacing.sm + 2,
+        AppSpacing.sm + 4,
+        AppSpacing.xs,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.cardPadding - 4),
+      decoration: BoxDecoration(
+        color: isDark
+            ? c.primaryContainer.withValues(alpha: 0.5)
+            : c.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+        border: Border.all(color: c.primary.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: c.primary.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.person_add_rounded,
+                  color: c.primary,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Text(
+                  context.t('social_chat.dm_incoming_banner_title', {
+                    'name': u.username,
+                  }),
+                  style: context.text.titleSmall?.copyWith(fontSize: 13.5),
+                ),
+              ),
+              IconButton(
+                tooltip: context.t('common.close'),
+                visualDensity: VisualDensity.compact,
+                onPressed: _dismissPrompt,
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: c.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            context.t('social_chat.dm_incoming_banner_sub'),
+            style: context.text.bodySmall?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.sm + 2),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilledButton.icon(
+                onPressed: _actingFriend ? null : _acceptFriend,
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.success,
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: Text(context.t('social_chat.dm_accept_friendship')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _actingFriend ? null : _declineFriend,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.error,
+                  side: BorderSide(color: c.error.withValues(alpha: 0.45)),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.close_rounded, size: 16),
+                label: Text(context.t('social_chat.dm_decline_friendship')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    final c = context.colors;
+    final u = widget.otherUser;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.primaryContainer,
+                  border: Border.all(
+                    color: c.primary.withValues(alpha: 0.22),
+                    width: 1.5,
+                  ),
+                ),
+                child: UserAvatar(
+                  name: u.username,
+                  avatarUrl: u.avatarUrl,
+                  radius: 34,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      context.t('social_chat.dm_empty_title', {
+                        'name': u.username,
+                      }),
+                      textAlign: TextAlign.center,
+                      style: context.text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (u.isVerified) ...[
+                    const SizedBox(width: 4),
+                    Icon(Icons.verified_rounded, size: 16, color: c.info),
+                  ],
+                ],
+              ),
+              if (_friendStatus == FriendshipStatus.none) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  context.t('social_chat.dm_empty_invite_hint'),
+                  textAlign: TextAlign.center,
+                  style: context.text.bodyMedium?.copyWith(
+                    color: c.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessagesArea({required bool isDesktop}) {
+    final c = context.colors;
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_messages.isEmpty) {
+      return _buildEmptyState();
+    }
+
+    final listView = ListView.builder(
+      controller: _scrollCtrl,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? AppSpacing.lg : AppSpacing.sm + 6,
+        vertical: AppSpacing.md,
+      ),
+      itemCount: _messages.length,
+      itemBuilder: (_, idx) {
+        final m = _messages[idx];
+        final showDate =
+            idx == 0 ||
+            !isSameChatDay(_messages[idx - 1].createdAt, m.createdAt);
+        final model = _toChatModel(m);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showDate) ChatDateDivider(date: m.createdAt),
+            ChatMessageBubble(
+              message: model,
+              myUid: _myUid,
+              onReply: () => setState(() => _replyTo = model),
+              onToggleReaction: (emoji) async {
+                await DirectMessagesService.toggleReaction(
+                  messageId: m.id,
+                  emoji: emoji,
+                );
+                _reloadSilent();
+              },
+            ),
+          ],
+        );
+      },
+    );
+
+    return Stack(
+      children: [
+        isDesktop ? Scrollbar(controller: _scrollCtrl, child: listView) : listView,
+        if (_showScrollDown)
+          Positioned(
+            right: AppSpacing.md,
+            bottom: AppSpacing.sm + 4,
+            child: Tooltip(
+              message: context.t('social_chat.dm_scroll_bottom'),
+              child: Material(
+                color: c.cardSurface,
+                elevation: 3,
+                shape: CircleBorder(side: BorderSide(color: c.border)),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _scrollToBottom,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 22,
+                      color: c.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopInfoPanel() {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final u = widget.otherUser;
+    final roleWidget = _roleBadge();
+    final hasBio = u.bio != null && u.bio!.trim().isNotEmpty;
+    final interests = u.interests.take(6).toList();
+
+    Widget statPill(IconData icon, String label) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: c.subtleSurface,
+            borderRadius: BorderRadius.circular(AppRadius.button),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 17, color: c.primary),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: context.text.labelSmall?.copyWith(
+                  color: c.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: 292,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.cardSurface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: c.border),
+          boxShadow: isDark ? null : AppShadows.cardLight(),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.t('social_chat.dm_contact_info'),
+                style: context.text.labelLarge?.copyWith(
+                  color: c.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Center(
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _openOtherProfile,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: c.primary.withValues(alpha: 0.28),
+                        width: 2,
+                      ),
+                    ),
+                    child: UserAvatar(
+                      name: u.username,
+                      avatarUrl: u.avatarUrl,
+                      radius: 36,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm + 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      u.username,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (u.isVerified) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(Icons.verified_rounded, size: 16, color: c.info),
+                  ],
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Center(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _friendshipChip(),
+                    if (u.role == 'admin' || u.role == 'teacher') roleWidget,
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  statPill(
+                    Icons.forum_outlined,
+                    context.t('social_chat.dm_messages_count', {
+                      'count': '${_messages.length}',
+                    }),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  statPill(
+                    Icons.folder_outlined,
+                    context.t('social_chat.dm_shared_files_count', {
+                      'count': '$_sharedFilesCount',
+                    }),
+                  ),
+                ],
+              ),
+              if (hasBio) ...[
+                const SizedBox(height: AppSpacing.md),
+                Divider(height: 1, color: c.divider),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  u.bio!.trim(),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+              if (interests.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  context.t('social_chat.dm_interests_label'),
+                  style: context.text.labelSmall?.copyWith(
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: interests
+                      .map(
+                        (tag) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.subtleSurface,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Text(
+                            tag,
+                            style: context.text.labelSmall?.copyWith(
+                              color: c.textPrimary,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              OutlinedButton.icon(
+                onPressed: _openOtherProfile,
+                icon: const Icon(Icons.person_outline_rounded, size: 18),
+                label: Text(context.t('social_chat.dm_view_profile')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final u = widget.otherUser;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDesktop = context.isDesktop;
 
     final showIncomingFriendPrompt =
         !_loading &&
@@ -360,23 +838,34 @@ class _DirectChatPageState extends State<DirectChatPage> {
         !_promptDismissed &&
         _messages.any((m) => m.senderId == u.id);
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: c.cardSurface,
-        elevation: 0,
-        titleSpacing: 0,
-        title: InkWell(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  PublicProfilePage(userId: u.id, initialName: u.username),
-            ),
-          ).then((_) => _load()),
+    final composer = ChatComposerBar(
+      controller: _msgCtrl,
+      hintText: context.t('social_chat.dm_composer_hint', {'name': u.username}),
+      sending: _sending,
+      replyTo: _replyTo,
+      onCancelReply: () => setState(() => _replyTo = null),
+      onSendText: _sendText,
+      onSendMedia: _sendMedia,
+    );
+
+    final appBar = AppBar(
+      backgroundColor: c.cardSurface,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      titleSpacing: 0,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(height: 1, color: c.divider),
+      ),
+      title: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        onTap: _openOtherProfile,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
           child: Row(
             children: [
-              UserAvatar(name: u.username, avatarUrl: u.avatarUrl, radius: 18),
+              UserAvatar(name: u.username, avatarUrl: u.avatarUrl, radius: 19),
               const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Column(
@@ -390,6 +879,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
                             overflow: TextOverflow.ellipsis,
                             style: context.text.titleSmall?.copyWith(
                               fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -408,181 +898,99 @@ class _DirectChatPageState extends State<DirectChatPage> {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          // ── Bandeau invitation amitié ──────────────────────────────────
-          if (showIncomingFriendPrompt)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(
-                AppSpacing.sm + 4,
-                AppSpacing.sm + 2,
-                AppSpacing.sm + 4,
-                AppSpacing.xs,
-              ),
-              padding: const EdgeInsets.all(AppSpacing.cardPadding - 4),
-              decoration: BoxDecoration(
-                color: c.primary.withValues(alpha: isDark ? 0.16 : 0.08),
-                borderRadius: BorderRadius.circular(AppRadius.button),
-                border: Border.all(color: c.primary.withValues(alpha: 0.3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.person_add_rounded,
-                        color: c.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          context.t('social_chat.dm_incoming_banner_title', {
-                            'name': u.username,
-                          }),
-                          style: context.text.titleSmall?.copyWith(
-                            fontSize: 13.5,
+      actions: [
+        PopupMenuButton<String>(
+          icon: Icon(Icons.more_vert_rounded, color: c.textSecondary),
+          onSelected: (value) {
+            if (value == 'profile') _openOtherProfile();
+            if (value == 'refresh') _load();
+          },
+          itemBuilder: (menuCtx) => [
+            appPopupMenuItem(
+              context: menuCtx,
+              value: 'profile',
+              icon: Icons.person_outline_rounded,
+              label: menuCtx.tRead('social_chat.dm_view_profile'),
+            ),
+            appPopupDivider(menuCtx),
+            appPopupMenuItem(
+              context: menuCtx,
+              value: 'refresh',
+              icon: Icons.refresh_rounded,
+              label: menuCtx.tRead('social_chat.dm_refresh'),
+            ),
+          ],
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+
+    if (!isDesktop) {
+      return Scaffold(
+        backgroundColor: c.background,
+        appBar: appBar,
+        body: Column(
+          children: [
+            if (showIncomingFriendPrompt) _buildIncomingFriendBanner(isDark),
+            Expanded(child: _buildMessagesArea(isDesktop: false)),
+            composer,
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: appBar,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final showInfoPanel = constraints.maxWidth >= 1120;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: c.cardSurface,
+                          borderRadius: BorderRadius.circular(AppRadius.card),
+                          border: Border.all(color: c.border),
+                          boxShadow: isDark ? null : AppShadows.cardLight(),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.card),
+                          child: Column(
+                            children: [
+                              if (showIncomingFriendPrompt)
+                                _buildIncomingFriendBanner(isDark),
+                              Expanded(
+                                child: ColoredBox(
+                                  color: c.background.withValues(
+                                    alpha: isDark ? 0.55 : 0.65,
+                                  ),
+                                  child: _buildMessagesArea(isDesktop: true),
+                                ),
+                              ),
+                              composer,
+                            ],
                           ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: context.t('common.close'),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _dismissPrompt,
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                      ),
+                    ),
+                    if (showInfoPanel) ...[
+                      const SizedBox(width: AppSpacing.md),
+                      _buildDesktopInfoPanel(),
                     ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    context.t('social_chat.dm_incoming_banner_sub'),
-                    style: context.text.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.sm + 2),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: _actingFriend ? null : _acceptFriend,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.success,
-                          foregroundColor: Colors.white,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        icon: const Icon(Icons.check_rounded, size: 16),
-                        label: Text(
-                          context.t('social_chat.dm_accept_friendship'),
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _actingFriend ? null : _declineFriend,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: c.error,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        icon: const Icon(Icons.close_rounded, size: 16),
-                        label: Text(
-                          context.t('social_chat.dm_decline_friendship'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-
-          // ── Fil de messages ────────────────────────────────────────────
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _messages.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            size: 46,
-                            color: c.primary.withValues(alpha: 0.6),
-                          ),
-                          const SizedBox(height: AppSpacing.sm + 4),
-                          Text(
-                            context.t('social_chat.dm_empty_title', {
-                              'name': u.username,
-                            }),
-                            textAlign: TextAlign.center,
-                            style: context.text.titleSmall?.copyWith(
-                              fontSize: 15.5,
-                            ),
-                          ),
-                          if (_friendStatus == FriendshipStatus.none) ...[
-                            const SizedBox(height: AppSpacing.xs + 2),
-                            Text(
-                              context.t('social_chat.dm_empty_invite_hint'),
-                              textAlign: TextAlign.center,
-                              style: context.text.bodyMedium,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scrollCtrl,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm + 6,
-                      vertical: AppSpacing.sm + 4,
-                    ),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, idx) {
-                      final m = _messages[idx];
-                      final showDate =
-                          idx == 0 ||
-                          !isSameChatDay(
-                            _messages[idx - 1].createdAt,
-                            m.createdAt,
-                          );
-                      final model = _toChatModel(m);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (showDate) ChatDateDivider(date: m.createdAt),
-                          ChatMessageBubble(
-                            message: model,
-                            myUid: _myUid,
-                            onReply: () => setState(() => _replyTo = model),
-                            onToggleReaction: (emoji) async {
-                              await DirectMessagesService.toggleReaction(
-                                messageId: m.id,
-                                emoji: emoji,
-                              );
-                              _reloadSilent();
-                            },
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-
-          // ── Barre de composition ───────────────────────────────────────
-          ChatComposerBar(
-            controller: _msgCtrl,
-            hintText: context.t('social_chat.dm_composer_hint', {
-              'name': u.username,
-            }),
-            sending: _sending,
-            replyTo: _replyTo,
-            onCancelReply: () => setState(() => _replyTo = null),
-            onSendText: _sendText,
-            onSendMedia: _sendMedia,
-          ),
-        ],
+          );
+        },
       ),
     );
   }

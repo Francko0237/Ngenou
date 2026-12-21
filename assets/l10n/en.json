@@ -1129,7 +1129,8 @@
                    "sync_step_2":  "Syncing your progress \u0026 scores",
                    "sync_step_3":  "Restoring your messages \u0026 chats",
                    "sync_step_4":  "Finalizing your personal workspace",
-                   "sync_continue_offline":  "Continue offline"
+                   "sync_continue_offline":  "Continue offline",
+                   "sync_brand_badge":  "Ngenou · Cloud Sync"
                },
     "onboarding":  {
                        "step0_title":  "Welcome to Ngenou",
@@ -1306,7 +1307,8 @@
                             "load_new_4":  "Creating study sessions...",
                             "load_new_5":  "Optimizing your agenda...",
                             "load_new_6":  "Scheduling reminders...",
-                            "load_new_7":  "Finalizing your schedule..."
+                            "load_new_7":  "Finalizing your schedule...",
+                            "gen_brand_badge":  "Ngenou · Planner"
                         },
     "schedule_detail":  {
                             "date":  "Date",
@@ -1639,7 +1641,19 @@
                         "voice_ready":  "Voice note ready ({duration})",
                         "voice_preview_hint":  "Listen or confirm sending",
                         "delete_voice_tooltip":  "Delete voice note",
-                        "attach_tooltip":  "Attach image, document, or audio"
+                        "attach_tooltip":  "Attach image, document, or audio",
+                        "attach_sheet_title":  "Attach a file",
+                        "attach_image_sub":  "Photo or image from your device",
+                        "attach_document_sub":  "PDF, study sheet or document",
+                        "dm_view_profile":  "View profile",
+                        "dm_refresh":  "Refresh",
+                        "dm_contact_info":  "About",
+                        "dm_messages_count":  "{count} message(s)",
+                        "dm_shared_files_count":  "{count} file(s)",
+                        "dm_scroll_bottom":  "Jump to latest messages",
+                        "dm_react_tooltip":  "React",
+                        "dm_reply_tooltip":  "Reply",
+                        "dm_interests_label":  "Interests"
                     },
     "social_posts":  {
                          "type_discovery":  "Discovery",
@@ -2321,7 +2335,8 @@
                        "course_created_title":  "Course created successfully!",
                        "published_badge":  "✅ Published to catalog",
                        "open_in_studio":  "Open in Studio",
-                       "finish_btn":  "Finish"
+                       "finish_btn":  "Finish",
+                       "gen_brand_badge":  "Ngenou · AI Studio"
                    },
     "progression_ui":  {
                            "tab_stats":  "Statistics",

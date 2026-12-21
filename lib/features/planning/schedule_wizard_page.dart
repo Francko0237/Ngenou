@@ -15,6 +15,7 @@ import '../../../core/services/schedule_notification_service.dart';
 import '../../../core/utils/error_formatter.dart';
 import '../../../modules/modules_registry.dart';
 import '../../../core/utils/duration_utils.dart';
+import '../../../core/widgets/ngenou_branded_loader.dart';
 
 // â”€â”€ Constantes visuelles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -1875,7 +1876,9 @@ class _WizardGenerationLoader extends StatefulWidget {
 
 class _WizardGenerationLoaderState extends State<_WizardGenerationLoader> {
   int _messageIndex = 0;
+  int _elapsedSeconds = 0;
   late final Timer _timer;
+  late final Timer _elapsedTimer;
   late final List<String> _messages;
 
   @override
@@ -1902,100 +1905,180 @@ class _WizardGenerationLoaderState extends State<_WizardGenerationLoader> {
         setState(() => _messageIndex = (_messageIndex + 1) % _messages.length);
       }
     });
+    _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _elapsedSeconds++);
+      }
+    });
   }
 
   @override
   void dispose() {
     _timer.cancel();
+    _elapsedTimer.cancel();
     super.dispose();
+  }
+
+  String _formatElapsed(int sec) {
+    final m = sec ~/ 60;
+    final s = sec % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(primary),
-                    strokeWidth: 4,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.xl,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              NgenouBrandSignature(
+                label: context.t('schedule_wizard.gen_brand_badge'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              NgenouBrandMedallion(
+                size: 124,
+                badgeIcon: widget.isEditingWithoutRegen
+                    ? Icons.tune_rounded
+                    : Icons.calendar_month_rounded,
+              ),
+              const SizedBox(height: AppSpacing.lg + 4),
+              Text(
+                widget.isEditingWithoutRegen
+                    ? context.t('schedule_wizard.load_edit_title')
+                    : context.t('schedule_wizard.load_new_title'),
+                textAlign: TextAlign.center,
+                style: context.text.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: c.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm + 2),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.date_range_rounded,
+                          size: 14,
+                          color: c.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          widget.periodLabel,
+                          style: context.text.labelSmall?.copyWith(
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Icon(Icons.auto_awesome_rounded, size: 28, color: primary),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Text(
-              widget.isEditingWithoutRegen
-                  ? context.t('schedule_wizard.load_edit_title')
-                  : context.t('schedule_wizard.load_new_title'),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : const Color(0xFF1A1A2E),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.periodLabel,
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? Colors.white38 : Colors.black38,
-              ),
-            ),
-            const SizedBox(height: 28),
-            Container(
-              width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : primary.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : primary.withValues(alpha: 0.1),
-                ),
-              ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 700),
-                transitionBuilder: (child, anim) =>
-                    FadeTransition(opacity: anim, child: child),
-                child: Text(
-                  _messages[_messageIndex],
-                  key: ValueKey(_messageIndex),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white70 : Colors.black87,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 13,
+                          color: c.textSecondary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _formatElapsed(_elapsedSeconds),
+                          style: context.text.labelSmall?.copyWith(
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.w700,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                decoration: BoxDecoration(
+                  color: c.cardSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: c.border),
+                  boxShadow: isDark ? null : AppShadows.cardLight(),
+                ),
+                child: Column(
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 500),
+                      transitionBuilder: (child, anim) =>
+                          FadeTransition(opacity: anim, child: child),
+                      child: Text(
+                        _messages[_messageIndex],
+                        key: ValueKey(_messageIndex),
+                        textAlign: TextAlign.center,
+                        style: context.text.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const NgenouShimmerProgressBar(height: 6),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(_messages.length, (idx) {
+                        final active = idx == _messageIndex;
+                        return AnimatedContainer(
+                          duration: AppDurations.normal,
+                          margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                          width: active ? 20 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: active ? c.primary : c.border,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                minHeight: 4,
-                backgroundColor: primary.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation<Color>(primary),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
