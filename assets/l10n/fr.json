@@ -34,7 +34,8 @@
                    "online":  "En ligne",
                    "ai_label":  "Ngenou IA",
                    "friend_fallback":  "Ami",
-                   "learner_fallback":  "Apprenant"
+                   "learner_fallback":  "Apprenant",
+                   "create":  "Créer"
                },
     "errors":  {
                    "network":  "Pas de connexion internet ou serveur inaccessible. Vérifiez votre réseau et réessayez.",
@@ -393,7 +394,7 @@
                     "priv_c2_title":  "2. Données collectées et finalités",
                     "priv_c2_body":  "Nous collectons uniquement les informations strictement nécessaires au bon fonctionnement de votre tuteur éducatif :\n\n• Données de compte : pseudonyme/nom affiché, numéro de téléphone (utilisé sous forme d\u0027identifiant interne sécurisé), adresse email (si connexion via email ou Google OAuth), rôle (élève, enseignant) et niveau scolaire (primaire, secondaire, supérieur).\n• Données d\u0027apprentissage : cours personnalisés créés ou importés, quiz et scores de défis quotidiens, tâches de révision planifiées, historique des projets et codes algorithmiques sauvegardés.\n• Interactions avec le tuteur IA : questions posées et réponses pédagogiques générées. Ces échanges permettent la continuité pédagogique au fil de vos révisions.\n• Données techniques \u0026 autorisations matérielles :\n   - Microphone (Speech-to-Text) : uniquement activé lorsque vous appuyez explicitement sur le bouton vocal pour dicter votre question à l\u0027IA. Aucun enregistrement n\u0027est conservé après transcription.\n   - Synthèse vocale \u0026 Haut-parleurs (TTS) : pour la lecture audio des explications de cours et le déclenchement des alarmes d\u0027étude.\n   - Stockage local (SQLite) : pour garantir un fonctionnement hors-ligne à 100% sans connexion Internet.",
                     "priv_c3_title":  "3. Traitement des données par Intelligence Artificielle",
-                    "priv_c3_body":  "Les prompts et questions d\u0027apprentissage que vous soumettez au tuteur IA sont transmis de manière chiffrée (HTTPS/TLS) aux modèles de langage (DeepSeek / Gemini API) via notre passerelle sécurisée.\n\n• Aucune donnée personnelle d\u0027identification (votre nom complet ou email) n\u0027est envoyée aux modèles tiers.\n• Vos questions et vos cours ne sont PAS utilisés pour entraîner des modèles publics.\n• Vous pouvez effacer l\u0027historique de vos conversations avec l\u0027IA à tout moment depuis les options de discussion ou les paramètres.",
+                    "priv_c3_body":  "Les prompts et questions d\u0027apprentissage que vous soumettez au tuteur IA sont transmis de manière chiffrée (HTTPS/TLS) aux modèles de langage Ngenou IA via notre passerelle sécurisée.\n\n• Aucune donnée personnelle d\u0027identification (votre nom complet ou email) n\u0027est envoyée aux modèles tiers.\n• Vos questions et vos cours ne sont PAS utilisés pour entraîner des modèles publics.\n• Vous pouvez effacer l\u0027historique de vos conversations avec l\u0027IA à tout moment depuis les options de discussion ou les paramètres.",
                     "priv_c4_title":  "4. Hébergement et Synchronisation Cloud",
                     "priv_c4_body":  "Ngenou utilise une architecture \"Offline-First\" avec synchronisation conditionnelle :\n\n• En mode déconnecté : toutes vos données sont stockées localement et chiffrées sur votre appareil via SQLite.\n• En mode connecté : les données sont sauvegardées sur notre infrastructure Supabase hébergée sur des serveurs sécurisés bénéficiant des certifications SOC 2 et ISO 27001.\n• Isolation absolue : grâce aux politiques de sécurité Row Level Security (RLS) au niveau de la base de données, chaque utilisateur ne peut accéder qu\u0027à ses propres données.",
                     "priv_c5_title":  "5. Suppression définitive du compte et des données",
@@ -614,7 +615,39 @@
                     "new_project":  "Nouveau projet",
                     "new_project_sub":  "L\u0027IA génère un programme de cours personnalisé",
                     "no_projects_title":  "Aucun projet pour le moment",
-                    "no_projects_sub":  "Créez un projet pour organiser vos matières par objectif."
+                    "no_projects_sub":  "Créez un projet pour organiser vos matières par objectif.",
+                    "search_hint":  "Rechercher un cours...",
+                    "search_tooltip":  "Rechercher un cours",
+                    "search_no_results":  "Aucun cours trouvé pour « {query} »",
+                    "new_folder_tooltip":  "Nouveau dossier",
+                    "new_folder_title":  "Nouveau dossier",
+                    "rename_folder_title":  "Renommer le dossier",
+                    "folder_name_hint":  "Ex : Mathématiques, Semestre 1...",
+                    "folder_color_label":  "Couleur du dossier",
+                    "folder_course_one":  "{count} cours",
+                    "folder_course_many":  "{count} cours",
+                    "folder_empty":  "Dossier vide",
+                    "folder_empty_sub":  "Glissez-déposez des cours ici ou utilisez le menu ⋮ d\u0027un cours pour l\u0027ajouter.",
+                    "folder_delete_title":  "Supprimer le dossier ?",
+                    "folder_delete_body":  "Le dossier « {name} » sera supprimé, mais tous vos cours resteront intacts dans Mes cours.",
+                    "folder_drop_create":  "Déposer pour créer un dossier",
+                    "folder_drop_remove":  "Glisser ici pour sortir du dossier",
+                    "move_to_folder":  "Ranger dans un dossier",
+                    "remove_from_folder":  "Sortir du dossier",
+                    "no_folders_yet":  "Aucun dossier créé",
+                    "create_and_move":  "Créer un dossier",
+                    "course_moved_to":  "Cours rangé dans « {folder} »",
+                    "course_removed_from_folder":  "Cours retiré du dossier",
+                    "manage_course":  "Gérer / Modifier",
+                    "delete_course_action":  "Supprimer le cours",
+                    "delete_course_title":  "Supprimer « {name} » ?",
+                    "delete_builtin_body":  "Ce cours intégré sera retiré de votre liste. Vous pourrez toujours le restaurer plus tard depuis Outils \u0026 Bilan.",
+                    "delete_custom_body":  "Ce cours et son contenu local seront supprimés définitivement.",
+                    "course_deleted_snack":  "Cours supprimé.",
+                    "restore_builtin_courses":  "Restaurer les cours intégrés",
+                    "restore_builtin_sub":  "Réafficher les cours par défaut masqués",
+                    "builtin_restored_snack":  "Cours intégrés restaurés !",
+                    "all_courses_crumb":  "Mes cours"
                 },
     "daily":  {
                   "title":  "Mon Quotidien 📅",
@@ -1230,7 +1263,8 @@
                     "pdf_error":  "Impossible d\u0027afficher ce PDF : {error}",
                     "page_of":  "Page {current} / {total}",
                     "model_picker_title":  "Modèle d\u0027IA",
-                    "model_picker_sub":  "Choisissez le modèle pour cette conversation"
+                    "model_picker_sub":  "Choisissez le modèle pour cette conversation",
+                    "brand_pill":  "Ngenou · IA"
                 },
     "schedule_wizard":  {
                             "step_title":  "Titre",
@@ -2336,7 +2370,11 @@
                        "published_badge":  "✅ Publié sur le catalogue",
                        "open_in_studio":  "Ouvrir dans le Studio",
                        "finish_btn":  "Terminer",
-                       "gen_brand_badge":  "Ngenou · Studio IA"
+                       "gen_brand_badge":  "Ngenou · Studio IA",
+                       "lang_fr_sub":  "Cours, leçons et exercices en français",
+                       "lang_en_sub":  "Cours, leçons et exercices en anglais",
+                       "course_created_next_msg":  "Votre cours est prêt ! Vous pouvez le personnaliser dans le Studio ou retourner à la page d\u0027accueil.",
+                       "go_home_btn":  "Aller à l\u0027accueil"
                    },
     "progression_ui":  {
                            "tab_stats":  "Statistiques",

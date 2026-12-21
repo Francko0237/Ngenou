@@ -369,7 +369,7 @@ class _CourseGenerationWaitingViewState
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
-                                    isPro ? 'DeepSeek Pro' : 'DeepSeek Flash',
+                                    isPro ? 'Ngenou IA Pro' : 'Ngenou IA Flash',
                                     style: context.text.labelSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
                                       color: isPro

@@ -2048,7 +2048,8 @@ class _StepLangue extends StatelessWidget {
         _LangTile(
           value: 'fr',
           label: 'Français',
-          flag: '🇫🇷',
+          subtitle: context.t('builder_ui.lang_fr_sub'),
+          code: 'FR',
           current: langue,
           primary: primary,
           isDark: isDark,
@@ -2058,7 +2059,8 @@ class _StepLangue extends StatelessWidget {
         _LangTile(
           value: 'en',
           label: 'English',
-          flag: '🇬🇧',
+          subtitle: context.t('builder_ui.lang_en_sub'),
+          code: 'EN',
           current: langue,
           primary: primary,
           isDark: isDark,
@@ -2070,7 +2072,7 @@ class _StepLangue extends StatelessWidget {
 }
 
 class _LangTile extends StatelessWidget {
-  final String value, label, flag, current;
+  final String value, label, subtitle, code, current;
   final Color primary;
   final bool isDark;
   final void Function(String) onTap;
@@ -2078,7 +2080,8 @@ class _LangTile extends StatelessWidget {
   const _LangTile({
     required this.value,
     required this.label,
-    required this.flag,
+    required this.subtitle,
+    required this.code,
     required this.current,
     required this.primary,
     required this.isDark,
@@ -2087,63 +2090,88 @@ class _LangTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final sel = current == value;
-    return GestureDetector(
-      onTap: () => onTap(value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        decoration: BoxDecoration(
-          color: sel
-              ? primary.withValues(alpha: isDark ? 0.18 : 0.08)
-              : (isDark ? _kSurface : Colors.white),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: sel
-                ? primary.withValues(alpha: 0.6)
-                : (isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : Colors.black.withValues(alpha: 0.06)),
-            width: sel ? 1.5 : 1,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () => onTap(value),
+        child: AnimatedContainer(
+          duration: AppDurations.normal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: sel ? c.primaryContainer : c.cardSurface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+              color: sel ? c.primary : c.border,
+              width: sel ? 1.5 : 1,
+            ),
+            boxShadow: (sel || isDark) ? null : AppShadows.cardLight(),
           ),
-        ),
-        child: Row(
-          children: [
-            Text(flag, style: const TextStyle(fontSize: 28)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                  color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: AppDurations.normal,
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: sel ? c.primary : c.subtleSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: sel ? c.primary : c.border),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  code,
+                  style: context.text.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: sel ? c.onPrimary : c.textPrimary,
+                  ),
                 ),
               ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: sel ? primary : Colors.transparent,
-                border: Border.all(
-                  color: sel
-                      ? primary
-                      : (isDark ? Colors.white24 : Colors.black26),
-                  width: 1.5,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: context.text.titleSmall?.copyWith(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: context.text.bodySmall?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: sel
-                  ? const Icon(
-                      Icons.check_rounded,
-                      size: 13,
-                      color: Colors.white,
-                    )
-                  : null,
-            ),
-          ],
+              const SizedBox(width: 10),
+              AnimatedContainer(
+                duration: AppDurations.fast,
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: sel ? c.primary : Colors.transparent,
+                  border: Border.all(
+                    color: sel ? c.primary : c.border,
+                    width: 1.5,
+                  ),
+                ),
+                child: sel
+                    ? Icon(Icons.check_rounded, size: 13, color: c.onPrimary)
+                    : null,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2949,23 +2977,18 @@ class _CourseCreatedDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
 
     return Dialog(
       backgroundColor: Colors.transparent,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 380),
+        constraints: const BoxConstraints(maxWidth: 400),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1C1C28) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: primary.withValues(alpha: 0.2),
-              blurRadius: 40,
-              spreadRadius: 4,
-            ),
-          ],
+          color: c.cardSurface,
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          border: Border.all(color: c.border),
+          boxShadow: AppShadows.desktopDialog(isDark: isDark),
         ),
         padding: const EdgeInsets.all(28),
         child: Column(
@@ -2977,10 +3000,17 @@ class _CourseCreatedDialog extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [const Color(0xFF2ECC71), primary],
+                  colors: [c.success, c.primary],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: c.success.withValues(alpha: 0.28),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               child: const Icon(
                 Icons.check_rounded,
@@ -2990,11 +3020,11 @@ class _CourseCreatedDialog extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             Text(
-              context.t('builder_ui.course_created_title'),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: isDark ? Colors.white : Colors.black87,
+              context.tRead('builder_ui.course_created_title'),
+              textAlign: TextAlign.center,
+              style: context.text.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: c.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
@@ -3003,72 +3033,85 @@ class _CourseCreatedDialog extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: context.text.titleSmall?.copyWith(
                 fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: primary,
+                fontWeight: FontWeight.w700,
+                color: c.primary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.tRead('builder_ui.course_created_next_msg'),
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall?.copyWith(
+                color: c.textSecondary,
+                height: 1.45,
               ),
             ),
             if (isTeacher) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 4,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2ECC71).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  color: c.success.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: c.success.withValues(alpha: 0.28)),
                 ),
                 child: Text(
-                  context.t('builder_ui.published_badge'),
-                  style: const TextStyle(
-                    fontSize: 12,
+                  context.tRead('builder_ui.published_badge'),
+                  style: context.text.labelSmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF2ECC71),
+                    color: c.success,
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: () => Navigator.pop(context, true),
                 style: FilledButton.styleFrom(
-                  backgroundColor: primary,
+                  backgroundColor: c.primary,
+                  foregroundColor: c.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadius.button),
                   ),
                 ),
                 icon: const Icon(Icons.edit_note_rounded, size: 18),
                 label: Text(
-                  context.t('builder_ui.open_in_studio'),
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  context.tRead('builder_ui.open_in_studio'),
+                  style: context.text.labelLarge?.copyWith(
+                    color: c.onPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton(
+              child: OutlinedButton.icon(
                 onPressed: () => Navigator.pop(context, false),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 13),
-                  side: BorderSide(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.15)
-                        : Colors.black.withValues(alpha: 0.12),
-                  ),
+                  side: BorderSide(color: c.border),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppRadius.button),
                   ),
-                  foregroundColor: isDark ? Colors.white70 : Colors.black54,
+                  foregroundColor: c.textPrimary,
                 ),
-                child: Text(
-                  context.t('builder_ui.finish_btn'),
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                icon: const Icon(Icons.home_rounded, size: 18),
+                label: Text(
+                  context.tRead('builder_ui.go_home_btn'),
+                  style: context.text.labelLarge?.copyWith(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),

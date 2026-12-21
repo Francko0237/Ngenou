@@ -1,24 +1,29 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
+import '../../../core/models/course_folder.dart';
+import '../../../core/models/matiere.dart';
 import '../../../core/models/projet.dart';
 import '../../../core/providers/custom_courses_provider.dart';
+import '../../../core/providers/defis_provider.dart';
 import '../../../core/providers/progression_provider.dart';
 import '../../../core/providers/projets_provider.dart';
-import '../../../core/providers/defis_provider.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_popup_menu.dart';
 import '../../../modules/modules_registry.dart';
-import '../widgets/matiere_card.dart';
-import '../../projets/widgets/projet_card.dart';
-import '../../projets/widgets/projet_context_menu.dart';
+import '../../course_builder/manage_custom_course_page.dart';
 import '../../projets/create_project_wizard_page.dart';
 import '../../projets/projet_detail_page.dart';
+import '../../projets/widgets/projet_card.dart';
+import '../../projets/widgets/projet_context_menu.dart';
+import '../widgets/matiere_card.dart';
 
 class CoursTab extends StatefulWidget {
   final String username;
@@ -46,6 +51,13 @@ class _CoursTabState extends State<CoursTab> {
   static const bool _showProjetsInUi = false;
   late final PageController _pageController;
 
+  bool _searchExpanded = false;
+  String _searchQuery = '';
+  final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  String? _activeFolderId;
+  String? _draggingCourseId;
+
   @override
   void initState() {
     super.initState();
@@ -55,7 +67,6 @@ class _CoursTabState extends State<CoursTab> {
   @override
   void didUpdateWidget(CoursTab old) {
     super.didUpdateWidget(old);
-    // Si le parent change l'onglet (tap sur le toggle), on anime le PageView
     if (old.selectedSubTab != widget.selectedSubTab) {
       _pageController.animateToPage(
         widget.selectedSubTab,
@@ -68,7 +79,493 @@ class _CoursTabState extends State<CoursTab> {
   @override
   void dispose() {
     _pageController.dispose();
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _searchExpanded = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _searchCtrl.clear();
+    _searchFocus.unfocus();
+    setState(() {
+      _searchQuery = '';
+      _searchExpanded = false;
+    });
+  }
+
+  List<Color> _folderPalette(AppColorTokens c) => [
+    c.primary,
+    c.info,
+    c.success,
+    c.warning,
+    AppBrandPalette.aiAccent,
+    c.error,
+  ];
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _showFolderFormDialog({
+    CourseFolder? existing,
+    String? initialCourseIdToMove,
+  }) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final palette = _folderPalette(context.colors);
+    int selectedColor =
+        existing?.colorValue ?? palette.first.toARGB32();
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final c = ctx.colors;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final isValid = nameCtrl.text.trim().isNotEmpty;
+            return AlertDialog(
+              backgroundColor: c.cardSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.sheet),
+                side: BorderSide(color: c.border),
+              ),
+              title: Text(
+                existing == null
+                    ? ctx.tRead('courses.new_folder_title')
+                    : ctx.tRead('courses.rename_folder_title'),
+                style: ctx.text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: nameCtrl,
+                      autofocus: true,
+                      maxLength: 36,
+                      onChanged: (_) => setDialogState(() {}),
+                      onSubmitted: (_) {
+                        if (nameCtrl.text.trim().isNotEmpty) {
+                          Navigator.pop(ctx, true);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        hintText: ctx.tRead('courses.folder_name_hint'),
+                        prefixIcon: Icon(
+                          Icons.folder_rounded,
+                          color: Color(selectedColor),
+                        ),
+                        counterText: '',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      ctx.tRead('courses.folder_color_label'),
+                      style: ctx.text.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: palette.map((swatch) {
+                        final val = swatch.toARGB32();
+                        final active = selectedColor == val;
+                        return GestureDetector(
+                          onTap: () =>
+                              setDialogState(() => selectedColor = val),
+                          child: AnimatedContainer(
+                            duration: AppDurations.fast,
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: swatch,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: active ? c.textPrimary : Colors.transparent,
+                                width: 2.2,
+                              ),
+                              boxShadow: active
+                                  ? [
+                                      BoxShadow(
+                                        color: swatch.withValues(alpha: 0.35),
+                                        blurRadius: 8,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: active
+                                ? const Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(ctx.tRead('common.cancel')),
+                ),
+                FilledButton(
+                  onPressed: isValid ? () => Navigator.pop(ctx, true) : null,
+                  child: Text(
+                    existing == null
+                        ? ctx.tRead('common.create')
+                        : ctx.tRead('common.save'),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (saved == true && mounted) {
+      final provider = context.read<CustomCoursesProvider>();
+      final name = nameCtrl.text.trim();
+      if (existing == null) {
+        final created = await provider.createFolder(
+          name: name,
+          colorValue: selectedColor,
+        );
+        if (initialCourseIdToMove != null && mounted) {
+          await provider.moveCourseToFolder(initialCourseIdToMove, created.id);
+          if (mounted) {
+            _showSnack(
+              context.tRead('courses.course_moved_to', {
+                'folder': created.name,
+              }),
+            );
+          }
+        }
+      } else {
+        await provider.renameFolder(
+          existing.id,
+          name: name,
+          colorValue: selectedColor,
+        );
+      }
+    }
+    nameCtrl.dispose();
+  }
+
+  Future<void> _confirmDeleteFolder(CourseFolder folder) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final c = ctx.colors;
+        return AlertDialog(
+          backgroundColor: c.cardSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
+            side: BorderSide(color: c.border),
+          ),
+          title: Text(ctx.tRead('courses.folder_delete_title')),
+          content: Text(
+            ctx.tRead('courses.folder_delete_body', {'name': folder.name}),
+            style: ctx.text.bodyMedium?.copyWith(color: c.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.tRead('common.cancel')),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.tRead('common.delete')),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true && mounted) {
+      if (_activeFolderId == folder.id) {
+        setState(() => _activeFolderId = null);
+      }
+      await context.read<CustomCoursesProvider>().deleteFolder(folder.id);
+    }
+  }
+
+  Future<void> _showMoveToFolderSheet(String courseId) async {
+    final provider = context.read<CustomCoursesProvider>();
+    final currentFolderId = provider.folderIdForCourse(courseId);
+    final folders = provider.folders;
+
+    await showAppModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final c = ctx.colors;
+        return AppBottomSheet(
+          title: ctx.tRead('courses.move_to_folder'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (folders.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      ctx.tRead('courses.no_folders_yet'),
+                      textAlign: TextAlign.center,
+                      style: ctx.text.bodyMedium?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  )
+                else
+                  ...folders.map((folder) {
+                    final color = Color(folder.colorValue);
+                    final isCurrent = currentFolderId == folder.id;
+                    return ListTile(
+                      leading: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                        ),
+                        child: Icon(Icons.folder_rounded, color: color),
+                      ),
+                      title: Text(folder.name, style: ctx.text.titleSmall),
+                      trailing: isCurrent
+                          ? Icon(Icons.check_circle_rounded, color: c.primary)
+                          : const Icon(Icons.chevron_right_rounded),
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        await provider.moveCourseToFolder(courseId, folder.id);
+                        if (mounted) {
+                          _showSnack(
+                            context.tRead('courses.course_moved_to', {
+                              'folder': folder.name,
+                            }),
+                          );
+                        }
+                      },
+                    );
+                  }),
+                if (currentFolderId != null) ...[
+                  const Divider(height: 16),
+                  ListTile(
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: c.subtleSurface,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                      ),
+                      child: Icon(
+                        Icons.drive_file_move_rtl_outlined,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                    title: Text(
+                      ctx.tRead('courses.remove_from_folder'),
+                      style: ctx.text.titleSmall,
+                    ),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await provider.moveCourseToFolder(courseId, null);
+                      if (mounted) {
+                        _showSnack(
+                          context.tRead('courses.course_removed_from_folder'),
+                        );
+                      }
+                    },
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _showFolderFormDialog(initialCourseIdToMove: courseId);
+                  },
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                  label: Text(ctx.tRead('courses.create_and_move')),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDeleteCourse(Matiere matiere) async {
+    final isBuiltin = ModulesRegistry.isBuiltinMatiere(matiere.id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final c = ctx.colors;
+        return AlertDialog(
+          backgroundColor: c.cardSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
+            side: BorderSide(color: c.border),
+          ),
+          title: Text(
+            ctx.tRead('courses.delete_course_title', {'name': matiere.nom}),
+          ),
+          content: Text(
+            isBuiltin
+                ? ctx.tRead('courses.delete_builtin_body')
+                : ctx.tRead('courses.delete_custom_body'),
+            style: ctx.text.bodyMedium?.copyWith(color: c.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.tRead('common.cancel')),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.tRead('common.delete')),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      final provider = context.read<CustomCoursesProvider>();
+      if (isBuiltin) {
+        await provider.hideBuiltinCourse(matiere.id);
+      } else {
+        await provider.deleteCourse(matiere.id);
+      }
+      if (mounted) {
+        _showSnack(context.tRead('courses.course_deleted_snack'));
+      }
+    }
+  }
+
+  Widget _iconActionButton({
+    required BuildContext context,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+    bool active = false,
+  }) {
+    final c = context.colors;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: active ? c.primaryContainer : c.cardSurface,
+        shape: CircleBorder(
+          side: BorderSide(color: active ? c.primary : c.border),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(
+              icon,
+              size: 19,
+              color: active ? c.primary : c.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExpandableSearchBar(BuildContext context) {
+    final c = context.colors;
+    return AnimatedSize(
+      duration: AppDurations.normal,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: _searchExpanded
+          ? Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: TextField(
+                controller: _searchCtrl,
+                focusNode: _searchFocus,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: context.t('courses.search_hint'),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: c.primary,
+                  ),
+                  suffixIcon: IconButton(
+                    tooltip: context.t('common.close'),
+                    onPressed: _closeSearch,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                  filled: true,
+                  fillColor: c.cardSurface,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    borderSide: BorderSide(color: c.primary, width: 1.5),
+                  ),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
   }
 
   @override
@@ -80,7 +577,19 @@ class _CoursTabState extends State<CoursTab> {
     final customProvider = context.watch<CustomCoursesProvider>();
     final defisProvider = context.watch<DefisProvider>();
 
-    // Calcul des cours affichés (natives + custom hors projets)
+    final folders = customProvider.folders;
+    final activeFolder = _activeFolderId == null
+        ? null
+        : folders.where((f) => f.id == _activeFolderId).firstOrNull;
+    if (_activeFolderId != null && activeFolder == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _activeFolderId != null) {
+          setState(() => _activeFolderId = null);
+        }
+      });
+    }
+
+    // Calcul des cours affichés (natives visibles + custom hors projets)
     final allCustomIds = customProvider.modules
         .map((m) => m.matiere.id)
         .toList();
@@ -110,11 +619,15 @@ class _CoursTabState extends State<CoursTab> {
         ? (totalProg / matieres.length).clamp(0.0, 100.0)
         : 0.0;
     final streak = defisProvider.history.length;
+    final hasHiddenBuiltins = customProvider.hiddenBuiltinIds.isNotEmpty;
 
     if (context.isDesktop) {
       return _buildDesktopLayout(
         context: context,
         matieres: matieres,
+        folders: folders,
+        activeFolder: activeFolder,
+        hasHiddenBuiltins: hasHiddenBuiltins,
         progProvider: progProvider,
         projetsProvider: projetsProvider,
         avgProg: avgProg,
@@ -135,13 +648,11 @@ class _CoursTabState extends State<CoursTab> {
             : w > 700
             ? 3
             : 2;
-        // Ratio ajusté pour coller au contenu de MatiereCard (cover 55% + texte 45%)
-        // sans laisser d'espace blanc en bas
         final ratio = w > 900 ? 1.15 : 0.95;
 
         return Column(
           children: [
-            // ─── Partie fixe : salutation + stats + toggle ─────────────────
+            // ─── Partie fixe : salutation + recherche + stats ──────────────
             SingleChildScrollView(
               physics: const NeverScrollableScrollPhysics(),
               child: Padding(
@@ -149,7 +660,6 @@ class _CoursTabState extends State<CoursTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Salutation
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -158,7 +668,9 @@ class _CoursTabState extends State<CoursTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                context.t('courses.greeting', {'name': widget.username}),
+                                context.t('courses.greeting', {
+                                  'name': widget.username,
+                                }),
                                 style: context.text.headlineMedium,
                               ),
                               const SizedBox(height: 2),
@@ -169,49 +681,67 @@ class _CoursTabState extends State<CoursTab> {
                             ],
                           ),
                         ),
-                        if (widget.userRole == 'teacher' ||
-                            widget.userRole == 'admin')
-                          GestureDetector(
-                            onTap: () => context
-                                .push('/enseignant')
-                                .then((_) => widget.onRefresh()),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.chip,
-                                ),
-                                border: Border.all(
-                                  color: primary.withValues(alpha: 0.3),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.co_present_rounded,
-                                    size: 16,
-                                    color: primary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    context.t('courses.teacher_space'),
-                                    style: context.text.labelSmall?.copyWith(
-                                      color: primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        const SizedBox(width: 8),
+                        _iconActionButton(
+                          context: context,
+                          icon: _searchExpanded
+                              ? Icons.search_off_rounded
+                              : Icons.search_rounded,
+                          tooltip: context.t('courses.search_tooltip'),
+                          active: _searchExpanded || _searchQuery.isNotEmpty,
+                          onPressed:
+                              _searchExpanded ? _closeSearch : _openSearch,
+                        ),
+                        const SizedBox(width: 8),
+                        _iconActionButton(
+                          context: context,
+                          icon: Icons.create_new_folder_outlined,
+                          tooltip: context.t('courses.new_folder_tooltip'),
+                          onPressed: () => _showFolderFormDialog(),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    _buildExpandableSearchBar(context),
+                    if (widget.userRole == 'teacher' ||
+                        widget.userRole == 'admin') ...[
+                      const SizedBox(height: 10),
+                      GestureDetector(
+                        onTap: () => context
+                            .push('/enseignant')
+                            .then((_) => widget.onRefresh()),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
+                            border: Border.all(
+                              color: primary.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.co_present_rounded,
+                                size: 16,
+                                color: primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                context.t('courses.teacher_space'),
+                                style: context.text.labelSmall?.copyWith(
+                                  color: primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
 
                     // Mini-Stats Bar
                     Row(
@@ -241,7 +771,11 @@ class _CoursTabState extends State<CoursTab> {
                             context: context,
                             icon: Icons.local_fire_department_rounded,
                             iconColor: c.warning,
-                            value: streak > 0 ? context.t('courses.streak_days', {'count': '$streak'}) : context.t('courses.streak_active'),
+                            value: streak > 0
+                                ? context.t('courses.streak_days', {
+                                    'count': '$streak',
+                                  })
+                                : context.t('courses.streak_active'),
                             label: context.t('courses.streak'),
                           ),
                         ),
@@ -269,7 +803,8 @@ class _CoursTabState extends State<CoursTab> {
                             icon: Icons.apps_rounded,
                             label: context.t('courses.tools_and_report'),
                             color: primary,
-                            onTap: () => _openToolsSheet(context),
+                            onTap: () =>
+                                _openToolsSheet(context, hasHiddenBuiltins),
                           ),
                         ),
                       ],
@@ -277,7 +812,6 @@ class _CoursTabState extends State<CoursTab> {
                     const SizedBox(height: 14),
 
                     if (_showProjetsInUi) ...[
-                      // Toggle Mes cours / Projets
                       Center(
                         child: Container(
                           key: widget.toggleKey,
@@ -319,7 +853,9 @@ class _CoursTabState extends State<CoursTab> {
                                     children: [
                                       Expanded(
                                         child: _SubTabButton(
-                                          label: context.t('courses.my_courses_tab'),
+                                          label: context.t(
+                                            'courses.my_courses_tab',
+                                          ),
                                           icon: Icons.auto_stories_rounded,
                                           selected: widget.selectedSubTab == 0,
                                           onTap: () =>
@@ -328,7 +864,9 @@ class _CoursTabState extends State<CoursTab> {
                                       ),
                                       Expanded(
                                         child: _SubTabButton(
-                                          label: context.t('courses.projects_tab'),
+                                          label: context.t(
+                                            'courses.projects_tab',
+                                          ),
                                           icon: Icons.folder_special_rounded,
                                           selected: widget.selectedSubTab == 1,
                                           onTap: () =>
@@ -356,16 +894,17 @@ class _CoursTabState extends State<CoursTab> {
                   ? PageView(
                       controller: _pageController,
                       physics: const ClampingScrollPhysics(),
-                      onPageChanged: (index) {
-                        widget.onSubTabChanged(index);
-                      },
+                      onPageChanged: widget.onSubTabChanged,
                       children: [
-                        _CoursPage(
+                        _buildCoursGridPage(
                           matieres: matieres,
+                          folders: folders,
+                          activeFolder: activeFolder,
                           progProvider: progProvider,
                           hPad: hPad,
                           cols: cols,
                           ratio: ratio,
+                          isDesktop: false,
                         ),
                         _ProjetsPage(
                           projetsProvider: projetsProvider,
@@ -375,12 +914,15 @@ class _CoursTabState extends State<CoursTab> {
                         ),
                       ],
                     )
-                  : _CoursPage(
+                  : _buildCoursGridPage(
                       matieres: matieres,
+                      folders: folders,
+                      activeFolder: activeFolder,
                       progProvider: progProvider,
                       hPad: hPad,
                       cols: cols,
                       ratio: ratio,
+                      isDesktop: false,
                     ),
             ),
           ],
@@ -391,7 +933,10 @@ class _CoursTabState extends State<CoursTab> {
 
   Widget _buildDesktopLayout({
     required BuildContext context,
-    required List<dynamic> matieres,
+    required List<Matiere> matieres,
+    required List<CourseFolder> folders,
+    required CourseFolder? activeFolder,
+    required bool hasHiddenBuiltins,
     required ProgressionProvider progProvider,
     required ProjetsProvider projetsProvider,
     required double avgProg,
@@ -404,7 +949,7 @@ class _CoursTabState extends State<CoursTab> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Colonne principale centrée : En-tête + Grille des cours ───────────
+        // ── Colonne principale centrée ───────────────────────────────────────
         Expanded(
           child: Center(
             child: ConstrainedBox(
@@ -427,7 +972,9 @@ class _CoursTabState extends State<CoursTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                context.t('courses.greeting', {'name': widget.username}),
+                                context.t('courses.greeting', {
+                                  'name': widget.username,
+                                }),
                                 style: context.text.headlineMedium,
                               ),
                               const SizedBox(height: 2),
@@ -438,7 +985,25 @@ class _CoursTabState extends State<CoursTab> {
                             ],
                           ),
                         ),
+                        _iconActionButton(
+                          context: context,
+                          icon: _searchExpanded
+                              ? Icons.search_off_rounded
+                              : Icons.search_rounded,
+                          tooltip: context.t('courses.search_tooltip'),
+                          active: _searchExpanded || _searchQuery.isNotEmpty,
+                          onPressed:
+                              _searchExpanded ? _closeSearch : _openSearch,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _iconActionButton(
+                          context: context,
+                          icon: Icons.create_new_folder_outlined,
+                          tooltip: context.t('courses.new_folder_tooltip'),
+                          onPressed: () => _showFolderFormDialog(),
+                        ),
                         if (!showSidePanel) ...[
+                          const SizedBox(width: AppSpacing.sm),
                           _quickToolChip(
                             context: context,
                             icon: Icons.public_rounded,
@@ -452,12 +1017,13 @@ class _CoursTabState extends State<CoursTab> {
                             icon: Icons.apps_rounded,
                             label: context.t('courses.tools_short'),
                             color: primary,
-                            onTap: () => _openToolsSheet(context),
+                            onTap: () =>
+                                _openToolsSheet(context, hasHiddenBuiltins),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
                         ],
                         if (widget.userRole == 'teacher' ||
-                            widget.userRole == 'admin')
+                            widget.userRole == 'admin') ...[
+                          const SizedBox(width: AppSpacing.sm),
                           _quickToolChip(
                             context: context,
                             icon: Icons.co_present_rounded,
@@ -467,8 +1033,10 @@ class _CoursTabState extends State<CoursTab> {
                                 .push('/enseignant')
                                 .then((_) => widget.onRefresh()),
                           ),
+                        ],
                       ],
                     ),
+                    _buildExpandableSearchBar(context),
                     if (!showSidePanel) ...[
                       const SizedBox(height: AppSpacing.md),
                       Row(
@@ -499,7 +1067,9 @@ class _CoursTabState extends State<CoursTab> {
                               icon: Icons.local_fire_department_rounded,
                               iconColor: c.warning,
                               value: streak > 0
-                                  ? context.t('courses.streak_days', {'count': '$streak'})
+                                  ? context.t('courses.streak_days', {
+                                      'count': '$streak',
+                                    })
                                   : context.t('courses.streak_active'),
                               label: context.t('courses.active_streak'),
                             ),
@@ -509,12 +1079,15 @@ class _CoursTabState extends State<CoursTab> {
                     ],
                     const SizedBox(height: AppSpacing.md),
                     Expanded(
-                      child: _CoursPage(
+                      child: _buildCoursGridPage(
                         matieres: matieres,
+                        folders: folders,
+                        activeFolder: activeFolder,
                         progProvider: progProvider,
                         hPad: 0,
                         cols: 3,
                         ratio: 1.02,
+                        isDesktop: true,
                       ),
                     ),
                   ],
@@ -524,7 +1097,7 @@ class _CoursTabState extends State<CoursTab> {
           ),
         ),
 
-        // ── Panneau latéral droit collé à droite (Desktop large >= 1280 px) ───
+        // ── Panneau latéral droit (Desktop large >= 1280 px) ─────────────────
         if (showSidePanel) ...[
           const SizedBox(width: AppSpacing.sm),
           SizedBox(
@@ -569,7 +1142,11 @@ class _CoursTabState extends State<CoursTab> {
                           icon: Icons.local_fire_department_rounded,
                           color: c.warning,
                           label: context.t('courses.active_streak'),
-                          value: streak > 0 ? context.t('courses.streak_days', {'count': '$streak'}) : context.t('courses.streak_active'),
+                          value: streak > 0
+                              ? context.t('courses.streak_days', {
+                                  'count': '$streak',
+                                })
+                              : context.t('courses.streak_active'),
                         ),
                       ],
                     ),
@@ -617,6 +1194,25 @@ class _CoursTabState extends State<CoursTab> {
                           subtitle: context.t('courses.progress_report_sub'),
                           onTap: () => context.push('/progression'),
                         ),
+                        if (hasHiddenBuiltins)
+                          _desktopToolTile(
+                            context: context,
+                            icon: Icons.restore_rounded,
+                            color: c.success,
+                            title: context.t('courses.restore_builtin_courses'),
+                            subtitle: context.t('courses.restore_builtin_sub'),
+                            onTap: () async {
+                              final msg = context.tRead(
+                                'courses.builtin_restored_snack',
+                              );
+                              await context
+                                  .read<CustomCoursesProvider>()
+                                  .restoreBuiltinCourses();
+                              if (mounted) {
+                                _showSnack(msg);
+                              }
+                            },
+                          ),
                       ],
                     ),
                   ),
@@ -626,6 +1222,517 @@ class _CoursTabState extends State<CoursTab> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildCoursGridPage({
+    required List<Matiere> matieres,
+    required List<CourseFolder> folders,
+    required CourseFolder? activeFolder,
+    required ProgressionProvider progProvider,
+    required double hPad,
+    required int cols,
+    required double ratio,
+    required bool isDesktop,
+  }) {
+    final c = context.colors;
+    final query = _searchQuery.trim().toLowerCase();
+    final isSearching = query.isNotEmpty;
+    final recent = progProvider.getMostRecentInProgressNotion();
+
+    final visibleById = {for (final m in matieres) m.id: m};
+
+    List<Matiere> coursesToShow;
+    List<CourseFolder> foldersToShow = const [];
+
+    if (isSearching) {
+      coursesToShow = matieres
+          .where((m) => m.nom.toLowerCase().contains(query))
+          .toList();
+    } else if (activeFolder != null) {
+      coursesToShow = activeFolder.courseIds
+          .map((id) => visibleById[id])
+          .whereType<Matiere>()
+          .toList();
+    } else {
+      foldersToShow = folders;
+      final folderedIds = folders.expand((f) => f.courseIds).toSet();
+      coursesToShow = matieres
+          .where((m) => !folderedIds.contains(m.id))
+          .toList();
+    }
+
+    final showNewFolderDrop =
+        !isSearching && activeFolder == null && _draggingCourseId != null;
+
+    final gridChildren = <Widget>[
+      // 1. Dossiers existants (en vue racine)
+      for (final folder in foldersToShow)
+        _FolderGridCard(
+          folder: folder,
+          courseCount: folder.courseIds
+              .where((id) => visibleById.containsKey(id))
+              .length,
+          onTap: () => setState(() => _activeFolderId = folder.id),
+          onRename: () => _showFolderFormDialog(existing: folder),
+          onDelete: () => _confirmDeleteFolder(folder),
+          onDropCourse: (courseId) async {
+            await context.read<CustomCoursesProvider>().moveCourseToFolder(
+              courseId,
+              folder.id,
+            );
+            if (mounted) {
+              _showSnack(
+                context.tRead('courses.course_moved_to', {
+                  'folder': folder.name,
+                }),
+              );
+            }
+          },
+        ),
+
+      // 2. Cible "Créer un dossier" visible uniquement pendant un glisser-déposer
+      if (showNewFolderDrop)
+        _NewFolderDropTile(
+          onDropCourse: (courseId) =>
+              _showFolderFormDialog(initialCourseIdToMove: courseId),
+        ),
+
+      // 3. Cartes de cours (avec glisser-déposer PC/Mobile + menu ⋮)
+      for (final matiere in coursesToShow)
+        _buildDraggableCourseCard(
+          matiere: matiere,
+          progProvider: progProvider,
+          isDesktop: isDesktop,
+          inFolder: activeFolder != null && !isSearching,
+        ),
+    ];
+
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        // Fil d'Ariane lorsqu'on est à l'intérieur d'un dossier
+        if (!isSearching && activeFolder != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
+              child: _buildFolderBreadcrumb(activeFolder, coursesToShow.length),
+            ),
+          ),
+
+        // Zone de dépôt "Sortir du dossier" pendant un glissement à l'intérieur d'un dossier
+        if (!isSearching && activeFolder != null && _draggingCourseId != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
+              child: DragTarget<String>(
+                onAcceptWithDetails: (details) async {
+                  await context
+                      .read<CustomCoursesProvider>()
+                      .moveCourseToFolder(details.data, null);
+                  if (mounted) {
+                    _showSnack(
+                      context.tRead('courses.course_removed_from_folder'),
+                    );
+                  }
+                },
+                builder: (ctx, candidateData, _) {
+                  final hovered = candidateData.isNotEmpty;
+                  return AnimatedContainer(
+                    duration: AppDurations.fast,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hovered ? c.primaryContainer : c.subtleSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      border: Border.all(
+                        color: hovered ? c.primary : c.border,
+                        width: hovered ? 1.8 : 1.2,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.drive_file_move_rtl_outlined,
+                          size: 18,
+                          color: hovered ? c.primary : c.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          context.t('courses.folder_drop_remove'),
+                          style: context.text.labelMedium?.copyWith(
+                            color: hovered ? c.primary : c.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+
+        // Carte "Reprendre" en vue racine uniquement
+        if (!isSearching && activeFolder == null && recent != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 14),
+              child: _buildResumeCard(context, recent),
+            ),
+          ),
+
+        // État vide (recherche ou dossier vide)
+        if (gridChildren.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 24, hPad, 80),
+              child: AppCard(
+                padding: EdgeInsets.zero,
+                child: AppEmptyState(
+                  icon: isSearching
+                      ? Icons.search_off_rounded
+                      : Icons.folder_open_rounded,
+                  title: isSearching
+                      ? context.t('courses.search_no_results', {
+                          'query': _searchQuery.trim(),
+                        })
+                      : context.t('courses.folder_empty'),
+                  subtitle: isSearching
+                      ? ''
+                      : context.t('courses.folder_empty_sub'),
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 80),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 14,
+                childAspectRatio: ratio,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (_, index) => gridChildren[index],
+                childCount: gridChildren.length,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFolderBreadcrumb(CourseFolder folder, int visibleCount) {
+    final c = context.colors;
+    final folderColor = Color(folder.colorValue);
+    final countLabel = visibleCount > 1
+        ? context.t('courses.folder_course_many', {'count': '$visibleCount'})
+        : context.t('courses.folder_course_one', {'count': '$visibleCount'});
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: c.cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            onTap: () => setState(() => _activeFolderId = null),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.arrow_back_rounded,
+                    size: 17,
+                    color: c.primary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    context.t('courses.all_courses_crumb'),
+                    style: context.text.labelLarge?.copyWith(color: c.primary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 18, color: c.textDisabled),
+          const SizedBox(width: 4),
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: folderColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              folder.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: c.subtleSurface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: Text(
+              countLabel,
+              style: context.text.labelSmall?.copyWith(color: c.textSecondary),
+            ),
+          ),
+          PopupMenuButton<String>(
+            icon: Icon(
+              Icons.more_vert_rounded,
+              size: 19,
+              color: c.textSecondary,
+            ),
+            onSelected: (v) {
+              if (v == 'rename') _showFolderFormDialog(existing: folder);
+              if (v == 'delete') _confirmDeleteFolder(folder);
+            },
+            itemBuilder: (menuCtx) => [
+              appPopupMenuItem(
+                context: menuCtx,
+                value: 'rename',
+                icon: Icons.edit_outlined,
+                label: menuCtx.tRead('courses.rename_folder_title'),
+              ),
+              appPopupDivider(menuCtx),
+              appPopupMenuItem(
+                context: menuCtx,
+                value: 'delete',
+                icon: Icons.delete_outline_rounded,
+                label: menuCtx.tRead('common.delete'),
+                destructive: true,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDraggableCourseCard({
+    required Matiere matiere,
+    required ProgressionProvider progProvider,
+    required bool isDesktop,
+    required bool inFolder,
+  }) {
+    final prog = progProvider.getProgressionGlobale(matiere.id);
+    final isCustom = ModulesRegistry.isCustomMatiere(matiere.id);
+    final isPublic = ModulesRegistry.isPublicCourse(matiere.id);
+    final c = context.colors;
+
+    final card = MatiereCard(
+      titre: matiere.nom,
+      icon: matiere.icone,
+      isAvailable: matiere.isAvailable,
+      progression: prog,
+      isCustom: isCustom,
+      isPublic: isPublic,
+      matiereId: matiere.id,
+      coverImageUrl: matiere.coverImageUrl,
+      couleur: matiere.couleur,
+      disableLongPress: !isDesktop,
+      onTap: () => context.push('/cours/${matiere.id}'),
+      onMoveToFolder: () => _showMoveToFolderSheet(matiere.id),
+      onRemoveFromFolder: inFolder
+          ? () async {
+              await context.read<CustomCoursesProvider>().moveCourseToFolder(
+                matiere.id,
+                null,
+              );
+              if (mounted) {
+                _showSnack(
+                  context.tRead('courses.course_removed_from_folder'),
+                );
+              }
+            }
+          : null,
+      onManageCourse: isCustom
+          ? () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ManageCustomCoursePage(matiereId: matiere.id),
+              ),
+            )
+          : null,
+      onDeleteCourse: () => _confirmDeleteCourse(matiere),
+    );
+
+    final feedback = Material(
+      color: Colors.transparent,
+      child: Container(
+        width: 176,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: c.elevatedSurface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: c.primary, width: 1.6),
+          boxShadow: AppShadows.desktopDialog(
+            isDark: Theme.of(context).brightness == Brightness.dark,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: matiere.couleur.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(matiere.icone, size: 17, color: matiere.couleur),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                matiere.nom,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.titleSmall?.copyWith(fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final draggingChild = Opacity(opacity: 0.35, child: card);
+
+    if (isDesktop) {
+      return Draggable<String>(
+        data: matiere.id,
+        onDragStarted: () => setState(() => _draggingCourseId = matiere.id),
+        onDragEnd: (_) {
+          if (mounted) setState(() => _draggingCourseId = null);
+        },
+        onDraggableCanceled: (_, __) {
+          if (mounted) setState(() => _draggingCourseId = null);
+        },
+        feedback: feedback,
+        childWhenDragging: draggingChild,
+        child: card,
+      );
+    }
+
+    return LongPressDraggable<String>(
+      data: matiere.id,
+      delay: const Duration(milliseconds: 240),
+      hapticFeedbackOnStart: true,
+      onDragStarted: () => setState(() => _draggingCourseId = matiere.id),
+      onDragEnd: (_) {
+        if (mounted) setState(() => _draggingCourseId = null);
+      },
+      onDraggableCanceled: (_, __) {
+        if (mounted) setState(() => _draggingCourseId = null);
+      },
+      feedback: feedback,
+      childWhenDragging: draggingChild,
+      child: card,
+    );
+  }
+
+  Widget _buildResumeCard(BuildContext context, Map<String, dynamic> recent) {
+    final c = context.colors;
+    final matiere = recent['matiere'];
+    final notion = recent['notion'];
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      highlightColor: c.primary,
+      onTap: () => context.push('/cours/${matiere.id}/${notion.id}'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 12,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: c.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+              ),
+              child: Icon(
+                Icons.play_circle_filled_rounded,
+                color: c.primary,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      AppBadge(
+                        label: context.t('courses.in_progress').toUpperCase(),
+                        tone: AppSemanticTone.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          matiere.nom,
+                          style: context.text.bodySmall?.copyWith(
+                            fontSize: 11,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    notion.titre,
+                    style: context.text.titleSmall?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AppButton(
+              label: context.t('courses.resume'),
+              icon: Icons.arrow_forward_rounded,
+              variant: AppButtonVariant.tonal,
+              onPressed: () =>
+                  context.push('/cours/${matiere.id}/${notion.id}'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -729,12 +1836,12 @@ class _CoursTabState extends State<CoursTab> {
     );
   }
 
-  void _openToolsSheet(BuildContext context) {
+  void _openToolsSheet(BuildContext context, bool hasHiddenBuiltins) {
     final c = context.colors;
     showAppModalBottomSheet<void>(
       context: context,
       builder: (ctx) => AppBottomSheet(
-        title: context.t('courses.resources_tools'),
+        title: ctx.tRead('courses.resources_tools'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -761,12 +1868,12 @@ class _CoursTabState extends State<CoursTab> {
                   ),
                 ),
                 title: Text(
-                  context.t('courses.ai_builder'),
-                  style: context.text.titleSmall,
+                  ctx.tRead('courses.ai_builder'),
+                  style: ctx.text.titleSmall,
                 ),
                 subtitle: Text(
-                  context.t('courses.ai_builder_sheet_sub'),
-                  style: context.text.bodySmall,
+                  ctx.tRead('courses.ai_builder_sheet_sub'),
+                  style: ctx.text.bodySmall,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
@@ -789,12 +1896,12 @@ class _CoursTabState extends State<CoursTab> {
                   ),
                 ),
                 title: Text(
-                  context.t('courses.extensions'),
-                  style: context.text.titleSmall,
+                  ctx.tRead('courses.extensions'),
+                  style: ctx.text.titleSmall,
                 ),
                 subtitle: Text(
-                  context.t('courses.extensions_sheet_sub'),
-                  style: context.text.bodySmall,
+                  ctx.tRead('courses.extensions_sheet_sub'),
+                  style: ctx.text.bodySmall,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
@@ -813,12 +1920,12 @@ class _CoursTabState extends State<CoursTab> {
                   child: Icon(Icons.bar_chart_rounded, color: c.info, size: 20),
                 ),
                 title: Text(
-                  context.t('courses.progress_report'),
-                  style: context.text.titleSmall,
+                  ctx.tRead('courses.progress_report'),
+                  style: ctx.text.titleSmall,
                 ),
                 subtitle: Text(
-                  context.t('courses.progress_sheet_sub'),
-                  style: context.text.bodySmall,
+                  ctx.tRead('courses.progress_sheet_sub'),
+                  style: ctx.text.bodySmall,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
@@ -826,6 +1933,41 @@ class _CoursTabState extends State<CoursTab> {
                   context.push('/progression');
                 },
               ),
+              if (hasHiddenBuiltins)
+                ListTile(
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.success.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Icon(
+                      Icons.restore_rounded,
+                      color: c.success,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    ctx.tRead('courses.restore_builtin_courses'),
+                    style: ctx.text.titleSmall,
+                  ),
+                  subtitle: Text(
+                    ctx.tRead('courses.restore_builtin_sub'),
+                    style: ctx.text.bodySmall,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final msg = ctx.tRead('courses.builtin_restored_snack');
+                    Navigator.pop(ctx);
+                    await context
+                        .read<CustomCoursesProvider>()
+                        .restoreBuiltinCourses();
+                    if (mounted) {
+                      _showSnack(msg);
+                    }
+                  },
+                ),
             ],
           ),
         ),
@@ -917,151 +2059,215 @@ class _CoursTabState extends State<CoursTab> {
   }
 }
 
-// ── Page Mes cours ────────────────────────────────────────────────────────────
+// ── Carte Dossier avec DragTarget ─────────────────────────────────────────────
 
-class _CoursPage extends StatelessWidget {
-  final List<dynamic> matieres;
-  final ProgressionProvider progProvider;
-  final double hPad;
-  final int cols;
-  final double ratio;
+class _FolderGridCard extends StatelessWidget {
+  final CourseFolder folder;
+  final int courseCount;
+  final VoidCallback onTap;
+  final VoidCallback onRename;
+  final VoidCallback onDelete;
+  final ValueChanged<String> onDropCourse;
 
-  const _CoursPage({
-    required this.matieres,
-    required this.progProvider,
-    required this.hPad,
-    required this.cols,
-    required this.ratio,
+  const _FolderGridCard({
+    required this.folder,
+    required this.courseCount,
+    required this.onTap,
+    required this.onRename,
+    required this.onDelete,
+    required this.onDropCourse,
   });
 
   @override
   Widget build(BuildContext context) {
-    final recent = progProvider.getMostRecentInProgressNotion();
-
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
-      slivers: [
-        if (recent != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 14),
-              child: _buildResumeCard(context, recent),
-            ),
-          ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 80),
-          sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols,
-              mainAxisSpacing: 14,
-              crossAxisSpacing: 14,
-              childAspectRatio: ratio,
-            ),
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final matiere = matieres[index];
-              final prog = progProvider.getProgressionGlobale(matiere.id);
-              final isCustom = ModulesRegistry.isCustomMatiere(matiere.id);
-              final isPublic = ModulesRegistry.isPublicCourse(matiere.id);
-              return MatiereCard(
-                titre: matiere.nom,
-                icon: matiere.icone,
-                isAvailable: matiere.isAvailable,
-                progression: prog,
-                isCustom: isCustom,
-                isPublic: isPublic,
-                matiereId: matiere.id,
-                coverImageUrl: matiere.coverImageUrl,
-                couleur: matiere.couleur,
-                onTap: () => context.push('/cours/${matiere.id}'),
-              );
-            }, childCount: matieres.length),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildResumeCard(BuildContext context, Map<String, dynamic> recent) {
     final c = context.colors;
-    final matiere = recent['matiere'];
-    final notion = recent['notion'];
+    final color = Color(folder.colorValue);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final countLabel = courseCount > 1
+        ? context.t('courses.folder_course_many', {'count': '$courseCount'})
+        : context.t('courses.folder_course_one', {'count': '$courseCount'});
 
-    return AppCard(
-      padding: EdgeInsets.zero,
-      highlightColor: c.primary,
-      onTap: () => context.push('/cours/${matiere.id}/${notion.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: 12,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: c.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadius.chip),
-              ),
-              child: Icon(
-                Icons.play_circle_filled_rounded,
-                color: c.primary,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      AppBadge(
-                        label: context.t('courses.in_progress').toUpperCase(),
-                        tone: AppSemanticTone.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          matiere.nom,
-                          style: context.text.bodySmall?.copyWith(
-                            fontSize: 11,
-                            color: c.textSecondary,
-                            fontWeight: FontWeight.w500,
+    return DragTarget<String>(
+      onAcceptWithDetails: (details) => onDropCourse(details.data),
+      builder: (ctx, candidateData, _) {
+        final isHovered = candidateData.isNotEmpty;
+        return AnimatedScale(
+          scale: isHovered ? 1.04 : 1.0,
+          duration: AppDurations.fast,
+          child: Material(
+            color: isHovered ? color.withValues(alpha: 0.14) : c.cardSurface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(
+                    color: isHovered ? color : c.border,
+                    width: isHovered ? 2.0 : 1.0,
+                  ),
+                  boxShadow: isDark ? null : AppShadows.cardLight(),
+                ),
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: color.withValues(
+                                alpha: isDark ? 0.22 : 0.14,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              isHovered
+                                  ? Icons.folder_open_rounded
+                                  : Icons.folder_rounded,
+                              color: color,
+                              size: 28,
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          const Spacer(),
+                          Text(
+                            folder.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.titleSmall?.copyWith(
+                              fontSize: 13.5,
+                              height: 1.2,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                            child: Text(
+                              countLabel,
+                              style: context.text.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: color,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        onSelected: (v) {
+                          if (v == 'rename') onRename();
+                          if (v == 'delete') onDelete();
+                        },
+                        itemBuilder: (menuCtx) => [
+                          appPopupMenuItem(
+                            context: menuCtx,
+                            value: 'rename',
+                            icon: Icons.edit_outlined,
+                            label: menuCtx.tRead('courses.rename_folder_title'),
+                          ),
+                          appPopupDivider(menuCtx),
+                          appPopupMenuItem(
+                            context: menuCtx,
+                            value: 'delete',
+                            icon: Icons.delete_outline_rounded,
+                            label: menuCtx.tRead('common.delete'),
+                            destructive: true,
+                          ),
+                        ],
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: c.subtleSurface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.more_vert_rounded,
+                            size: 16,
+                            color: c.textSecondary,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    notion.titre,
-                    style: context.text.titleSmall?.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-            AppButton(
-              label: context.t('courses.resume'),
-              icon: Icons.arrow_forward_rounded,
-              variant: AppButtonVariant.tonal,
-              onPressed: () =>
-                  context.push('/cours/${matiere.id}/${notion.id}'),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ── Cible de dépôt "Nouveau dossier" affichée pendant un drag ─────────────────
+
+class _NewFolderDropTile extends StatelessWidget {
+  final ValueChanged<String> onDropCourse;
+
+  const _NewFolderDropTile({required this.onDropCourse});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DragTarget<String>(
+      onAcceptWithDetails: (details) => onDropCourse(details.data),
+      builder: (ctx, candidateData, _) {
+        final hovered = candidateData.isNotEmpty;
+        return AnimatedScale(
+          scale: hovered ? 1.04 : 1.0,
+          duration: AppDurations.fast,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: hovered ? c.primaryContainer : c.subtleSurface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(
+                color: hovered ? c.primary : c.border,
+                width: hovered ? 2.0 : 1.5,
+              ),
             ),
-          ],
-        ),
-      ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.create_new_folder_rounded,
+                  size: 32,
+                  color: hovered ? c.primary : c.textSecondary,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  context.t('courses.folder_drop_create'),
+                  textAlign: TextAlign.center,
+                  style: context.text.labelMedium?.copyWith(
+                    color: hovered ? c.primary : c.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -309,7 +309,7 @@ class _NgenouOrbitalPainter extends CustomPainter {
     final angle = progress * math.pi * 2;
 
     // Arc orbital principal
-    final primarySweep = math.pi * 0.58;
+    const primarySweep = math.pi * 0.58;
     final primaryStart = angle - math.pi / 2;
     final primaryPaint = Paint()
       ..color = primaryColor
@@ -331,7 +331,7 @@ class _NgenouOrbitalPainter extends CustomPainter {
     );
 
     // Arc orbital complémentaire (or Ngenou)
-    final secondarySweep = math.pi * 0.28;
+    const secondarySweep = math.pi * 0.28;
     final secondaryStart = primaryStart + math.pi;
     final secondaryPaint = Paint()
       ..color = secondaryColor

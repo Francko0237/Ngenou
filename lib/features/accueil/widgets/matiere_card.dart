@@ -7,6 +7,7 @@ import '../../../core/localization/app_l10n.dart';
 import '../../../core/utils/course_context_mapper.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_network_image.dart';
+import '../../../core/widgets/app_popup_menu.dart';
 import '../../course_builder/manage_custom_course_page.dart';
 
 class MatiereCard extends StatelessWidget {
@@ -20,6 +21,11 @@ class MatiereCard extends StatelessWidget {
   final String? matiereId;
   final String? coverImageUrl;
   final Color? couleur;
+  final VoidCallback? onMoveToFolder;
+  final VoidCallback? onRemoveFromFolder;
+  final VoidCallback? onManageCourse;
+  final VoidCallback? onDeleteCourse;
+  final bool disableLongPress;
 
   const MatiereCard({
     super.key,
@@ -33,7 +39,18 @@ class MatiereCard extends StatelessWidget {
     this.matiereId,
     this.coverImageUrl,
     this.couleur,
+    this.onMoveToFolder,
+    this.onRemoveFromFolder,
+    this.onManageCourse,
+    this.onDeleteCourse,
+    this.disableLongPress = false,
   });
+
+  bool get _hasMenu =>
+      onMoveToFolder != null ||
+      onRemoveFromFolder != null ||
+      onManageCourse != null ||
+      onDeleteCourse != null;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +61,7 @@ class MatiereCard extends StatelessWidget {
     return Opacity(
       opacity: isAvailable ? 1.0 : 0.6,
       child: GestureDetector(
-        onLongPress: isCustom && matiereId != null
+        onLongPress: !disableLongPress && isCustom && matiereId != null
             ? () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -178,7 +195,8 @@ class MatiereCard extends StatelessWidget {
               if (isCustom)
                 Positioned(
                   top: 8,
-                  right: 8,
+                  left: _hasMenu ? 8 : null,
+                  right: _hasMenu ? null : 8,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 7,
@@ -215,6 +233,84 @@ class MatiereCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+
+              // Menu contextuel discret (ranger, gérer, supprimer)
+              if (_hasMenu)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    splashRadius: 16,
+                    onSelected: (value) {
+                      if (value == 'move') onMoveToFolder?.call();
+                      if (value == 'remove_folder') onRemoveFromFolder?.call();
+                      if (value == 'manage') onManageCourse?.call();
+                      if (value == 'delete') onDeleteCourse?.call();
+                    },
+                    itemBuilder: (menuCtx) {
+                      final items = <PopupMenuEntry<String>>[];
+                      if (onMoveToFolder != null) {
+                        items.add(
+                          appPopupMenuItem(
+                            context: menuCtx,
+                            value: 'move',
+                            icon: Icons.drive_file_move_outlined,
+                            label: menuCtx.tRead('courses.move_to_folder'),
+                          ),
+                        );
+                      }
+                      if (onRemoveFromFolder != null) {
+                        items.add(
+                          appPopupMenuItem(
+                            context: menuCtx,
+                            value: 'remove_folder',
+                            icon: Icons.drive_file_move_rtl_outlined,
+                            label: menuCtx.tRead('courses.remove_from_folder'),
+                          ),
+                        );
+                      }
+                      if (onManageCourse != null) {
+                        items.add(
+                          appPopupMenuItem(
+                            context: menuCtx,
+                            value: 'manage',
+                            icon: Icons.tune_rounded,
+                            label: menuCtx.tRead('courses.manage_course'),
+                          ),
+                        );
+                      }
+                      if (onDeleteCourse != null) {
+                        if (items.isNotEmpty) {
+                          items.add(appPopupDivider(menuCtx));
+                        }
+                        items.add(
+                          appPopupMenuItem(
+                            context: menuCtx,
+                            value: 'delete',
+                            icon: Icons.delete_outline_rounded,
+                            label: menuCtx.tRead('courses.delete_course_action'),
+                            destructive: true,
+                          ),
+                        );
+                      }
+                      return items;
+                    },
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.42),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.more_vert_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),

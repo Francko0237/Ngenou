@@ -14,11 +14,24 @@ class ModulesRegistry {
   ];
 
   static final Map<String, CustomCourseModule> _customModules = {};
+  static final Set<String> _hiddenBuiltinIds = {};
 
   static List<Matiere> get matieres => [
-    ..._builtinMatieres,
+    ..._builtinMatieres.where((m) => !_hiddenBuiltinIds.contains(m.id)),
     ..._customModules.values.map((m) => m.matiere),
   ];
+
+  static bool isBuiltinMatiere(String matiereId) =>
+      matiereId == 'algo' || matiereId == 'micro_ordi';
+
+  static Set<String> get hiddenBuiltinIds =>
+      Set.unmodifiable(_hiddenBuiltinIds);
+
+  static void setHiddenBuiltinIds(Iterable<String> ids) {
+    _hiddenBuiltinIds
+      ..clear()
+      ..addAll(ids.where(isBuiltinMatiere));
+  }
 
   static void registerCustomModule(CustomCourseModule module) {
     _customModules[module.matiere.id] = module;

@@ -34,7 +34,8 @@
                    "online":  "Online",
                    "ai_label":  "Ngenou AI",
                    "friend_fallback":  "Friend",
-                   "learner_fallback":  "Learner"
+                   "learner_fallback":  "Learner",
+                   "create":  "Create"
                },
     "errors":  {
                    "network":  "No internet connection or server unreachable. Check your network and try again.",
@@ -393,7 +394,7 @@
                     "priv_c2_title":  "2. Data Collected and Purposes",
                     "priv_c2_body":  "We only collect the information strictly necessary to operate your educational tutor:\n\n• Account data: display name/username, phone number (used as a secure internal identifier), email address (when signing in with email or Google OAuth), role (student, teacher), and school level (primary, secondary, higher education).\n• Learning data: custom created or imported courses, daily challenge quizzes and scores, scheduled study tasks, project history, and saved algorithmic code.\n• Interactions with the AI tutor: questions asked and educational responses generated. These exchanges ensure learning continuity across your study sessions.\n• Technical data \u0026 hardware permissions:\n   - Microphone (Speech-to-Text): only activated when you explicitly tap the voice button to dictate your question to the AI. No audio recording is kept after transcription.\n   - Text-to-Speech \u0026 Speakers (TTS): for audio playback of lesson explanations and study alarms.\n   - Local storage (SQLite): to ensure 100% offline functionality without an Internet connection.",
                     "priv_c3_title":  "3. Data Processing by Artificial Intelligence",
-                    "priv_c3_body":  "Learning prompts and questions submitted to the AI tutor are transmitted encrypted (HTTPS/TLS) to language models (DeepSeek / Gemini API) through our secure gateway.\n\n• No personally identifiable information (your full name or email) is sent to third-party models.\n• Your questions and courses are NOT used to train public models.\n• You can clear your AI conversation history at any time from the chat options or settings.",
+                    "priv_c3_body":  "Learning prompts and questions submitted to the AI tutor are transmitted encrypted (HTTPS/TLS) to language models Ngenou AI through our secure gateway.\n\n• No personally identifiable information (your full name or email) is sent to third-party models.\n• Your questions and courses are NOT used to train public models.\n• You can clear your AI conversation history at any time from the chat options or settings.",
                     "priv_c4_title":  "4. Hosting and Cloud Synchronization",
                     "priv_c4_body":  "Ngenou uses an \"Offline-First\" architecture with conditional synchronization:\n\n• Offline mode: all your data is stored locally and encrypted on your device via SQLite.\n• Online mode: data is backed up on our Supabase infrastructure hosted on secure servers certified under SOC 2 and ISO 27001.\n• Strict isolation: through database-level Row Level Security (RLS) policies, each user can only access their own data.",
                     "priv_c5_title":  "5. Permanent Account and Data Deletion",
@@ -614,7 +615,39 @@
                     "new_project":  "New project",
                     "new_project_sub":  "AI generates a personalized course program",
                     "no_projects_title":  "No projects yet",
-                    "no_projects_sub":  "Create a project to organize your subjects by goal."
+                    "no_projects_sub":  "Create a project to organize your subjects by goal.",
+                    "search_hint":  "Search a course...",
+                    "search_tooltip":  "Search courses",
+                    "search_no_results":  "No courses found for \"{query}\"",
+                    "new_folder_tooltip":  "New folder",
+                    "new_folder_title":  "New folder",
+                    "rename_folder_title":  "Rename folder",
+                    "folder_name_hint":  "E.g. Mathematics, Semester 1...",
+                    "folder_color_label":  "Folder color",
+                    "folder_course_one":  "{count} course",
+                    "folder_course_many":  "{count} courses",
+                    "folder_empty":  "Empty folder",
+                    "folder_empty_sub":  "Drag and drop courses here or use a course\u0027s ⋮ menu to add it.",
+                    "folder_delete_title":  "Delete folder?",
+                    "folder_delete_body":  "Folder \"{name}\" will be deleted, while all your courses stay safe in My courses.",
+                    "folder_drop_create":  "Drop to create a folder",
+                    "folder_drop_remove":  "Drop here to move out of folder",
+                    "move_to_folder":  "Move to folder",
+                    "remove_from_folder":  "Remove from folder",
+                    "no_folders_yet":  "No folders yet",
+                    "create_and_move":  "Create a folder",
+                    "course_moved_to":  "Course moved to \"{folder}\"",
+                    "course_removed_from_folder":  "Course removed from folder",
+                    "manage_course":  "Manage / Edit",
+                    "delete_course_action":  "Delete course",
+                    "delete_course_title":  "Delete \"{name}\"?",
+                    "delete_builtin_body":  "This built-in course will be removed from your list. You can restore it anytime from Tools \u0026 Report.",
+                    "delete_custom_body":  "This course and its local content will be permanently deleted.",
+                    "course_deleted_snack":  "Course deleted.",
+                    "restore_builtin_courses":  "Restore built-in courses",
+                    "restore_builtin_sub":  "Show hidden default courses again",
+                    "builtin_restored_snack":  "Built-in courses restored!",
+                    "all_courses_crumb":  "My courses"
                 },
     "daily":  {
                   "title":  "My Daily Hub 📅",
@@ -1230,7 +1263,8 @@
                     "pdf_error":  "Unable to display this PDF: {error}",
                     "page_of":  "Page {current} / {total}",
                     "model_picker_title":  "AI Model",
-                    "model_picker_sub":  "Choose the model for this conversation"
+                    "model_picker_sub":  "Choose the model for this conversation",
+                    "brand_pill":  "Ngenou · AI"
                 },
     "schedule_wizard":  {
                             "step_title":  "Title",
@@ -2336,7 +2370,11 @@
                        "published_badge":  "✅ Published to catalog",
                        "open_in_studio":  "Open in Studio",
                        "finish_btn":  "Finish",
-                       "gen_brand_badge":  "Ngenou · AI Studio"
+                       "gen_brand_badge":  "Ngenou · AI Studio",
+                       "lang_fr_sub":  "Courses, lessons and exercises in French",
+                       "lang_en_sub":  "Courses, lessons and exercises in English",
+                       "course_created_next_msg":  "Your course is ready! You can customize it in the Studio or return to the home page.",
+                       "go_home_btn":  "Go to Home"
                    },
     "progression_ui":  {
                            "tab_stats":  "Statistics",

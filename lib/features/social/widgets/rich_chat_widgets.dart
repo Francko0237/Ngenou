@@ -335,51 +335,77 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble> {
                 ],
                 if (message.replyToId != null &&
                     message.replyToPreview != null) ...[
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _isMine
-                          ? Colors.black.withValues(alpha: 0.16)
-                          : c.subtleSurface,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      border: Border(
-                        left: BorderSide(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
                           color: _isMine
-                              ? c.onPrimary.withValues(alpha: 0.78)
-                              : c.primary,
-                          width: 3,
+                              ? Colors.black.withValues(alpha: 0.16)
+                              : c.subtleSurface,
+                        ),
+                        child: IntrinsicHeight(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                width: 3.5,
+                                color: _isMine
+                                    ? c.onPrimary.withValues(alpha: 0.85)
+                                    : c.primary,
+                              ),
+                              Flexible(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    9,
+                                    6,
+                                    11,
+                                    6,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        message.replyToSenderName ??
+                                            context.t(
+                                              'social_chat.notif_type_message',
+                                            ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.text.labelSmall
+                                            ?.copyWith(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: _isMine
+                                                  ? c.onPrimary
+                                                  : c.primary,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        message.replyToPreview!,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.text.bodySmall?.copyWith(
+                                          color: _isMine
+                                              ? c.onPrimary.withValues(
+                                                  alpha: 0.85,
+                                                )
+                                              : c.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          message.replyToSenderName ??
-                              context.t('social_chat.notif_type_message'),
-                          style: context.text.labelSmall?.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: _isMine ? c.onPrimary : c.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          message.replyToPreview!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.text.bodySmall?.copyWith(
-                            color: _isMine
-                                ? c.onPrimary.withValues(alpha: 0.85)
-                                : c.textSecondary,
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ],
@@ -1460,53 +1486,78 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                   ),
                 ),
               if (widget.replyTo != null)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.primaryContainer,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    border: Border(left: BorderSide(color: c.primary, width: 3)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: c.primaryContainer),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              context.t('social_chat.reply_to_sender', {
-                                'name': widget.replyTo!.senderName,
-                              }),
-                              style: context.text.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: c.primary,
-                              ),
-                            ),
-                            Text(
-                              widget.replyTo!.shortPreview,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.text.bodySmall?.copyWith(
-                                color: c.textPrimary,
+                            Container(width: 3.5, color: c.primary),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  10,
+                                  7,
+                                  4,
+                                  7,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            context.t(
+                                              'social_chat.reply_to_sender',
+                                              {
+                                                'name':
+                                                    widget.replyTo!.senderName,
+                                              },
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: context.text.labelSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                  color: c.primary,
+                                                ),
+                                          ),
+                                          Text(
+                                            widget.replyTo!.shortPreview,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: context.text.bodySmall
+                                                ?.copyWith(
+                                                  color: c.textPrimary,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: widget.onCancelReply,
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: widget.onCancelReply,
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: c.textSecondary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               if (_pendingMedia != null)
