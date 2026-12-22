@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/direct_messages_service.dart';
+import '../../core/services/presence_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/widgets/app_card.dart';
@@ -215,6 +217,35 @@ class _FriendsPageState extends State<FriendsPage>
   }
 
   // ── Onglet Messages ────────────────────────────────────────────────────────
+  Widget _avatarWithPresence(PublicProfile user, {double radius = 22}) {
+    final isOnline = context.watch<PresenceService>().isOnline(user.id);
+    final c = context.colors;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        UserAvatar(
+          name: user.username,
+          avatarUrl: user.avatarUrl,
+          radius: radius,
+        ),
+        if (isOnline)
+          Positioned(
+            right: -1,
+            bottom: -1,
+            child: Container(
+              width: 13,
+              height: 13,
+              decoration: BoxDecoration(
+                color: c.success,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.cardSurface, width: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildMessagesTab() {
     if (_conversations.isEmpty) {
       return RefreshIndicator(
@@ -254,11 +285,7 @@ class _FriendsPageState extends State<FriendsPage>
             onTap: () => _openChat(u),
             child: Row(
               children: [
-                UserAvatar(
-                  name: u.username,
-                  avatarUrl: u.avatarUrl,
-                  radius: 22,
-                ),
+                _avatarWithPresence(u, radius: 22),
                 const SizedBox(width: AppSpacing.sm + 4),
                 Expanded(
                   child: Column(
@@ -401,11 +428,7 @@ class _FriendsPageState extends State<FriendsPage>
             onTap: () => _openProfile(e.otherUser),
             child: Row(
               children: [
-                UserAvatar(
-                  name: e.otherUser.username,
-                  avatarUrl: e.otherUser.avatarUrl,
-                  radius: 22,
-                ),
+                _avatarWithPresence(e.otherUser, radius: 22),
                 const SizedBox(width: AppSpacing.sm + 4),
                 Expanded(
                   child: Column(
@@ -488,11 +511,7 @@ class _FriendsPageState extends State<FriendsPage>
             onTap: () => _openProfile(e.otherUser),
             child: Row(
               children: [
-                UserAvatar(
-                  name: e.otherUser.username,
-                  avatarUrl: e.otherUser.avatarUrl,
-                  radius: 22,
-                ),
+                _avatarWithPresence(e.otherUser, radius: 22),
                 const SizedBox(width: AppSpacing.sm + 4),
                 Expanded(
                   child: Column(

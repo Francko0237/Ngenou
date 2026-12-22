@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/design/design_system.dart';
@@ -7,6 +8,7 @@ import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/chat_media_service.dart';
 import '../../core/services/direct_messages_service.dart';
+import '../../core/services/presence_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/widgets/app_chip.dart';
@@ -29,11 +31,12 @@ class _DirectChatPageState extends State<DirectChatPage> {
   final _scrollCtrl = ScrollController();
 
   bool _loading = true;
-  bool _sending = false;
+  bool _uploadingMedia = false;
   bool _actingFriend = false;
   bool _promptDismissed = false;
   bool _showScrollDown = false;
 
+  final Set<String> _pendingTempIds = {};
   List<DirectMessage> _messages = [];
   ChatMessageModel? _replyTo;
   FriendshipStatus _friendStatus = FriendshipStatus.none;
@@ -81,8 +84,32 @@ class _DirectChatPageState extends State<DirectChatPage> {
       final msgs = await DirectMessagesService.fetchConversation(
         widget.otherUser.id,
       );
-      if (mounted) {
-        setState(() => _messages = msgs);
+      if (!mounted) return;
+
+      final prevLastId = _messages.isNotEmpty ? _messages.last.id : null;
+      final prevCount = _messages.length;
+      final pendingMessages = _messages
+          .where((m) => _pendingTempIds.contains(m.id))
+          .toList();
+
+      final merged = List<DirectMessage>.from(msgs);
+      for (final temp in pendingMessages) {
+        final alreadySaved = msgs.any(
+          (m) =>
+              m.senderId == temp.senderId &&
+              m.body == temp.body &&
+              m.createdAt.difference(temp.createdAt).inSeconds.abs() < 15,
+        );
+        if (!alreadySaved) {
+          merged.add(temp);
+        }
+      }
+
+      final newLastId = merged.isNotEmpty ? merged.last.id : null;
+      final hasNewMessage = merged.length > prevCount || newLastId != prevLastId;
+
+      setState(() => _messages = merged);
+      if (hasNewMessage) {
         _scrollToBottom();
       }
     } catch (_) {}
@@ -190,25 +217,49 @@ class _DirectChatPageState extends State<DirectChatPage> {
   }
 
   Future<void> _sendText(String text) async {
-    if (text.isEmpty || _sending) return;
-    setState(() => _sending = true);
+    if (text.isEmpty) return;
+
+    final reply = _replyTo;
+    final tempId = 'temp_${DateTime.now().microsecondsSinceEpoch}';
+    final optimistic = DirectMessage(
+      id: tempId,
+      senderId: _myUid,
+      recipientId: widget.otherUser.id,
+      body: text,
+      replyToId: reply?.id,
+      isRead: false,
+      isDelivered: false,
+      createdAt: DateTime.now(),
+    );
+
+    _msgCtrl.clear();
+    setState(() {
+      _pendingTempIds.add(tempId);
+      _messages.add(optimistic);
+      _replyTo = null;
+    });
+    _scrollToBottom();
+
     try {
       final res = await DirectMessagesService.sendMessage(
         recipientId: widget.otherUser.id,
         body: text,
-        replyToId: _replyTo?.id,
+        replyToId: reply?.id,
       );
-      _msgCtrl.clear();
       if (!mounted) return;
       setState(() {
-        if (!_messages.any((m) => m.id == res.message.id)) {
+        _pendingTempIds.remove(tempId);
+        final tempIdx = _messages.indexWhere((m) => m.id == tempId);
+        final alreadyHasReal = _messages.any((m) => m.id == res.message.id);
+        if (alreadyHasReal) {
+          if (tempIdx != -1) _messages.removeAt(tempIdx);
+        } else if (tempIdx != -1) {
+          _messages[tempIdx] = res.message;
+        } else {
           _messages.add(res.message);
         }
-        _replyTo = null;
         if (res.invitationSent) _friendStatus = FriendshipStatus.pendingSent;
-        _sending = false;
       });
-      _scrollToBottom();
       if (res.invitationSent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -223,7 +274,13 @@ class _DirectChatPageState extends State<DirectChatPage> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _sending = false);
+        setState(() {
+          _pendingTempIds.remove(tempId);
+          _messages.removeWhere((m) => m.id == tempId);
+          if (_msgCtrl.text.isEmpty) {
+            _msgCtrl.text = text;
+          }
+        });
         showUserErrorSnackBar(context, e);
       }
     }
@@ -236,8 +293,8 @@ class _DirectChatPageState extends State<DirectChatPage> {
     String? contentType,
     int? durationMs,
   }) async {
-    if (_sending) return;
-    setState(() => _sending = true);
+    if (_uploadingMedia) return;
+    setState(() => _uploadingMedia = true);
     try {
       final url = await ChatMediaService.uploadMedia(
         bytes: bytes,
@@ -267,12 +324,12 @@ class _DirectChatPageState extends State<DirectChatPage> {
         }
         _replyTo = null;
         if (res.invitationSent) _friendStatus = FriendshipStatus.pendingSent;
-        _sending = false;
+        _uploadingMedia = false;
       });
       _scrollToBottom();
     } catch (e) {
       if (mounted) {
-        setState(() => _sending = false);
+        setState(() => _uploadingMedia = false);
         showUserErrorSnackBar(context, e);
       }
     }
@@ -305,6 +362,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
       replyToPreview: parent == null ? null : _previewOf(parent),
       isDelivered: m.isDelivered,
       isRead: m.isRead,
+      isSending: _pendingTempIds.contains(m.id),
       reactions: m.reactions,
       createdAt: m.createdAt,
     );
@@ -703,10 +761,32 @@ class _DirectChatPageState extends State<DirectChatPage> {
                         width: 2,
                       ),
                     ),
-                    child: UserAvatar(
-                      name: u.username,
-                      avatarUrl: u.avatarUrl,
-                      radius: 36,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        UserAvatar(
+                          name: u.username,
+                          avatarUrl: u.avatarUrl,
+                          radius: 36,
+                        ),
+                        if (context.watch<PresenceService>().isOnline(u.id))
+                          Positioned(
+                            right: 2,
+                            bottom: 2,
+                            child: Container(
+                              width: 15,
+                              height: 15,
+                              decoration: BoxDecoration(
+                                color: c.success,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: c.cardSurface,
+                                  width: 2.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -831,6 +911,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
     final u = widget.otherUser;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDesktop = context.isDesktop;
+    final isOtherOnline = context.watch<PresenceService>().isOnline(u.id);
 
     final showIncomingFriendPrompt =
         !_loading &&
@@ -841,7 +922,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
     final composer = ChatComposerBar(
       controller: _msgCtrl,
       hintText: context.t('social_chat.dm_composer_hint', {'name': u.username}),
-      sending: _sending,
+      sending: _uploadingMedia,
       replyTo: _replyTo,
       onCancelReply: () => setState(() => _replyTo = null),
       onSendText: _sendText,
@@ -865,7 +946,30 @@ class _DirectChatPageState extends State<DirectChatPage> {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
           child: Row(
             children: [
-              UserAvatar(name: u.username, avatarUrl: u.avatarUrl, radius: 19),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  UserAvatar(
+                    name: u.username,
+                    avatarUrl: u.avatarUrl,
+                    radius: 19,
+                  ),
+                  if (isOtherOnline)
+                    Positioned(
+                      right: -1,
+                      bottom: -1,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: c.success,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.cardSurface, width: 2),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Column(
@@ -890,7 +994,30 @@ class _DirectChatPageState extends State<DirectChatPage> {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    _friendshipChip(),
+                    Row(
+                      children: [
+                        if (isOtherOnline) ...[
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: c.success,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            context.t('social_chat.online_status'),
+                            style: context.text.labelSmall?.copyWith(
+                              color: c.success,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        _friendshipChip(),
+                      ],
+                    ),
                   ],
                 ),
               ),

@@ -8,6 +8,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
+import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 
 class TeacherRequestsAdminPage extends StatefulWidget {
@@ -97,13 +98,22 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
                   ],
                 ),
                 Expanded(
-                  child: InteractiveViewer(
-                    child: Image.network(
-                      signedUrl,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Center(
-                        child: Text(
-                          ctx.tRead('admin.teacher_image_load_error'),
+                  child: GestureDetector(
+                    onTap: () => FullScreenImageViewer.show(
+                      ctx,
+                      imageProvider: NetworkImage(signedUrl),
+                    ),
+                    child: InteractiveViewer(
+                      minScale: 1.0,
+                      maxScale: 5.0,
+                      clipBehavior: Clip.none,
+                      child: Image.network(
+                        signedUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => Center(
+                          child: Text(
+                            ctx.tRead('admin.teacher_image_load_error'),
+                          ),
                         ),
                       ),
                     ),

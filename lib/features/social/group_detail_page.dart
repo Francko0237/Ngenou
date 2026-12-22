@@ -44,6 +44,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   RealtimeChannel? _chatChannel;
   bool _loading = true;
   bool _sendingChat = false;
+  final Set<String> _pendingGroupMsgIds = {};
   List<SocialPost> _posts = [];
   List<GroupChatMessage> _messages = [];
   ChatMessageModel? _replyTo;
@@ -1020,21 +1021,52 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _sendChatText(String txt) async {
-    if (txt.isEmpty || _sendingChat) return;
-    setState(() => _sendingChat = true);
+    if (txt.isEmpty) return;
+
+    final myUid = AuthService.currentUser?.id ?? '';
+    final myName =
+        (AuthService.currentUser?.userMetadata?['username'] as String?) ??
+        context.tRead('social_chat.me');
+    final reply = _replyTo;
+    final tempId = 'temp_${DateTime.now().microsecondsSinceEpoch}';
+    final optimistic = GroupChatMessage(
+      id: tempId,
+      groupId: _group.id,
+      senderId: myUid,
+      senderName: myName,
+      body: txt,
+      replyToId: reply?.id,
+      createdAt: DateTime.now(),
+    );
+
+    _chatCtrl.clear();
+    setState(() {
+      _pendingGroupMsgIds.add(tempId);
+      _messages.add(optimistic);
+      _replyTo = null;
+    });
+
     try {
       await SocialGroupsService.sendGroupMessage(
         groupId: _group.id,
         body: txt,
-        replyToId: _replyTo?.id,
+        replyToId: reply?.id,
       );
-      _chatCtrl.clear();
-      if (mounted) setState(() => _replyTo = null);
-      await _reloadChatOnly();
+      if (mounted) {
+        _pendingGroupMsgIds.remove(tempId);
+        await _reloadChatOnly();
+      }
     } catch (e) {
-      if (mounted) showUserErrorSnackBar(context, e);
-    } finally {
-      if (mounted) setState(() => _sendingChat = false);
+      if (mounted) {
+        setState(() {
+          _pendingGroupMsgIds.remove(tempId);
+          _messages.removeWhere((m) => m.id == tempId);
+          if (_chatCtrl.text.isEmpty) {
+            _chatCtrl.text = txt;
+          }
+        });
+        showUserErrorSnackBar(context, e);
+      }
     }
   }
 
@@ -1114,6 +1146,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       replyToPreview: parent == null ? null : previewOf(parent),
       isDelivered: m.readBy.any((uid) => uid != m.senderId),
       isRead: m.readBy.any((uid) => uid != m.senderId),
+      isSending: _pendingGroupMsgIds.contains(m.id),
       reactions: m.reactions,
       createdAt: m.createdAt,
     );

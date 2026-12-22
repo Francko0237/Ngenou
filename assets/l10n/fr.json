@@ -1687,7 +1687,11 @@
                         "dm_scroll_bottom":  "Aller aux derniers messages",
                         "dm_react_tooltip":  "Réagir",
                         "dm_reply_tooltip":  "Répondre",
-                        "dm_interests_label":  "Centres d\u0027intérêt"
+                        "dm_interests_label":  "Centres d\u0027intérêt",
+                        "online_status":  "En ligne",
+                        "offline_status":  "Hors ligne",
+                        "more_reactions_tooltip":  "Plus de réactions",
+                        "more_reactions_title":  "Choisir une réaction"
                     },
     "social_posts":  {
                          "type_discovery":  "Découverte",

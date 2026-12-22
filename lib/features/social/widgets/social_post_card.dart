@@ -9,6 +9,7 @@ import '../../../core/services/social_posts_service.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_network_image.dart';
+import '../../../core/widgets/fullscreen_image_viewer.dart';
 import '../../../core/widgets/app_popup_menu.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -689,40 +690,9 @@ class _SocialPostCardState extends State<SocialPostCard> {
               )
             else
               GestureDetector(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  barrierColor: Colors.black87,
-                  builder: (ctx) => Dialog.fullscreen(
-                    backgroundColor: Colors.black,
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: InteractiveViewer(
-                            minScale: 0.8,
-                            maxScale: 4.0,
-                            child: Image.network(
-                              _post.mediaUrls.first,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 16,
-                          right: 16,
-                          child: SafeArea(
-                            child: IconButton.filled(
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.black54,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () => Navigator.pop(ctx),
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                onTap: () => FullScreenImageViewer.show(
+                  context,
+                  imageProvider: NetworkImage(_post.mediaUrls.first),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),

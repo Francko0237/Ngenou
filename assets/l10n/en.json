@@ -1687,7 +1687,11 @@
                         "dm_scroll_bottom":  "Jump to latest messages",
                         "dm_react_tooltip":  "React",
                         "dm_reply_tooltip":  "Reply",
-                        "dm_interests_label":  "Interests"
+                        "dm_interests_label":  "Interests",
+                        "online_status":  "Online",
+                        "offline_status":  "Offline",
+                        "more_reactions_tooltip":  "More reactions",
+                        "more_reactions_title":  "Choose a reaction"
                     },
     "social_posts":  {
                          "type_discovery":  "Discovery",

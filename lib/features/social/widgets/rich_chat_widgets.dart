@@ -14,10 +14,20 @@ import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/services/chat_media_service.dart';
 import '../../../core/services/permission_rationale_service.dart';
+import '../../../core/widgets/fullscreen_image_viewer.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import 'in_app_pdf_viewer_page.dart';
 
 const List<String> kDefaultChatEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+const List<String> kExtendedChatEmojis = [
+  '👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏',
+  '🎉', '💯', '😍', '🥳', '🤯', '🤔', '😎', '💪',
+  '🙌', '👀', '✨', '🚀', '📚', '💡', '✅', '❌',
+  '🤝', '👌', '✌️', '🫡', '🤓', '🧠', '⚡', '🏆',
+  '🎯', '📝', '🎓', '💬', '❤️‍🔥', '🥺', '😅', '😁',
+  '🤩', '😤', '😴', '🤗', '🫶', '🌟', '📌', '🔔',
+];
 
 class ChatMessageModel {
   final String id;
@@ -33,6 +43,7 @@ class ChatMessageModel {
   final String? replyToPreview;
   final bool isDelivered;
   final bool isRead;
+  final bool isSending;
   final Map<String, List<String>> reactions; // emoji -> list of userIds
   final DateTime createdAt;
 
@@ -50,6 +61,7 @@ class ChatMessageModel {
     this.replyToPreview,
     this.isDelivered = true,
     this.isRead = false,
+    this.isSending = false,
     this.reactions = const {},
     required this.createdAt,
   });
@@ -142,10 +154,174 @@ class ChatMessageBubble extends StatefulWidget {
   State<ChatMessageBubble> createState() => _ChatMessageBubbleState();
 }
 
-class _ChatMessageBubbleState extends State<ChatMessageBubble> {
+class _ChatMessageBubbleState extends State<ChatMessageBubble>
+    with SingleTickerProviderStateMixin {
+  static const double _kSwipeThreshold = 56.0;
+  static const double _kMaxSwipeDrag = 76.0;
+
   bool _hovered = false;
+  double _dragOffset = 0.0;
+  bool _replyTriggered = false;
+  late final AnimationController _snapCtrl;
+  Animation<double>? _snapAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _snapCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+    )..addListener(() {
+      if (_snapAnim != null && mounted) {
+        setState(() => _dragOffset = _snapAnim!.value);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _snapCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onHorizontalDragUpdate(DragUpdateDetails details) {
+    final dx = details.delta.dx;
+    if (dx == 0) return;
+    _snapCtrl.stop();
+    final nextRaw = _dragOffset + (dx > 0 && _dragOffset >= _kSwipeThreshold
+        ? dx * 0.28
+        : dx);
+    final next = nextRaw.clamp(0.0, _kMaxSwipeDrag);
+    if (next >= _kSwipeThreshold && !_replyTriggered) {
+      _replyTriggered = true;
+      HapticFeedback.lightImpact();
+    }
+    if (next != _dragOffset) {
+      setState(() => _dragOffset = next);
+    }
+  }
+
+  void _snapBack({required bool triggerReply}) {
+    final shouldReply = triggerReply && _replyTriggered;
+    _replyTriggered = false;
+    if (shouldReply) {
+      widget.onReply();
+    }
+    if (_dragOffset <= 0.0) return;
+    _snapAnim = Tween<double>(begin: _dragOffset, end: 0.0).animate(
+      CurvedAnimation(parent: _snapCtrl, curve: Curves.easeOutCubic),
+    );
+    _snapCtrl.forward(from: 0);
+  }
 
   bool get _isMine => widget.message.senderId == widget.myUid;
+
+  void _showExtendedEmojiPicker(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final c = ctx.colors;
+        final isDesktop = ctx.isDesktop;
+
+        final sheet = Container(
+          margin: isDesktop
+              ? const EdgeInsets.only(bottom: 16, left: 16, right: 16)
+              : EdgeInsets.zero,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          decoration: BoxDecoration(
+            color: c.cardSurface,
+            borderRadius: isDesktop
+                ? BorderRadius.circular(AppRadius.sheet)
+                : const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.sheet),
+                  ),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.divider,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  ctx.tRead('social_chat.more_reactions_title'),
+                  style: ctx.text.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 280),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: kExtendedChatEmojis.map((emoji) {
+                      final already =
+                          widget.message.reactions[emoji]?.contains(
+                            widget.myUid,
+                          ) ??
+                          false;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          widget.onToggleReaction(emoji);
+                        },
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: already
+                                ? c.primaryContainer
+                                : c.subtleSurface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: already ? c.primary : c.border,
+                            ),
+                          ),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 22),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        if (isDesktop) {
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: sheet,
+            ),
+          );
+        }
+        return sheet;
+      },
+    );
+  }
 
   void _showActionsSheet(BuildContext context) {
     final c = context.colors;
@@ -170,31 +346,58 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble> {
               children: [
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: kDefaultChatEmojis.map((emoji) {
-                    final already =
-                        widget.message.reactions[emoji]?.contains(widget.myUid) ??
-                        false;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        widget.onToggleReaction(emoji);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: already
-                              ? c.primaryContainer
-                              : Colors.transparent,
-                          shape: BoxShape.circle,
+                  children: [
+                    ...kDefaultChatEmojis.map((emoji) {
+                      final already =
+                          widget.message.reactions[emoji]?.contains(
+                            widget.myUid,
+                          ) ??
+                          false;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          widget.onToggleReaction(emoji);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: already
+                                ? c.primaryContainer
+                                : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 23),
+                          ),
                         ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 24),
+                      );
+                    }),
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: ctx.tRead('social_chat.more_reactions_tooltip'),
+                      child: Material(
+                        color: c.subtleSurface,
+                        shape: CircleBorder(side: BorderSide(color: c.border)),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _showExtendedEmojiPicker(context);
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: Icon(
+                              Icons.add_rounded,
+                              size: 20,
+                              color: c.textPrimary,
+                            ),
+                          ),
                         ),
                       ),
-                    );
-                  }).toList(),
+                    ),
+                  ],
                 ),
                 Divider(height: 16, color: c.divider),
                 Row(
@@ -425,16 +628,41 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble> {
                       ),
                     ),
                     if (_isMine) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        message.isDelivered
-                            ? Icons.done_all_rounded
-                            : Icons.done_rounded,
-                        size: 14.5,
-                        color: message.isRead
-                            ? c.info.withValues(alpha: 0.95)
-                            : c.onPrimary.withValues(alpha: 0.78),
-                      ),
+                      const SizedBox(width: 5),
+                      if (message.isSending)
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 13.5,
+                          color: c.onPrimary.withValues(alpha: 0.72),
+                        )
+                      else if (message.isRead)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.20),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Icon(
+                            Icons.done_all_rounded,
+                            size: 14,
+                            color: Color(0xFF7DF9FF),
+                          ),
+                        )
+                      else if (message.isDelivered)
+                        Icon(
+                          Icons.done_all_rounded,
+                          size: 15,
+                          color: c.onPrimary.withValues(alpha: 0.78),
+                        )
+                      else
+                        Icon(
+                          Icons.done_rounded,
+                          size: 15,
+                          color: c.onPrimary.withValues(alpha: 0.78),
+                        ),
                     ],
                   ],
                 ),
@@ -443,70 +671,118 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble> {
           ),
         );
 
+        final swipeProgress = (_dragOffset / _kSwipeThreshold).clamp(0.0, 1.0);
+
+        final rowContent = Align(
+          alignment: _isMine ? Alignment.centerRight : Alignment.centerLeft,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: hasReactions ? 10 : 6),
+            child: Column(
+              crossAxisAlignment: _isMine
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (_isMine) quickActions,
+                    Flexible(child: bubble),
+                    if (!_isMine) quickActions,
+                  ],
+                ),
+                if (hasReactions)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: message.reactions.entries
+                          .where((e) => e.value.isNotEmpty)
+                          .map((e) {
+                            final mine = e.value.contains(widget.myUid);
+                            return GestureDetector(
+                              onTap: () => widget.onToggleReaction(e.key),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: mine
+                                      ? c.primaryContainer
+                                      : c.cardSurface,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                  border: Border.all(
+                                    color: mine ? c.primary : c.border,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${e.key} ${e.value.length}',
+                                  style: context.text.labelSmall?.copyWith(
+                                    color: mine ? c.primary : c.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            );
+                          })
+                          .toList(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+
         return MouseRegion(
           onEnter: isDesktop ? (_) => setState(() => _hovered = true) : null,
           onExit: isDesktop ? (_) => setState(() => _hovered = false) : null,
-          child: Align(
-            alignment: _isMine ? Alignment.centerRight : Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: hasReactions ? 10 : 6),
-              child: Column(
-                crossAxisAlignment: _isMine
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (_isMine) quickActions,
-                      Flexible(child: bubble),
-                      if (!_isMine) quickActions,
-                    ],
-                  ),
-                  if (hasReactions)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: message.reactions.entries
-                            .where((e) => e.value.isNotEmpty)
-                            .map((e) {
-                              final mine = e.value.contains(widget.myUid);
-                              return GestureDetector(
-                                onTap: () => widget.onToggleReaction(e.key),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: mine
-                                        ? c.primaryContainer
-                                        : c.cardSurface,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.pill,
-                                    ),
-                                    border: Border.all(
-                                      color: mine ? c.primary : c.border,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '${e.key} ${e.value.length}',
-                                    style: context.text.labelSmall?.copyWith(
-                                      color: mine ? c.primary : c.textPrimary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            })
-                            .toList(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragUpdate: _onHorizontalDragUpdate,
+            onHorizontalDragEnd: (_) => _snapBack(triggerReply: true),
+            onHorizontalDragCancel: () => _snapBack(triggerReply: false),
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                if (_dragOffset > 2)
+                  Positioned(
+                    left: 6,
+                    child: Opacity(
+                      opacity: swipeProgress,
+                      child: Transform.scale(
+                        scale: 0.7 + (0.3 * swipeProgress),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: _replyTriggered
+                                ? c.primaryContainer
+                                : c.cardSurface,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: _replyTriggered ? c.primary : c.border,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.reply_rounded,
+                            size: 18,
+                            color: _replyTriggered
+                                ? c.primary
+                                : c.textSecondary,
+                          ),
+                        ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+                Transform.translate(
+                  offset: Offset(_dragOffset, 0),
+                  child: rowContent,
+                ),
+              ],
             ),
           ),
         );
@@ -526,34 +802,9 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble> {
           children: [
             if (message.mediaUrl != null)
               GestureDetector(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (ctx) => Dialog.fullscreen(
-                    backgroundColor: Colors.black,
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: InteractiveViewer(
-                            child: Image.network(message.mediaUrl!),
-                          ),
-                        ),
-                        Positioned(
-                          top: 16,
-                          right: 16,
-                          child: SafeArea(
-                            child: IconButton.filled(
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.black54,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () => Navigator.pop(ctx),
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                onTap: () => FullScreenImageViewer.show(
+                  context,
+                  imageProvider: NetworkImage(message.mediaUrl!),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),

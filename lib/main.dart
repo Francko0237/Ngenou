@@ -25,6 +25,7 @@ import 'core/services/connectivity_service.dart';
 import 'core/services/sync_service.dart';
 import 'core/services/extensions_service.dart';
 import 'core/services/auth_service.dart';
+import 'core/services/presence_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -149,9 +150,12 @@ void main() async {
   // Initialiser la langue (détection unique au premier lancement)
   final localeProvider = await LocaleProvider.create();
 
-  // Synchronisation silencieuse de la langue avec la BD si déjà connecté
+  // Synchronisation silencieuse de la langue et présence en ligne si déjà connecté
   if (AuthService.isAuthenticated) {
-    Future.microtask(() => AuthService.syncLanguageAfterSignIn());
+    Future.microtask(() {
+      AuthService.syncLanguageAfterSignIn();
+      PresenceService.instance.start();
+    });
   }
 
   runApp(
@@ -168,6 +172,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ConnectivityService()),
         ChangeNotifierProvider.value(value: SyncService.instance),
         ChangeNotifierProvider.value(value: ExtensionsService.instance),
+        ChangeNotifierProvider.value(value: PresenceService.instance),
       ],
       child: const NgenouApp(),
     ),

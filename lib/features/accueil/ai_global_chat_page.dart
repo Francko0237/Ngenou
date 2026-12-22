@@ -32,6 +32,7 @@ import 'package:go_router/go_router.dart';
 import '../cours/widgets/ai_tutor_chat_sheet.dart';
 import '../../core/utils/error_formatter.dart';
 import '../../core/widgets/ai_markdown_text.dart';
+import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_branded_loader.dart';
 import '../../core/widgets/speech_input_bar.dart';
 import '../../core/widgets/tts_button.dart';
@@ -2846,6 +2847,14 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         (preview.extractedText == null || preview.extractedText!.isEmpty)) {
       _showAttachmentErrorSnack(
         AppL10n.tr('ai_chat.local_file_gone'),
+      );
+      return;
+    }
+
+    if (preview.isImage && fileExists) {
+      await FullScreenImageViewer.show(
+        context,
+        imageProvider: FileImage(File(filePath)),
       );
       return;
     }
