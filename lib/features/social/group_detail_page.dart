@@ -89,6 +89,29 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     });
   }
 
+  Future<void> _toggleGroupReaction(GroupChatMessage m, String emoji) async {
+    final myUid = AuthService.currentUser?.id ?? '';
+    if (m.id.startsWith('temp_') || myUid.isEmpty) return;
+    final previous = List<GroupChatMessage>.from(_messages);
+    final nextReactions = applySingleUserReaction(m.reactions, myUid, emoji);
+    setState(() {
+      _messages = _messages
+          .map((item) => item.id == m.id ? item.copyWith(reactions: nextReactions) : item)
+          .toList();
+    });
+    try {
+      await SocialGroupsService.toggleGroupMessageReaction(
+        messageId: m.id,
+        emoji: emoji,
+      );
+      _reloadChatOnly();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _messages = previous);
+      showUserErrorSnackBar(context, e);
+    }
+  }
+
   void _subscribeChat() {
     if (!_group.isMember) return;
     _chatChannel = Supabase.instance.client
@@ -117,8 +140,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     try {
       final msgs = await SocialGroupsService.fetchGroupMessages(_group.id);
       if (mounted) {
+        final prevCount = _messages.length;
+        final prevLastId = _messages.isNotEmpty ? _messages.last.id : null;
+        final nextLastId = msgs.isNotEmpty ? msgs.last.id : null;
+        final hasNewMessage = msgs.length > prevCount || nextLastId != prevLastId;
         setState(() => _messages = msgs);
-        _scrollChatToBottom();
+        if (hasNewMessage) {
+          _scrollChatToBottom();
+        }
       }
     } catch (_) {}
   }
@@ -1205,13 +1234,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                             ),
                           ),
                           onReply: () => _startReply(model),
-                          onToggleReaction: (emoji) async {
-                            await SocialGroupsService.toggleGroupMessageReaction(
-                              messageId: m.id,
-                              emoji: emoji,
-                            );
-                            _reloadChatOnly();
-                          },
+                          onToggleReaction: (emoji) =>
+                              _toggleGroupReaction(m, emoji),
                         ),
                       ],
                     );

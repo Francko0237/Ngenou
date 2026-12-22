@@ -561,22 +561,31 @@ class SocialGroupsService {
     required String emoji,
   }) async {
     final uid = AuthService.currentUser?.id;
-    if (uid == null) return;
+    if (uid == null || messageId.startsWith('temp_')) return;
 
-    final existing = await _client
+    final existingRows = await _client
         .from('group_message_reactions')
-        .select('id')
+        .select('id, emoji')
         .eq('message_id', messageId)
-        .eq('user_id', uid)
-        .eq('emoji', emoji)
-        .maybeSingle();
+        .eq('user_id', uid);
 
-    if (existing != null) {
+    final targetNorm = emoji.replaceAll('\uFE0F', '').trim();
+    final rows = List<Map<String, dynamic>>.from(existingRows as List);
+    final alreadySame = rows.any(
+      (r) =>
+          (r['emoji']?.toString() ?? '').replaceAll('\uFE0F', '').trim() ==
+          targetNorm,
+    );
+
+    if (rows.isNotEmpty) {
       await _client
           .from('group_message_reactions')
           .delete()
-          .eq('id', existing['id']);
-    } else {
+          .eq('message_id', messageId)
+          .eq('user_id', uid);
+    }
+
+    if (!alreadySame) {
       await _client.from('group_message_reactions').insert({
         'message_id': messageId,
         'user_id': uid,

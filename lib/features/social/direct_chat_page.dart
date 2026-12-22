@@ -88,6 +88,28 @@ class _DirectChatPageState extends State<DirectChatPage> {
     });
   }
 
+  Future<void> _toggleReaction(DirectMessage m, String emoji) async {
+    if (m.id.startsWith('temp_') || _myUid.isEmpty) return;
+    final previous = List<DirectMessage>.from(_messages);
+    final nextReactions = applySingleUserReaction(m.reactions, _myUid, emoji);
+    setState(() {
+      _messages = _messages
+          .map((item) => item.id == m.id ? item.copyWith(reactions: nextReactions) : item)
+          .toList();
+    });
+    try {
+      await DirectMessagesService.toggleReaction(
+        messageId: m.id,
+        emoji: emoji,
+      );
+      _reloadSilent();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _messages = previous);
+      showUserErrorSnackBar(context, e);
+    }
+  }
+
   Future<void> _reloadSilent() async {
     try {
       final msgs = await DirectMessagesService.fetchConversation(
@@ -654,13 +676,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
               message: model,
               myUid: _myUid,
               onReply: () => _startReply(model),
-              onToggleReaction: (emoji) async {
-                await DirectMessagesService.toggleReaction(
-                  messageId: m.id,
-                  emoji: emoji,
-                );
-                _reloadSilent();
-              },
+              onToggleReaction: (emoji) => _toggleReaction(m, emoji),
             ),
           ],
         );

@@ -29,6 +29,42 @@ const List<String> kExtendedChatEmojis = [
   '🤩', '😤', '😴', '🤗', '🫶', '🌟', '📌', '🔔',
 ];
 
+String normalizeChatEmoji(String emoji) => emoji.replaceAll('\uFE0F', '').trim();
+
+bool hasUserChatReaction(
+  Map<String, List<String>> reactions,
+  String userId,
+  String emoji,
+) {
+  final target = normalizeChatEmoji(emoji);
+  for (final entry in reactions.entries) {
+    if (normalizeChatEmoji(entry.key) == target &&
+        entry.value.contains(userId)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+Map<String, List<String>> applySingleUserReaction(
+  Map<String, List<String>> current,
+  String userId,
+  String emoji,
+) {
+  final alreadySame = hasUserChatReaction(current, userId, emoji);
+  final next = <String, List<String>>{};
+  for (final entry in current.entries) {
+    final filtered = entry.value.where((id) => id != userId).toList();
+    if (filtered.isNotEmpty) {
+      next[entry.key] = filtered;
+    }
+  }
+  if (!alreadySame) {
+    next.putIfAbsent(emoji, () => []).add(userId);
+  }
+  return next;
+}
+
 class ChatMessageModel {
   final String id;
   final String senderId;
@@ -271,11 +307,11 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                     spacing: 6,
                     runSpacing: 6,
                     children: kExtendedChatEmojis.map((emoji) {
-                      final already =
-                          widget.message.reactions[emoji]?.contains(
-                            widget.myUid,
-                          ) ??
-                          false;
+                      final already = hasUserChatReaction(
+                        widget.message.reactions,
+                        widget.myUid,
+                        emoji,
+                      );
                       return InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () {
@@ -348,11 +384,11 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ...kDefaultChatEmojis.map((emoji) {
-                      final already =
-                          widget.message.reactions[emoji]?.contains(
-                            widget.myUid,
-                          ) ??
-                          false;
+                      final already = hasUserChatReaction(
+                        widget.message.reactions,
+                        widget.myUid,
+                        emoji,
+                      );
                       return InkWell(
                         borderRadius: BorderRadius.circular(999),
                         onTap: () {

@@ -248,6 +248,24 @@ class GroupChatMessage {
     this.reactions = const {},
     required this.createdAt,
   });
+
+  GroupChatMessage copyWith({Map<String, List<String>>? reactions}) {
+    return GroupChatMessage(
+      id: id,
+      groupId: groupId,
+      senderId: senderId,
+      senderName: senderName,
+      body: body,
+      messageType: messageType,
+      mediaUrl: mediaUrl,
+      mediaName: mediaName,
+      mediaDurationMs: mediaDurationMs,
+      replyToId: replyToId,
+      readBy: readBy,
+      reactions: reactions ?? this.reactions,
+      createdAt: createdAt,
+    );
+  }
 }
 
 class GroupTask {
