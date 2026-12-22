@@ -19,6 +19,7 @@ import '../../core/utils/error_formatter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../core/services/ocr_service.dart';
+import '../../core/services/permission_rationale_service.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/utils/image_compression_helper.dart';
@@ -214,16 +215,35 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
   // ── OCR ─────────────────────────────────────────────────────────────────────
 
   Future<void> _pickCoverImage(ImageSource source) async {
+    final allowed = await PermissionRationaleService.confirmIfNeeded(
+      context,
+      source == ImageSource.camera
+          ? AppPermissionKind.camera
+          : AppPermissionKind.files,
+    );
+    if (!allowed || !mounted) return;
     final b64 = await ImageCompressionHelper.pickAndCompressCoverImage(source);
     if (b64 != null) setState(() => _coverImageUrl = b64);
   }
 
   Future<void> _pickImage(ImageSource source) async {
+    final allowed = await PermissionRationaleService.confirmIfNeeded(
+      context,
+      source == ImageSource.camera
+          ? AppPermissionKind.camera
+          : AppPermissionKind.files,
+    );
+    if (!allowed || !mounted) return;
     final f = await ImagePicker().pickImage(source: source);
     if (f != null) await _ocrFile(File(f.path), isPdf: false);
   }
 
   Future<void> _pickPdf() async {
+    final allowed = await PermissionRationaleService.confirmIfNeeded(
+      context,
+      AppPermissionKind.files,
+    );
+    if (!allowed || !mounted) return;
     final r = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],

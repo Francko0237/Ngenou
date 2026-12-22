@@ -2713,5 +2713,18 @@
                         "rec_short":  "{count} rec.",
                         "options_tooltip":  "Options",
                         "filename_hint":  "E.g. clients.txt"
+                    },
+    "permissions":  {
+                        "continue_btn":  "Continue",
+                        "later_btn":  "Not now",
+                        "mic_title":  "Microphone access",
+                        "mic_body":  "Ngenou needs your microphone to record a voice message or dictate your questions to the AI.",
+                        "camera_title":  "Camera access",
+                        "camera_body":  "Ngenou needs your camera to take photos of your courses, exercises, or images.",
+                        "files_title":  "Files and photos access",
+                        "files_body":  "Ngenou only accesses the files or photos you explicitly select to import or send.",
+                        "notif_why_1":  "Study reminders and schedule alarms",
+                        "notif_why_2":  "Direct messages and community replies",
+                        "notif_why_3":  "Daily challenges to keep your streak alive"
                     }
 }

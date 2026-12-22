@@ -892,14 +892,17 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
     final activeBannerBody = _editingComment?.body ?? _replyTo?.body;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       decoration: BoxDecoration(
         color: tokens.cardSurface,
         border: Border(
           top: BorderSide(color: tokens.cardBorder),
         ),
       ),
-      child: Column(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (activeBannerTitle != null)
@@ -1020,6 +1023,8 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
           ),
         ],
       ),
+    ),
+    ),
     );
   }
 }

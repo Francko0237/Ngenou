@@ -478,43 +478,53 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
   }
 
   /// Vérifie la synchronisation initiale en priorité absolue (séquestration),
-  /// puis l'onboarding, puis les permissions.
+  /// puis l'onboarding, puis les permissions (uniquement une fois connecté).
   Future<void> _checkAllOverlays() async {
-    if (AuthService.isAuthenticated) {
-      final valid = await AuthService.verifySessionOrReset();
-      if (!valid) {
-        if (mounted) {
-          setState(() {
-            _showInitialSync = false;
-            _showOnboarding = false;
-            _showBrandSetup = false;
-            _overlayReady = true;
-          });
-        }
-        return;
+    if (!AuthService.isAuthenticated) {
+      if (mounted) {
+        setState(() {
+          _showInitialSync = false;
+          _showOnboarding = false;
+          _showBrandSetup = false;
+          _overlayReady = true;
+        });
       }
+      return;
+    }
 
-      final needsSync = await shouldShowInitialSync();
-      if (needsSync) {
-        if (mounted) {
-          setState(() {
-            _showInitialSync = true;
-            _overlayReady = true;
-          });
-        }
-        return;
+    final valid = await AuthService.verifySessionOrReset();
+    if (!valid) {
+      if (mounted) {
+        setState(() {
+          _showInitialSync = false;
+          _showOnboarding = false;
+          _showBrandSetup = false;
+          _overlayReady = true;
+        });
       }
+      return;
+    }
 
-      final needsOnboarding = await shouldShowOnboarding();
-      if (needsOnboarding) {
-        if (mounted) {
-          setState(() {
-            _showOnboarding = true;
-            _overlayReady = true;
-          });
-        }
-        return;
+    final needsSync = await shouldShowInitialSync();
+    if (needsSync) {
+      if (mounted) {
+        setState(() {
+          _showInitialSync = true;
+          _overlayReady = true;
+        });
       }
+      return;
+    }
+
+    final needsOnboarding = await shouldShowOnboarding();
+    if (needsOnboarding) {
+      if (mounted) {
+        setState(() {
+          _showOnboarding = true;
+          _overlayReady = true;
+        });
+      }
+      return;
     }
 
     final showBrand = await shouldShowBrandSetup();

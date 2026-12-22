@@ -95,14 +95,9 @@ void main() async {
   }
 
   if (Platform.isAndroid) {
-    try {
-      await ScheduleNotificationService.ensureAllAndroidPermissions().timeout(
-        const Duration(seconds: 5),
-      );
-    } catch (e) {
-      debugPrint('ensureAllAndroidPermissions error (non-fatal): $e');
-    }
-    // Replanifie les alarmes après init — en arrière-plan pour ne pas bloquer
+    // Les demandes de permissions (notifications, alarmes, plein écran)
+    // sont désormais présentées après connexion avec explication claire.
+    // Replanifie les alarmes en arrière-plan sans bloquer le démarrage.
     Future.microtask(() async {
       try {
         final db = DatabaseHelper.instance;

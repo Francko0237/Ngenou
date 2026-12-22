@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/services/chat_media_service.dart';
+import '../../../core/services/permission_rationale_service.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import 'in_app_pdf_viewer_page.dart';
 
@@ -1086,6 +1087,12 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
 
   Future<void> _startRecording() async {
     try {
+      final allowed = await PermissionRationaleService.confirmIfNeeded(
+        context,
+        AppPermissionKind.microphone,
+      );
+      if (!allowed || !mounted) return;
+
       final hasPerm = await _recorder.hasPermission();
       if (!hasPerm) {
         if (mounted) {
@@ -1229,6 +1236,12 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
 
   Future<void> _pickAndStage(String kind) async {
     try {
+      final allowed = await PermissionRationaleService.confirmIfNeeded(
+        context,
+        AppPermissionKind.files,
+      );
+      if (!allowed || !mounted) return;
+
       PickedChatMedia? picked;
       if (kind == 'image') picked = await ChatMediaService.pickImage();
       if (kind == 'document') picked = await ChatMediaService.pickDocument();
@@ -1447,17 +1460,18 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
         }
         return KeyEventResult.ignored;
       },
-      child: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(
-            color: c.cardSurface,
-            border: widget.flatTopBorder
-                ? Border(top: BorderSide(color: c.border))
-                : Border.all(color: c.border),
-          ),
-          child: Column(
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.cardSurface,
+          border: widget.flatTopBorder
+              ? Border(top: BorderSide(color: c.border))
+              : Border.all(color: c.border),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.sending)
@@ -1890,6 +1904,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
           ),
         ),
       ),
+    ),
     );
   }
 }

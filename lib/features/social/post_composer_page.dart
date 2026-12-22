@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_post.dart';
+import '../../core/services/permission_rationale_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_tab_bar.dart';
@@ -70,6 +71,11 @@ class _PostComposerPageState extends State<PostComposerPage> {
   }
 
   Future<void> _pickImage() async {
+    final allowed = await PermissionRationaleService.confirmIfNeeded(
+      context,
+      AppPermissionKind.files,
+    );
+    if (!allowed || !mounted) return;
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],

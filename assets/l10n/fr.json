@@ -2713,5 +2713,18 @@
                         "rec_short":  "{count} enreg.",
                         "options_tooltip":  "Options",
                         "filename_hint":  "Ex: clients.txt"
+                    },
+    "permissions":  {
+                        "continue_btn":  "Continuer",
+                        "later_btn":  "Plus tard",
+                        "mic_title":  "Accès au microphone",
+                        "mic_body":  "Ngenou a besoin de votre microphone pour enregistrer un message vocal ou dicter vos questions à l\u0027IA.",
+                        "camera_title":  "Accès à l\u0027appareil photo",
+                        "camera_body":  "Ngenou a besoin de votre appareil photo pour prendre une photo de vos cours, exercices ou images.",
+                        "files_title":  "Accès aux fichiers et photos",
+                        "files_body":  "Ngenou accède uniquement aux fichiers ou photos que vous choisissez d\u0027importer ou d\u0027envoyer.",
+                        "notif_why_1":  "Rappels de révision et alarmes d\u0027emploi du temps",
+                        "notif_why_2":  "Messages directs et réponses de la communauté",
+                        "notif_why_3":  "Défis quotidiens pour maintenir votre série"
                     }
 }

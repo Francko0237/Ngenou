@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../design/design_system.dart';
 import '../providers/locale_provider.dart';
+import '../services/permission_rationale_service.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// Barre de saisie avec Speech-to-Text style Gemini.
@@ -53,6 +55,7 @@ class _SpeechInputBarState extends State<SpeechInputBar>
     with TickerProviderStateMixin {
   final SpeechToText _stt = SpeechToText();
   bool _sttAvailable = false;
+  bool _sttInitialized = false;
   bool _isListening = false;
   String _spokenText = '';
   String _partialText = '';
@@ -72,13 +75,17 @@ class _SpeechInputBarState extends State<SpeechInputBar>
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-    _initStt();
+    // Ne pas initialiser le STT à l'ouverture de l'écran pour éviter
+    // de déclencher la demande de permission micro avant le tap sur le micro.
+    _sttAvailable = kIsWeb || !Platform.isLinux;
   }
 
-  Future<void> _initStt() async {
+  Future<bool> _ensureSttInitialized() async {
+    if (_sttInitialized) return _sttAvailable;
     if (!kIsWeb && Platform.isLinux) {
       if (mounted) setState(() => _sttAvailable = false);
-      return;
+      _sttInitialized = true;
+      return false;
     }
     try {
       final available = await _stt.initialize(
@@ -93,15 +100,29 @@ class _SpeechInputBarState extends State<SpeechInputBar>
           }
         },
       );
+      _sttInitialized = true;
       if (mounted) setState(() => _sttAvailable = available);
+      return available;
     } catch (e) {
       debugPrint('STT indisponible sur cette plateforme : $e');
+      _sttInitialized = true;
       if (mounted) setState(() => _sttAvailable = false);
+      return false;
     }
   }
 
   Future<void> _startListening() async {
     if (!_sttAvailable || _isListening) return;
+
+    final allowed = await PermissionRationaleService.confirmIfNeeded(
+      context,
+      AppPermissionKind.microphone,
+    );
+    if (!allowed || !mounted) return;
+
+    final ready = await _ensureSttInitialized();
+    if (!ready || !mounted) return;
+
     setState(() {
       _isListening = true;
       _spokenText = '';
@@ -176,9 +197,8 @@ class _SpeechInputBarState extends State<SpeechInputBar>
 
   @override
   Widget build(BuildContext context) {
-    final inputBg = widget.isDark
-        ? const Color(0xFF222222)
-        : const Color(0xFFF3F4F6);
+    final c = context.colors;
+    final inputBg = c.subtleSurface;
 
     // ── Mode écoute : overlay style Gemini ──────────────────────────────────
     if (_isListening) {
@@ -191,13 +211,11 @@ class _SpeechInputBarState extends State<SpeechInputBar>
       children: [
         Expanded(
           child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
             decoration: BoxDecoration(
               color: inputBg,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: widget.isDark ? Colors.grey[800]! : Colors.grey[300]!,
-                width: 1,
-              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: Focus(
               onKeyEvent: (node, event) {
@@ -220,19 +238,20 @@ class _SpeechInputBarState extends State<SpeechInputBar>
                 controller: widget.controller,
                 maxLines: widget.maxLines,
                 textCapitalization: TextCapitalization.sentences,
-                style: TextStyle(
-                  color: widget.isDark ? Colors.white : Colors.black87,
+                style: context.text.bodyMedium?.copyWith(
+                  color: c.textPrimary,
                   fontSize: 15,
                 ),
                 decoration: InputDecoration(
                   hintText: widget.hintText,
-                  hintStyle: TextStyle(
-                    color: widget.isDark ? Colors.grey[500] : Colors.grey[500],
-                  ),
+                  hintStyle: TextStyle(color: c.textSecondary),
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 12,
+                    horizontal: 16,
+                    vertical: 11,
                   ),
                 ),
                 onSubmitted: widget.isLoading ? null : widget.onSend,
@@ -257,20 +276,16 @@ class _SpeechInputBarState extends State<SpeechInputBar>
                         key: const ValueKey('mic'),
                         onTap: _startListening,
                         child: Container(
-                          width: 48,
-                          height: 48,
+                          width: 44,
+                          height: 44,
                           decoration: BoxDecoration(
-                            color: widget.isDark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : Colors.black.withValues(alpha: 0.05),
+                            color: c.primaryContainer,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             Icons.mic_rounded,
-                            color: widget.isDark
-                                ? Colors.white60
-                                : Colors.black54,
-                            size: 22,
+                            color: c.primary,
+                            size: 20,
                           ),
                         ),
                       )
@@ -287,16 +302,16 @@ class _SpeechInputBarState extends State<SpeechInputBar>
               : () => widget.onSend(widget.controller.text),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: widget.isLoading ? Colors.red.shade400 : widget.primary,
+              color: widget.isLoading ? c.error : c.primary,
               shape: BoxShape.circle,
             ),
             child: Icon(
               widget.isLoading ? Icons.stop_rounded : Icons.send_rounded,
-              color: Colors.white,
-              size: 20,
+              color: c.onPrimary,
+              size: 19,
             ),
           ),
         ),

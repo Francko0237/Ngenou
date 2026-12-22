@@ -19,6 +19,7 @@ import '../../core/providers/locale_provider.dart';
 import '../../core/services/ai_tutor_history_service.dart';
 import '../../core/services/ai_tutor_service.dart';
 import '../../core/services/ocr_service.dart';
+import '../../core/services/permission_rationale_service.dart';
 import '../../core/models/deep_seek_model.dart';
 import '../../core/services/quota_guard.dart';
 import '../../core/theme/app_colors.dart';
@@ -740,6 +741,14 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
   Future<void> _pickImageAttachment({ImageSource? mobileSource}) async {
     try {
+      final allowed = await PermissionRationaleService.confirmIfNeeded(
+        context,
+        mobileSource == ImageSource.camera
+            ? AppPermissionKind.camera
+            : AppPermissionKind.files,
+      );
+      if (!allowed || !mounted) return;
+
       File? pickedFile;
       if ((Platform.isAndroid || Platform.isIOS) && mobileSource != null) {
         final picked = await ImagePicker().pickImage(
@@ -769,6 +778,12 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
   Future<void> _pickDocumentAttachment() async {
     try {
+      final allowed = await PermissionRationaleService.confirmIfNeeded(
+        context,
+        AppPermissionKind.files,
+      );
+      if (!allowed || !mounted) return;
+
       // On laisse l'utilisateur sélectionner librement puis on valide au retour
       // dans l'application (ex: limite à 5 pages pour les PDF, formats valides).
       final result = await FilePicker.pickFiles(
@@ -1334,7 +1349,6 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               ? const EdgeInsets.fromLTRB(16, 4, 16, 14)
               : EdgeInsets.zero,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
             decoration: BoxDecoration(
               color: c.cardSurface,
               borderRadius: isDesktop
@@ -1345,62 +1359,71 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                   : Border(top: BorderSide(color: c.border)),
               boxShadow: (isDesktop && !isDark) ? AppShadows.cardLight() : null,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_pendingAttachment != null)
-                  _buildAttachmentBanner(isDark, primary),
-                if (_quotedBody != null && _quotedBody!.trim().isNotEmpty)
-                  _buildQuotedPostBanner(isDark, primary),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+            child: SafeArea(
+              top: false,
+              bottom: !isDesktop,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Tooltip(
-                      message: context.t('ai_chat.file_title'),
-                      child: Material(
-                        color: c.subtleSurface,
-                        shape: CircleBorder(side: BorderSide(color: c.border)),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: _isLoading ? null : _showAttachmentOptions,
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.add_rounded,
-                              color: c.textPrimary,
-                              size: 21,
+                    if (_pendingAttachment != null)
+                      _buildAttachmentBanner(isDark, primary),
+                    if (_quotedBody != null && _quotedBody!.trim().isNotEmpty)
+                      _buildQuotedPostBanner(isDark, primary),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Tooltip(
+                          message: context.t('ai_chat.file_title'),
+                          child: Material(
+                            color: c.subtleSurface,
+                            shape: CircleBorder(
+                              side: BorderSide(color: c.border),
+                            ),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _isLoading ? null : _showAttachmentOptions,
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.add_rounded,
+                                  color: c.textPrimary,
+                                  size: 21,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: SpeechInputBar(
-                        controller: _input,
-                        isDark: isDark,
-                        primary: primary,
-                        isLoading: _isLoading,
-                        onSend: _send,
-                        onSendVoice: (text) {
-                          _lastInputWasVoice = true;
-                          _send(text);
-                        },
-                        onStop: _stop,
-                        hintText: _pendingAttachment != null
-                            ? context.t('ai_chat.hint_doc')
-                            : (_quotedBody != null &&
-                                  _quotedBody!.trim().isNotEmpty)
-                            ? context.t('ai_chat.hint_post')
-                            : context.t('ai_chat.hint_default'),
-                        maxLines: null,
-                      ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SpeechInputBar(
+                            controller: _input,
+                            isDark: isDark,
+                            primary: primary,
+                            isLoading: _isLoading,
+                            onSend: _send,
+                            onSendVoice: (text) {
+                              _lastInputWasVoice = true;
+                              _send(text);
+                            },
+                            onStop: _stop,
+                            hintText: _pendingAttachment != null
+                                ? context.t('ai_chat.hint_doc')
+                                : (_quotedBody != null &&
+                                      _quotedBody!.trim().isNotEmpty)
+                                ? context.t('ai_chat.hint_post')
+                                : context.t('ai_chat.hint_default'),
+                            maxLines: null,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

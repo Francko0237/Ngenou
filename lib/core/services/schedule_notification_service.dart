@@ -158,6 +158,25 @@ class ScheduleNotificationService {
     await _ensureChannelsClean();
   }
 
+  /// Android 13+ : demande uniquement la permission système de notifications
+  /// (sans ouvrir les écrans d'alarmes exactes ou d'intent plein écran).
+  static Future<bool> requestNotificationsOnly() async {
+    if (!Platform.isAndroid) return true;
+    if (!_initialized) await init();
+    final androidPlugin = _androidPlugin;
+    if (androidPlugin == null) return true;
+
+    final sdkInt = await _getAndroidSdkInt();
+    if (sdkInt < 33) return true;
+
+    final alreadyGranted =
+        await androidPlugin.areNotificationsEnabled() ?? false;
+    if (alreadyGranted) return true;
+
+    final granted = await androidPlugin.requestNotificationsPermission();
+    return granted ?? false;
+  }
+
   /// Notifications + alarmes exactes + plein écran (Android).
   /// Conditionné par la version Android — ne demande que ce qui existe sur l'API cible.
   static Future<void> ensureAllAndroidPermissions() async {
