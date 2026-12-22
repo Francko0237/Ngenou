@@ -63,10 +63,13 @@ class _SpeechInputBarState extends State<SpeechInputBar>
   // Animation des ondes (style Gemini)
   late AnimationController _waveController;
   late AnimationController _pulseController;
+  final FocusNode _focusNode = FocusNode();
+  bool _isFocused = false;
 
   @override
   void initState() {
     super.initState();
+    _focusNode.addListener(_onFocusChange);
     _waveController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -78,6 +81,12 @@ class _SpeechInputBarState extends State<SpeechInputBar>
     // Ne pas initialiser le STT à l'ouverture de l'écran pour éviter
     // de déclencher la demande de permission micro avant le tap sur le micro.
     _sttAvailable = kIsWeb || !Platform.isLinux;
+  }
+
+  void _onFocusChange() {
+    if (mounted && _focusNode.hasFocus != _isFocused) {
+      setState(() => _isFocused = _focusNode.hasFocus);
+    }
   }
 
   Future<bool> _ensureSttInitialized() async {
@@ -189,6 +198,8 @@ class _SpeechInputBarState extends State<SpeechInputBar>
 
   @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChange);
+    _focusNode.dispose();
     _waveController.dispose();
     _pulseController.dispose();
     _stt.cancel();
@@ -198,6 +209,7 @@ class _SpeechInputBarState extends State<SpeechInputBar>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final inputBg = c.subtleSurface;
 
     // ── Mode écoute : overlay style Gemini ──────────────────────────────────
@@ -210,51 +222,67 @@ class _SpeechInputBarState extends State<SpeechInputBar>
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            constraints: const BoxConstraints(minHeight: 44, maxHeight: 140),
             decoration: BoxDecoration(
               color: inputBg,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: c.border, width: 1),
+              border: Border.all(
+                color: _isFocused
+                    ? c.primary.withValues(alpha: isDark ? 0.58 : 0.85)
+                    : c.border,
+                width: _isFocused ? 1.4 : 1.0,
+              ),
             ),
-            child: Focus(
-              onKeyEvent: (node, event) {
-                final isDesktop = !kIsWeb &&
-                    (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
-                if (!isDesktop) return KeyEventResult.ignored;
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: Focus(
+                onKeyEvent: (node, event) {
+                  final isDesktop = !kIsWeb &&
+                      (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+                  if (!isDesktop) return KeyEventResult.ignored;
 
-                if (event is KeyDownEvent &&
-                    (event.logicalKey == LogicalKeyboardKey.enter ||
-                        event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-                    !HardwareKeyboard.instance.isShiftPressed) {
-                  if (!widget.isLoading) {
-                    widget.onSend(widget.controller.text);
+                  if (event is KeyDownEvent &&
+                      (event.logicalKey == LogicalKeyboardKey.enter ||
+                          event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+                      !HardwareKeyboard.instance.isShiftPressed) {
+                    if (!widget.isLoading) {
+                      widget.onSend(widget.controller.text);
+                    }
+                    return KeyEventResult.handled;
                   }
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: TextField(
-                controller: widget.controller,
-                maxLines: widget.maxLines,
-                textCapitalization: TextCapitalization.sentences,
-                style: context.text.bodyMedium?.copyWith(
-                  color: c.textPrimary,
-                  fontSize: 15,
-                ),
-                decoration: InputDecoration(
-                  hintText: widget.hintText,
-                  hintStyle: TextStyle(color: c.textSecondary),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 11,
+                  return KeyEventResult.ignored;
+                },
+                child: TextField(
+                  controller: widget.controller,
+                  focusNode: _focusNode,
+                  maxLines: widget.maxLines,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: context.text.bodyMedium?.copyWith(
+                    color: c.textPrimary,
+                    fontSize: 15,
                   ),
+                  decoration: InputDecoration(
+                    hintText: widget.hintText,
+                    hintStyle: TextStyle(color: c.textSecondary),
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    hoverColor: Colors.transparent,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 11,
+                    ),
+                  ),
+                  onSubmitted: widget.isLoading ? null : widget.onSend,
                 ),
-                onSubmitted: widget.isLoading ? null : widget.onSend,
               ),
             ),
           ),
@@ -305,7 +333,11 @@ class _SpeechInputBarState extends State<SpeechInputBar>
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: widget.isLoading ? c.error : c.primary,
+              color: widget.isLoading
+                  ? c.error
+                  : (isDark
+                        ? Color.lerp(c.cardSurface, c.primary, 0.72)!
+                        : c.primary),
               shape: BoxShape.circle,
             ),
             child: Icon(

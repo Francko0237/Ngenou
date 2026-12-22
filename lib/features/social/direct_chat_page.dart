@@ -29,6 +29,7 @@ class DirectChatPage extends StatefulWidget {
 class _DirectChatPageState extends State<DirectChatPage> {
   final _msgCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _composerFocusNode = FocusNode();
 
   bool _loading = true;
   bool _uploadingMedia = false;
@@ -76,7 +77,15 @@ class _DirectChatPageState extends State<DirectChatPage> {
     _scrollCtrl.removeListener(_onScrollChanged);
     _msgCtrl.dispose();
     _scrollCtrl.dispose();
+    _composerFocusNode.dispose();
     super.dispose();
+  }
+
+  void _startReply(ChatMessageModel model) {
+    setState(() => _replyTo = model);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _composerFocusNode.requestFocus();
+    });
   }
 
   Future<void> _reloadSilent() async {
@@ -644,7 +653,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
             ChatMessageBubble(
               message: model,
               myUid: _myUid,
-              onReply: () => setState(() => _replyTo = model),
+              onReply: () => _startReply(model),
               onToggleReaction: (emoji) async {
                 await DirectMessagesService.toggleReaction(
                   messageId: m.id,
@@ -921,6 +930,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
     final composer = ChatComposerBar(
       controller: _msgCtrl,
+      focusNode: _composerFocusNode,
       hintText: context.t('social_chat.dm_composer_hint', {'name': u.username}),
       sending: _uploadingMedia,
       replyTo: _replyTo,

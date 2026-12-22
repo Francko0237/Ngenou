@@ -914,6 +914,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
 
   /// Bloc de message moderne et professionnel
   Widget _buildLLMMessageRow(TutorMessage msg, bool isDark, Color primary) {
+    final c = context.colors;
     final isUser = msg.role == 'user';
     final msgIndex = _messages.indexOf(msg);
 
@@ -938,10 +939,15 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [
-                        primary,
-                        Color.lerp(primary, Colors.black, 0.12) ?? primary,
-                      ],
+                      colors: isDark
+                          ? [
+                              Color.lerp(c.cardSurface, primary, 0.45)!,
+                              Color.lerp(c.cardSurface, primary, 0.34)!,
+                            ]
+                          : [
+                              primary,
+                              Color.lerp(primary, Colors.black, 0.12) ?? primary,
+                            ],
                     ),
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(18),
@@ -950,16 +956,20 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                       bottomRight: Radius.circular(4),
                     ),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.15),
+                      color: isDark
+                          ? primary.withValues(alpha: 0.32)
+                          : Colors.white.withValues(alpha: 0.15),
                       width: 1,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: primary.withValues(alpha: 0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    boxShadow: isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: primary.withValues(alpha: 0.25),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,

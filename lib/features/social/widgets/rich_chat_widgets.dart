@@ -406,7 +406,9 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                     TextButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        widget.onReply();
+                        WidgetsBinding.instance.addPostFrameCallback(
+                          (_) => widget.onReply(),
+                        );
                       },
                       icon: const Icon(Icons.reply_rounded, size: 18),
                       label: Text(
@@ -484,6 +486,10 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
               )
             : const SizedBox.shrink();
 
+        final myBubbleBg = isDark
+            ? Color.lerp(c.cardSurface, c.primary, 0.42)!
+            : c.primary;
+
         final bubble = GestureDetector(
           onLongPress: () => _showActionsSheet(context),
           onSecondaryTap: () => _showActionsSheet(context),
@@ -491,14 +497,20 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
             constraints: BoxConstraints(maxWidth: maxBubbleWidth),
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
             decoration: BoxDecoration(
-              color: _isMine ? c.primary : c.cardSurface,
+              color: _isMine ? myBubbleBg : c.cardSurface,
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(18),
                 topRight: const Radius.circular(18),
                 bottomLeft: Radius.circular(_isMine ? 18 : 4),
                 bottomRight: Radius.circular(_isMine ? 4 : 18),
               ),
-              border: _isMine ? null : Border.all(color: c.border),
+              border: _isMine
+                  ? (isDark
+                        ? Border.all(
+                            color: c.primary.withValues(alpha: 0.32),
+                          )
+                        : null)
+                  : Border.all(color: c.border),
               boxShadow: (_isMine || isDark) ? null : AppShadows.cardLight(),
             ),
             child: Column(
@@ -1256,6 +1268,7 @@ class _AudioSinusoidPainter extends CustomPainter {
 
 class ChatComposerBar extends StatefulWidget {
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String hintText;
   final bool sending;
   final ChatMessageModel? replyTo;
@@ -1274,6 +1287,7 @@ class ChatComposerBar extends StatefulWidget {
   const ChatComposerBar({
     super.key,
     required this.controller,
+    this.focusNode,
     required this.hintText,
     required this.sending,
     this.replyTo,
@@ -1290,6 +1304,10 @@ class ChatComposerBar extends StatefulWidget {
 class _ChatComposerBarState extends State<ChatComposerBar> {
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _previewPlayer = AudioPlayer();
+  FocusNode? _ownedFocusNode;
+
+  FocusNode get _effectiveFocusNode =>
+      widget.focusNode ?? (_ownedFocusNode ??= FocusNode());
 
   bool _recording = false;
   bool _hasText = false;
@@ -1319,6 +1337,16 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
   }
 
   @override
+  void didUpdateWidget(covariant ChatComposerBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.replyTo != null && widget.replyTo?.id != oldWidget.replyTo?.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _effectiveFocusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     widget.controller.removeListener(_onTextChanged);
     _recordTimer?.cancel();
@@ -1326,6 +1354,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     _previewStateSub?.cancel();
     _previewPlayer.dispose();
     _recorder.dispose();
+    _ownedFocusNode?.dispose();
     super.dispose();
   }
 
@@ -1695,6 +1724,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final minStr = (_recordSeconds ~/ 60).toString().padLeft(2, '0');
     final secStr = (_recordSeconds % 60).toString().padLeft(2, '0');
     final voiceSecs = (_pendingVoiceDurationMs / 1000).round();
@@ -2078,6 +2108,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                     Expanded(
                       child: TextField(
                         controller: widget.controller,
+                        focusNode: _effectiveFocusNode,
                         minLines: 1,
                         maxLines: 4,
                         textInputAction: TextInputAction.send,
@@ -2100,7 +2131,12 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(22),
-                            borderSide: BorderSide(color: c.primary, width: 1.5),
+                            borderSide: BorderSide(
+                              color: c.primary.withValues(
+                                alpha: isDark ? 0.60 : 1.0,
+                              ),
+                              width: 1.5,
+                            ),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.md,
@@ -2120,7 +2156,9 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                                       widget.controller.text.trim(),
                                     ),
                               style: FilledButton.styleFrom(
-                                backgroundColor: c.primary,
+                                backgroundColor: isDark
+                                    ? Color.lerp(c.cardSurface, c.primary, 0.72)!
+                                    : c.primary,
                                 foregroundColor: c.onPrimary,
                                 shape: const CircleBorder(),
                                 padding: const EdgeInsets.all(12),

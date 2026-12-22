@@ -15,7 +15,7 @@ class AccentOption {
 
 class AppAccentColors {
   static const List<AccentOption> options = [
-    AccentOption('Violet', Color(0xFF6C63FF), Color(0xFF8B82FF)),
+    AccentOption('Violet', Color(0xFF6C63FF), Color(0xFF6E65D8)),
     AccentOption('Bleu', Color(0xFF4A90D9), Color(0xFF64A9F0)),
     AccentOption('Indigo', Color(0xFF3F51B5), Color(0xFF5C6BC0)),
     AccentOption('Vert', Color(0xFF27AE60), Color(0xFF2ECC71)),
@@ -73,7 +73,14 @@ class ThemeProvider with ChangeNotifier {
     final lightHex = prefs.getInt('accentLight');
     final darkHex  = prefs.getInt('accentDark');
     if (lightHex != null) _accentLight = Color(lightHex);
-    if (darkHex  != null) _accentDark  = Color(darkHex);
+    if (darkHex != null) {
+      if (darkHex == 0xFF8B82FF) {
+        _accentDark = const Color(0xFF6E65D8);
+        await prefs.setInt('accentDark', 0xFF6E65D8);
+      } else {
+        _accentDark = Color(darkHex);
+      }
+    }
 
     _isFocusMode =
         prefs.getBool('focusMode') ??

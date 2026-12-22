@@ -41,6 +41,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   late SocialGroup _group;
   int _tabIndex = 0;
   final _chatCtrl = TextEditingController();
+  final _composerFocusNode = FocusNode();
   RealtimeChannel? _chatChannel;
   bool _loading = true;
   bool _sendingChat = false;
@@ -75,9 +76,17 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   void dispose() {
     _chatChannel?.unsubscribe();
     _chatCtrl.dispose();
+    _composerFocusNode.dispose();
     _chatScrollCtrl.dispose();
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _startReply(ChatMessageModel model) {
+    setState(() => _replyTo = model);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _composerFocusNode.requestFocus();
+    });
   }
 
   void _subscribeChat() {
@@ -1195,7 +1204,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                               ),
                             ),
                           ),
-                          onReply: () => setState(() => _replyTo = model),
+                          onReply: () => _startReply(model),
                           onToggleReaction: (emoji) async {
                             await SocialGroupsService.toggleGroupMessageReaction(
                               messageId: m.id,
@@ -1222,6 +1231,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         else
           ChatComposerBar(
             controller: _chatCtrl,
+            focusNode: _composerFocusNode,
             hintText: context.t('social_chat.group_chat_hint'),
             sending: _sendingChat,
             replyTo: _replyTo,

@@ -2006,13 +2006,20 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                               vertical: 11,
                             ),
                             decoration: BoxDecoration(
-                              color: c.primary,
+                              color: isDark
+                                  ? Color.lerp(c.cardSurface, c.primary, 0.42)!
+                                  : c.primary,
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(18),
                                 topRight: Radius.circular(18),
                                 bottomLeft: Radius.circular(18),
                                 bottomRight: Radius.circular(4),
                               ),
+                              border: isDark
+                                  ? Border.all(
+                                      color: c.primary.withValues(alpha: 0.32),
+                                    )
+                                  : null,
                               boxShadow: isDark
                                   ? null
                                   : [

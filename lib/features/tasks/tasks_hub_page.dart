@@ -30,19 +30,32 @@ class TasksHubPage extends StatefulWidget {
 }
 
 class _TasksHubPageState extends State<TasksHubPage> {
+  static const List<String> _historyFilterKeys = [
+    'all',
+    'completed',
+    'cancelled',
+  ];
+
   int _navIndex = 1;
   DateTime _selectedDay = TaskFormat.dateOnly(DateTime.now());
   final _searchCtrl = TextEditingController();
   String _historyFilter = 'all';
+  late final PageController _recentPageCtrl = PageController(initialPage: 1);
+  late final PageController _historyPageCtrl = PageController(initialPage: 0);
 
   List<StudyTask> _todayTasks = [];
+  Map<int, List<StudyTask>> _recentTasksByPage = {0: [], 1: [], 2: []};
   List<StudyTask> _historyTasks = [];
+  Map<String, List<StudyTask>> _historyByFilter = {
+    'all': [],
+    'completed': [],
+    'cancelled': [],
+  };
   bool _loadingToday = true;
   bool _loadingHistory = true;
 
-  // Cache du groupement historique — recalculé uniquement lorsque _historyTasks change
-  Map<String, List<StudyTask>>? _groupedCache;
-  List<StudyTask>? _historyTasksForGroup;
+  // Cache du groupement historique par filtre
+  final Map<String, Map<String, List<StudyTask>>> _groupedByFilter = {};
 
   ScheduleProvider? _scheduleProvider;
 
@@ -141,6 +154,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
   void dispose() {
     _scheduleProvider?.removeListener(_onScheduleUpdated);
     SyncService.instance.removeListener(_onSyncDone);
+    _recentPageCtrl.dispose();
+    _historyPageCtrl.dispose();
     _searchCtrl.dispose();
     _searchDebounce?.cancel();
     super.dispose();
@@ -153,6 +168,57 @@ class _TasksHubPageState extends State<TasksHubPage> {
     }
   }
 
+  DateTime _dayForRecentPage(int page) => switch (page) {
+    0 => _today.subtract(const Duration(days: 1)),
+    2 => _today.add(const Duration(days: 1)),
+    _ => _today,
+  };
+
+  int? _recentPageForDay(DateTime day) {
+    if (TaskFormat.isSameDay(day, _today.subtract(const Duration(days: 1)))) {
+      return 0;
+    }
+    if (TaskFormat.isSameDay(day, _today)) {
+      return 1;
+    }
+    if (TaskFormat.isSameDay(day, _today.add(const Duration(days: 1)))) {
+      return 2;
+    }
+    return null;
+  }
+
+  void _syncRecentPageController({bool animate = false}) {
+    final targetPage = _recentPageForDay(_selectedDay);
+    if (targetPage == null || !_recentPageCtrl.hasClients) return;
+    final current = _recentPageCtrl.page?.round();
+    if (current == targetPage) return;
+    if (animate) {
+      _recentPageCtrl.animateToPage(
+        targetPage,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _recentPageCtrl.jumpToPage(targetPage);
+    }
+  }
+
+  void _syncHistoryPageController({bool animate = false}) {
+    final targetPage = _historyFilterKeys.indexOf(_historyFilter);
+    if (targetPage < 0 || !_historyPageCtrl.hasClients) return;
+    final current = _historyPageCtrl.page?.round();
+    if (current == targetPage) return;
+    if (animate) {
+      _historyPageCtrl.animateToPage(
+        targetPage,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _historyPageCtrl.jumpToPage(targetPage);
+    }
+  }
+
   void _onScheduleUpdated() {
     if (!mounted || _scheduleProvider == null || _scheduleProvider!.isLoading) {
       return;
@@ -161,6 +227,9 @@ class _TasksHubPageState extends State<TasksHubPage> {
     if (mutationDate != null &&
         !TaskFormat.isSameDay(mutationDate, _selectedDay)) {
       setState(() => _selectedDay = TaskFormat.dateOnly(mutationDate));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncRecentPageController(animate: true);
+      });
     }
     _reloadAll(silent: true);
   }
@@ -169,15 +238,29 @@ class _TasksHubPageState extends State<TasksHubPage> {
 
   Future<void> _reloadToday({bool silent = false}) async {
     if (!silent) setState(() => _loadingToday = true);
-    final tasks = await context.read<ScheduleProvider>().getTasksForDate(
-      _selectedDay,
-    );
-    final studyTasks = tasks
-        .where((t) => t.isStudyActivity || t.isManual)
-        .toList();
+    final provider = context.read<ScheduleProvider>();
+    final selectedRecentPage = _recentPageForDay(_selectedDay);
+    final results = await Future.wait([
+      provider.getTasksForDate(_dayForRecentPage(0)),
+      provider.getTasksForDate(_dayForRecentPage(1)),
+      provider.getTasksForDate(_dayForRecentPage(2)),
+      if (selectedRecentPage == null) provider.getTasksForDate(_selectedDay),
+    ]);
+    List<StudyTask> filterStudy(List<StudyTask> list) =>
+        list.where((t) => t.isStudyActivity || t.isManual).toList();
+
+    final byPage = <int, List<StudyTask>>{
+      0: filterStudy(results[0]),
+      1: filterStudy(results[1]),
+      2: filterStudy(results[2]),
+    };
+    final activeTasks = selectedRecentPage != null
+        ? byPage[selectedRecentPage]!
+        : filterStudy(results[3]);
     if (mounted) {
       setState(() {
-        _todayTasks = studyTasks;
+        _recentTasksByPage = byPage;
+        _todayTasks = activeTasks;
         _loadingToday = false;
       });
     }
@@ -185,23 +268,39 @@ class _TasksHubPageState extends State<TasksHubPage> {
 
   Future<void> _reloadHistory({bool silent = false}) async {
     if (!silent) setState(() => _loadingHistory = true);
-    final filter = switch (_historyFilter) {
-      'completed' => TaskHistoryFilter.completed,
-      'cancelled' => TaskHistoryFilter.cancelled,
-      _ => TaskHistoryFilter.all,
+    final provider = context.read<ScheduleProvider>();
+    final beforeDate = _today.subtract(const Duration(days: 1));
+    final search = _searchCtrl.text;
+    final results = await Future.wait([
+      provider.getTaskHistory(
+        filter: TaskHistoryFilter.all,
+        search: search,
+        beforeDate: beforeDate,
+      ),
+      provider.getTaskHistory(
+        filter: TaskHistoryFilter.completed,
+        search: search,
+        beforeDate: beforeDate,
+      ),
+      provider.getTaskHistory(
+        filter: TaskHistoryFilter.cancelled,
+        search: search,
+        beforeDate: beforeDate,
+      ),
+    ]);
+    List<StudyTask> filterStudy(List<StudyTask> list) =>
+        list.where((t) => t.isStudyActivity || t.isManual).toList();
+
+    final byFilter = <String, List<StudyTask>>{
+      'all': filterStudy(results[0]),
+      'completed': filterStudy(results[1]),
+      'cancelled': filterStudy(results[2]),
     };
-    final tasks = await context.read<ScheduleProvider>().getTaskHistory(
-      filter: filter,
-      search: _searchCtrl.text,
-      beforeDate: _today.subtract(const Duration(days: 1)),
-    );
-    final studyTasks = tasks
-        .where((t) => t.isStudyActivity || t.isManual)
-        .toList();
     if (mounted) {
       setState(() {
-        _historyTasks = studyTasks;
-        _groupedCache = null; // invalidate cache
+        _historyByFilter = byFilter;
+        _historyTasks = byFilter[_historyFilter] ?? [];
+        _groupedByFilter.clear();
         _loadingHistory = false;
       });
     }
@@ -227,27 +326,65 @@ class _TasksHubPageState extends State<TasksHubPage> {
         !TaskFormat.isSameDay(newDate, _selectedDay) &&
         mounted) {
       setState(() => _selectedDay = TaskFormat.dateOnly(newDate));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncRecentPageController(animate: true);
+      });
     }
     await _reloadAll(silent: true);
   }
 
+  void _selectRecentPage(int pageIdx) {
+    final targetDay = _dayForRecentPage(pageIdx);
+    setState(() {
+      _selectedDay = targetDay;
+      _todayTasks = _recentTasksByPage[pageIdx] ?? [];
+    });
+    if (_recentPageCtrl.hasClients) {
+      _recentPageCtrl.animateToPage(
+        pageIdx,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   Future<void> _selectDay(DateTime day) async {
+    final pageIdx = _recentPageForDay(day);
+    if (pageIdx != null) {
+      _selectRecentPage(pageIdx);
+      return;
+    }
     setState(() => _selectedDay = day);
     await _reloadToday();
   }
 
-  // Groupement mémoïsé : on recalcule uniquement si la liste a changé
-  Map<String, List<StudyTask>> get _grouped {
-    if (!identical(_historyTasksForGroup, _historyTasks) ||
-        _groupedCache == null) {
-      _historyTasksForGroup = _historyTasks;
-      final m = <String, List<StudyTask>>{};
-      for (final t in _historyTasks) {
-        m.putIfAbsent(TaskFormat.longDate(t.scheduledAt), () => []).add(t);
-      }
-      _groupedCache = m;
+  void _selectHistoryFilterIndex(int idx) {
+    if (idx < 0 || idx >= _historyFilterKeys.length) return;
+    final key = _historyFilterKeys[idx];
+    setState(() {
+      _historyFilter = key;
+      _historyTasks = _historyByFilter[key] ?? [];
+    });
+    if (_historyPageCtrl.hasClients) {
+      _historyPageCtrl.animateToPage(
+        idx,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
     }
-    return _groupedCache!;
+  }
+
+  // Groupement mémoïsé par filtre
+  Map<String, List<StudyTask>> _groupedForFilter(String filterKey) {
+    final existing = _groupedByFilter[filterKey];
+    if (existing != null) return existing;
+    final tasks = _historyByFilter[filterKey] ?? const [];
+    final m = <String, List<StudyTask>>{};
+    for (final t in tasks) {
+      m.putIfAbsent(TaskFormat.longDate(t.scheduledAt), () => []).add(t);
+    }
+    _groupedByFilter[filterKey] = m;
+    return m;
   }
 
   @override
@@ -401,7 +538,12 @@ class _TasksHubPageState extends State<TasksHubPage> {
                       activeIcon: Icons.today_rounded,
                       label: context.t('tasks.recent_tab'),
                       active: _navIndex == 1,
-                      onTap: () => setState(() => _navIndex = 1),
+                      onTap: () {
+                        setState(() => _navIndex = 1);
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _syncRecentPageController();
+                        });
+                      },
                     ),
                     const SizedBox(height: 4),
                     _buildDesktopTabBtn(
@@ -415,6 +557,9 @@ class _TasksHubPageState extends State<TasksHubPage> {
                         if (_historyTasks.isEmpty && !_loadingHistory) {
                           _reloadHistory();
                         }
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _syncHistoryPageController();
+                        });
                       },
                     ),
                   ],
@@ -547,10 +692,102 @@ class _TasksHubPageState extends State<TasksHubPage> {
 
   Widget _buildDesktopTodayTab(BuildContext context) {
     final c = context.colors;
-    final done = _todayTasks
-        .where((t) => t.status == TaskStatus.completed)
-        .length;
-    final pending = _todayTasks.where((t) => t.isPending).toList();
+    final selectedRecentPage = _recentPageForDay(_selectedDay);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 22, 28, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                TaskFormat.longDate(_selectedDay),
+                style: context.text.bodySmall?.copyWith(
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                key: _dateChipsKey,
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(
+                  children: [
+                    _DateChip(
+                      label: context.t('tasks.yesterday'),
+                      sub: TaskFormat.shortDate(
+                        _today.subtract(const Duration(days: 1)),
+                      ),
+                      selected: TaskFormat.isSameDay(
+                        _selectedDay,
+                        _today.subtract(const Duration(days: 1)),
+                      ),
+                      onTap: () =>
+                          _selectDay(_today.subtract(const Duration(days: 1))),
+                    ),
+                    const SizedBox(width: 12),
+                    _DateChip(
+                      label: context.t('tasks.today_short'),
+                      sub: TaskFormat.shortDate(_today),
+                      selected: TaskFormat.isSameDay(_selectedDay, _today),
+                      onTap: () => _selectDay(_today),
+                    ),
+                    const SizedBox(width: 12),
+                    _DateChip(
+                      label: context.t('tasks.tomorrow'),
+                      sub: TaskFormat.shortDate(
+                        _today.add(const Duration(days: 1)),
+                      ),
+                      selected: TaskFormat.isSameDay(
+                        _selectedDay,
+                        _today.add(const Duration(days: 1)),
+                      ),
+                      onTap: () =>
+                          _selectDay(_today.add(const Duration(days: 1))),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: selectedRecentPage == null
+              ? _buildDesktopDayTasksPage(
+                  _todayTasks,
+                  dayForNewTask: _selectedDay,
+                  pageKey: _taskListKey,
+                )
+              : PageView.builder(
+                  key: _taskListKey,
+                  controller: _recentPageCtrl,
+                  itemCount: 3,
+                  onPageChanged: (idx) {
+                    setState(() {
+                      _selectedDay = _dayForRecentPage(idx);
+                      _todayTasks = _recentTasksByPage[idx] ?? [];
+                    });
+                  },
+                  itemBuilder: (ctx, pageIdx) => _buildDesktopDayTasksPage(
+                    _recentTasksByPage[pageIdx] ?? const [],
+                    dayForNewTask: _dayForRecentPage(pageIdx),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopDayTasksPage(
+    List<StudyTask> tasks, {
+    required DateTime dayForNewTask,
+    Key? pageKey,
+  }) {
+    final c = context.colors;
+    final done = tasks.where((t) => t.status == TaskStatus.completed).length;
+    final pending = tasks.where((t) => t.isPending).toList();
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -558,71 +795,23 @@ class _TasksHubPageState extends State<TasksHubPage> {
         await _reloadToday();
       },
       child: SingleChildScrollView(
-        key: _taskListKey,
+        key: pageKey,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(28, 22, 28, 56),
+        padding: const EdgeInsets.fromLTRB(28, 6, 28, 56),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              TaskFormat.longDate(_selectedDay),
-              style: context.text.bodySmall?.copyWith(
-                color: c.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              key: _dateChipsKey,
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Row(
-                children: [
-                  _DateChip(
-                    label: context.t('tasks.yesterday'),
-                    sub: TaskFormat.shortDate(
-                      _today.subtract(const Duration(days: 1)),
-                    ),
-                    selected: TaskFormat.isSameDay(
-                      _selectedDay,
-                      _today.subtract(const Duration(days: 1)),
-                    ),
-                    onTap: () =>
-                        _selectDay(_today.subtract(const Duration(days: 1))),
-                  ),
-                  const SizedBox(width: 12),
-                  _DateChip(
-                    label: context.t('tasks.today_short'),
-                    sub: TaskFormat.shortDate(_today),
-                    selected: TaskFormat.isSameDay(_selectedDay, _today),
-                    onTap: () => _selectDay(_today),
-                  ),
-                  const SizedBox(width: 12),
-                  _DateChip(
-                    label: context.t('tasks.tomorrow'),
-                    sub: TaskFormat.shortDate(
-                      _today.add(const Duration(days: 1)),
-                    ),
-                    selected: TaskFormat.isSameDay(
-                      _selectedDay,
-                      _today.add(const Duration(days: 1)),
-                    ),
-                    onTap: () =>
-                        _selectDay(_today.add(const Duration(days: 1))),
-                  ),
-                ],
-              ),
-            ),
             Row(
               children: [
                 Text(
-                  context.t('tasks.count', {'count': '${_todayTasks.length}'}),
+                  context.t('tasks.count', {'count': '${tasks.length}'}),
                   style: context.text.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const Spacer(),
                 Text(
-                  '$done / ${_todayTasks.length}',
+                  '$done / ${tasks.length}',
                   style: context.text.titleSmall?.copyWith(
                     color: c.success,
                     fontWeight: FontWeight.w800,
@@ -636,7 +825,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_todayTasks.isEmpty)
+            else if (tasks.isEmpty)
               AppEmptyState(
                 icon: Icons.task_alt_rounded,
                 title: context.t('tasks.empty_day_title'),
@@ -645,7 +834,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 onAction: () async {
                   final newDate = await showAddTaskSheet(
                     context,
-                    initialDate: _selectedDay,
+                    initialDate: dayForNewTask,
                   );
                   if (newDate != null) await _afterTaskSaved(newDate);
                 },
@@ -653,49 +842,49 @@ class _TasksHubPageState extends State<TasksHubPage> {
             else
               Column(
                 children: [
-                  for (var i = 0; i < _todayTasks.length; i += 2)
+                  for (var i = 0; i < tasks.length; i += 2)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: TaskCard(
                             key: ValueKey(
-                              'desk_${_todayTasks[i].id}_${_todayTasks[i].scheduledAt.toIso8601String()}',
+                              'desk_${tasks[i].id}_${tasks[i].scheduledAt.toIso8601String()}',
                             ),
-                            task: _todayTasks[i],
+                            task: tasks[i],
                             onTap: () async {
                               final changed = await showTaskActionSheet(
                                 context,
-                                _todayTasks[i],
+                                tasks[i],
                               );
                               if (changed) await _reloadAll(silent: true);
                             },
-                            onChecked: _todayTasks[i].isPending
+                            onChecked: tasks[i].isPending
                                 ? (_) => context
                                       .read<ScheduleProvider>()
-                                      .completeTask(_todayTasks[i].id)
+                                      .completeTask(tasks[i].id)
                                 : null,
                           ),
                         ),
                         const SizedBox(width: 14),
-                        if (i + 1 < _todayTasks.length)
+                        if (i + 1 < tasks.length)
                           Expanded(
                             child: TaskCard(
                               key: ValueKey(
-                                'desk_${_todayTasks[i + 1].id}_${_todayTasks[i + 1].scheduledAt.toIso8601String()}',
+                                'desk_${tasks[i + 1].id}_${tasks[i + 1].scheduledAt.toIso8601String()}',
                               ),
-                              task: _todayTasks[i + 1],
+                              task: tasks[i + 1],
                               onTap: () async {
                                 final changed = await showTaskActionSheet(
                                   context,
-                                  _todayTasks[i + 1],
+                                  tasks[i + 1],
                                 );
                                 if (changed) await _reloadAll(silent: true);
                               },
-                              onChecked: _todayTasks[i + 1].isPending
+                              onChecked: tasks[i + 1].isPending
                                   ? (_) => context
                                         .read<ScheduleProvider>()
-                                        .completeTask(_todayTasks[i + 1].id)
+                                        .completeTask(tasks[i + 1].id)
                                   : null,
                             ),
                           )
@@ -705,7 +894,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                     ),
                 ],
               ),
-            if (!_loadingToday && pending.isEmpty && _todayTasks.isNotEmpty)
+            if (!_loadingToday && pending.isEmpty && tasks.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
@@ -721,10 +910,104 @@ class _TasksHubPageState extends State<TasksHubPage> {
 
   Widget _buildTodayTab() {
     final c = context.colors;
-    final done = _todayTasks
-        .where((t) => t.status == TaskStatus.completed)
-        .length;
-    final pending = _todayTasks.where((t) => t.isPending).toList();
+    final selectedRecentPage = _recentPageForDay(_selectedDay);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(
+                  TaskFormat.longDate(_selectedDay),
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Padding(
+                key: _dateChipsKey,
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(
+                  children: [
+                    _DateChip(
+                      label: context.t('tasks.yesterday'),
+                      sub: TaskFormat.shortDate(
+                        _today.subtract(const Duration(days: 1)),
+                      ),
+                      selected: TaskFormat.isSameDay(
+                        _selectedDay,
+                        _today.subtract(const Duration(days: 1)),
+                      ),
+                      onTap: () =>
+                          _selectDay(_today.subtract(const Duration(days: 1))),
+                    ),
+                    const SizedBox(width: 10),
+                    _DateChip(
+                      label: context.t('tasks.today_short'),
+                      sub: TaskFormat.shortDate(_today),
+                      selected: TaskFormat.isSameDay(_selectedDay, _today),
+                      onTap: () => _selectDay(_today),
+                    ),
+                    const SizedBox(width: 10),
+                    _DateChip(
+                      label: context.t('tasks.tomorrow'),
+                      sub: TaskFormat.shortDate(
+                        _today.add(const Duration(days: 1)),
+                      ),
+                      selected: TaskFormat.isSameDay(
+                        _selectedDay,
+                        _today.add(const Duration(days: 1)),
+                      ),
+                      onTap: () =>
+                          _selectDay(_today.add(const Duration(days: 1))),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: selectedRecentPage == null
+              ? _buildMobileDayTasksPage(
+                  _todayTasks,
+                  dayForNewTask: _selectedDay,
+                  pageKey: _taskListKey,
+                )
+              : PageView.builder(
+                  key: _taskListKey,
+                  controller: _recentPageCtrl,
+                  itemCount: 3,
+                  onPageChanged: (idx) {
+                    setState(() {
+                      _selectedDay = _dayForRecentPage(idx);
+                      _todayTasks = _recentTasksByPage[idx] ?? [];
+                    });
+                  },
+                  itemBuilder: (ctx, pageIdx) => _buildMobileDayTasksPage(
+                    _recentTasksByPage[pageIdx] ?? const [],
+                    dayForNewTask: _dayForRecentPage(pageIdx),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobileDayTasksPage(
+    List<StudyTask> tasks, {
+    required DateTime dayForNewTask,
+    Key? pageKey,
+  }) {
+    final c = context.colors;
+    final done = tasks.where((t) => t.status == TaskStatus.completed).length;
+    final pending = tasks.where((t) => t.isPending).toList();
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -732,77 +1015,20 @@ class _TasksHubPageState extends State<TasksHubPage> {
         await _reloadToday();
       },
       child: ListView.builder(
-        key: _taskListKey,
+        key: pageKey,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-        // Calcul du nombre d'items pour la liste virtualisée
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
         itemCount: _loadingToday
-            ? 5 // header + chips + compteur + loader
-            : (5 +
-                  _todayTasks.length +
-                  (pending.isEmpty && _todayTasks.isNotEmpty ? 1 : 0)),
+            ? 2
+            : (2 + tasks.length + (pending.isEmpty && tasks.isNotEmpty ? 1 : 0)),
         itemBuilder: (context, index) {
           if (index == 0) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Text(
-                TaskFormat.longDate(_selectedDay),
-                style: context.text.bodySmall?.copyWith(
-                  color: c.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            );
-          }
-          if (index == 1) {
-            return Padding(
-              key: _dateChipsKey,
-              padding: const EdgeInsets.only(bottom: 18),
-              child: Row(
-                children: [
-                  _DateChip(
-                    label: context.t('tasks.yesterday'),
-                    sub: TaskFormat.shortDate(
-                      _today.subtract(const Duration(days: 1)),
-                    ),
-                    selected: TaskFormat.isSameDay(
-                      _selectedDay,
-                      _today.subtract(const Duration(days: 1)),
-                    ),
-                    onTap: () =>
-                        _selectDay(_today.subtract(const Duration(days: 1))),
-                  ),
-                  const SizedBox(width: 10),
-                  _DateChip(
-                    label: context.t('tasks.today_short'),
-                    sub: TaskFormat.shortDate(_today),
-                    selected: TaskFormat.isSameDay(_selectedDay, _today),
-                    onTap: () => _selectDay(_today),
-                  ),
-                  const SizedBox(width: 10),
-                  _DateChip(
-                    label: context.t('tasks.tomorrow'),
-                    sub: TaskFormat.shortDate(
-                      _today.add(const Duration(days: 1)),
-                    ),
-                    selected: TaskFormat.isSameDay(
-                      _selectedDay,
-                      _today.add(const Duration(days: 1)),
-                    ),
-                    onTap: () =>
-                        _selectDay(_today.add(const Duration(days: 1))),
-                  ),
-                ],
-              ),
-            );
-          }
-          if (index == 2) {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Row(
                 children: [
                   Text(
-                    context.t('tasks.count', {'count': '${_todayTasks.length}'}),
+                    context.t('tasks.count', {'count': '${tasks.length}'}),
                     style: context.text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
@@ -810,7 +1036,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   ),
                   const Spacer(),
                   Text(
-                    '$done/${_todayTasks.length}',
+                    '$done/${tasks.length}',
                     style: context.text.titleSmall?.copyWith(
                       color: c.success,
                       fontWeight: FontWeight.w800,
@@ -820,14 +1046,14 @@ class _TasksHubPageState extends State<TasksHubPage> {
               ),
             );
           }
-          if (index == 3) {
+          if (index == 1) {
             if (_loadingToday) {
               return const Padding(
                 padding: EdgeInsets.all(24),
                 child: Center(child: CircularProgressIndicator()),
               );
             }
-            if (_todayTasks.isEmpty) {
+            if (tasks.isEmpty) {
               return AppEmptyState(
                 icon: Icons.task_alt_rounded,
                 title: context.t('tasks.empty_day_title'),
@@ -836,7 +1062,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                 onAction: () async {
                   final newDate = await showAddTaskSheet(
                     context,
-                    initialDate: _selectedDay,
+                    initialDate: dayForNewTask,
                   );
                   if (newDate != null) await _afterTaskSaved(newDate);
                 },
@@ -844,10 +1070,9 @@ class _TasksHubPageState extends State<TasksHubPage> {
             }
             return const SizedBox.shrink();
           }
-          // Items de tâche (index 4+)
-          final taskIdx = index - 4;
-          if (taskIdx < _todayTasks.length) {
-            final task = _todayTasks[taskIdx];
+          final taskIdx = index - 2;
+          if (taskIdx < tasks.length) {
+            final task = tasks[taskIdx];
             return TaskCard(
               key: ValueKey('${task.id}_${task.scheduledAt.toIso8601String()}'),
               task: task,
@@ -861,8 +1086,7 @@ class _TasksHubPageState extends State<TasksHubPage> {
                   : null,
             );
           }
-          // Dernier item : message "tout terminé"
-          if (!_loadingToday && pending.isEmpty && _todayTasks.isNotEmpty) {
+          if (!_loadingToday && pending.isEmpty && tasks.isNotEmpty) {
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
@@ -879,8 +1103,6 @@ class _TasksHubPageState extends State<TasksHubPage> {
 
   Widget _buildHistoryTab() {
     final c = context.colors;
-    final grouped = _grouped;
-    final groupKeys = grouped.keys.toList();
 
     return Column(
       children: [
@@ -916,68 +1138,81 @@ class _TasksHubPageState extends State<TasksHubPage> {
               _FilterTab(
                 label: context.t('tasks.filter_all'),
                 selected: _historyFilter == 'all',
-                onTap: () async {
-                  setState(() => _historyFilter = 'all');
-                  await _reloadHistory();
-                },
+                onTap: () => _selectHistoryFilterIndex(0),
               ),
               _FilterTab(
                 label: context.t('tasks.filter_completed'),
                 selected: _historyFilter == 'completed',
-                onTap: () async {
-                  setState(() => _historyFilter = 'completed');
-                  await _reloadHistory();
-                },
+                onTap: () => _selectHistoryFilterIndex(1),
               ),
               _FilterTab(
                 label: context.t('tasks.filter_cancelled'),
                 selected: _historyFilter == 'cancelled',
-                onTap: () async {
-                  setState(() => _historyFilter = 'cancelled');
-                  await _reloadHistory();
-                },
+                onTap: () => _selectHistoryFilterIndex(2),
               ),
             ],
           ),
         ),
         Expanded(
-          child: _loadingHistory
-              ? const Center(child: CircularProgressIndicator())
-              : _historyTasks.isEmpty
-              ? AppEmptyState(
-                  icon: Icons.history_rounded,
-                  title: context.t('tasks.empty_history_title'),
-                  subtitle: context.t('tasks.empty_history_sub'),
-                )
-              : RefreshIndicator(
-                  onRefresh: () async {
-                    await context.read<ScheduleProvider>().load();
-                    await _reloadHistory();
-                  },
-                  child: ListView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                    itemCount: groupKeys.length,
-                    itemBuilder: (context, index) {
-                      final dateLabel = groupKeys[index];
-                      final dayTasks = grouped[dateLabel]!;
-                      return _HistoryGroup(
-                        key: ValueKey(dateLabel),
-                        dateLabel: dateLabel,
-                        tasks: dayTasks,
-                        onTaskTap: (task) async {
-                          final changed = await showTaskActionSheet(
-                            context,
-                            task,
-                          );
-                          if (changed) await _reloadAll(silent: true);
-                        },
-                      );
-                    },
-                  ),
-                ),
+          child: PageView.builder(
+            controller: _historyPageCtrl,
+            itemCount: _historyFilterKeys.length,
+            onPageChanged: (idx) {
+              final key = _historyFilterKeys[idx];
+              setState(() {
+                _historyFilter = key;
+                _historyTasks = _historyByFilter[key] ?? [];
+              });
+            },
+            itemBuilder: (ctx, idx) =>
+                _buildHistoryFilterPage(_historyFilterKeys[idx]),
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildHistoryFilterPage(String filterKey) {
+    if (_loadingHistory) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final filterTasks = _historyByFilter[filterKey] ?? const [];
+    if (filterTasks.isEmpty) {
+      return AppEmptyState(
+        icon: Icons.history_rounded,
+        title: context.t('tasks.empty_history_title'),
+        subtitle: context.t('tasks.empty_history_sub'),
+      );
+    }
+    final grouped = _groupedForFilter(filterKey);
+    final groupKeys = grouped.keys.toList();
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await context.read<ScheduleProvider>().load();
+        await _reloadHistory();
+      },
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        itemCount: groupKeys.length,
+        itemBuilder: (context, index) {
+          final dateLabel = groupKeys[index];
+          final dayTasks = grouped[dateLabel]!;
+          return _HistoryGroup(
+            key: ValueKey('${filterKey}_$dateLabel'),
+            dateLabel: dateLabel,
+            tasks: dayTasks,
+            onTaskTap: (task) async {
+              final changed = await showTaskActionSheet(
+                context,
+                task,
+              );
+              if (changed) await _reloadAll(silent: true);
+            },
+          );
+        },
+      ),
     );
   }
 }
