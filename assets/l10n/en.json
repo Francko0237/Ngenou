@@ -1730,7 +1730,7 @@
                          "audience_friends":  "Friends",
                          "audience_private":  "Private",
                          "audience_friends_hint":  "Visible only to your friends — cannot be reshared.",
-                         "composer_title_label":  "Title",
+                         "composer_title_label":  "Title of your post",
                          "composer_body_label":  "Share an idea, question, or discovery...",
                          "composer_body_min_error":  "Write at least a few words.",
                          "composer_add_image":  "Add an image",
