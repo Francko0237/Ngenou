@@ -443,62 +443,66 @@ class _LoginPageState extends State<LoginPage> {
     final isDesktop = context.isDesktop;
     final isTablet = context.screenWidth >= 600;
 
-    return Scaffold(
-      backgroundColor: c.background,
-      body: Stack(
-        children: [
-          _buildBackground(isDark),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: c.background,
+        body: Stack(
+          children: [
+            _buildBackground(isDark),
 
-          if (Navigator.of(context).canPop())
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  left: AppSpacing.sm,
-                  top: AppSpacing.sm,
-                ),
-                child: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: c.textPrimary,
-                    size: 20,
+            if (Navigator.of(context).canPop())
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpacing.sm,
+                    top: AppSpacing.sm,
                   ),
-                  style: IconButton.styleFrom(
-                    backgroundColor: c.subtleSurface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                  child: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: c.textPrimary,
+                      size: 20,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: c.subtleSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
 
-          if (isDesktop)
-            _buildDesktopLayout(isDark)
-          else
-            _buildMobileTabletLayout(isDark, isTablet),
+            if (isDesktop)
+              _buildDesktopLayout(isDark)
+            else
+              _buildMobileTabletLayout(isDark, isTablet),
 
-          // ── Toggle langue & thème en haut à droite ──
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  right: AppSpacing.sm,
-                  top: AppSpacing.sm,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const LanguagePillSwitcher(),
-                    const SizedBox(width: AppSpacing.xs),
-                    _buildDarkModeToggle(isDark),
-                  ],
+            // ── Toggle langue & thème en haut à droite ──
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    right: AppSpacing.sm,
+                    top: AppSpacing.sm,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const LanguagePillSwitcher(),
+                      const SizedBox(width: AppSpacing.xs),
+                      _buildDarkModeToggle(isDark),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -511,11 +515,14 @@ class _LoginPageState extends State<LoginPage> {
     return SafeArea(
       child: Row(
         children: [
-          // Colonne gauche — branding
+          // Colonne gauche — branding & aperçu de la valeur
           Expanded(
             flex: 5,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl * 1.25,
+                vertical: AppSpacing.xl,
+              ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: media.size.height -
@@ -523,42 +530,94 @@ class _LoginPageState extends State<LoginPage> {
                       media.padding.bottom -
                       AppSpacing.xl * 2,
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 140,
-                      height: 140,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: c.primary.withValues(alpha: isDark ? 0.12 : 0.08),
-                        border: Border.all(
-                          color: c.primary.withValues(
-                            alpha: isDark ? 0.2 : 0.15,
-                          ),
-                          width: 1.5,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 108,
+                              height: 108,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: c.cardSurface,
+                                border: Border.all(
+                                  color: c.primary.withValues(
+                                    alpha: isDark ? 0.35 : 0.22,
+                                  ),
+                                  width: 1.8,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: c.primary.withValues(
+                                      alpha: isDark ? 0.22 : 0.12,
+                                    ),
+                                    blurRadius: 28,
+                                    offset: const Offset(0, 10),
+                                  ),
+                                ],
+                              ),
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Ngenou',
+                                    style: context.text.headlineMedium
+                                        ?.copyWith(
+                                          fontSize: 34,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.4,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    context.t('auth.tagline'),
+                                    style: context.text.bodyMedium?.copyWith(
+                                      color: c.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      child: Image.asset(
-                        'assets/images/logo.png',
-                        fit: BoxFit.contain,
-                      ),
+                        const SizedBox(height: 32),
+                        _desktopFeatureCard(
+                          icon: Icons.folder_copy_rounded,
+                          accent: c.primary,
+                          title: context.t('auth.desktop_feat1_title'),
+                          subtitle: context.t('auth.desktop_feat1_sub'),
+                        ),
+                        const SizedBox(height: 12),
+                        _desktopFeatureCard(
+                          icon: Icons.groups_rounded,
+                          accent: c.success,
+                          title: context.t('auth.desktop_feat2_title'),
+                          subtitle: context.t('auth.desktop_feat2_sub'),
+                        ),
+                        const SizedBox(height: 12),
+                        _desktopFeatureCard(
+                          icon: Icons.auto_awesome_rounded,
+                          accent: c.info,
+                          title: context.t('auth.desktop_feat3_title'),
+                          subtitle: context.t('auth.desktop_feat3_sub'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      "Ngenou",
-                      style: context.text.headlineMedium?.copyWith(
-                        fontSize: 36,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      context.t('auth.tagline'),
-                      textAlign: TextAlign.center,
-                      style: context.text.bodyMedium,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -583,6 +642,61 @@ class _LoginPageState extends State<LoginPage> {
                   child: _buildFormContent(isDark, showHeader: false),
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopFeatureCard({
+    required IconData icon,
+    required Color accent,
+    required String title,
+    required String subtitle,
+  }) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.cardSurface.withValues(alpha: isDark ? 0.86 : 0.92),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: isDark ? 0.20 : 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: accent),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: context.text.titleSmall?.copyWith(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -619,7 +733,7 @@ class _LoginPageState extends State<LoginPage> {
         children: [
           if (showHeader) ...[
             _buildHeader(isDark),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
           ],
           // Card principale qui regroupe tout
           AppCard(
@@ -627,6 +741,8 @@ class _LoginPageState extends State<LoginPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _buildAuthActionSwitcher(isDark),
+                const SizedBox(height: 18),
                 if (_isSignUp) ...[
                   _buildRoleSelector(),
                   const SizedBox(height: 20),
@@ -909,20 +1025,58 @@ class _LoginPageState extends State<LoginPage> {
       );
     }
 
-    // Mode clair : dégradé doux en haut
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            c.primary.withValues(alpha: 0.06),
-            c.background,
-            c.background,
-          ],
-          stops: const [0.0, 0.35, 1.0],
+    // Mode clair : dégradé doux + halos lumineux discrets
+    return Stack(
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                c.primary.withValues(alpha: 0.08),
+                c.background,
+                c.background,
+              ],
+              stops: const [0.0, 0.42, 1.0],
+            ),
+          ),
         ),
-      ),
+        Positioned(
+          top: -90,
+          right: -70,
+          child: Container(
+            width: 280,
+            height: 280,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  c.primary.withValues(alpha: 0.12),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -80,
+          left: -60,
+          child: Container(
+            width: 240,
+            height: 240,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  c.info.withValues(alpha: 0.09),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -931,37 +1085,166 @@ class _LoginPageState extends State<LoginPage> {
 
     return Column(
       children: [
-        // Logo avec halo coloré
+        // Logo avec halo coloré raffiné (plus compact pour garder le formulaire visible)
         Container(
-          width: 170,
-          height: 170,
+          width: 104,
+          height: 104,
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: c.primary.withValues(alpha: isDark ? 0.12 : 0.08),
+            color: c.cardSurface,
             border: Border.all(
-              color: c.primary.withValues(alpha: isDark ? 0.2 : 0.15),
-              width: 1.5,
+              color: c.primary.withValues(alpha: isDark ? 0.34 : 0.22),
+              width: 1.6,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: c.primary.withValues(alpha: isDark ? 0.24 : 0.12),
+                blurRadius: 26,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
           child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         Text(
           _isSignUp
               ? context.t('auth.create_account_title')
               : context.t('auth.welcome_back'),
           textAlign: TextAlign.center,
-          style: context.text.headlineMedium,
+          style: context.text.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+          ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Text(
           _isSignUp
               ? context.t('auth.signup_subtitle')
               : context.t('auth.login_subtitle'),
           textAlign: TextAlign.center,
-          style: context.text.bodyMedium,
+          style: context.text.bodyMedium?.copyWith(color: c.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            _valuePill(
+              Icons.offline_bolt_rounded,
+              context.t('auth.pill_offline_courses'),
+            ),
+            _valuePill(
+              Icons.groups_rounded,
+              context.t('auth.pill_community'),
+            ),
+            _valuePill(
+              Icons.auto_awesome_rounded,
+              context.t('auth.pill_ai_tutor'),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  Widget _valuePill(IconData icon, String label) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: c.primary),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: context.text.labelSmall?.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w600,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuthActionSwitcher(bool isDark) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.subtleSurface,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                if (_isSignUp) {
+                  setState(() {
+                    _isSignUp = false;
+                    _errorMessage = null;
+                  });
+                }
+              },
+              child: AnimatedContainer(
+                duration: AppDurations.fast,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: !_isSignUp ? c.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  context.t('auth.tab_signin'),
+                  style: context.text.labelLarge?.copyWith(
+                    color: !_isSignUp ? c.onPrimary : c.textSecondary,
+                    fontWeight: !_isSignUp ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                if (!_isSignUp) {
+                  setState(() {
+                    _isSignUp = true;
+                    _errorMessage = null;
+                  });
+                }
+              },
+              child: AnimatedContainer(
+                duration: AppDurations.fast,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: _isSignUp ? c.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  context.t('auth.tab_signup'),
+                  style: context.text.labelLarge?.copyWith(
+                    color: _isSignUp ? c.onPrimary : c.textSecondary,
+                    fontWeight: _isSignUp ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1098,12 +1381,14 @@ class _LoginPageState extends State<LoginPage> {
         children: [
           _modeTab(
             context.t('auth.mode_phone'),
+            Icons.phone_rounded,
             _isPhoneMode,
             isDark,
             () => setState(() => _isPhoneMode = true),
           ),
           _modeTab(
             context.t('auth.mode_email'),
+            Icons.email_outlined,
             !_isPhoneMode,
             isDark,
             () => setState(() => _isPhoneMode = false),
@@ -1115,6 +1400,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _modeTab(
     String label,
+    IconData icon,
     bool selected,
     bool isDark,
     VoidCallback onTap,
@@ -1133,12 +1419,24 @@ class _LoginPageState extends State<LoginPage> {
             boxShadow: selected && !isDark ? AppShadows.cardLight() : null,
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: context.text.labelLarge?.copyWith(
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? c.textPrimary : c.textDisabled,
-            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? c.primary : c.textDisabled,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: context.text.labelLarge?.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? c.textPrimary : c.textDisabled,
+                ),
+              ),
+            ],
           ),
         ),
       ),

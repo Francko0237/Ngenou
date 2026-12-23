@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -59,6 +60,115 @@ class _CoursTabState extends State<CoursTab> {
   final FocusNode _searchFocus = FocusNode();
   String? _activeFolderId;
   String? _draggingCourseId;
+  String? _hoveredDropTargetId;
+  final Map<String, GlobalKey> _folderDropKeys = {};
+  final GlobalKey _newFolderDropKey = GlobalKey();
+  final GlobalKey _removeFromFolderDropKey = GlobalKey();
+
+  static const double _kDragFeedbackWidth = 176.0;
+  static const double _kDragFeedbackHeight = 52.0;
+
+  GlobalKey _keyForFolderDrop(String folderId) =>
+      _folderDropKeys.putIfAbsent(folderId, GlobalKey.new);
+
+  Rect? _rectForKey(GlobalKey key) {
+    final obj = key.currentContext?.findRenderObject();
+    if (obj is! RenderBox || !obj.hasSize || !obj.attached) return null;
+    return obj.localToGlobal(Offset.zero) & obj.size;
+  }
+
+  void _updateHoveredDropTarget(
+    Offset globalPointerPos,
+    List<CourseFolder> visibleFolders,
+    bool showNewFolder,
+    bool showRemoveFromFolder,
+  ) {
+    final dragRect = Rect.fromCenter(
+      center: globalPointerPos,
+      width: _kDragFeedbackWidth,
+      height: _kDragFeedbackHeight,
+    );
+
+    String? bestId;
+    double bestArea = 0;
+
+    void evaluate(String id, GlobalKey key) {
+      final targetRect = _rectForKey(key);
+      if (targetRect == null || !dragRect.overlaps(targetRect)) return;
+      final inter = dragRect.intersect(targetRect);
+      final area = inter.width * inter.height;
+      if (area > bestArea) {
+        bestArea = area;
+        bestId = id;
+      }
+    }
+
+    for (final folder in visibleFolders) {
+      evaluate('folder:${folder.id}', _keyForFolderDrop(folder.id));
+    }
+    if (showNewFolder) {
+      evaluate('new_folder', _newFolderDropKey);
+    }
+    if (showRemoveFromFolder) {
+      evaluate('remove_folder', _removeFromFolderDropKey);
+    }
+
+    if (bestId != _hoveredDropTargetId) {
+      if (bestId != null) {
+        HapticFeedback.selectionClick();
+      }
+      if (mounted) {
+        setState(() => _hoveredDropTargetId = bestId);
+      }
+    }
+  }
+
+  void _commitDropIfHovered(
+    String courseId,
+    List<CourseFolder> visibleFolders,
+  ) {
+    final target = _hoveredDropTargetId;
+    if (mounted) {
+      setState(() {
+        _draggingCourseId = null;
+        _hoveredDropTargetId = null;
+      });
+    }
+    if (target == null) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (target == 'new_folder') {
+        _showFolderFormDialog(initialCourseIdToMove: courseId);
+        return;
+      }
+      if (target == 'remove_folder') {
+        await context.read<CustomCoursesProvider>().moveCourseToFolder(
+          courseId,
+          null,
+        );
+        if (mounted) {
+          _showSnack(context.tRead('courses.course_removed_from_folder'));
+        }
+        return;
+      }
+      if (target.startsWith('folder:')) {
+        final folderId = target.substring(7);
+        final folder = visibleFolders
+            .where((f) => f.id == folderId)
+            .firstOrNull;
+        await context.read<CustomCoursesProvider>().moveCourseToFolder(
+          courseId,
+          folderId,
+        );
+        if (mounted && folder != null) {
+          _showSnack(
+            context.tRead('courses.course_moved_to', {'folder': folder.name}),
+          );
+        }
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -1316,12 +1426,16 @@ class _CoursTabState extends State<CoursTab> {
 
     final showNewFolderDrop =
         !isSearching && activeFolder == null && _draggingCourseId != null;
+    final showRemoveFromFolderDrop =
+        !isSearching && activeFolder != null && _draggingCourseId != null;
 
     final gridChildren = <Widget>[
       // 1. Dossiers existants (en vue racine)
       for (final folder in foldersToShow)
         _FolderGridCard(
           key: ValueKey('folder_${folder.id}'),
+          dropKey: _keyForFolderDrop(folder.id),
+          isDropHovered: _hoveredDropTargetId == 'folder:${folder.id}',
           folder: folder,
           courseCount: folder.courseIds
               .where((id) => visibleById.containsKey(id))
@@ -1329,23 +1443,6 @@ class _CoursTabState extends State<CoursTab> {
           onTap: () => setState(() => _activeFolderId = folder.id),
           onRename: () => _showFolderFormDialog(existing: folder),
           onDelete: () => _confirmDeleteFolder(folder),
-          onDropCourse: (courseId) {
-            setState(() => _draggingCourseId = null);
-            WidgetsBinding.instance.addPostFrameCallback((_) async {
-              if (!mounted) return;
-              await context.read<CustomCoursesProvider>().moveCourseToFolder(
-                courseId,
-                folder.id,
-              );
-              if (mounted) {
-                _showSnack(
-                  context.tRead('courses.course_moved_to', {
-                    'folder': folder.name,
-                  }),
-                );
-              }
-            });
-          },
         ),
 
       // 2. Cartes de cours (avec glisser-déposer PC/Mobile + menu ⋮)
@@ -1355,6 +1452,9 @@ class _CoursTabState extends State<CoursTab> {
           progProvider: progProvider,
           isDesktop: isDesktop,
           inFolder: activeFolder != null && !isSearching,
+          visibleFolders: foldersToShow,
+          showNewFolderDrop: showNewFolderDrop,
+          showRemoveFromFolderDrop: showRemoveFromFolderDrop,
         ),
     ];
 
@@ -1376,74 +1476,73 @@ class _CoursTabState extends State<CoursTab> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
               child: _NewFolderDropTile(
-                onDropCourse: (courseId) {
-                  setState(() => _draggingCourseId = null);
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted) return;
-                    _showFolderFormDialog(initialCourseIdToMove: courseId);
-                  });
-                },
+                dropKey: _newFolderDropKey,
+                isDropHovered: _hoveredDropTargetId == 'new_folder',
               ),
             ),
           ),
 
         // Zone de dépôt "Sortir du dossier" pendant un glissement à l'intérieur d'un dossier
-        if (!isSearching && activeFolder != null && _draggingCourseId != null)
+        if (showRemoveFromFolderDrop)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
-              child: DragTarget<String>(
-                onAcceptWithDetails: (details) {
-                  final courseId = details.data;
-                  setState(() => _draggingCourseId = null);
-                  WidgetsBinding.instance.addPostFrameCallback((_) async {
-                    if (!mounted) return;
-                    await context
-                        .read<CustomCoursesProvider>()
-                        .moveCourseToFolder(courseId, null);
-                    if (mounted) {
-                      _showSnack(
-                        context.tRead('courses.course_removed_from_folder'),
-                      );
-                    }
-                  });
-                },
-                builder: (ctx, candidateData, _) {
-                  final hovered = candidateData.isNotEmpty;
-                  return AnimatedContainer(
-                    duration: AppDurations.fast,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+              child: AnimatedScale(
+                scale: _hoveredDropTargetId == 'remove_folder' ? 1.03 : 1.0,
+                duration: AppDurations.fast,
+                child: AnimatedContainer(
+                  key: _removeFromFolderDropKey,
+                  duration: AppDurations.fast,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _hoveredDropTargetId == 'remove_folder'
+                        ? c.primaryContainer
+                        : c.subtleSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(
+                      color: _hoveredDropTargetId == 'remove_folder'
+                          ? c.primary
+                          : c.border,
+                      width: _hoveredDropTargetId == 'remove_folder'
+                          ? 2.2
+                          : 1.2,
                     ),
-                    decoration: BoxDecoration(
-                      color: hovered ? c.primaryContainer : c.subtleSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      border: Border.all(
-                        color: hovered ? c.primary : c.border,
-                        width: hovered ? 1.8 : 1.2,
+                    boxShadow: _hoveredDropTargetId == 'remove_folder'
+                        ? [
+                            BoxShadow(
+                              color: c.primary.withValues(alpha: 0.22),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.drive_file_move_rtl_outlined,
+                        size: 18,
+                        color: _hoveredDropTargetId == 'remove_folder'
+                            ? c.primary
+                            : c.textSecondary,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.drive_file_move_rtl_outlined,
-                          size: 18,
-                          color: hovered ? c.primary : c.textSecondary,
+                      const SizedBox(width: 8),
+                      Text(
+                        context.t('courses.folder_drop_remove'),
+                        style: context.text.labelMedium?.copyWith(
+                          color: _hoveredDropTargetId == 'remove_folder'
+                              ? c.primary
+                              : c.textSecondary,
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          context.t('courses.folder_drop_remove'),
-                          style: context.text.labelMedium?.copyWith(
-                            color: hovered ? c.primary : c.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -1604,6 +1703,9 @@ class _CoursTabState extends State<CoursTab> {
     required ProgressionProvider progProvider,
     required bool isDesktop,
     required bool inFolder,
+    required List<CourseFolder> visibleFolders,
+    required bool showNewFolderDrop,
+    required bool showRemoveFromFolderDrop,
   }) {
     final prog = progProvider.getProgressionGlobale(matiere.id);
     final isCustom = ModulesRegistry.isCustomMatiere(matiere.id);
@@ -1650,7 +1752,8 @@ class _CoursTabState extends State<CoursTab> {
     final feedback = Material(
       color: Colors.transparent,
       child: Container(
-        width: 176,
+        width: _kDragFeedbackWidth,
+        height: _kDragFeedbackHeight,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: c.elevatedSurface,
@@ -1688,26 +1791,25 @@ class _CoursTabState extends State<CoursTab> {
 
     final draggingChild = Opacity(opacity: 0.35, child: card);
 
+    Offset centeredAnchor(Draggable<Object> _, BuildContext __, Offset ___) =>
+        const Offset(_kDragFeedbackWidth / 2, _kDragFeedbackHeight / 2);
+
     if (isDesktop) {
       return Draggable<String>(
         key: ValueKey('course_${matiere.id}'),
         data: matiere.id,
-        onDragStarted: () => setState(() => _draggingCourseId = matiere.id),
-        onDragCompleted: () {
-          if (mounted && _draggingCourseId != null) {
-            setState(() => _draggingCourseId = null);
-          }
-        },
-        onDragEnd: (_) {
-          if (mounted && _draggingCourseId != null) {
-            setState(() => _draggingCourseId = null);
-          }
-        },
-        onDraggableCanceled: (_, __) {
-          if (mounted && _draggingCourseId != null) {
-            setState(() => _draggingCourseId = null);
-          }
-        },
+        dragAnchorStrategy: centeredAnchor,
+        onDragStarted: () => setState(() {
+          _draggingCourseId = matiere.id;
+          _hoveredDropTargetId = null;
+        }),
+        onDragUpdate: (details) => _updateHoveredDropTarget(
+          details.globalPosition,
+          visibleFolders,
+          showNewFolderDrop,
+          showRemoveFromFolderDrop,
+        ),
+        onDragEnd: (_) => _commitDropIfHovered(matiere.id, visibleFolders),
         feedback: feedback,
         childWhenDragging: draggingChild,
         child: card,
@@ -1719,22 +1821,18 @@ class _CoursTabState extends State<CoursTab> {
       data: matiere.id,
       delay: const Duration(milliseconds: 240),
       hapticFeedbackOnStart: true,
-      onDragStarted: () => setState(() => _draggingCourseId = matiere.id),
-      onDragCompleted: () {
-        if (mounted && _draggingCourseId != null) {
-          setState(() => _draggingCourseId = null);
-        }
-      },
-      onDragEnd: (_) {
-        if (mounted && _draggingCourseId != null) {
-          setState(() => _draggingCourseId = null);
-        }
-      },
-      onDraggableCanceled: (_, __) {
-        if (mounted && _draggingCourseId != null) {
-          setState(() => _draggingCourseId = null);
-        }
-      },
+      dragAnchorStrategy: centeredAnchor,
+      onDragStarted: () => setState(() {
+        _draggingCourseId = matiere.id;
+        _hoveredDropTargetId = null;
+      }),
+      onDragUpdate: (details) => _updateHoveredDropTarget(
+        details.globalPosition,
+        visibleFolders,
+        showNewFolderDrop,
+        showRemoveFromFolderDrop,
+      ),
+      onDragEnd: (_) => _commitDropIfHovered(matiere.id, visibleFolders),
       feedback: feedback,
       childWhenDragging: draggingChild,
       child: card,
@@ -2148,7 +2246,7 @@ class _CoursTabState extends State<CoursTab> {
   }
 }
 
-// ── Carte Dossier avec DragTarget ─────────────────────────────────────────────
+// ── Carte Dossier avec zone de dépôt par recouvrement réel ────────────────────
 
 class _FolderGridCard extends StatelessWidget {
   final CourseFolder folder;
@@ -2156,7 +2254,8 @@ class _FolderGridCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onRename;
   final VoidCallback onDelete;
-  final ValueChanged<String> onDropCourse;
+  final Key? dropKey;
+  final bool isDropHovered;
 
   const _FolderGridCard({
     super.key,
@@ -2165,7 +2264,8 @@ class _FolderGridCard extends StatelessWidget {
     required this.onTap,
     required this.onRename,
     required this.onDelete,
-    required this.onDropCourse,
+    this.dropKey,
+    this.isDropHovered = false,
   });
 
   @override
@@ -2177,134 +2277,137 @@ class _FolderGridCard extends StatelessWidget {
         ? context.t('courses.folder_course_many', {'count': '$courseCount'})
         : context.t('courses.folder_course_one', {'count': '$courseCount'});
 
-    return DragTarget<String>(
-      onAcceptWithDetails: (details) => onDropCourse(details.data),
-      builder: (ctx, candidateData, _) {
-        final isHovered = candidateData.isNotEmpty;
-        return AnimatedScale(
-          scale: isHovered ? 1.04 : 1.0,
-          duration: AppDurations.fast,
-          child: Material(
-            color: isHovered ? color.withValues(alpha: 0.14) : c.cardSurface,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            child: InkWell(
-              onTap: onTap,
+    return AnimatedScale(
+      scale: isDropHovered ? 1.05 : 1.0,
+      duration: AppDurations.fast,
+      child: Material(
+        key: dropKey,
+        color: isDropHovered ? color.withValues(alpha: 0.16) : c.cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Container(
+            decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.card),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  border: Border.all(
-                    color: isHovered ? color : c.border,
-                    width: isHovered ? 2.0 : 1.0,
-                  ),
-                  boxShadow: isDark ? null : AppShadows.cardLight(),
-                ),
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: color.withValues(
-                                alpha: isDark ? 0.22 : 0.14,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(
-                              isHovered
-                                  ? Icons.folder_open_rounded
-                                  : Icons.folder_rounded,
-                              color: color,
-                              size: 28,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            folder.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.titleSmall?.copyWith(
-                              fontSize: 13.5,
-                              height: 1.2,
-                              color: c.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                            ),
-                            child: Text(
-                              countLabel,
-                              style: context.text.labelSmall?.copyWith(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: color,
-                              ),
-                            ),
-                          ),
-                        ],
+              border: Border.all(
+                color: isDropHovered ? color : c.border,
+                width: isDropHovered ? 2.2 : 1.0,
+              ),
+              boxShadow: isDropHovered
+                  ? [
+                      BoxShadow(
+                        color: color.withValues(alpha: isDark ? 0.34 : 0.24),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
                       ),
-                    ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: PopupMenuButton<String>(
-                        padding: EdgeInsets.zero,
-                        onSelected: (v) {
-                          if (v == 'rename') onRename();
-                          if (v == 'delete') onDelete();
-                        },
-                        itemBuilder: (menuCtx) => [
-                          appPopupMenuItem(
-                            context: menuCtx,
-                            value: 'rename',
-                            icon: Icons.edit_outlined,
-                            label: menuCtx.tRead('courses.rename_folder_title'),
+                    ]
+                  : (isDark ? null : AppShadows.cardLight()),
+            ),
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: color.withValues(
+                            alpha: isDark ? 0.22 : 0.14,
                           ),
-                          appPopupDivider(menuCtx),
-                          appPopupMenuItem(
-                            context: menuCtx,
-                            value: 'delete',
-                            icon: Icons.delete_outline_rounded,
-                            label: menuCtx.tRead('common.delete'),
-                            destructive: true,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          isDropHovered
+                              ? Icons.folder_open_rounded
+                              : Icons.folder_rounded,
+                          color: color,
+                          size: 28,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        folder.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.titleSmall?.copyWith(
+                          fontSize: 13.5,
+                          height: 1.2,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.pill,
                           ),
-                        ],
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: c.subtleSurface,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.more_vert_rounded,
-                            size: 16,
-                            color: c.textSecondary,
+                        ),
+                        child: Text(
+                          countLabel,
+                          style: context.text.labelSmall?.copyWith(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: color,
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    onSelected: (v) {
+                      if (v == 'rename') onRename();
+                      if (v == 'delete') onDelete();
+                    },
+                    itemBuilder: (menuCtx) => [
+                      appPopupMenuItem(
+                        context: menuCtx,
+                        value: 'rename',
+                        icon: Icons.edit_outlined,
+                        label: menuCtx.tRead('courses.rename_folder_title'),
+                      ),
+                      appPopupDivider(menuCtx),
+                      appPopupMenuItem(
+                        context: menuCtx,
+                        value: 'delete',
+                        icon: Icons.delete_outline_rounded,
+                        label: menuCtx.tRead('common.delete'),
+                        destructive: true,
+                      ),
+                    ],
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: c.subtleSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.more_vert_rounded,
+                        size: 16,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -2312,52 +2415,61 @@ class _FolderGridCard extends StatelessWidget {
 // ── Cible de dépôt "Nouveau dossier" affichée pendant un drag ─────────────────
 
 class _NewFolderDropTile extends StatelessWidget {
-  final ValueChanged<String> onDropCourse;
+  final Key? dropKey;
+  final bool isDropHovered;
 
-  const _NewFolderDropTile({required this.onDropCourse});
+  const _NewFolderDropTile({this.dropKey, this.isDropHovered = false});
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return DragTarget<String>(
-      onAcceptWithDetails: (details) => onDropCourse(details.data),
-      builder: (ctx, candidateData, _) {
-        final hovered = candidateData.isNotEmpty;
-        return AnimatedContainer(
-          duration: AppDurations.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: hovered ? c.primaryContainer : c.subtleSurface,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(
-              color: hovered ? c.primary : c.border,
-              width: hovered ? 1.8 : 1.2,
-            ),
+    return AnimatedScale(
+      scale: isDropHovered ? 1.03 : 1.0,
+      duration: AppDurations.fast,
+      child: AnimatedContainer(
+        key: dropKey,
+        duration: AppDurations.fast,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isDropHovered ? c.primaryContainer : c.subtleSurface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(
+            color: isDropHovered ? c.primary : c.border,
+            width: isDropHovered ? 2.2 : 1.2,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.create_new_folder_rounded,
-                size: 18,
-                color: hovered ? c.primary : c.textSecondary,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  context.t('courses.folder_drop_create'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.text.labelMedium?.copyWith(
-                    color: hovered ? c.primary : c.textSecondary,
-                    fontWeight: FontWeight.w700,
+          boxShadow: isDropHovered
+              ? [
+                  BoxShadow(
+                    color: c.primary.withValues(alpha: 0.22),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
                   ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.create_new_folder_rounded,
+              size: 18,
+              color: isDropHovered ? c.primary : c.textSecondary,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                context.t('courses.folder_drop_create'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.labelMedium?.copyWith(
+                  color: isDropHovered ? c.primary : c.textSecondary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

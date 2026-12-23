@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -63,15 +64,33 @@ class _OnboardingPageState extends State<OnboardingPage>
   int _currentPage = 0;
   late AnimationController _slideController;
   late AnimationController _pulseController;
+  late AnimationController _particleController;
 
-  List<_OnboardingStep> _buildSteps(BuildContext context, AppColorTokens c) => [
+  List<_OnboardingStep> _buildSteps(BuildContext context) => [
     _OnboardingStep(
       icon: Icons.school_rounded,
       title: context.t('onboarding.step0_title'),
       subtitle: context.t('onboarding.step0_sub'),
       body: context.t('onboarding.step0_body'),
-      accentColor: c.primary,
+      lightGradient: const [
+        Color(0xFF3B5BDB),
+        Color(0xFF4C6EF5),
+        Color(0xFF228BE6),
+      ],
+      darkGradient: const [
+        Color(0xFF0D132B),
+        Color(0xFF1E1B4B),
+        Color(0xFF172554),
+      ],
+      glowColor: const Color(0xFF74C0FC),
+      ctaTextColor: const Color(0xFF2F4AC4),
       illustrationKey: 'welcome',
+      orbitIcons: const [
+        Icons.auto_stories_rounded,
+        Icons.groups_rounded,
+        Icons.auto_awesome_rounded,
+        Icons.local_fire_department_rounded,
+      ],
       highlights: [
         context.t('onboarding.pillar_learn'),
         context.t('onboarding.pillar_understand'),
@@ -79,16 +98,32 @@ class _OnboardingPageState extends State<OnboardingPage>
       ],
     ),
     _OnboardingStep(
-      icon: Icons.folder_copy_rounded,
+      icon: Icons.auto_stories_rounded,
       title: context.t('onboarding.step1_title'),
       subtitle: context.t('onboarding.step1_sub'),
       body: context.t('onboarding.step1_body'),
-      accentColor: c.info,
+      lightGradient: const [
+        Color(0xFF1D4ED8),
+        Color(0xFF0284C7),
+        Color(0xFF0D9488),
+      ],
+      darkGradient: const [
+        Color(0xFF091426),
+        Color(0xFF0C2D48),
+        Color(0xFF0E3A3C),
+      ],
+      glowColor: const Color(0xFF5EEAD4),
+      ctaTextColor: const Color(0xFF0369A1),
       illustrationKey: 'cours',
+      orbitIcons: const [
+        Icons.folder_rounded,
+        Icons.cloud_done_rounded,
+        Icons.picture_as_pdf_rounded,
+        Icons.search_rounded,
+      ],
       highlights: [
         context.t('onboarding.mock_course_folder'),
         context.t('onboarding.mock_course_offline'),
-        context.t('onboarding.learner'),
       ],
     ),
     _OnboardingStep(
@@ -96,24 +131,56 @@ class _OnboardingPageState extends State<OnboardingPage>
       title: context.t('onboarding.step2_title'),
       subtitle: context.t('onboarding.step2_sub'),
       body: context.t('onboarding.step2_body'),
-      accentColor: c.success,
+      lightGradient: const [
+        Color(0xFF059669),
+        Color(0xFF0D9488),
+        Color(0xFF0284C7),
+      ],
+      darkGradient: const [
+        Color(0xFF061C18),
+        Color(0xFF0C352E),
+        Color(0xFF0B2A3D),
+      ],
+      glowColor: const Color(0xFF6EE7B7),
+      ctaTextColor: const Color(0xFF047857),
       illustrationKey: 'community',
+      orbitIcons: const [
+        Icons.forum_rounded,
+        Icons.mic_rounded,
+        Icons.favorite_rounded,
+        Icons.public_rounded,
+      ],
       highlights: [
         context.t('onboarding.mock_comm_msg'),
         context.t('onboarding.mock_comm_reply'),
-        context.t('onboarding.mock_course_offline'),
       ],
     ),
     _OnboardingStep(
-      icon: Icons.calendar_month_rounded,
+      icon: Icons.local_fire_department_rounded,
       title: context.t('onboarding.step3_title'),
       subtitle: context.t('onboarding.step3_sub'),
       body: context.t('onboarding.step3_body'),
-      accentColor: c.warning,
+      lightGradient: const [
+        Color(0xFF7C3AED),
+        Color(0xFFC026D3),
+        Color(0xFFEA580C),
+      ],
+      darkGradient: const [
+        Color(0xFF1B0E2E),
+        Color(0xFF3B1240),
+        Color(0xFF421C14),
+      ],
+      glowColor: const Color(0xFFFDA4AF),
+      ctaTextColor: const Color(0xFF9333EA),
       illustrationKey: 'progression',
+      orbitIcons: const [
+        Icons.calendar_month_rounded,
+        Icons.emoji_events_rounded,
+        Icons.bolt_rounded,
+        Icons.alarm_rounded,
+      ],
       highlights: [
         context.t('onboarding.level_2'),
-        context.t('onboarding.learner'),
         context.t('onboarding.mock_streak_days'),
       ],
     ),
@@ -122,8 +189,25 @@ class _OnboardingPageState extends State<OnboardingPage>
       title: context.t('onboarding.step4_title'),
       subtitle: context.t('onboarding.step4_sub'),
       body: context.t('onboarding.step4_body'),
-      accentColor: c.primary,
+      lightGradient: const [
+        Color(0xFF4338CA),
+        Color(0xFF6D28D9),
+        Color(0xFF2563EB),
+      ],
+      darkGradient: const [
+        Color(0xFF0C0A20),
+        Color(0xFF201454),
+        Color(0xFF121C44),
+      ],
+      glowColor: const Color(0xFFC4B5FD),
+      ctaTextColor: const Color(0xFF4F46E5),
       illustrationKey: 'ai',
+      orbitIcons: const [
+        Icons.auto_awesome_rounded,
+        Icons.psychology_rounded,
+        Icons.mic_rounded,
+        Icons.lightbulb_rounded,
+      ],
       highlights: [
         context.t('onboarding.mock_ai_offline'),
         context.t('onboarding.pillar_understand'),
@@ -136,19 +220,25 @@ class _OnboardingPageState extends State<OnboardingPage>
     super.initState();
     _slideController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 480),
+      duration: const Duration(milliseconds: 520),
     )..forward();
 
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 4200),
+    )..repeat();
+
+    _particleController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 9),
+    )..repeat();
   }
 
   @override
   void dispose() {
     _slideController.dispose();
     _pulseController.dispose();
+    _particleController.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -156,7 +246,7 @@ class _OnboardingPageState extends State<OnboardingPage>
   void _nextPage(int totalSteps) {
     if (_currentPage < totalSteps - 1) {
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 380),
+        duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOutCubic,
       );
     } else {
@@ -167,7 +257,7 @@ class _OnboardingPageState extends State<OnboardingPage>
   void _prevPage() {
     if (_currentPage > 0) {
       _pageController.previousPage(
-        duration: const Duration(milliseconds: 380),
+        duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOutCubic,
       );
     }
@@ -186,278 +276,357 @@ class _OnboardingPageState extends State<OnboardingPage>
     _slideController.forward();
   }
 
+  List<Widget> _buildFloatingParticles() {
+    return List.generate(10, (i) {
+      return AnimatedBuilder(
+        animation: _particleController,
+        builder: (context, _) {
+          final size = MediaQuery.sizeOf(context);
+          final t = (_particleController.value + i * 0.1) % 1.0;
+          final x =
+              (0.06 + (i * 0.095) + math.sin(t * 2 * math.pi + i * 1.1) * 0.04)
+                  .clamp(0.0, 1.0);
+          final y = 1.05 - t * 1.12;
+          final opacity = (math.sin(t * math.pi)).clamp(0.0, 1.0) * 0.24;
+          final particleSize = 5.0 + (i % 3) * 5.0;
+
+          return Positioned(
+            left: x * size.width,
+            top: y * size.height,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: opacity,
+                child: Transform.rotate(
+                  angle: i.isEven ? 0 : t * math.pi,
+                  child: Container(
+                    width: particleSize,
+                    height: particleSize,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: i.isEven ? BoxShape.circle : BoxShape.rectangle,
+                      borderRadius: i.isEven ? null : BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final steps = _buildSteps(context, c);
+    final steps = _buildSteps(context);
     final step = steps[_currentPage];
     final isLast = _currentPage == steps.length - 1;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isWide = screenWidth >= 760;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-          .copyWith(statusBarColor: Colors.transparent),
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
       child: Scaffold(
-        backgroundColor: c.background,
-        body: Stack(
-        children: [
-          // Halos ambiants doux respectant le thème clair / sombre
-          Positioned(
-            top: -120,
-            right: -90,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 520),
-              curve: Curves.easeInOut,
-              width: 340,
-              height: 340,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    step.accentColor.withValues(alpha: isDark ? 0.18 : 0.10),
-                    step.accentColor.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
+        body: AnimatedContainer(
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeInOut,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark ? step.darkGradient : step.lightGradient,
             ),
           ),
-          Positioned(
-            bottom: -140,
-            left: -100,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 520),
-              curve: Curves.easeInOut,
-              width: 320,
-              height: 320,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    c.primary.withValues(alpha: isDark ? 0.14 : 0.08),
-                    c.primary.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: isWide ? 960 : 560),
-                child: Column(
-                  children: [
-                    // ── Barre supérieure : Logo + compteur + Thème + Passer ──
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                        vertical: AppSpacing.sm + 2,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: c.cardSurface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: c.border),
-                            ),
-                            child: Image.asset(
-                              'assets/images/logo.png',
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => Icon(
-                                Icons.school_rounded,
-                                size: 18,
-                                color: c.primary,
-                              ),
-                            ),
+          child: Stack(
+            children: [
+              // Halos lumineux atmosphériques
+              Positioned(
+                top: -110,
+                right: -90,
+                child: IgnorePointer(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 550),
+                    width: 340,
+                    height: 340,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          step.glowColor.withValues(
+                            alpha: isDark ? 0.28 : 0.26,
                           ),
-                          const SizedBox(width: 9),
-                          Text(
-                            'Ngenou',
-                            style: context.text.titleSmall?.copyWith(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.subtleSurface,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                              border: Border.all(color: c.border),
-                            ),
-                            child: Text(
-                              '${_currentPage + 1}/${steps.length}',
-                              style: context.text.labelSmall?.copyWith(
-                                color: c.textSecondary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          Semantics(
-                            button: true,
-                            label: context.t(
-                              'onboarding.theme_toggle_tooltip',
-                            ),
-                            child: InkWell(
-                              onTap: () => context
-                                  .read<ThemeProvider>()
-                                  .toggleTheme(
-                                    isDark ? ThemeMode.light : ThemeMode.dark,
-                                  ),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: c.cardSurface,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: c.border),
-                                ),
-                                child: Icon(
-                                  isDark
-                                      ? Icons.light_mode_rounded
-                                      : Icons.dark_mode_rounded,
-                                  size: 18,
-                                  color: c.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          TextButton.icon(
-                            onPressed: _finish,
-                            style: TextButton.styleFrom(
-                              foregroundColor: c.textSecondary,
-                              backgroundColor: c.cardSurface,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 13,
-                                vertical: 8,
-                              ),
-                              side: BorderSide(color: c.border),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.pill,
-                                ),
-                              ),
-                            ),
-                            icon: const Icon(Icons.close_rounded, size: 15),
-                            label: Text(
-                              context.t('common.skip'),
-                              style: context.text.labelMedium?.copyWith(
-                                color: c.textSecondary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
+                          Colors.transparent,
                         ],
                       ),
                     ),
-
-                    // ── Carousel principal ────────────────────────────────────
-                    Expanded(
-                      child: PageView.builder(
-                        controller: _pageController,
-                        onPageChanged: _onPageChanged,
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: steps.length,
-                        itemBuilder: (context, index) {
-                          return _OnboardingStepView(
-                            step: steps[index],
-                            isWide: isWide,
-                            slideController: _slideController,
-                            pulseController: _pulseController,
-                          );
-                        },
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: -130,
+                left: -100,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 320,
+                    height: 320,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: isDark ? 0.12 : 0.16),
+                          Colors.transparent,
+                        ],
                       ),
                     ),
+                  ),
+                ),
+              ),
 
-                    // ── Indicateurs & actions du bas ──────────────────────────
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.sm,
-                        AppSpacing.lg,
-                        AppSpacing.lg,
-                      ),
-                      child: Column(
-                        children: [
-                          _PageIndicators(
-                            count: steps.length,
-                            current: _currentPage,
-                            activeColor: step.accentColor,
+              // Particules ambiantes flottantes
+              ..._buildFloatingParticles(),
+
+              SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: isWide ? 980 : 560),
+                    child: Column(
+                      children: [
+                        // ── Barre supérieure glassmorphism ──────────────────
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.sm + 2,
                           ),
-                          const SizedBox(height: 22),
-                          Row(
+                          child: Row(
                             children: [
-                              AnimatedOpacity(
-                                opacity: _currentPage > 0 ? 1.0 : 0.0,
-                                duration: const Duration(milliseconds: 200),
-                                child: IgnorePointer(
-                                  ignoring: _currentPage == 0,
-                                  child: InkWell(
-                                    onTap: _prevPage,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.button,
-                                    ),
-                                    child: Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        color: c.cardSurface,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.button,
-                                        ),
-                                        border: Border.all(color: c.border),
-                                      ),
-                                      child: Icon(
-                                        Icons.arrow_back_rounded,
-                                        color: c.textPrimary,
-                                        size: 20,
-                                      ),
-                                    ),
+                              Container(
+                                width: 34,
+                                height: 34,
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.28),
+                                  ),
+                                ),
+                                child: Image.asset(
+                                  'assets/images/logo.png',
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.school_rounded,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 9),
+                              Text(
+                                'Ngenou',
+                                style: context.text.titleSmall?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.24),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${_currentPage + 1}/${steps.length}',
+                                  style: context.text.labelSmall?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                               const Spacer(),
-                              _NextButton(
-                                isLast: isLast,
-                                accentColor: step.accentColor,
-                                onTap: () => _nextPage(steps.length),
+                              Semantics(
+                                button: true,
+                                label: context.t(
+                                  'onboarding.theme_toggle_tooltip',
+                                ),
+                                child: InkWell(
+                                  onTap: () => context
+                                      .read<ThemeProvider>()
+                                      .toggleTheme(
+                                        isDark
+                                            ? ThemeMode.light
+                                            : ThemeMode.dark,
+                                      ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                  child: Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.28,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      isDark
+                                          ? Icons.light_mode_rounded
+                                          : Icons.dark_mode_rounded,
+                                      size: 18,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton.icon(
+                                onPressed: _finish,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  backgroundColor: Colors.white.withValues(
+                                    alpha: 0.16,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 13,
+                                    vertical: 8,
+                                  ),
+                                  side: BorderSide(
+                                    color: Colors.white.withValues(alpha: 0.28),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.close_rounded, size: 15),
+                                label: Text(
+                                  context.t('common.skip'),
+                                  style: context.text.labelMedium?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+
+                        // ── Carousel immersif ────────────────────────────────
+                        Expanded(
+                          child: PageView.builder(
+                            controller: _pageController,
+                            onPageChanged: _onPageChanged,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: steps.length,
+                            itemBuilder: (context, index) {
+                              return _OnboardingStepView(
+                                step: steps[index],
+                                isWide: isWide,
+                                slideController: _slideController,
+                                pulseController: _pulseController,
+                              );
+                            },
+                          ),
+                        ),
+
+                        // ── Indicateurs & actions du bas ─────────────────────
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            AppSpacing.sm,
+                            AppSpacing.lg,
+                            AppSpacing.lg,
+                          ),
+                          child: Column(
+                            children: [
+                              _PageIndicators(
+                                count: steps.length,
+                                current: _currentPage,
+                              ),
+                              const SizedBox(height: 22),
+                              Row(
+                                children: [
+                                  AnimatedOpacity(
+                                    opacity: _currentPage > 0 ? 1.0 : 0.0,
+                                    duration: const Duration(milliseconds: 200),
+                                    child: IgnorePointer(
+                                      ignoring: _currentPage == 0,
+                                      child: InkWell(
+                                        onTap: _prevPage,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.button,
+                                        ),
+                                        child: Container(
+                                          width: 50,
+                                          height: 50,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.18,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.button,
+                                            ),
+                                            border: Border.all(
+                                              color: Colors.white.withValues(
+                                                alpha: 0.30,
+                                              ),
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.arrow_back_rounded,
+                                            color: Colors.white,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  _NextButton(
+                                    isLast: isLast,
+                                    textColor: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : step.ctaTextColor,
+                                    onTap: () => _nextPage(steps.length),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
     );
   }
 }
 
-// ─── Vue d'une étape (responsive mobile / desktop) ───────────────────────────
+// ─── Vue d'une étape ──────────────────────────────────────────────────────────
 
 class _OnboardingStepView extends StatelessWidget {
   final _OnboardingStep step;
@@ -484,13 +653,10 @@ class _OnboardingStepView extends StatelessWidget {
       CurvedAnimation(parent: slideController, curve: Curves.easeOut),
     );
 
-    final mockup = AnimatedBuilder(
-      animation: pulseController,
-      builder: (context, child) {
-        final scale = 1.0 + pulseController.value * 0.018;
-        return Transform.scale(scale: scale, child: child);
-      },
-      child: _ThemedMockupCard(step: step, isWide: isWide),
+    final artwork = _ImmersiveVibeArtwork(
+      step: step,
+      isWide: isWide,
+      pulseController: pulseController,
     );
 
     final copy = SlideTransition(
@@ -508,7 +674,7 @@ class _OnboardingStepView extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(flex: 5, child: Center(child: mockup)),
+              Expanded(flex: 5, child: Center(child: artwork)),
               const SizedBox(width: 44),
               Expanded(flex: 6, child: copy),
             ],
@@ -524,8 +690,8 @@ class _OnboardingStepView extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            mockup,
-            const SizedBox(height: 28),
+            artwork,
+            const SizedBox(height: 26),
             copy,
           ],
         ),
@@ -533,6 +699,207 @@ class _OnboardingStepView extends StatelessWidget {
     );
   }
 }
+
+// ─── Illustration immersive à halos & bulles orbitales (zéro mockup UI) ──────
+
+class _ImmersiveVibeArtwork extends StatelessWidget {
+  final _OnboardingStep step;
+  final bool isWide;
+  final AnimationController pulseController;
+
+  const _ImmersiveVibeArtwork({
+    required this.step,
+    required this.isWide,
+    required this.pulseController,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final stageSize = isWide ? 310.0 : 256.0;
+    final outerRing = stageSize * 0.90;
+    final midRing = stageSize * 0.66;
+    final centerSize = isWide ? 116.0 : 98.0;
+    final orbitRadius = stageSize * 0.40;
+
+    return AnimatedBuilder(
+      animation: pulseController,
+      builder: (context, _) {
+        final phase = pulseController.value * 2 * math.pi;
+        final breath = 1.0 + math.sin(phase) * 0.04;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: stageSize,
+              height: stageSize,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Halo externe doux
+                  Transform.scale(
+                    scale: breath,
+                    child: Container(
+                      width: outerRing,
+                      height: outerRing,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.05),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          width: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Anneau intermédiaire lumineux
+                  Transform.scale(
+                    scale: 1.0 + math.cos(phase) * 0.03,
+                    child: Container(
+                      width: midRing,
+                      height: midRing,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            step.glowColor.withValues(alpha: 0.28),
+                            Colors.white.withValues(alpha: 0.07),
+                          ],
+                        ),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.24),
+                          width: 1.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Bulles d'icônes flottantes en orbite douce
+                  for (int i = 0; i < step.orbitIcons.length; i++) ...[
+                    Builder(
+                      builder: (_) {
+                        final baseAngle =
+                            (i * math.pi / 2) + (math.pi / 4);
+                        final wobble = math.sin(phase + i * 1.4) * 6.0;
+                        final angle = baseAngle + math.sin(phase) * 0.06;
+                        final dx = math.cos(angle) * (orbitRadius + wobble);
+                        final dy = math.sin(angle) * (orbitRadius - wobble);
+                        final bubbleSize = isWide ? 48.0 : 42.0;
+                        return Transform.translate(
+                          offset: Offset(dx, dy),
+                          child: Container(
+                            width: bubbleSize,
+                            height: bubbleSize,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.18),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.34),
+                                width: 1.2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.12),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              step.orbitIcons[i],
+                              color: Colors.white,
+                              size: isWide ? 22 : 19,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                  // Emblème central
+                  Transform.scale(
+                    scale: 1.0 + math.sin(phase + 0.5) * 0.025,
+                    child: Container(
+                      width: centerSize,
+                      height: centerSize,
+                      padding: EdgeInsets.all(
+                        step.illustrationKey == 'welcome' ||
+                                step.illustrationKey == 'ai'
+                            ? 16
+                            : 0,
+                      ),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.22),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.52),
+                          width: 2.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: step.glowColor.withValues(alpha: 0.40),
+                            blurRadius: 34,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      child: Center(child: _buildCenterGlyph(isWide)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (step.illustrationKey == 'welcome') ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Text(
+                  '${context.t('onboarding.pillar_learn')} • ${context.t('onboarding.pillar_understand')} • ${context.t('onboarding.pillar_master')}',
+                  style: context.text.labelSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCenterGlyph(bool isWide) {
+    final size = isWide ? 52.0 : 44.0;
+    if (step.illustrationKey == 'welcome') {
+      return Image.asset(
+        'assets/images/logo.png',
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) =>
+            Icon(Icons.school_rounded, size: size, color: Colors.white),
+      );
+    }
+    if (step.illustrationKey == 'ai') {
+      return Image.asset(
+        'assets/images/launcher_icon.png',
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) =>
+            Icon(Icons.auto_awesome_rounded, size: size, color: Colors.white),
+      );
+    }
+    return Icon(step.icon, size: size, color: Colors.white);
+  }
+}
+
+// ─── Textes & badges ──────────────────────────────────────────────────────────
 
 class _StepCopy extends StatelessWidget {
   final _OnboardingStep step;
@@ -542,9 +909,6 @@ class _StepCopy extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Column(
       crossAxisAlignment: centered
           ? CrossAxisAlignment.center
@@ -552,26 +916,26 @@ class _StepCopy extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
           decoration: BoxDecoration(
-            color: step.accentColor.withValues(alpha: isDark ? 0.18 : 0.10),
+            color: Colors.white.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
-              color: step.accentColor.withValues(alpha: 0.28),
+              color: Colors.white.withValues(alpha: 0.30),
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(step.icon, size: 15, color: step.accentColor),
+              Icon(step.icon, size: 15, color: Colors.white),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   step.subtitle,
                   style: context.text.labelSmall?.copyWith(
-                    color: step.accentColor,
+                    color: Colors.white,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.15,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ),
@@ -583,10 +947,11 @@ class _StepCopy extends StatelessWidget {
           step.title,
           textAlign: centered ? TextAlign.center : TextAlign.start,
           style: context.text.headlineMedium?.copyWith(
-            color: c.textPrimary,
+            color: Colors.white,
+            fontSize: 28,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.4,
-            height: 1.2,
+            height: 1.18,
           ),
         ),
         const SizedBox(height: 12),
@@ -596,7 +961,7 @@ class _StepCopy extends StatelessWidget {
             step.body,
             textAlign: centered ? TextAlign.center : TextAlign.start,
             style: context.text.bodyLarge?.copyWith(
-              color: c.textSecondary,
+              color: Colors.white.withValues(alpha: 0.90),
               height: 1.55,
             ),
           ),
@@ -611,13 +976,15 @@ class _StepCopy extends StatelessWidget {
               for (final label in step.highlights)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
+                    horizontal: 12,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: c.cardSurface,
+                    color: Colors.white.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: c.border),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.24),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -625,13 +992,13 @@ class _StepCopy extends StatelessWidget {
                       Icon(
                         Icons.check_circle_rounded,
                         size: 13,
-                        color: step.accentColor,
+                        color: step.glowColor,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         label,
                         style: context.text.labelSmall?.copyWith(
-                          color: c.textPrimary,
+                          color: Colors.white,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -646,613 +1013,16 @@ class _StepCopy extends StatelessWidget {
   }
 }
 
-// ─── Cartes Mockup thématiques Light & Dark ───────────────────────────────────
-
-class _ThemedMockupCard extends StatelessWidget {
-  final _OnboardingStep step;
-  final bool isWide;
-
-  const _ThemedMockupCard({required this.step, required this.isWide});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      width: isWide ? 340 : 296,
-      constraints: BoxConstraints(minHeight: isWide ? 260 : 216),
-      decoration: BoxDecoration(
-        color: c.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.sheet),
-        border: Border.all(
-          color: step.accentColor.withValues(alpha: isDark ? 0.30 : 0.18),
-          width: 1.3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: step.accentColor.withValues(alpha: isDark ? 0.18 : 0.08),
-            blurRadius: 32,
-            offset: const Offset(0, 14),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Center(child: _buildMockupContent(context)),
-    );
-  }
-
-  Widget _buildMockupContent(BuildContext context) {
-    switch (step.illustrationKey) {
-      case 'cours':
-        return _buildCourseMockup(context);
-      case 'community':
-        return _buildCommunityMockup(context);
-      case 'ai':
-        return _buildAiMockup(context);
-      case 'progression':
-        return _buildProgressionMockup(context);
-      case 'welcome':
-      default:
-        return _buildWelcomeMockup(context);
-    }
-  }
-
-  Widget _buildWelcomeMockup(BuildContext context) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 84,
-          height: 84,
-          decoration: BoxDecoration(
-            color: c.primary.withValues(alpha: isDark ? 0.18 : 0.10),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: c.primary.withValues(alpha: 0.38),
-              width: 2,
-            ),
-          ),
-          padding: const EdgeInsets.all(12),
-          child: Image.asset(
-            'assets/images/logo.png',
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) =>
-                Icon(Icons.school_rounded, size: 40, color: c.primary),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'Ngenou',
-          style: context.text.titleLarge?.copyWith(
-            color: c.textPrimary,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 10),
-        _MiniPill(
-          label:
-              '${context.t('onboarding.pillar_learn')} • ${context.t('onboarding.pillar_understand')} • ${context.t('onboarding.pillar_master')}',
-          color: c.primary,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCourseMockup(BuildContext context) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: c.subtleSurface,
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            border: Border.all(color: c.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: step.accentColor.withValues(
-                    alpha: isDark ? 0.22 : 0.12,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(
-                  Icons.folder_rounded,
-                  color: step.accentColor,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  context.t('onboarding.mock_course_folder'),
-                  style: context.text.labelLarge?.copyWith(
-                    color: c.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Icon(
-                Icons.drag_indicator_rounded,
-                size: 18,
-                color: c.textDisabled,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: c.subtleSurface,
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            border: Border.all(color: c.success.withValues(alpha: 0.35)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.check_circle_rounded, color: c.success, size: 17),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      context.t('onboarding.mock_course_title'),
-                      style: context.text.bodySmall?.copyWith(
-                        color: c.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: LinearProgressIndicator(
-                  value: 0.85,
-                  minHeight: 6,
-                  backgroundColor: c.border,
-                  valueColor: AlwaysStoppedAnimation<Color>(c.success),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            _MiniPill(
-              icon: Icons.search_rounded,
-              label: context.t('onboarding.mock_course_offline'),
-              color: step.accentColor,
-            ),
-            const Spacer(),
-            Text(
-              '85%',
-              style: context.text.labelSmall?.copyWith(
-                color: c.success,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCommunityMockup(BuildContext context) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const bars = [8.0, 15.0, 22.0, 12.0, 20.0, 10.0, 18.0, 14.0, 9.0, 16.0];
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-          decoration: BoxDecoration(
-            color: c.subtleSurface,
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            border: Border.all(color: c.border),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: step.accentColor.withValues(
-                  alpha: isDark ? 0.24 : 0.14,
-                ),
-                child: Icon(
-                  Icons.groups_rounded,
-                  size: 16,
-                  color: step.accentColor,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  context.t('onboarding.mock_comm_group'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.text.labelLarge?.copyWith(
-                    color: c.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: c.error,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: Text(
-                  context.t('onboarding.mock_comm_badge'),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: c.primary.withValues(alpha: isDark ? 0.20 : 0.10),
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            border: Border.all(color: c.primary.withValues(alpha: 0.28)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.only(left: 8),
-                decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: c.primary, width: 3)),
-                ),
-                child: Text(
-                  context.t('onboarding.mock_comm_reply'),
-                  style: context.text.labelSmall?.copyWith(
-                    color: c.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(Icons.play_arrow_rounded, color: c.primary, size: 22),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        for (int i = 0; i < bars.length; i++)
-                          Container(
-                            width: 3,
-                            height: bars[i],
-                            decoration: BoxDecoration(
-                              color: i < 5
-                                  ? c.primary
-                                  : c.primary.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '0:18',
-                    style: context.text.labelSmall?.copyWith(
-                      color: c.textSecondary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(
-              color: c.subtleSurface,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: c.border),
-            ),
-            child: Text(
-              '👍 4  🔥 2',
-              style: context.text.labelSmall?.copyWith(color: c.textPrimary),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProgressionMockup(BuildContext context) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: step.accentColor.withValues(alpha: isDark ? 0.16 : 0.10),
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            border: Border.all(
-              color: step.accentColor.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.schedule_rounded, color: step.accentColor, size: 19),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  context.t('onboarding.mock_plan_slot'),
-                  style: context.text.labelLarge?.copyWith(
-                    color: c.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: c.subtleSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                  border: Border.all(color: c.border),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.local_fire_department_rounded,
-                      color: c.warning,
-                      size: 24,
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      context.t('onboarding.mock_streak_days'),
-                      style: context.text.labelSmall?.copyWith(
-                        color: c.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      context.t('onboarding.mock_streak_active'),
-                      style: context.text.labelSmall?.copyWith(
-                        color: c.textSecondary,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: c.subtleSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                  border: Border.all(color: c.border),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.picture_as_pdf_rounded,
-                      color: c.primary,
-                      size: 24,
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      context.t('onboarding.level_2'),
-                      style: context.text.labelSmall?.copyWith(
-                        color: c.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      context.t('onboarding.learner'),
-                      style: context.text.labelSmall?.copyWith(
-                        color: c.textSecondary,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAiMockup(BuildContext context) {
-    final c = context.colors;
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: c.primary,
-              borderRadius: BorderRadius.circular(AppRadius.chip),
-            ),
-            child: Text(
-              context.t('onboarding.mock_ai_q'),
-              style: context.text.bodySmall?.copyWith(
-                color: c.onPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: c.primaryContainer,
-                shape: BoxShape.circle,
-                border: Border.all(color: c.primary.withValues(alpha: 0.3)),
-              ),
-              child: Image.asset(
-                'assets/images/launcher_icon.png',
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 14,
-                  color: c.primary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: c.subtleSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                  border: Border.all(color: c.border),
-                ),
-                child: Text(
-                  context.t('onboarding.mock_ai_a'),
-                  style: context.text.bodySmall?.copyWith(
-                    color: c.textPrimary,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: _MiniPill(
-            icon: Icons.cloud_done_rounded,
-            label: context.t('onboarding.mock_ai_offline'),
-            color: c.success,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniPill extends StatelessWidget {
-  final IconData? icon;
-  final String label;
-  final Color color;
-
-  const _MiniPill({this.icon, required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.18 : 0.10),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: context.text.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-              fontSize: 10.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ─── Indicateurs ─────────────────────────────────────────────────────────────
 
 class _PageIndicators extends StatelessWidget {
   final int count;
   final int current;
-  final Color activeColor;
 
-  const _PageIndicators({
-    required this.count,
-    required this.current,
-    required this.activeColor,
-  });
+  const _PageIndicators({required this.count, required this.current});
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(count, (i) {
@@ -1264,7 +1034,9 @@ class _PageIndicators extends StatelessWidget {
           width: isActive ? 28 : 8,
           height: 8,
           decoration: BoxDecoration(
-            color: isActive ? activeColor : c.border.withValues(alpha: 0.9),
+            color: isActive
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.36),
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
         );
@@ -1277,23 +1049,22 @@ class _PageIndicators extends StatelessWidget {
 
 class _NextButton extends StatelessWidget {
   final bool isLast;
-  final Color accentColor;
+  final Color textColor;
   final VoidCallback onTap;
 
   const _NextButton({
     required this.isLast,
-    required this.accentColor,
+    required this.textColor,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return FilledButton.icon(
       onPressed: onTap,
       style: FilledButton.styleFrom(
-        backgroundColor: accentColor,
-        foregroundColor: c.onPrimary,
+        backgroundColor: Colors.white,
+        foregroundColor: textColor,
         padding: EdgeInsets.symmetric(
           horizontal: isLast ? 26 : 24,
           vertical: 14,
@@ -1311,7 +1082,7 @@ class _NextButton extends StatelessWidget {
       label: Text(
         isLast ? context.t('onboarding.lets_go') : context.t('common.next'),
         style: context.text.labelLarge?.copyWith(
-          color: c.onPrimary,
+          color: textColor,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -1326,8 +1097,12 @@ class _OnboardingStep {
   final String title;
   final String subtitle;
   final String body;
-  final Color accentColor;
+  final List<Color> lightGradient;
+  final List<Color> darkGradient;
+  final Color glowColor;
+  final Color ctaTextColor;
   final String illustrationKey;
+  final List<IconData> orbitIcons;
   final List<String> highlights;
 
   const _OnboardingStep({
@@ -1335,8 +1110,12 @@ class _OnboardingStep {
     required this.title,
     required this.subtitle,
     required this.body,
-    required this.accentColor,
+    required this.lightGradient,
+    required this.darkGradient,
+    required this.glowColor,
+    required this.ctaTextColor,
     required this.illustrationKey,
+    this.orbitIcons = const [],
     this.highlights = const [],
   });
 }
