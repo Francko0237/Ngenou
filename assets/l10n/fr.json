@@ -1730,7 +1730,7 @@
                          "audience_friends":  "Amis",
                          "audience_private":  "Privé",
                          "audience_friends_hint":  "Visible uniquement par vos amis — non repartageable.",
-                         "composer_title_label":  "Titre (optionnel)",
+                         "composer_title_label":  "Titre )",
                          "composer_body_label":  "Partage une idée, question ou découverte...",
                          "composer_body_min_error":  "Écris au moins quelques mots.",
                          "composer_add_image":  "Ajouter une image",
