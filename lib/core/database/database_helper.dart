@@ -1483,6 +1483,16 @@ class DatabaseHelper {
     ];
     for (final table in tables) {
       try {
+        if (table == 'emplois_du_temps') {
+          final result = await db.rawQuery(
+            'SELECT COUNT(*) as count FROM emplois_du_temps WHERE is_deleted = 0 AND id != ?',
+            [StudyTask.manualScheduleId],
+          );
+          if ((Sqflite.firstIntValue(result) ?? 0) > 0) {
+            return true;
+          }
+          continue;
+        }
         final hasIsDeleted = table != 'badges';
         final sql = hasIsDeleted
             ? 'SELECT COUNT(*) as count FROM $table WHERE is_deleted = 0'
@@ -1493,9 +1503,21 @@ class DatabaseHelper {
         }
       } catch (_) {
         try {
-          final result = await db.rawQuery('SELECT COUNT(*) as count FROM $table');
-          if ((Sqflite.firstIntValue(result) ?? 0) > 0) {
-            return true;
+          if (table == 'emplois_du_temps') {
+            final result = await db.rawQuery(
+              'SELECT COUNT(*) as count FROM emplois_du_temps WHERE id != ?',
+              [StudyTask.manualScheduleId],
+            );
+            if ((Sqflite.firstIntValue(result) ?? 0) > 0) {
+              return true;
+            }
+          } else {
+            final result = await db.rawQuery(
+              'SELECT COUNT(*) as count FROM $table',
+            );
+            if ((Sqflite.firstIntValue(result) ?? 0) > 0) {
+              return true;
+            }
           }
         } catch (_) {}
       }

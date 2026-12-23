@@ -128,6 +128,8 @@ class _AccueilPageState extends State<AccueilPage> {
   Future<void> _onOverlaysBlockingChanged() async {
     if (!mounted || AppFlowService.overlaysBlockingNotifier.value) return;
     _refreshAllDataQuietly();
+    AppFlowService.notifySocialDataChanged();
+    _loadUnreadNotifs(forceRefresh: true);
     final welcomeBack = AppFlowService.consumePendingWelcomeBack();
     if (welcomeBack != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -184,8 +186,10 @@ class _AccueilPageState extends State<AccueilPage> {
     }
   }
 
-  Future<void> _loadUnreadNotifs() async {
-    final count = await SocialNotificationsService.fetchUnreadCount();
+  Future<void> _loadUnreadNotifs({bool forceRefresh = false}) async {
+    final count = await SocialNotificationsService.fetchUnreadCount(
+      forceRefresh: forceRefresh,
+    );
     if (mounted) setState(() => _unreadNotifs = count);
   }
 
@@ -273,6 +277,9 @@ class _AccueilPageState extends State<AccueilPage> {
       return;
     }
     setState(() => _navIndex = idx);
+    if (idx == 1) {
+      AppFlowService.notifySocialDataChanged();
+    }
     if (AppFlowService.overlaysBlockingNotifier.value) return;
     if (idx == 0) {
       final should = await TutorialService.shouldShow('decouvrir_tab');
@@ -486,7 +493,7 @@ class _AccueilPageState extends State<AccueilPage> {
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const NotificationsPage()),
-          ).then((_) => _loadUnreadNotifs());
+          ).then((_) => _loadUnreadNotifs(forceRefresh: true));
         },
         icon: Badge(
           isLabelVisible: _unreadNotifs > 0,

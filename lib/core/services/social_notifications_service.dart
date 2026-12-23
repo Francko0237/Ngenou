@@ -46,13 +46,28 @@ class SocialNotificationItem {
           : DateTime.now(),
     );
   }
+
+  SocialNotificationItem copyWith({bool? isRead}) {
+    return SocialNotificationItem(
+      id: id,
+      actorId: actorId,
+      actorName: actorName,
+      actorAvatarUrl: actorAvatarUrl,
+      type: type,
+      title: title,
+      body: body,
+      targetId: targetId,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt,
+    );
+  }
 }
 
 class SocialNotificationsService {
   static final SupabaseClient _client = Supabase.instance.client;
   static const String _prefFriendsKey = 'ngenou_notif_friends_v1';
   static const String _prefInteractionsKey = 'ngenou_notif_interactions_v1';
-  static const String _notifCacheKey = 'ngenou_notifications_cache_v1';
+  static String _cacheKeyFor(String uid) => 'ngenou_notifications_cache_$uid';
 
   static Future<bool> isFriendNotifEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -75,8 +90,10 @@ class SocialNotificationsService {
   }
 
   static Future<List<SocialNotificationItem>> getCachedNotifications() async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null) return [];
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_notifCacheKey);
+    final raw = prefs.getString(_cacheKeyFor(uid));
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
@@ -88,6 +105,41 @@ class SocialNotificationsService {
     } catch (_) {
       return [];
     }
+  }
+
+  static Future<void> _updateLocalCacheRead({
+    required String uid,
+    String? id,
+    String? type,
+    String? targetId,
+    bool markAll = false,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = _cacheKeyFor(uid);
+      final raw = prefs.getString(key);
+      if (raw == null || raw.isEmpty) return;
+      final list = (jsonDecode(raw) as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      bool changed = false;
+      for (final item in list) {
+        final match =
+            markAll ||
+            (id != null && item['id']?.toString() == id) ||
+            (type != null &&
+                targetId != null &&
+                item['type']?.toString() == type &&
+                item['target_id']?.toString() == targetId);
+        if (match && item['is_read'] != true) {
+          item['is_read'] = true;
+          changed = true;
+        }
+      }
+      if (changed) {
+        await prefs.setString(key, jsonEncode(list));
+      }
+    } catch (_) {}
   }
 
   /// Récupère les notifications sociales (cache mémoire SWR + cache disque).
@@ -143,7 +195,7 @@ class SocialNotificationsService {
             }
           } catch (_) {}
         }
-        await prefs.setString(_notifCacheKey, jsonEncode(list));
+        await prefs.setString(_cacheKeyFor(uid), jsonEncode(list));
         return list;
       },
     );
@@ -176,7 +228,7 @@ class SocialNotificationsService {
         fetcher: () async {
           final res = await _client
               .from('notifications')
-              .select('id, type')
+              .select('id, type, target_id')
               .eq('user_id', uid)
               .eq('is_read', false)
               .limit(50)
@@ -187,6 +239,7 @@ class SocialNotificationsService {
 
       final friendsEnabled = await isFriendNotifEnabled();
       final interactionsEnabled = await isInteractionNotifEnabled();
+      final seenReactionTargets = <String>{};
       int count = 0;
       for (final r in rows) {
         final t = r['type'] as String? ?? '';
@@ -198,6 +251,13 @@ class SocialNotificationsService {
             (t == 'post_comment' || t == 'post_reaction')) {
           continue;
         }
+        if (t == 'post_reaction') {
+          final targetId = r['target_id']?.toString() ?? '';
+          if (targetId.isNotEmpty) {
+            if (seenReactionTargets.contains(targetId)) continue;
+            seenReactionTargets.add(targetId);
+          }
+        }
         count++;
       }
       return count;
@@ -207,10 +267,36 @@ class SocialNotificationsService {
   }
 
   static Future<void> markAsRead(String notificationId) async {
-    await _client
+    final uid = AuthService.currentUser?.id;
+    final query = _client
         .from('notifications')
         .update({'is_read': true})
         .eq('id', notificationId);
+    if (uid != null) {
+      await query.eq('user_id', uid);
+      await _updateLocalCacheRead(uid: uid, id: notificationId);
+    } else {
+      await query;
+    }
+    SmartCache.instance.invalidatePrefix('notifs:');
+  }
+
+  /// Marque comme lues toutes les notifications regroupées d'un même type et cible
+  /// (ex: plusieurs réactions sur la même publication).
+  static Future<void> markTargetAsRead({
+    required String type,
+    required String targetId,
+  }) async {
+    final uid = AuthService.currentUser?.id;
+    if (uid == null || targetId.isEmpty) return;
+    await _client
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('user_id', uid)
+        .eq('type', type)
+        .eq('target_id', targetId)
+        .eq('is_read', false);
+    await _updateLocalCacheRead(uid: uid, type: type, targetId: targetId);
     SmartCache.instance.invalidatePrefix('notifs:');
   }
 
@@ -222,6 +308,7 @@ class SocialNotificationsService {
         .update({'is_read': true})
         .eq('user_id', uid)
         .eq('is_read', false);
+    await _updateLocalCacheRead(uid: uid, markAll: true);
     SmartCache.instance.invalidatePrefix('notifs:');
   }
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
+import '../../../core/services/app_flow_service.dart';
 import '../../../core/services/social_unread_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -73,7 +74,12 @@ class _CommunauteTabState extends State<CommunauteTab> {
                   ],
                   selectedIndex: _section,
                   scrollable: false,
-                  onChanged: (idx) => setState(() => _section = idx),
+                  onChanged: (idx) {
+                    setState(() => _section = idx);
+                    if (idx == 0 || idx == 1) {
+                      AppFlowService.notifySocialDataChanged();
+                    }
+                  },
                 ),
               ),
             ),
@@ -141,8 +147,12 @@ class _CommunauteTabState extends State<CommunauteTab> {
                               ],
                               selectedIndex: _section,
                               scrollable: true,
-                              onChanged: (idx) =>
-                                  setState(() => _section = idx),
+                              onChanged: (idx) {
+                                setState(() => _section = idx);
+                                if (idx == 0 || idx == 1) {
+                                  AppFlowService.notifySocialDataChanged();
+                                }
+                              },
                             ),
                           ),
                         ],
@@ -211,7 +221,10 @@ class _CommunauteTabState extends State<CommunauteTab> {
                           subtitle: context.t('community.groups_sub'),
                           selected: _section == 0,
                           badgeCount: unread.totalGroupsBadge,
-                          onTap: () => setState(() => _section = 0),
+                          onTap: () {
+                            setState(() => _section = 0);
+                            AppFlowService.notifySocialDataChanged();
+                          },
                         ),
                         const SizedBox(height: AppSpacing.xs + 2),
                         _DesktopSectionTile(
@@ -220,7 +233,10 @@ class _CommunauteTabState extends State<CommunauteTab> {
                           subtitle: context.t('community.friends_messages_sub'),
                           selected: _section == 1,
                           badgeCount: unread.totalFriendsBadge,
-                          onTap: () => setState(() => _section = 1),
+                          onTap: () {
+                            setState(() => _section = 1);
+                            AppFlowService.notifySocialDataChanged();
+                          },
                         ),
                         const SizedBox(height: AppSpacing.xs + 2),
                         _DesktopSectionTile(

@@ -19,6 +19,11 @@ class AppFlowService {
   static final ValueNotifier<int> checklistVersionNotifier =
       ValueNotifier<int>(0);
 
+  /// Incrémenté lorsque les données sociales (groupes, amis, invitations, DM)
+  /// doivent être rafraîchies sans action manuelle.
+  static final ValueNotifier<int> socialDataVersionNotifier =
+      ValueNotifier<int>(0);
+
   static String? _pendingWelcomeBackName;
 
   static void setSplashVisible(bool visible) {
@@ -50,5 +55,9 @@ class AppFlowService {
 
   static void notifyChecklistChanged() {
     checklistVersionNotifier.value++;
+  }
+
+  static void notifySocialDataChanged() {
+    socialDataVersionNotifier.value++;
   }
 }

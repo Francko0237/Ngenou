@@ -46,7 +46,6 @@ import 'core/services/app_flow_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/presence_service.dart';
 import 'core/services/social_unread_service.dart';
-import 'core/services/sync_service.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -484,7 +483,18 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
         PresenceService.instance.start();
         SocialUnreadService.instance.start();
         if (state.event == AuthChangeEvent.signedIn) {
-          _checkAllOverlays();
+          // Masquer immédiatement l'accueil avant tout appel réseau pour éviter
+          // que l'utilisateur navigue dans l'app avant l'écran de synchronisation.
+          if (mounted) {
+            setState(() {
+              _overlayReady = false;
+              _showInitialSync = false;
+              _showOnboarding = false;
+              _showBrandSetup = false;
+            });
+            _syncBlockingFlag();
+          }
+          _checkAllOverlays(verifyRemoteSession: false);
         }
       } else if (state.event == AuthChangeEvent.signedOut) {
         PresenceService.instance.stop();
@@ -514,7 +524,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
 
   /// Vérifie la synchronisation initiale en priorité absolue (séquestration),
   /// puis l'onboarding, puis les permissions (uniquement une fois connecté).
-  Future<void> _checkAllOverlays() async {
+  Future<void> _checkAllOverlays({bool verifyRemoteSession = true}) async {
     if (_checkingOverlays) {
       _recheckQueued = true;
       return;
@@ -536,33 +546,12 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
         return;
       }
 
-      final valid = await AuthService.verifySessionOrReset();
-      if (!valid) {
-        if (mounted) {
-          setState(() {
-            _showInitialSync = false;
-            _showOnboarding = false;
-            _showBrandSetup = false;
-            _overlayReady = true;
-          });
-          _syncBlockingFlag();
-        }
-        return;
-      }
-
-      // Nouveau compte créé à l'instant : inutile de bloquer sur une
-      // restauration cloud vide — on lance la sync en arrière-plan et on
-      // passe directement à la présentation (OnboardingPage).
-      if (AuthService.isFreshSignUpForCurrentUser()) {
-        await markInitialSyncDone();
-        unawaited(SyncService.instance.syncAll());
-        AuthService.clearFreshSignUpFlag();
-      } else {
-        final needsSync = await shouldShowInitialSync();
-        if (needsSync) {
+      if (verifyRemoteSession) {
+        final valid = await AuthService.verifySessionOrReset();
+        if (!valid) {
           if (mounted) {
             setState(() {
-              _showInitialSync = true;
+              _showInitialSync = false;
               _showOnboarding = false;
               _showBrandSetup = false;
               _overlayReady = true;
@@ -571,6 +560,20 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
           }
           return;
         }
+      }
+
+      final needsSync = await shouldShowInitialSync();
+      if (needsSync) {
+        if (mounted) {
+          setState(() {
+            _showInitialSync = true;
+            _showOnboarding = false;
+            _showBrandSetup = false;
+            _overlayReady = true;
+          });
+          _syncBlockingFlag();
+        }
+        return;
       }
 
       final needsOnboarding = await shouldShowOnboarding();

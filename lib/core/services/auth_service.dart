@@ -1613,7 +1613,11 @@ class AuthService {
       await prefs.remove(_localAvatarUrlKey);
       final syncKeys = prefs
           .getKeys()
-          .where((k) => k.startsWith('ngenou_initial_sync_done_'))
+          .where(
+            (k) =>
+                k.startsWith('ngenou_initial_sync_done_') ||
+                k.startsWith('ngenou_onboarding_done_'),
+          )
           .toList();
       for (final k in syncKeys) {
         await prefs.remove(k);

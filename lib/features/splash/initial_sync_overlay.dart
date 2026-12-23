@@ -10,8 +10,12 @@ import '../../core/providers/defis_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/schedule_provider.dart';
+import '../../core/models/social_group.dart';
 import '../../core/services/app_flow_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/direct_messages_service.dart';
+import '../../core/services/social_friends_service.dart';
+import '../../core/services/social_groups_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/tutorial_service.dart';
@@ -19,7 +23,6 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/ngenou_branded_loader.dart';
 import '../accueil/widgets/first_steps_checklist_card.dart';
-import 'onboarding_page.dart';
 
 /// Vérifie si la synchronisation initiale bloquante doit être affichée pour l'utilisateur actuel.
 Future<bool> shouldShowInitialSync() async {
@@ -136,6 +139,26 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay> {
         }
       }
 
+      // Préchargement social en parallèle (groupes, invitations, amis, DM)
+      // pour que les onglets soient prêts dès l'arrivée dans l'app.
+      try {
+        await Future.wait([
+          SocialGroupsService.fetchVisibleGroups(forceRefresh: true)
+              .timeout(const Duration(seconds: 7))
+              .catchError((_) => const <SocialGroup>[]),
+          SocialGroupsService.fetchMyInvitations(forceRefresh: true)
+              .timeout(const Duration(seconds: 7))
+              .catchError((_) => const <GroupInvitationItem>[]),
+          SocialFriendsService.fetchMyFriendships(forceRefresh: true)
+              .timeout(const Duration(seconds: 7))
+              .catchError((_) => const <FriendshipEntry>[]),
+          DirectMessagesService.fetchConversations()
+              .timeout(const Duration(seconds: 7))
+              .catchError((_) => const <DirectConversationSummary>[]),
+        ]);
+      } catch (_) {}
+      AppFlowService.notifySocialDataChanged();
+
       if (!mounted) return;
       _advanceStep(4, AppL10n.tr('splash.sync_ready'));
       await Future.delayed(const Duration(milliseconds: 600));
@@ -144,14 +167,11 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay> {
       await markInitialSyncDone();
 
       // Utilisateur de retour (déjà onboardé, données restaurées ou compte > 24h) :
-      // on ignore automatiquement l'onboarding, la checklist et les tutoriels débutant.
+      // on laisse toujours l'OnboardingPage s'afficher après la synchronisation,
+      // mais on masque la checklist et les tutoriels débutant pour un ancien compte.
       final isReturning = await AuthService.isReturningAccount();
+      AuthService.clearFreshSignUpFlag();
       if (isReturning) {
-        await markOnboardingDone(
-          syncRemote:
-              AuthService.currentUser?.userMetadata?['onboarding_completed'] !=
-              true,
-        );
         await FirstStepsChecklistCard.dismissForCurrentUser();
         await TutorialService.markAllDoneForCurrentUser();
         final name = await AuthService.getUsername();

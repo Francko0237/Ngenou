@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
+import '../../core/services/app_flow_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/direct_messages_service.dart';
 import '../../core/services/presence_service.dart';
@@ -31,6 +32,8 @@ class _FriendsPageState extends State<FriendsPage>
   final _searchCtrl = TextEditingController();
   int _tabIndex = 0;
   bool _loading = true;
+  bool _isLoadingData = false;
+  String? _loadedForUid;
   bool _searching = false;
   List<FriendshipEntry> _entries = [];
   List<PublicProfile> _searchResults = [];
@@ -45,39 +48,62 @@ class _FriendsPageState extends State<FriendsPage>
         setState(() => _tabIndex = _tabController.index);
       }
     });
+    AppFlowService.socialDataVersionNotifier.addListener(_onExternalDataRefresh);
+    AppFlowService.overlaysBlockingNotifier.addListener(_onExternalDataRefresh);
     _load();
   }
 
   @override
   void dispose() {
+    AppFlowService.socialDataVersionNotifier.removeListener(_onExternalDataRefresh);
+    AppFlowService.overlaysBlockingNotifier.removeListener(_onExternalDataRefresh);
     _tabController.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _load({bool forceRefresh = false}) async {
-    // 1. Hydratation instantanée depuis le cache local (zéro spinner au retour d'une conversation)
-    if (_entries.isEmpty && _conversations.isEmpty) {
-      final cachedResults = await Future.wait([
-        SocialFriendsService.getCachedFriendships(),
-        DirectMessagesService.getCachedConversations(),
-      ]);
-      final cachedEntries = cachedResults[0] as List<FriendshipEntry>;
-      final cachedConvs = cachedResults[1] as List<DirectConversationSummary>;
-      if (mounted && (cachedEntries.isNotEmpty || cachedConvs.isNotEmpty)) {
-        setState(() {
-          _entries = cachedEntries;
-          _conversations = cachedConvs;
-          _loading = false;
-        });
-      }
+  void _onExternalDataRefresh() {
+    if (!mounted || AppFlowService.overlaysBlockingNotifier.value) return;
+    final uid = AuthService.currentUser?.id;
+    if (uid != _loadedForUid) {
+      setState(() {
+        _entries = [];
+        _conversations = [];
+        _searchResults = [];
+      });
+      _load(forceRefresh: true);
+      return;
     }
+    _load(forceRefresh: _entries.isEmpty && _conversations.isEmpty);
+  }
 
-    // Ne jamais afficher de spinner si on a déjà des amis/conversations en mémoire
-    final showLoader = _entries.isEmpty && _conversations.isEmpty;
-    if (showLoader && mounted) setState(() => _loading = true);
-
+  Future<void> _load({bool forceRefresh = false}) async {
+    if (_isLoadingData && !forceRefresh) return;
+    _isLoadingData = true;
+    final uid = AuthService.currentUser?.id;
+    _loadedForUid = uid;
     try {
+      // 1. Hydratation instantanée depuis le cache local (zéro spinner au retour d'une conversation)
+      if (_entries.isEmpty && _conversations.isEmpty) {
+        final cachedResults = await Future.wait([
+          SocialFriendsService.getCachedFriendships(),
+          DirectMessagesService.getCachedConversations(),
+        ]);
+        final cachedEntries = cachedResults[0] as List<FriendshipEntry>;
+        final cachedConvs = cachedResults[1] as List<DirectConversationSummary>;
+        if (mounted && (cachedEntries.isNotEmpty || cachedConvs.isNotEmpty)) {
+          setState(() {
+            _entries = cachedEntries;
+            _conversations = cachedConvs;
+            _loading = false;
+          });
+        }
+      }
+
+      // Ne jamais afficher de spinner si on a déjà des amis/conversations en mémoire
+      final showLoader = _entries.isEmpty && _conversations.isEmpty;
+      if (showLoader && mounted) setState(() => _loading = true);
+
       final results = await Future.wait([
         SocialFriendsService.fetchMyFriendships(forceRefresh: forceRefresh),
         SocialFriendsService.searchUsers('').catchError((_) => _searchResults),
@@ -96,6 +122,8 @@ class _FriendsPageState extends State<FriendsPage>
       SocialUnreadService.instance.refresh();
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    } finally {
+      _isLoadingData = false;
     }
   }
 

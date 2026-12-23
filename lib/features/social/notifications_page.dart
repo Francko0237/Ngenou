@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
@@ -41,19 +42,21 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     final cached = await SocialNotificationsService.getCachedNotifications();
     if (cached.isNotEmpty && mounted) {
       setState(() {
         _items = _dedupeReactions(cached);
         _loading = false;
       });
-    } else {
+    } else if (_items.isEmpty && mounted) {
       setState(() => _loading = true);
     }
 
     try {
-      final list = await SocialNotificationsService.fetchNotifications();
+      final list = await SocialNotificationsService.fetchNotifications(
+        forceRefresh: forceRefresh,
+      );
       if (mounted) {
         setState(() {
           _items = _dedupeReactions(list);
@@ -90,8 +93,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _markAllRead() async {
+    if (mounted) {
+      setState(() {
+        _items = _items.map((n) => n.copyWith(isRead: true)).toList();
+      });
+    }
     await SocialNotificationsService.markAllAsRead();
-    await _load();
+    await _load(forceRefresh: true);
   }
 
   List<SocialNotificationItem> get _filteredItems {
@@ -201,12 +209,42 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _onNotificationTap(SocialNotificationItem n) async {
-    if (!n.isRead) await SocialNotificationsService.markAsRead(n.id);
+    if (!n.isRead) {
+      final isGroupedReaction =
+          n.type == 'post_reaction' &&
+          n.targetId != null &&
+          n.targetId!.isNotEmpty;
+      if (mounted) {
+        setState(() {
+          _items = _items.map((item) {
+            final match =
+                item.id == n.id ||
+                (isGroupedReaction &&
+                    item.type == 'post_reaction' &&
+                    item.targetId == n.targetId);
+            return match ? item.copyWith(isRead: true) : item;
+          }).toList();
+        });
+      }
+      if (isGroupedReaction) {
+        await SocialNotificationsService.markTargetAsRead(
+          type: n.type,
+          targetId: n.targetId!,
+        );
+      } else {
+        await SocialNotificationsService.markAsRead(n.id);
+      }
+      // S'il ne reste plus aucune notification non lue affichée, on nettoie
+      // aussi d'éventuelles lignes résiduelles plus anciennes côté serveur.
+      if (_items.every((x) => x.isRead)) {
+        unawaited(SocialNotificationsService.markAllAsRead());
+      }
+    }
     if (!mounted) return;
 
     if (n.type == 'post_comment' || n.type == 'post_reaction') {
       if (n.targetId == null || n.targetId!.isEmpty) {
-        _load();
+        _load(forceRefresh: true);
         return;
       }
       showDialog<void>(
@@ -223,7 +261,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             content: Text(context.tRead('social_chat.post_not_found')),
           ),
         );
-        _load();
+        _load(forceRefresh: true);
         return;
       }
       await Navigator.push(
@@ -235,7 +273,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ),
         ),
       );
-      _load();
+      _load(forceRefresh: true);
       return;
     }
 
@@ -244,7 +282,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         context,
         MaterialPageRoute(builder: (_) => const AdminReportsPage()),
       );
-      _load();
+      _load(forceRefresh: true);
       return;
     }
 
@@ -264,7 +302,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           MaterialPageRoute(builder: (_) => const FriendsPage()),
         );
       }
-      _load();
+      _load(forceRefresh: true);
     }
   }
 

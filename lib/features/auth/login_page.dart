@@ -107,9 +107,7 @@ class _LoginPageState extends State<LoginPage> {
     if (!connectivity.hasConnection) {
       await connectivity.recheck();
       if (!connectivity.hasConnection) {
-        setState(
-          () => _errorMessage = context.tRead('auth.err_network_short'),
-        );
+        setState(() => _errorMessage = context.tRead('auth.err_network_short'));
         return;
       }
     }
@@ -399,9 +397,7 @@ class _LoginPageState extends State<LoginPage> {
     if (!connectivity.hasConnection) {
       await connectivity.recheck();
       if (!connectivity.hasConnection) {
-        setState(
-          () => _errorMessage = context.tRead('auth.err_network_short'),
-        );
+        setState(() => _errorMessage = context.tRead('auth.err_network_short'));
         return;
       }
     }
@@ -452,30 +448,6 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             _buildBackground(isDark),
 
-            if (Navigator.of(context).canPop())
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppSpacing.sm,
-                    top: AppSpacing.sm,
-                  ),
-                  child: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: c.textPrimary,
-                      size: 20,
-                    ),
-                    style: IconButton.styleFrom(
-                      backgroundColor: c.subtleSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.chip),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
             if (isDesktop)
               _buildDesktopLayout(isDark)
             else
@@ -525,7 +497,8 @@ class _LoginPageState extends State<LoginPage> {
               ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: media.size.height -
+                  minHeight:
+                      media.size.height -
                       media.padding.top -
                       media.padding.bottom -
                       AppSpacing.xl * 2,
@@ -731,10 +704,7 @@ class _LoginPageState extends State<LoginPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showHeader) ...[
-            _buildHeader(isDark),
-            const SizedBox(height: 20),
-          ],
+          if (showHeader) ...[_buildHeader(isDark), const SizedBox(height: 20)],
           // Card principale qui regroupe tout
           AppCard(
             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -775,9 +745,7 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_isSignUp) ...[
-          _buildFieldLabel(
-            context.t('auth.username_label'),
-          ),
+          _buildFieldLabel(context.t('auth.username_label')),
           const SizedBox(height: 6),
           AppTextFormField(
             controller: _usernameController,
@@ -883,10 +851,7 @@ class _LoginPageState extends State<LoginPage> {
         if (_errorMessage != null) ...[
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: c.error.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -897,18 +862,12 @@ class _LoginPageState extends State<LoginPage> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      color: c.error,
-                      size: 18,
-                    ),
+                    Icon(Icons.error_outline_rounded, color: c.error, size: 18),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: context.text.bodySmall?.copyWith(
-                          color: c.error,
-                        ),
+                        style: context.text.bodySmall?.copyWith(color: c.error),
                       ),
                     ),
                   ],
@@ -1007,10 +966,7 @@ class _LoginPageState extends State<LoginPage> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [
-                    c.info.withValues(alpha: 0.12),
-                    Colors.transparent,
-                  ],
+                  colors: [c.info.withValues(alpha: 0.12), Colors.transparent],
                 ),
               ),
             ),
@@ -1051,10 +1007,7 @@ class _LoginPageState extends State<LoginPage> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
-                colors: [
-                  c.primary.withValues(alpha: 0.12),
-                  Colors.transparent,
-                ],
+                colors: [c.primary.withValues(alpha: 0.12), Colors.transparent],
               ),
             ),
           ),
@@ -1068,10 +1021,7 @@ class _LoginPageState extends State<LoginPage> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
-                colors: [
-                  c.info.withValues(alpha: 0.09),
-                  Colors.transparent,
-                ],
+                colors: [c.info.withValues(alpha: 0.09), Colors.transparent],
               ),
             ),
           ),
@@ -1127,25 +1077,7 @@ class _LoginPageState extends State<LoginPage> {
           style: context.text.bodyMedium?.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            _valuePill(
-              Icons.offline_bolt_rounded,
-              context.t('auth.pill_offline_courses'),
-            ),
-            _valuePill(
-              Icons.groups_rounded,
-              context.t('auth.pill_community'),
-            ),
-            _valuePill(
-              Icons.auto_awesome_rounded,
-              context.t('auth.pill_ai_tutor'),
-            ),
-          ],
-        ),
+        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6),
       ],
     );
   }
@@ -1314,11 +1246,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         child: Column(
           children: [
-            Icon(
-              icon,
-              color: selected ? c.primary : c.textSecondary,
-              size: 26,
-            ),
+            Icon(icon, color: selected ? c.primary : c.textSecondary, size: 26),
             const SizedBox(height: AppSpacing.sm),
             Text(
               label,
@@ -1344,10 +1272,7 @@ class _LoginPageState extends State<LoginPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(
-          context.t('auth.level_label'),
-          style: context.text.bodyMedium,
-        ),
+        Text(context.t('auth.level_label'), style: context.text.bodyMedium),
         const SizedBox(width: 10),
         Expanded(
           child: Wrap(
@@ -1495,11 +1420,8 @@ class _LoginPageState extends State<LoginPage> {
             height: 28,
             width: 28,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => Icon(
-              Icons.g_mobiledata_rounded,
-              size: 28,
-              color: c.error,
-            ),
+            errorBuilder: (_, __, ___) =>
+                Icon(Icons.g_mobiledata_rounded, size: 28, color: c.error),
           ),
           const SizedBox(width: 10),
           Text(
@@ -1676,7 +1598,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = context.tRead('auth.forgot_send_err', {'error': e.toString()});
+          _errorMessage = context.tRead('auth.forgot_send_err', {
+            'error': e.toString(),
+          });
         });
       }
     }
@@ -1717,7 +1641,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = context.tRead('auth.forgot_verify_err', {'error': e.toString()});
+          _errorMessage = context.tRead('auth.forgot_verify_err', {
+            'error': e.toString(),
+          });
         });
       }
     }
@@ -1757,7 +1683,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = context.tRead('auth.forgot_update_err', {'error': e.toString()});
+          _errorMessage = context.tRead('auth.forgot_update_err', {
+            'error': e.toString(),
+          });
         });
       }
     }
@@ -1794,7 +1722,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = context.tRead('auth.forgot_resend_err', {'error': '$e'});
+          _errorMessage = context.tRead('auth.forgot_resend_err', {
+            'error': '$e',
+          });
         });
       }
     }
@@ -1980,7 +1910,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               _errorMessage = null;
             }),
             icon: const Icon(Icons.edit_outlined, size: 14),
-            label: Text(context.t('auth.forgot_change_email'), style: context.text.labelSmall),
+            label: Text(
+              context.t('auth.forgot_change_email'),
+              style: context.text.labelSmall,
+            ),
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               foregroundColor: c.primary,
@@ -2020,11 +1953,16 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(context.t('auth.forgot_not_received'), style: context.text.bodySmall),
+              Text(
+                context.t('auth.forgot_not_received'),
+                style: context.text.bodySmall,
+              ),
               TextButton(
                 onPressed: _isLoading ? null : _resendCode,
                 child: Text(
-                  _codeResent ? context.t('auth.forgot_resent_ok') : context.t('auth.resend'),
+                  _codeResent
+                      ? context.t('auth.forgot_resent_ok')
+                      : context.t('auth.resend'),
                   style: context.text.labelSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: _codeResent ? c.success : c.primary,

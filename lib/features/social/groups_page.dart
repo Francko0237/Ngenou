@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_group.dart';
+import '../../core/services/app_flow_service.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_unread_service.dart';
 import '../../core/widgets/app_card.dart';
@@ -27,6 +29,8 @@ class _GroupsPageState extends State<GroupsPage>
   late final TabController _tabController;
   int _tabIndex = 0;
   bool _loading = true;
+  bool _isLoadingData = false;
+  String? _loadedForUid;
   List<SocialGroup> _groups = [];
   List<GroupInvitationItem> _invitations = [];
 
@@ -39,38 +43,60 @@ class _GroupsPageState extends State<GroupsPage>
         setState(() => _tabIndex = _tabController.index);
       }
     });
+    AppFlowService.socialDataVersionNotifier.addListener(_onExternalDataRefresh);
+    AppFlowService.overlaysBlockingNotifier.addListener(_onExternalDataRefresh);
     _load();
   }
 
   @override
   void dispose() {
+    AppFlowService.socialDataVersionNotifier.removeListener(_onExternalDataRefresh);
+    AppFlowService.overlaysBlockingNotifier.removeListener(_onExternalDataRefresh);
     _tabController.dispose();
     super.dispose();
   }
 
-  Future<void> _load({bool forceRefresh = false}) async {
-    // 1. Hydratation instantanée depuis le cache local (zéro spinner au retour d'un groupe)
-    if (_groups.isEmpty && _invitations.isEmpty) {
-      final cachedResults = await Future.wait([
-        SocialGroupsService.getCachedVisibleGroups(),
-        SocialGroupsService.getCachedInvitations(),
-      ]);
-      final cachedGroups = cachedResults[0] as List<SocialGroup>;
-      final cachedInvites = cachedResults[1] as List<GroupInvitationItem>;
-      if (mounted && (cachedGroups.isNotEmpty || cachedInvites.isNotEmpty)) {
-        setState(() {
-          _groups = cachedGroups;
-          _invitations = cachedInvites;
-          _loading = false;
-        });
-      }
+  void _onExternalDataRefresh() {
+    if (!mounted || AppFlowService.overlaysBlockingNotifier.value) return;
+    final uid = AuthService.currentUser?.id;
+    if (uid != _loadedForUid) {
+      setState(() {
+        _groups = [];
+        _invitations = [];
+      });
+      _load(forceRefresh: true);
+      return;
     }
+    _load(forceRefresh: _groups.isEmpty);
+  }
 
-    // Ne jamais masquer des données déjà affichées derrière un spinner
-    final showLoader = _groups.isEmpty && _invitations.isEmpty;
-    if (showLoader && mounted) setState(() => _loading = true);
-
+  Future<void> _load({bool forceRefresh = false}) async {
+    if (_isLoadingData && !forceRefresh) return;
+    _isLoadingData = true;
+    final uid = AuthService.currentUser?.id;
+    _loadedForUid = uid;
     try {
+      // 1. Hydratation instantanée depuis le cache local (zéro spinner au retour d'un groupe)
+      if (_groups.isEmpty && _invitations.isEmpty) {
+        final cachedResults = await Future.wait([
+          SocialGroupsService.getCachedVisibleGroups(),
+          SocialGroupsService.getCachedInvitations(),
+        ]);
+        final cachedGroups = cachedResults[0] as List<SocialGroup>;
+        final cachedInvites = cachedResults[1] as List<GroupInvitationItem>;
+        if (mounted && (cachedGroups.isNotEmpty || cachedInvites.isNotEmpty)) {
+          setState(() {
+            _groups = cachedGroups;
+            _invitations = cachedInvites;
+            _loading = false;
+          });
+        }
+      }
+
+      // Ne jamais masquer des données déjà affichées derrière un spinner
+      final showLoader = _groups.isEmpty && _invitations.isEmpty;
+      if (showLoader && mounted) setState(() => _loading = true);
+
       final results = await Future.wait([
         SocialGroupsService.fetchVisibleGroups(forceRefresh: forceRefresh),
         SocialGroupsService.fetchMyInvitations(forceRefresh: forceRefresh),
@@ -85,6 +111,8 @@ class _GroupsPageState extends State<GroupsPage>
       SocialUnreadService.instance.refresh();
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    } finally {
+      _isLoadingData = false;
     }
   }
 
