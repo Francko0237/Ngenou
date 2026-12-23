@@ -42,9 +42,11 @@ import 'features/catalogue/catalogue_courses_page.dart';
 import 'features/enseignant/enseignant_dashboard_page.dart';
 import 'features/extensions/extensions_manager_page.dart';
 import 'features/extensions/extension_host_page.dart';
+import 'core/services/app_flow_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/presence_service.dart';
 import 'core/services/social_unread_service.dart';
+import 'core/services/sync_service.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -454,11 +456,20 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
   // Devient true quand _initOverlays() a fini : empêche tout flash avant de savoir
   // quel overlay afficher (ou aucun).
   bool _overlayReady = false;
+  bool _checkingOverlays = false;
+  bool _recheckQueued = false;
   StreamSubscription<AuthState>? _authSub;
+
+  void _syncBlockingFlag() {
+    AppFlowService.setShellOverlayActive(
+      !_overlayReady || _showInitialSync || _showOnboarding || _showBrandSetup,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    _syncBlockingFlag();
     _initOverlays();
 
     // Re-vérifier les overlays et synchroniser la présence temps réel.
@@ -478,6 +489,15 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
       } else if (state.event == AuthChangeEvent.signedOut) {
         PresenceService.instance.stop();
         SocialUnreadService.instance.stop();
+        if (mounted) {
+          setState(() {
+            _showInitialSync = false;
+            _showOnboarding = false;
+            _showBrandSetup = false;
+            _overlayReady = true;
+          });
+          _syncBlockingFlag();
+        }
       }
     });
   }
@@ -495,67 +515,105 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
   /// Vérifie la synchronisation initiale en priorité absolue (séquestration),
   /// puis l'onboarding, puis les permissions (uniquement une fois connecté).
   Future<void> _checkAllOverlays() async {
-    if (!AuthService.isAuthenticated) {
+    if (_checkingOverlays) {
+      _recheckQueued = true;
+      return;
+    }
+    _checkingOverlays = true;
+    AppFlowService.setShellOverlayActive(true);
+
+    try {
+      if (!AuthService.isAuthenticated) {
+        if (mounted) {
+          setState(() {
+            _showInitialSync = false;
+            _showOnboarding = false;
+            _showBrandSetup = false;
+            _overlayReady = true;
+          });
+          _syncBlockingFlag();
+        }
+        return;
+      }
+
+      final valid = await AuthService.verifySessionOrReset();
+      if (!valid) {
+        if (mounted) {
+          setState(() {
+            _showInitialSync = false;
+            _showOnboarding = false;
+            _showBrandSetup = false;
+            _overlayReady = true;
+          });
+          _syncBlockingFlag();
+        }
+        return;
+      }
+
+      // Nouveau compte créé à l'instant : inutile de bloquer sur une
+      // restauration cloud vide — on lance la sync en arrière-plan et on
+      // passe directement à la présentation (OnboardingPage).
+      if (AuthService.isFreshSignUpForCurrentUser()) {
+        await markInitialSyncDone();
+        unawaited(SyncService.instance.syncAll());
+        AuthService.clearFreshSignUpFlag();
+      } else {
+        final needsSync = await shouldShowInitialSync();
+        if (needsSync) {
+          if (mounted) {
+            setState(() {
+              _showInitialSync = true;
+              _showOnboarding = false;
+              _showBrandSetup = false;
+              _overlayReady = true;
+            });
+            _syncBlockingFlag();
+          }
+          return;
+        }
+      }
+
+      final needsOnboarding = await shouldShowOnboarding();
+      if (needsOnboarding) {
+        if (mounted) {
+          setState(() {
+            _showInitialSync = false;
+            _showOnboarding = true;
+            _showBrandSetup = false;
+            _overlayReady = true;
+          });
+          _syncBlockingFlag();
+        }
+        return;
+      }
+
+      final showBrand = await shouldShowBrandSetup();
+      if (!mounted) return;
+      await WidgetsBinding.instance.endOfFrame;
       if (mounted) {
         setState(() {
           _showInitialSync = false;
           _showOnboarding = false;
-          _showBrandSetup = false;
+          _showBrandSetup = showBrand;
           _overlayReady = true;
         });
+        _syncBlockingFlag();
       }
-      return;
-    }
-
-    final valid = await AuthService.verifySessionOrReset();
-    if (!valid) {
-      if (mounted) {
-        setState(() {
-          _showInitialSync = false;
-          _showOnboarding = false;
-          _showBrandSetup = false;
-          _overlayReady = true;
-        });
+    } finally {
+      _checkingOverlays = false;
+      if (_recheckQueued && mounted) {
+        _recheckQueued = false;
+        unawaited(_checkAllOverlays());
       }
-      return;
-    }
-
-    final needsSync = await shouldShowInitialSync();
-    if (needsSync) {
-      if (mounted) {
-        setState(() {
-          _showInitialSync = true;
-          _overlayReady = true;
-        });
-      }
-      return;
-    }
-
-    final needsOnboarding = await shouldShowOnboarding();
-    if (needsOnboarding) {
-      if (mounted) {
-        setState(() {
-          _showOnboarding = true;
-          _overlayReady = true;
-        });
-      }
-      return;
-    }
-
-    final showBrand = await shouldShowBrandSetup();
-    if (!mounted) return;
-    await WidgetsBinding.instance.endOfFrame;
-    if (mounted) {
-      setState(() {
-        _showBrandSetup = showBrand;
-        _overlayReady = true;
-      });
     }
   }
 
   Future<void> _checkBrandSetup() async {
     final show = await shouldShowBrandSetup();
-    if (mounted) setState(() => _showBrandSetup = show);
+    if (mounted) {
+      setState(() => _showBrandSetup = show);
+      _syncBlockingFlag();
+    }
   }
 
   @override
@@ -610,7 +668,9 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
                 textDirection: TextDirection.ltr,
                 child: OnboardingPage(
                   onDone: () async {
+                    if (!mounted) return;
                     setState(() => _showOnboarding = false);
+                    _syncBlockingFlag();
                     await _checkBrandSetup();
                   },
                 ),
@@ -624,7 +684,10 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: BrandSetupPage(
-                  onDone: () => setState(() => _showBrandSetup = false),
+                  onDone: () {
+                    setState(() => _showBrandSetup = false);
+                    _syncBlockingFlag();
+                  },
                 ),
               ),
           ],

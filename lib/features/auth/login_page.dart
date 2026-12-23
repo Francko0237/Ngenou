@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
+import '../../core/services/app_flow_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/providers/theme_provider.dart';
@@ -81,17 +82,20 @@ class _LoginPageState extends State<LoginPage> {
 
     final messenger = ScaffoldMessenger.of(context);
     final successColor = context.colors.success;
+    final blocked = AppFlowService.overlaysBlockingNotifier.value;
     context.go('/');
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(successMsg),
-        backgroundColor: successColor,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.chip),
+    if (!blocked) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(successMsg),
+          backgroundColor: successColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+          ),
         ),
-      ),
-    );
+      );
+    }
   }
 
   Future<void> _submit() async {
@@ -160,7 +164,9 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) {
         await _performSyncAndRedirect(
           context,
-          _isSignUp ? "Compte créé !" : "Connexion réussie !",
+          _isSignUp
+              ? context.tRead('auth.signup_success')
+              : context.tRead('auth.signin_success'),
         );
       }
     } catch (e) {
@@ -407,7 +413,10 @@ class _LoginPageState extends State<LoginPage> {
       final success = await AuthService.signInWithGoogle();
       if (success) {
         if (mounted) {
-          await _performSyncAndRedirect(context, "Connexion réussie !");
+          await _performSyncAndRedirect(
+            context,
+            context.tRead('auth.signin_success'),
+          );
         }
       } else {
         setState(

@@ -23,6 +23,56 @@ class AuthService {
   static const String _localAvatarUrlKey = 'local_avatar_url';
   static const String _appResetNoticeKey = 'ngenou_app_reset_notice';
 
+  static bool _recentSignUp = false;
+  static String? _recentSignUpUserId;
+
+  /// Vrai juste après une création de compte explicite (email ou téléphone)
+  /// sur cette session afin de router vers l'onboarding sans bloquer sur
+  /// un écran de restauration cloud vide.
+  static bool isFreshSignUpForCurrentUser() {
+    final uid = currentUser?.id;
+    return _recentSignUp &&
+        uid != null &&
+        (_recentSignUpUserId == null || _recentSignUpUserId == uid);
+  }
+
+  static void clearFreshSignUpFlag() {
+    _recentSignUp = false;
+    _recentSignUpUserId = null;
+  }
+
+  /// Enregistre côté Supabase que l'utilisateur a terminé l'onboarding.
+  /// Silencieux en cas de mode hors-ligne.
+  static Future<void> markRemoteOnboardingCompleted() async {
+    if (!isAuthenticated) return;
+    try {
+      await _client.auth.updateUser(
+        UserAttributes(data: {'onboarding_completed': true}),
+      );
+    } catch (e) {
+      debugPrint('[AuthService] markRemoteOnboardingCompleted error: $e');
+    }
+  }
+
+  /// Détermine si le compte courant appartient à un utilisateur de retour
+  /// (déjà onboardé, activité cloud restaurée, ou compte créé depuis >= 24h).
+  static Future<bool> isReturningAccount() async {
+    if (isFreshSignUpForCurrentUser()) return false;
+    final user = currentUser;
+    if (user == null) return false;
+    if (user.userMetadata?['onboarding_completed'] == true) return true;
+    try {
+      if (await DatabaseHelper.instance.hasAnySyncedUserActivity()) return true;
+    } catch (_) {}
+    final created = DateTime.tryParse(user.createdAt);
+    if (created != null &&
+        DateTime.now().toUtc().difference(created.toUtc()) >=
+            const Duration(hours: 24)) {
+      return true;
+    }
+    return false;
+  }
+
   /// Message affiché sur l'écran de connexion si la session locale a été
   /// invalidée suite à une réinitialisation de la base de données.
   static Future<bool> consumeAppResetNotice() async {
@@ -501,25 +551,12 @@ class AuthService {
     String? schoolLevel,
   }) async {
     final virtualEmail = _phoneToVirtualEmail(phone);
+    _recentSignUp = true;
+    _recentSignUpUserId = null;
 
     AuthResponse response;
     try {
-      response = await _client.auth.signUp(
-        email: virtualEmail,
-        password: password,
-        data: {
-          'username': username,
-          'phone': phone,
-          'role': role,
-          if (schoolLevel != null) 'school_level': schoolLevel,
-          'auth_method': 'phone',
-          'preferred_language': LocaleProvider.currentLanguageCode,
-        },
-      );
-    } on AuthException catch (e) {
-      if (schoolLevel == 'secondaire' &&
-          e.message.contains('profiles_school_level_check')) {
-        // Fallback si la table Supabase n'a pas encore exécuté la migration 'secondaire'
+      try {
         response = await _client.auth.signUp(
           email: virtualEmail,
           password: password,
@@ -527,13 +564,39 @@ class AuthService {
             'username': username,
             'phone': phone,
             'role': role,
-            'school_level': 'college',
+            if (schoolLevel != null) 'school_level': schoolLevel,
             'auth_method': 'phone',
+            'preferred_language': LocaleProvider.currentLanguageCode,
           },
         );
-      } else {
-        rethrow;
+      } on AuthException catch (e) {
+        if (schoolLevel == 'secondaire' &&
+            e.message.contains('profiles_school_level_check')) {
+          // Fallback si la table Supabase n'a pas encore exécuté la migration 'secondaire'
+          response = await _client.auth.signUp(
+            email: virtualEmail,
+            password: password,
+            data: {
+              'username': username,
+              'phone': phone,
+              'role': role,
+              'school_level': 'college',
+              'auth_method': 'phone',
+            },
+          );
+        } else {
+          rethrow;
+        }
       }
+    } catch (_) {
+      clearFreshSignUpFlag();
+      rethrow;
+    }
+
+    if (response.session != null && response.user != null) {
+      _recentSignUpUserId = response.user!.id;
+    } else {
+      clearFreshSignUpFlag();
     }
 
     // Sauvegarder localement
@@ -596,36 +659,44 @@ class AuthService {
     String role = 'student',
     String? schoolLevel,
   }) async {
+    _recentSignUp = true;
+    _recentSignUpUserId = null;
+
     AuthResponse response;
     try {
-      response = await _client.auth.signUp(
-        email: email,
-        password: password,
-        data: {
-          'username': username,
-          'role': role,
-          if (schoolLevel != null) 'school_level': schoolLevel,
-          'auth_method': 'email',
-          'preferred_language': LocaleProvider.currentLanguageCode,
-        },
-      );
-    } on AuthException catch (e) {
-      if (schoolLevel == 'secondaire' &&
-          e.message.contains('profiles_school_level_check')) {
-        // Fallback si la table Supabase n'a pas encore exécuté la migration 'secondaire'
+      try {
         response = await _client.auth.signUp(
           email: email,
           password: password,
           data: {
             'username': username,
             'role': role,
-            'school_level': 'college',
+            if (schoolLevel != null) 'school_level': schoolLevel,
             'auth_method': 'email',
+            'preferred_language': LocaleProvider.currentLanguageCode,
           },
         );
-      } else {
-        rethrow;
+      } on AuthException catch (e) {
+        if (schoolLevel == 'secondaire' &&
+            e.message.contains('profiles_school_level_check')) {
+          // Fallback si la table Supabase n'a pas encore exécuté la migration 'secondaire'
+          response = await _client.auth.signUp(
+            email: email,
+            password: password,
+            data: {
+              'username': username,
+              'role': role,
+              'school_level': 'college',
+              'auth_method': 'email',
+            },
+          );
+        } else {
+          rethrow;
+        }
       }
+    } catch (_) {
+      clearFreshSignUpFlag();
+      rethrow;
     }
 
     final prefs = await SharedPreferences.getInstance();
@@ -661,6 +732,12 @@ class AuthService {
           '[AuthService] Connexion directe échouée : ${signInErr.message}',
         );
       }
+    }
+
+    if (response.session != null && response.user != null) {
+      _recentSignUpUserId = response.user!.id;
+    } else {
+      clearFreshSignUpFlag();
     }
 
     // Envoi de l'e-mail de bienvenue personnalisé (direct Gmail SMTP)
@@ -1522,6 +1599,7 @@ class AuthService {
     } catch (e) {
       debugPrint("Erreur de déconnexion distante: $e");
     } finally {
+      clearFreshSignUpFlag();
       // Purger toujours les données locales et le cache mémoire
       SmartCache.instance.clearAll();
       await DatabaseHelper.instance.clearLocalData();

@@ -1465,6 +1465,44 @@ class DatabaseHelper {
     return (Sqflite.firstIntValue(result) ?? 0) > 0;
   }
 
+  /// Indique si la base locale contient déjà une activité synchronisée
+  /// (cours, scores, progression, planning, défis, tchat IA ou badges).
+  /// Permet de distinguer un utilisateur de retour d'un nouveau compte.
+  Future<bool> hasAnySyncedUserActivity() async {
+    final db = await database;
+    const tables = [
+      'progression',
+      'scores',
+      'cours_personnalises',
+      'projets',
+      'emplois_du_temps',
+      'taches_revision',
+      'defis_quotidiens_sessions',
+      'tchat_ia_messages',
+      'badges',
+    ];
+    for (final table in tables) {
+      try {
+        final hasIsDeleted = table != 'badges';
+        final sql = hasIsDeleted
+            ? 'SELECT COUNT(*) as count FROM $table WHERE is_deleted = 0'
+            : 'SELECT COUNT(*) as count FROM $table';
+        final result = await db.rawQuery(sql);
+        if ((Sqflite.firstIntValue(result) ?? 0) > 0) {
+          return true;
+        }
+      } catch (_) {
+        try {
+          final result = await db.rawQuery('SELECT COUNT(*) as count FROM $table');
+          if ((Sqflite.firstIntValue(result) ?? 0) > 0) {
+            return true;
+          }
+        } catch (_) {}
+      }
+    }
+    return false;
+  }
+
   // Purge complète de la base de données locale (lors de la déconnexion)
   Future<void> clearLocalData() async {
     final db = await database;

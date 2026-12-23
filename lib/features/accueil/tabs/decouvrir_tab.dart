@@ -43,6 +43,7 @@ class DecouvrirTab extends StatefulWidget {
   final String username;
   final String? avatarUrl;
   final VoidCallback? onExploreCourses;
+  final VoidCallback? onOpenCommunity;
   final VoidCallback? onOpenQuotidien;
   final ValueListenable<int>? composerSignal;
   final GlobalKey? optionsKey;
@@ -54,6 +55,7 @@ class DecouvrirTab extends StatefulWidget {
     required this.username,
     this.avatarUrl,
     this.onExploreCourses,
+    this.onOpenCommunity,
     this.onOpenQuotidien,
     this.composerSignal,
     this.optionsKey,
@@ -484,7 +486,11 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
           ),
           const SizedBox(height: 14),
         ],
-        FirstStepsChecklistCard(onExploreCourses: widget.onExploreCourses),
+        FirstStepsChecklistCard(
+          onExploreCourses: widget.onExploreCourses,
+          onOpenCommunity: widget.onOpenCommunity,
+          onOpenQuotidien: widget.onOpenQuotidien,
+        ),
         const SizedBox(height: 12),
         if (!isDesktop) ...[
           AppTabBar(

@@ -1,35 +1,56 @@
-import 'dart:math' as math;
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
+import '../../core/providers/theme_provider.dart';
+import '../../core/services/auth_service.dart';
 
-const _kOnboardingDone = 'ngenou_onboarding_done_v1';
+const _kLegacyOnboardingDone = 'ngenou_onboarding_done_v1';
 
-/// Largeur maximale du contenu sur tablette / desktop.
-const double _kOnboardingMaxWidth = AppBreakpoints.feedMaxWidth;
+String _onboardingKeyForUser(String uid) => 'ngenou_onboarding_done_$uid';
 
 Future<bool> shouldShowOnboarding() async {
+  if (!AuthService.isAuthenticated) return false;
+  final user = AuthService.currentUser;
+  if (user == null) return false;
   final prefs = await SharedPreferences.getInstance();
-  return !(prefs.getBool(_kOnboardingDone) ?? false);
+  return !(prefs.getBool(_onboardingKeyForUser(user.id)) ?? false);
 }
 
-Future<void> markOnboardingDone() async {
+Future<void> markOnboardingDone({bool syncRemote = true}) async {
+  final user = AuthService.currentUser;
+  if (user == null) return;
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool(_kOnboardingDone, true);
+  await prefs.setBool(_onboardingKeyForUser(user.id), true);
+  if (syncRemote) {
+    unawaited(AuthService.markRemoteOnboardingCompleted());
+  }
 }
 
-/// Permet de réinitialiser l'onboarding (ex: pour revoir le guide)
+/// Permet de réinitialiser l'onboarding pour l'utilisateur courant.
 Future<void> resetOnboarding() async {
   final prefs = await SharedPreferences.getInstance();
-  await prefs.remove(_kOnboardingDone);
+  final uid = AuthService.currentUser?.id;
+  if (uid != null) {
+    await prefs.remove(_onboardingKeyForUser(uid));
+  }
+  await prefs.remove(_kLegacyOnboardingDone);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
 class OnboardingPage extends StatefulWidget {
   final VoidCallback onDone;
-  const OnboardingPage({super.key, required this.onDone});
+  final bool isReplay;
+
+  const OnboardingPage({
+    super.key,
+    required this.onDone,
+    this.isReplay = false,
+  });
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -41,53 +62,71 @@ class _OnboardingPageState extends State<OnboardingPage>
   int _currentPage = 0;
   late AnimationController _slideController;
   late AnimationController _pulseController;
-  late AnimationController _particleController;
 
-  List<_OnboardingStep> get _steps => [
+  List<_OnboardingStep> _buildSteps(BuildContext context, AppColorTokens c) => [
     _OnboardingStep(
-      emoji: '🎓',
-      title: AppL10n.tr('onboarding.step0_title'),
-      subtitle: AppL10n.tr('onboarding.step0_sub'),
-      body: AppL10n.tr('onboarding.step0_body'),
-      gradient: AppBrandPalette.welcomeGradient,
-      accentColor: AppBrandPalette.welcomeAccent,
+      icon: Icons.school_rounded,
+      title: context.t('onboarding.step0_title'),
+      subtitle: context.t('onboarding.step0_sub'),
+      body: context.t('onboarding.step0_body'),
+      accentColor: c.primary,
       illustrationKey: 'welcome',
+      highlights: [
+        context.t('onboarding.pillar_learn'),
+        context.t('onboarding.pillar_understand'),
+        context.t('onboarding.pillar_master'),
+      ],
     ),
     _OnboardingStep(
-      emoji: '📚',
-      title: AppL10n.tr('onboarding.step1_title'),
-      subtitle: AppL10n.tr('onboarding.step1_sub'),
-      body: AppL10n.tr('onboarding.step1_body'),
-      gradient: AppBrandPalette.coursGradient,
-      accentColor: AppBrandPalette.coursAccent,
+      icon: Icons.folder_copy_rounded,
+      title: context.t('onboarding.step1_title'),
+      subtitle: context.t('onboarding.step1_sub'),
+      body: context.t('onboarding.step1_body'),
+      accentColor: c.info,
       illustrationKey: 'cours',
+      highlights: [
+        context.t('onboarding.mock_course_folder'),
+        context.t('onboarding.mock_course_offline'),
+        context.t('onboarding.learner'),
+      ],
     ),
     _OnboardingStep(
-      emoji: '💬',
-      title: AppL10n.tr('onboarding.step2_title'),
-      subtitle: AppL10n.tr('onboarding.step2_sub'),
-      body: AppL10n.tr('onboarding.step2_body'),
-      gradient: AppBrandPalette.aiGradient,
-      accentColor: AppBrandPalette.aiAccent,
+      icon: Icons.groups_rounded,
+      title: context.t('onboarding.step2_title'),
+      subtitle: context.t('onboarding.step2_sub'),
+      body: context.t('onboarding.step2_body'),
+      accentColor: c.success,
       illustrationKey: 'community',
+      highlights: [
+        context.t('onboarding.mock_comm_msg'),
+        context.t('onboarding.mock_comm_reply'),
+        context.t('onboarding.mock_course_offline'),
+      ],
     ),
     _OnboardingStep(
-      emoji: '📅',
-      title: AppL10n.tr('onboarding.step3_title'),
-      subtitle: AppL10n.tr('onboarding.step3_sub'),
-      body: AppL10n.tr('onboarding.step3_body'),
-      gradient: AppBrandPalette.progressionGradient,
-      accentColor: AppBrandPalette.progressionAccent,
+      icon: Icons.calendar_month_rounded,
+      title: context.t('onboarding.step3_title'),
+      subtitle: context.t('onboarding.step3_sub'),
+      body: context.t('onboarding.step3_body'),
+      accentColor: c.warning,
       illustrationKey: 'progression',
+      highlights: [
+        context.t('onboarding.level_2'),
+        context.t('onboarding.learner'),
+        context.t('onboarding.mock_streak_days'),
+      ],
     ),
     _OnboardingStep(
-      emoji: '✨',
-      title: AppL10n.tr('onboarding.step4_title'),
-      subtitle: AppL10n.tr('onboarding.step4_sub'),
-      body: AppL10n.tr('onboarding.step4_body'),
-      gradient: AppBrandPalette.launchGradient,
-      accentColor: AppBrandPalette.launchAccent,
+      icon: Icons.auto_awesome_rounded,
+      title: context.t('onboarding.step4_title'),
+      subtitle: context.t('onboarding.step4_sub'),
+      body: context.t('onboarding.step4_body'),
+      accentColor: c.primary,
       illustrationKey: 'ai',
+      highlights: [
+        context.t('onboarding.mock_ai_offline'),
+        context.t('onboarding.pillar_understand'),
+      ],
     ),
   ];
 
@@ -96,33 +135,27 @@ class _OnboardingPageState extends State<OnboardingPage>
     super.initState();
     _slideController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 550),
+      duration: const Duration(milliseconds: 480),
     )..forward();
 
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 2200),
     )..repeat(reverse: true);
-
-    _particleController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3000),
-    )..repeat();
   }
 
   @override
   void dispose() {
     _slideController.dispose();
     _pulseController.dispose();
-    _particleController.dispose();
     _pageController.dispose();
     super.dispose();
   }
 
-  void _nextPage() {
-    if (_currentPage < _steps.length - 1) {
+  void _nextPage(int totalSteps) {
+    if (_currentPage < totalSteps - 1) {
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 400),
+        duration: const Duration(milliseconds: 380),
         curve: Curves.easeInOutCubic,
       );
     } else {
@@ -133,14 +166,16 @@ class _OnboardingPageState extends State<OnboardingPage>
   void _prevPage() {
     if (_currentPage > 0) {
       _pageController.previousPage(
-        duration: const Duration(milliseconds: 400),
+        duration: const Duration(milliseconds: 380),
         curve: Curves.easeInOutCubic,
       );
     }
   }
 
   Future<void> _finish() async {
-    await markOnboardingDone();
+    if (!widget.isReplay) {
+      await markOnboardingDone();
+    }
     widget.onDone();
   }
 
@@ -150,201 +185,283 @@ class _OnboardingPageState extends State<OnboardingPage>
     _slideController.forward();
   }
 
-  List<Widget> _buildFloatingParticles() {
-    return List.generate(8, (i) {
-      return AnimatedBuilder(
-        animation: _particleController,
-        builder: (context, _) {
-          final t = (_particleController.value + i * 0.125) % 1.0;
-          final size = MediaQuery.sizeOf(context);
-          final x =
-              (i * 0.13 + 0.05 + math.sin(t * 2 * math.pi + i) * 0.08)
-                  .clamp(0.0, 1.0);
-          final y = 1.0 - t;
-          final opacity = (math.sin(t * math.pi)).clamp(0.0, 1.0) * 0.22;
-          final particleSize = 5.0 + (i % 3) * 4.0;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final steps = _buildSteps(context, c);
+    final step = steps[_currentPage];
+    final isLast = _currentPage == steps.length - 1;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 760;
 
-          return Positioned(
-            left: x * size.width,
-            top: y * size.height,
-            child: Opacity(
-              opacity: opacity.toDouble(),
-              child: Container(
-                width: particleSize,
-                height: particleSize,
-                decoration: BoxDecoration(
-                  color: AppBrandPalette.onGradient,
-                  shape: i % 2 == 0 ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: i % 2 == 0
-                      ? null
-                      : BorderRadius.circular(AppSpacing.xs / 2),
+    return Scaffold(
+      backgroundColor: c.background,
+      body: Stack(
+        children: [
+          // Halos ambiants doux respectant le thème clair / sombre
+          Positioned(
+            top: -120,
+            right: -90,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 520),
+              curve: Curves.easeInOut,
+              width: 340,
+              height: 340,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    step.accentColor.withValues(alpha: isDark ? 0.18 : 0.10),
+                    step.accentColor.withValues(alpha: 0.0),
+                  ],
                 ),
               ),
             ),
-          );
-        },
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final step = _steps[_currentPage];
-    final isLast = _currentPage == _steps.length - 1;
-
-    return Scaffold(
-      body: AnimatedContainer(
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: step.gradient,
           ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              // Particules flottantes
-              ..._buildFloatingParticles(),
+          Positioned(
+            bottom: -140,
+            left: -100,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 520),
+              curve: Curves.easeInOut,
+              width: 320,
+              height: 320,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    c.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+                    c.primary.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
 
-              // Contenu principal
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: _kOnboardingMaxWidth,
-                  ),
-                  child: Column(
-                    children: [
-                      // Barre du haut : Bouton passer
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: Padding(
-                          padding: const EdgeInsets.only(
-                            right: AppSpacing.lg,
-                            top: AppSpacing.sm,
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: isWide ? 960 : 560),
+                child: Column(
+                  children: [
+                    // ── Barre supérieure : Logo + compteur + Thème + Passer ──
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.sm + 2,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: c.cardSurface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: Image.asset(
+                              'assets/images/logo.png',
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Icon(
+                                Icons.school_rounded,
+                                size: 18,
+                                color: c.primary,
+                              ),
+                            ),
                           ),
-                          child: TextButton.icon(
+                          const SizedBox(width: 9),
+                          Text(
+                            'Ngenou',
+                            style: context.text.titleSmall?.copyWith(
+                              color: c.textPrimary,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.subtleSurface,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: Text(
+                              '${_currentPage + 1}/${steps.length}',
+                              style: context.text.labelSmall?.copyWith(
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Tooltip(
+                            message: context.t(
+                              'onboarding.theme_toggle_tooltip',
+                            ),
+                            child: InkWell(
+                              onTap: () => context
+                                  .read<ThemeProvider>()
+                                  .toggleTheme(
+                                    isDark ? ThemeMode.light : ThemeMode.dark,
+                                  ),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: c.cardSurface,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: Icon(
+                                  isDark
+                                      ? Icons.light_mode_rounded
+                                      : Icons.dark_mode_rounded,
+                                  size: 18,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton.icon(
                             onPressed: _finish,
                             style: TextButton.styleFrom(
-                              foregroundColor: AppBrandPalette.onGradient
-                                  .withValues(alpha: 0.85),
-                              backgroundColor: AppBrandPalette.onGradient
-                                  .withValues(alpha: 0.12),
+                              foregroundColor: c.textSecondary,
+                              backgroundColor: c.cardSurface,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
+                                horizontal: 13,
+                                vertical: 8,
                               ),
+                              side: BorderSide(color: c.border),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.pill,
                                 ),
                               ),
                             ),
-                            icon: const Icon(Icons.close_rounded, size: 16),
+                            icon: const Icon(Icons.close_rounded, size: 15),
                             label: Text(
                               context.t('common.skip'),
-                              style: context.text.labelLarge?.copyWith(
-                                color: AppBrandPalette.onGradient,
+                              style: context.text.labelMedium?.copyWith(
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
+                    ),
 
-                      // Carousel de pages
-                      Expanded(
-                        child: PageView.builder(
-                          controller: _pageController,
-                          onPageChanged: _onPageChanged,
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: _steps.length,
-                          itemBuilder: (context, index) {
-                            return _OnboardingStepView(
-                              step: _steps[index],
-                              slideController: _slideController,
-                              pulseController: _pulseController,
-                            );
-                          },
-                        ),
+                    // ── Carousel principal ────────────────────────────────────
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _pageController,
+                        onPageChanged: _onPageChanged,
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: steps.length,
+                        itemBuilder: (context, index) {
+                          return _OnboardingStepView(
+                            step: steps[index],
+                            isWide: isWide,
+                            slideController: _slideController,
+                            pulseController: _pulseController,
+                          );
+                        },
                       ),
+                    ),
 
-                      // Indicateurs de pagination
-                      _PageIndicators(
-                        count: _steps.length,
-                        current: _currentPage,
+                    // ── Indicateurs & actions du bas ──────────────────────────
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
                       ),
-
-                      const SizedBox(height: 28),
-
-                      // Barre d'actions du bas
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                        ),
-                        child: Row(
-                          children: [
-                            AnimatedOpacity(
-                              opacity: _currentPage > 0 ? 1.0 : 0.0,
-                              duration: const Duration(milliseconds: 200),
-                              child: IgnorePointer(
-                                ignoring: _currentPage == 0,
-                                child: Container(
-                                  width: 50,
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    color: AppBrandPalette.onGradient
-                                        .withValues(alpha: 0.2),
+                      child: Column(
+                        children: [
+                          _PageIndicators(
+                            count: steps.length,
+                            current: _currentPage,
+                            activeColor: step.accentColor,
+                          ),
+                          const SizedBox(height: 22),
+                          Row(
+                            children: [
+                              AnimatedOpacity(
+                                opacity: _currentPage > 0 ? 1.0 : 0.0,
+                                duration: const Duration(milliseconds: 200),
+                                child: IgnorePointer(
+                                  ignoring: _currentPage == 0,
+                                  child: InkWell(
+                                    onTap: _prevPage,
                                     borderRadius: BorderRadius.circular(
-                                      AppRadius.bubble,
+                                      AppRadius.button,
                                     ),
-                                    border: Border.all(
-                                      color: AppBrandPalette.onGradient
-                                          .withValues(alpha: 0.35),
-                                    ),
-                                  ),
-                                  child: IconButton(
-                                    onPressed: _prevPage,
-                                    icon: const Icon(
-                                      Icons.arrow_back_rounded,
-                                      color: AppBrandPalette.onGradient,
+                                    child: Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: c.cardSurface,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.button,
+                                        ),
+                                        border: Border.all(color: c.border),
+                                      ),
+                                      child: Icon(
+                                        Icons.arrow_back_rounded,
+                                        color: c.textPrimary,
+                                        size: 20,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const Spacer(),
-                            _NextButton(
-                              isLast: isLast,
-                              pulseController: _pulseController,
-                              onTap: _nextPage,
-                            ),
-                          ],
-                        ),
+                              const Spacer(),
+                              _NextButton(
+                                isLast: isLast,
+                                accentColor: step.accentColor,
+                                onTap: () => _nextPage(steps.length),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-// ─── Vue d'une étape ──────────────────────────────────────────────────────────
+// ─── Vue d'une étape (responsive mobile / desktop) ───────────────────────────
 
 class _OnboardingStepView extends StatelessWidget {
   final _OnboardingStep step;
+  final bool isWide;
   final AnimationController slideController;
   final AnimationController pulseController;
 
   const _OnboardingStepView({
     required this.step,
+    required this.isWide,
     required this.slideController,
     required this.pulseController,
   });
@@ -352,148 +469,215 @@ class _OnboardingStepView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final slideUp = Tween<Offset>(
-      begin: const Offset(0, 0.08),
+      begin: const Offset(0, 0.06),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: slideController, curve: Curves.easeOutCubic),
     );
-
     final fadeIn = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: slideController, curve: Curves.easeOut),
     );
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(height: AppSpacing.sm),
-          // Illustration visuelle stylisée
-          AnimatedBuilder(
-            animation: pulseController,
-            builder: (context, child) {
-              final scale = 1.0 + pulseController.value * 0.03;
-              return Transform.scale(scale: scale, child: child);
-            },
-            child: _VisualIllustration(step: step),
-          ),
+    final mockup = AnimatedBuilder(
+      animation: pulseController,
+      builder: (context, child) {
+        final scale = 1.0 + pulseController.value * 0.018;
+        return Transform.scale(scale: scale, child: child);
+      },
+      child: _ThemedMockupCard(step: step, isWide: isWide),
+    );
 
-          const SizedBox(height: 36),
+    final copy = SlideTransition(
+      position: slideUp,
+      child: FadeTransition(
+        opacity: fadeIn,
+        child: _StepCopy(step: step, centered: !isWide),
+      ),
+    );
 
-          // Textes et badges
-          SlideTransition(
-            position: slideUp,
-            child: FadeTransition(
-              opacity: fadeIn,
-              child: Column(
-                children: [
-                  // Badge sous-titre
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppBrandPalette.onGradient.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      border: Border.all(
-                        color: AppBrandPalette.onGradient.withValues(
-                          alpha: 0.35,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          step.emoji,
-                          style: context.text.labelLarge?.copyWith(
-                            color: AppBrandPalette.onGradient,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          step.subtitle,
-                          style: context.text.labelSmall?.copyWith(
-                            color: AppBrandPalette.onGradient.withValues(
-                              alpha: 0.95,
-                            ),
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    step.title,
-                    textAlign: TextAlign.center,
-                    style: context.text.headlineMedium?.copyWith(
-                      color: AppBrandPalette.onGradient,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Text(
-                      step.body,
-                      textAlign: TextAlign.center,
-                      style: context.text.bodyLarge?.copyWith(
-                        color: AppBrandPalette.onGradient.withValues(
-                          alpha: 0.9,
-                        ),
-                        height: 1.6,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    if (isWide) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(flex: 5, child: Center(child: mockup)),
+              const SizedBox(width: 44),
+              Expanded(flex: 6, child: copy),
+            ],
           ),
-          const SizedBox(height: AppSpacing.md),
-        ],
+        ),
+      );
+    }
+
+    return Center(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            mockup,
+            const SizedBox(height: 28),
+            copy,
+          ],
+        ),
       ),
     );
   }
 }
 
-// ─── Illustrations Interactives Mockup Style ───────────────────────────────────
-
-class _VisualIllustration extends StatelessWidget {
+class _StepCopy extends StatelessWidget {
   final _OnboardingStep step;
+  final bool centered;
 
-  const _VisualIllustration({required this.step});
+  const _StepCopy({required this.step, required this.centered});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Column(
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: step.accentColor.withValues(alpha: isDark ? 0.18 : 0.10),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: step.accentColor.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(step.icon, size: 15, color: step.accentColor),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  step.subtitle,
+                  style: context.text.labelSmall?.copyWith(
+                    color: step.accentColor,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          step.title,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: context.text.headlineMedium?.copyWith(
+            color: c.textPrimary,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            step.body,
+            textAlign: centered ? TextAlign.center : TextAlign.start,
+            style: context.text.bodyLarge?.copyWith(
+              color: c.textSecondary,
+              height: 1.55,
+            ),
+          ),
+        ),
+        if (step.highlights.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Wrap(
+            alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final label in step.highlights)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.cardSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 13,
+                        color: step.accentColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: context.text.labelSmall?.copyWith(
+                          color: c.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─── Cartes Mockup thématiques Light & Dark ───────────────────────────────────
+
+class _ThemedMockupCard extends StatelessWidget {
+  final _OnboardingStep step;
+  final bool isWide;
+
+  const _ThemedMockupCard({required this.step, required this.isWide});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
-      width: 250,
-      height: 210,
+      width: isWide ? 340 : 286,
+      height: isWide ? 270 : 230,
       decoration: BoxDecoration(
-        color: AppBrandPalette.onGradient.withValues(alpha: 0.15),
+        color: c.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.sheet),
         border: Border.all(
-          color: AppBrandPalette.onGradient.withValues(alpha: 0.3),
-          width: 1.5,
+          color: step.accentColor.withValues(alpha: isDark ? 0.30 : 0.18),
+          width: 1.3,
         ),
         boxShadow: [
           BoxShadow(
-            color: AppBrandPalette.shadow.withValues(alpha: 0.18),
-            blurRadius: 30,
-            offset: const Offset(0, 12),
+            color: step.accentColor.withValues(alpha: isDark ? 0.18 : 0.08),
+            blurRadius: 32,
+            offset: const Offset(0, 14),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(18),
-      child: Center(
-        child: _buildMockupContent(context, step.illustrationKey),
-      ),
+      padding: const EdgeInsets.all(20),
+      child: Center(child: _buildMockupContent(context)),
     );
   }
 
-  Widget _buildMockupContent(BuildContext context, String key) {
-    switch (key) {
+  Widget _buildMockupContent(BuildContext context) {
+    switch (step.illustrationKey) {
       case 'cours':
         return _buildCourseMockup(context);
       case 'community':
@@ -509,172 +693,228 @@ class _VisualIllustration extends StatelessWidget {
   }
 
   Widget _buildWelcomeMockup(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
-          width: 78,
-          height: 78,
+          width: 96,
+          height: 96,
           decoration: BoxDecoration(
-            color: AppBrandPalette.onGradient.withValues(alpha: 0.22),
+            color: c.primary.withValues(alpha: isDark ? 0.18 : 0.10),
             shape: BoxShape.circle,
             border: Border.all(
-              color: AppBrandPalette.onGradient.withValues(alpha: 0.55),
+              color: c.primary.withValues(alpha: 0.38),
               width: 2,
             ),
           ),
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(14),
           child: Image.asset(
             'assets/images/logo.png',
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(
-              Icons.school_rounded,
-              size: 40,
-              color: AppBrandPalette.onGradient,
-            ),
+            errorBuilder: (_, __, ___) =>
+                Icon(Icons.school_rounded, size: 44, color: c.primary),
           ),
         ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppBrandPalette.onGradient,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+        const SizedBox(height: 18),
+        Text(
+          'Ngenou',
+          style: context.text.titleLarge?.copyWith(
+            color: c.textPrimary,
+            fontWeight: FontWeight.w800,
           ),
-          child: Text(
-            context.t('onboarding.app_badge'),
-            style: context.text.labelSmall?.copyWith(
-              color: AppBrandPalette.welcomeAccent,
-              fontWeight: FontWeight.w800,
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _MiniPill(
+              label: context.t('onboarding.pillar_learn'),
+              color: c.primary,
             ),
-          ),
+            _MiniPill(
+              label: context.t('onboarding.pillar_understand'),
+              color: c.info,
+            ),
+            _MiniPill(
+              label: context.t('onboarding.pillar_master'),
+              color: c.success,
+            ),
+          ],
         ),
       ],
     );
   }
 
   Widget _buildCourseMockup(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppBrandPalette.onGradient.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: const Icon(
-                Icons.folder_rounded,
-                color: AppBrandPalette.onGradient,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                context.t('onboarding.mock_course_folder'),
-                style: context.text.bodyMedium?.copyWith(
-                  color: AppBrandPalette.onGradient,
-                  fontWeight: FontWeight.w700,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: AppBrandPalette.onGradient.withValues(alpha: 0.18),
+            color: c.subtleSurface,
             borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.border),
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.check_circle_rounded,
-                color: AppBrandPalette.illustrationSuccess,
-                size: 18,
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: step.accentColor.withValues(
+                    alpha: isDark ? 0.22 : 0.12,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Icon(
+                  Icons.folder_rounded,
+                  color: step.accentColor,
+                  size: 18,
+                ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  context.t('onboarding.mock_course_title'),
-                  style: context.text.labelSmall?.copyWith(
-                    color: AppBrandPalette.onGradient,
+                  context.t('onboarding.mock_course_folder'),
+                  style: context.text.labelLarge?.copyWith(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w700,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
+              ),
+              Icon(
+                Icons.drag_indicator_rounded,
+                size: 18,
+                color: c.textDisabled,
               ),
             ],
           ),
         ),
         const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: 0.85,
-            minHeight: 6,
-            backgroundColor: AppBrandPalette.onGradient.withValues(alpha: 0.24),
-            valueColor: const AlwaysStoppedAnimation<Color>(
-              AppBrandPalette.illustrationSuccess,
-            ),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: c.subtleSurface,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.success.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.check_circle_rounded, color: c.success, size: 17),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      context.t('onboarding.mock_course_title'),
+                      style: context.text.bodySmall?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  value: 0.85,
+                  minHeight: 6,
+                  backgroundColor: c.border,
+                  valueColor: AlwaysStoppedAnimation<Color>(c.success),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          context.t('onboarding.mock_course_meta'),
-          style: context.text.labelSmall?.copyWith(
-            color: AppBrandPalette.onGradientMuted,
-          ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            _MiniPill(
+              icon: Icons.search_rounded,
+              label: context.t('onboarding.mock_course_offline'),
+              color: step.accentColor,
+            ),
+            const Spacer(),
+            Text(
+              '85%',
+              style: context.text.labelSmall?.copyWith(
+                color: c.success,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
   Widget _buildCommunityMockup(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const bars = [8.0, 15.0, 22.0, 12.0, 20.0, 10.0, 18.0, 14.0, 9.0, 16.0];
+
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           decoration: BoxDecoration(
-            color: AppBrandPalette.onGradient.withValues(alpha: 0.22),
+            color: c.subtleSurface,
             borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.border),
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.groups_rounded,
-                color: AppBrandPalette.onGradient,
-                size: 18,
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: step.accentColor.withValues(
+                  alpha: isDark ? 0.24 : 0.14,
+                ),
+                child: Icon(
+                  Icons.groups_rounded,
+                  size: 16,
+                  color: step.accentColor,
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   context.t('onboarding.mock_comm_group'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.text.labelSmall?.copyWith(
-                    color: AppBrandPalette.onGradient,
+                  style: context.text.labelLarge?.copyWith(
+                    color: c.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppBrandPalette.illustrationSuccess,
-                  borderRadius: BorderRadius.circular(99),
+                  color: c.error,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
                   context.t('onboarding.mock_comm_badge'),
                   style: const TextStyle(
-                    fontSize: 9.5,
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                   ),
@@ -685,189 +925,321 @@ class _VisualIllustration extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: AppBrandPalette.onGradient.withValues(alpha: 0.9),
+            color: c.primary.withValues(alpha: isDark ? 0.20 : 0.10),
             borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.primary.withValues(alpha: 0.28)),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.mic_rounded,
-                color: AppBrandPalette.onLightSurface,
-                size: 16,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
+              Container(
+                padding: const EdgeInsets.only(left: 8),
+                decoration: BoxDecoration(
+                  border: Border(left: BorderSide(color: c.primary, width: 3)),
+                ),
                 child: Text(
-                  context.t('onboarding.mock_comm_msg'),
+                  context.t('onboarding.mock_comm_reply'),
                   style: context.text.labelSmall?.copyWith(
-                    color: AppBrandPalette.onLightSurface,
+                    color: c.primary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              const Text('👍', style: TextStyle(fontSize: 13)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.play_arrow_rounded, color: c.primary, size: 22),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (int i = 0; i < bars.length; i++)
+                          Container(
+                            width: 3,
+                            height: bars[i],
+                            decoration: BoxDecoration(
+                              color: i < 5
+                                  ? c.primary
+                                  : c.primary.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '0:18',
+                    style: context.text.labelSmall?.copyWith(
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildAiMockup(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Bulle élève
+        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
             decoration: BoxDecoration(
-              color: AppBrandPalette.onGradient.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(AppRadius.chip),
+              color: c.subtleSurface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: c.border),
             ),
             child: Text(
-              context.t('onboarding.mock_ai_q'),
-              style: context.text.labelSmall?.copyWith(
-                color: AppBrandPalette.onGradient,
-              ),
+              '👍 4  🔥 2',
+              style: context.text.labelSmall?.copyWith(color: c.textPrimary),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        // Bulle IA
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: AppBrandPalette.onGradient,
-                shape: BoxShape.circle,
-              ),
-              child: Image.asset(
-                'assets/images/launcher_icon.png',
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.psychology_rounded,
-                  size: 14,
-                  color: AppBrandPalette.onLightSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppBrandPalette.onGradient.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                ),
-                child: Text(
-                  context.t('onboarding.mock_ai_a'),
-                  style: context.text.labelSmall?.copyWith(
-                    color: AppBrandPalette.onLightSurface,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ],
     );
   }
 
   Widget _buildProgressionMockup(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Flamme Série
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: AppBrandPalette.illustrationStreak.withValues(
-                  alpha: 0.3,
-                ),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppBrandPalette.onGradient.withValues(alpha: 0.4),
-                ),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                '🔥',
-                style: TextStyle(fontSize: 28),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              context.t('onboarding.mock_streak_days'),
-              style: context.text.labelSmall?.copyWith(
-                color: AppBrandPalette.onGradient,
-              ),
-            ),
-            Text(
-              context.t('onboarding.mock_streak_active'),
-              style: context.text.labelSmall?.copyWith(
-                color: AppBrandPalette.onGradientMuted,
-              ),
-            ),
-          ],
-        ),
         Container(
-          width: 1,
-          height: 60,
-          color: AppBrandPalette.onGradient.withValues(alpha: 0.24),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: step.accentColor.withValues(alpha: isDark ? 0.16 : 0.10),
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(
+              color: step.accentColor.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.schedule_rounded, color: step.accentColor, size: 19),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  context.t('onboarding.mock_plan_slot'),
+                  style: context.text.labelLarge?.copyWith(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
-        // Score Maîtrise
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        const SizedBox(height: 12),
+        Row(
           children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: AppBrandPalette.illustrationMastery.withValues(
-                  alpha: 0.3,
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
                 ),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppBrandPalette.onGradient.withValues(alpha: 0.4),
+                decoration: BoxDecoration(
+                  color: c.subtleSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.border),
                 ),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                '📅',
-                style: TextStyle(fontSize: 26),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.local_fire_department_rounded,
+                      color: c.warning,
+                      size: 24,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      context.t('onboarding.mock_streak_days'),
+                      style: context.text.labelSmall?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      context.t('onboarding.mock_streak_active'),
+                      style: context.text.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              context.t('onboarding.level_2'),
-              style: context.text.labelSmall?.copyWith(
-                color: AppBrandPalette.onGradient,
-              ),
-            ),
-            Text(
-              context.t('onboarding.learner'),
-              style: context.text.labelSmall?.copyWith(
-                color: AppBrandPalette.onGradientMuted,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: c.subtleSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.border),
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.picture_as_pdf_rounded,
+                      color: c.primary,
+                      size: 24,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      context.t('onboarding.level_2'),
+                      style: context.text.labelSmall?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      context.t('onboarding.learner'),
+                      style: context.text.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildAiMockup(BuildContext context) {
+    final c = context.colors;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: c.primary,
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+            ),
+            child: Text(
+              context.t('onboarding.mock_ai_q'),
+              style: context.text.bodySmall?.copyWith(
+                color: c.onPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: c.primaryContainer,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.primary.withValues(alpha: 0.3)),
+              ),
+              child: Image.asset(
+                'assets/images/launcher_icon.png',
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 14,
+                  color: c.primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: c.subtleSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.border),
+                ),
+                child: Text(
+                  context.t('onboarding.mock_ai_a'),
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textPrimary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _MiniPill(
+            icon: Icons.cloud_done_rounded,
+            label: context.t('onboarding.mock_ai_offline'),
+            color: c.success,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniPill extends StatelessWidget {
+  final IconData? icon;
+  final String label;
+  final Color color;
+
+  const _MiniPill({this.icon, required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: context.text.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 10.5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -877,26 +1249,30 @@ class _VisualIllustration extends StatelessWidget {
 class _PageIndicators extends StatelessWidget {
   final int count;
   final int current;
+  final Color activeColor;
 
-  const _PageIndicators({required this.count, required this.current});
+  const _PageIndicators({
+    required this.count,
+    required this.current,
+    required this.activeColor,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(count, (i) {
         final isActive = i == current;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 280),
           curve: Curves.easeInOut,
           margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          width: isActive ? 26 : 7,
-          height: 7,
+          width: isActive ? 28 : 8,
+          height: 8,
           decoration: BoxDecoration(
-            color: isActive
-                ? AppBrandPalette.onGradient
-                : AppBrandPalette.onGradient.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(AppSpacing.xs),
+            color: isActive ? activeColor : c.border.withValues(alpha: 0.9),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
         );
       }),
@@ -904,87 +1280,70 @@ class _PageIndicators extends StatelessWidget {
   }
 }
 
-// ─── Bouton Suivant ───────────────────────────────────────────────────────────
+// ─── Bouton Suivant / C'est parti ────────────────────────────────────────────
 
 class _NextButton extends StatelessWidget {
   final bool isLast;
-  final AnimationController pulseController;
+  final Color accentColor;
   final VoidCallback onTap;
 
   const _NextButton({
     required this.isLast,
-    required this.pulseController,
+    required this.accentColor,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: pulseController,
-      builder: (context, _) {
-        final glow = pulseController.value * 0.25 + 0.1;
-        return GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: isLast ? 24 : 26,
-              vertical: 14,
-            ),
-            decoration: BoxDecoration(
-              color: AppBrandPalette.onGradient,
-              borderRadius: BorderRadius.circular(AppRadius.button),
-              boxShadow: [
-                BoxShadow(
-                  color: AppBrandPalette.shadow.withValues(alpha: glow),
-                  blurRadius: 16 + pulseController.value * 6,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  isLast ? context.t('onboarding.lets_go') : context.t('common.next'),
-                  style: context.text.labelLarge?.copyWith(
-                    color: AppBrandPalette.onLightSurface,
-                  ),
-                ),
-                if (!isLast) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: AppBrandPalette.onLightSurface,
-                    size: 16,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+    final c = context.colors;
+    return FilledButton.icon(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        backgroundColor: accentColor,
+        foregroundColor: c.onPrimary,
+        padding: EdgeInsets.symmetric(
+          horizontal: isLast ? 26 : 24,
+          vertical: 14,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
+        ),
+        elevation: 0,
+      ),
+      iconAlignment: IconAlignment.end,
+      icon: Icon(
+        isLast ? Icons.rocket_launch_rounded : Icons.arrow_forward_rounded,
+        size: 18,
+      ),
+      label: Text(
+        isLast ? context.t('onboarding.lets_go') : context.t('common.next'),
+        style: context.text.labelLarge?.copyWith(
+          color: c.onPrimary,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
 
-// ─── Modèles internes ─────────────────────────────────────────────────────────
+// ─── Modèle interne ──────────────────────────────────────────────────────────
 
 class _OnboardingStep {
-  final String emoji;
+  final IconData icon;
   final String title;
   final String subtitle;
   final String body;
-  final List<Color> gradient;
   final Color accentColor;
   final String illustrationKey;
+  final List<String> highlights;
 
   const _OnboardingStep({
-    required this.emoji,
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.body,
-    required this.gradient,
     required this.accentColor,
     required this.illustrationKey,
+    this.highlights = const [],
   });
 }

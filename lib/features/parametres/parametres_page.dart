@@ -22,13 +22,13 @@ import '../../core/services/social_profile_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/login_page.dart';
 import '../admin/admin_reports_page.dart';
 import '../admin/app_feedback_admin_page.dart';
 import '../admin/media_sources_admin_page.dart';
 import '../admin/teacher_requests_admin_page.dart';
 import '../splash/onboarding_page.dart';
+import '../accueil/widgets/first_steps_checklist_card.dart';
 import 'edit_profile_page.dart';
 import 'privacy_policy_page.dart';
 import '../../core/services/app_update_service.dart';
@@ -1843,8 +1843,10 @@ class _ParametresPageState extends State<ParametresPage>
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (ctx) =>
-                      OnboardingPage(onDone: () => Navigator.pop(ctx)),
+                  builder: (ctx) => OnboardingPage(
+                    isReplay: true,
+                    onDone: () => Navigator.pop(ctx),
+                  ),
                 ),
               );
             },
@@ -1856,10 +1858,7 @@ class _ParametresPageState extends State<ParametresPage>
             title: context.t('settings.reset_checklist'),
             subtitle: context.t('settings.reset_checklist_sub'),
             onTap: () async {
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.remove('ngenou_first_steps_dismissed_v1');
-              await prefs.remove('ngenou_first_steps_chat_visited');
-              await prefs.remove('ngenou_first_steps_progression_visited');
+              await FirstStepsChecklistCard.resetForCurrentUser();
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

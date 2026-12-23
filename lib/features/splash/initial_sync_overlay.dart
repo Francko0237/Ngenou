@@ -10,12 +10,16 @@ import '../../core/providers/defis_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/schedule_provider.dart';
+import '../../core/services/app_flow_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/services/teacher_courses_service.dart';
+import '../../core/services/tutorial_service.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/ngenou_branded_loader.dart';
+import '../accueil/widgets/first_steps_checklist_card.dart';
+import 'onboarding_page.dart';
 
 /// Vérifie si la synchronisation initiale bloquante doit être affichée pour l'utilisateur actuel.
 Future<bool> shouldShowInitialSync() async {
@@ -138,6 +142,21 @@ class _InitialSyncOverlayState extends State<InitialSyncOverlay> {
 
       // Marquer la sync initiale comme achevée
       await markInitialSyncDone();
+
+      // Utilisateur de retour (déjà onboardé, données restaurées ou compte > 24h) :
+      // on ignore automatiquement l'onboarding, la checklist et les tutoriels débutant.
+      final isReturning = await AuthService.isReturningAccount();
+      if (isReturning) {
+        await markOnboardingDone(
+          syncRemote:
+              AuthService.currentUser?.userMetadata?['onboarding_completed'] !=
+              true,
+        );
+        await FirstStepsChecklistCard.dismissForCurrentUser();
+        await TutorialService.markAllDoneForCurrentUser();
+        final name = await AuthService.getUsername();
+        AppFlowService.setPendingWelcomeBack(name);
+      }
 
       if (mounted) {
         setState(() => _isCompleted = true);

@@ -8,6 +8,7 @@ import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/schedule_provider.dart';
 import '../../core/providers/theme_provider.dart';
+import '../../core/services/app_flow_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/services/teacher_courses_service.dart';
@@ -105,21 +106,52 @@ class _AccueilPageState extends State<AccueilPage> {
     super.initState();
     _loadUsername();
     SyncService.instance.addListener(_onSyncChanged);
+    AppFlowService.overlaysBlockingNotifier.addListener(
+      _onOverlaysBlockingChanged,
+    );
     AuthService.authStateChanges.listen((_) {
       if (mounted) _loadUsername();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (SyncService.instance.isSyncing) return;
       _refreshAllDataQuietly();
-      // Démarrer le bon tuto selon l'onglet actif
-      await _checkCurrentTabTutorial();
+      // Démarrer le bon tuto selon l'onglet actif seulement si aucun overlay ne bloque
+      if (!AppFlowService.overlaysBlockingNotifier.value) {
+        await _checkCurrentTabTutorial();
+      }
       if (mounted) {
         AppUpdateService.checkOnStartup(context);
       }
     });
   }
 
+  Future<void> _onOverlaysBlockingChanged() async {
+    if (!mounted || AppFlowService.overlaysBlockingNotifier.value) return;
+    _refreshAllDataQuietly();
+    final welcomeBack = AppFlowService.consumePendingWelcomeBack();
+    if (welcomeBack != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tRead('auth.welcome_back_toast', {'name': welcomeBack}),
+          ),
+          backgroundColor: context.colors.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+          ),
+        ),
+      );
+      return;
+    }
+    await Future.delayed(const Duration(milliseconds: 350));
+    if (mounted && !AppFlowService.overlaysBlockingNotifier.value) {
+      await _checkCurrentTabTutorial();
+    }
+  }
+
   Future<void> _checkCurrentTabTutorial() async {
+    if (AppFlowService.overlaysBlockingNotifier.value) return;
     if (_navIndex == 0) {
       final should = await TutorialService.shouldShow('decouvrir_tab');
       if (should && mounted) setState(() => _showDecouvrirTutorial = true);
@@ -139,6 +171,9 @@ class _AccueilPageState extends State<AccueilPage> {
   @override
   void dispose() {
     _composerSignal.dispose();
+    AppFlowService.overlaysBlockingNotifier.removeListener(
+      _onOverlaysBlockingChanged,
+    );
     SyncService.instance.removeListener(_onSyncChanged);
     super.dispose();
   }
@@ -238,6 +273,7 @@ class _AccueilPageState extends State<AccueilPage> {
       return;
     }
     setState(() => _navIndex = idx);
+    if (AppFlowService.overlaysBlockingNotifier.value) return;
     if (idx == 0) {
       final should = await TutorialService.shouldShow('decouvrir_tab');
       if (should && mounted) setState(() => _showDecouvrirTutorial = true);
@@ -499,6 +535,7 @@ class _AccueilPageState extends State<AccueilPage> {
           username: _username,
           avatarUrl: _avatarUrl,
           onExploreCourses: () => _onTabChanged(2),
+          onOpenCommunity: () => _onTabChanged(1),
           onOpenQuotidien: () => _onTabChanged(3),
           composerSignal: _composerSignal,
           optionsKey: _keyDecouvrirOptions,

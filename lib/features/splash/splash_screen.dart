@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/providers/theme_provider.dart';
+import '../../core/services/app_flow_service.dart';
 
 /// Overlay de splash posé AU-DESSUS du [MaterialApp].
 /// Une seule exécution par session : 5 s puis fondu de sortie.
@@ -43,6 +44,7 @@ class _SplashOverlayState extends State<SplashOverlay>
   @override
   void initState() {
     super.initState();
+    AppFlowService.setSplashVisible(_showSplash);
     if (!_showSplash) return;
 
     _ctrl = AnimationController(
@@ -84,6 +86,7 @@ class _SplashOverlayState extends State<SplashOverlay>
     await _ctrl!.animateTo(1.0, duration: const Duration(milliseconds: 560));
     if (!mounted || !_showSplash) return;
     SplashOverlay.sessionComplete = true;
+    AppFlowService.setSplashVisible(false);
     setState(() => _showSplash = false);
     widget.onComplete?.call();
   }
