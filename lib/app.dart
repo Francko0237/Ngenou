@@ -44,6 +44,7 @@ import 'features/extensions/extensions_manager_page.dart';
 import 'features/extensions/extension_host_page.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/presence_service.dart';
+import 'core/services/social_unread_service.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -463,17 +464,20 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
     // Re-vérifier les overlays et synchroniser la présence temps réel.
     if (AuthService.isAuthenticated) {
       PresenceService.instance.start();
+      SocialUnreadService.instance.start();
     }
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedIn ||
           (state.event == AuthChangeEvent.initialSession &&
               AuthService.isAuthenticated)) {
         PresenceService.instance.start();
+        SocialUnreadService.instance.start();
         if (state.event == AuthChangeEvent.signedIn) {
           _checkAllOverlays();
         }
       } else if (state.event == AuthChangeEvent.signedOut) {
         PresenceService.instance.stop();
+        SocialUnreadService.instance.stop();
       }
     });
   }

@@ -6,6 +6,7 @@ import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
+import '../../core/widgets/user_avatar.dart';
 import '../admin/admin_reports_page.dart';
 import 'friends_page.dart';
 import 'post_detail_page.dart';
@@ -465,15 +466,46 @@ class _NotificationsPageState extends State<NotificationsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.chip + 1),
+              if (n.actorId != null && n.actorId!.isNotEmpty)
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    UserAvatar(
+                      name: (n.actorName != null && n.actorName!.trim().isNotEmpty)
+                          ? n.actorName!
+                          : n.title,
+                      avatarUrl: n.actorAvatarUrl,
+                      radius: 23,
+                    ),
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: c.cardSurface,
+                            width: 2,
+                          ),
+                        ),
+                        child: Icon(icon, color: Colors.white, size: 11.5),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: accent, size: 22),
                 ),
-                child: Icon(icon, color: accent, size: 22),
-              ),
               const SizedBox(width: AppSpacing.sm + 4),
               Expanded(
                 child: Column(

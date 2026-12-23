@@ -572,7 +572,9 @@
                      "manage_filters":  "Manage my filters",
                      "empty_filter_title":  "No posts in this filter",
                      "empty_following_sub":  "Follow teachers or creators to see their latest updates.",
-                     "empty_filter_sub":  "Be the first to start the conversation!"
+                     "empty_filter_sub":  "Be the first to start the conversation!",
+                     "offline_more_title":  "Offline mode",
+                     "offline_more_msg":  "Please connect to the internet to see more"
                  },
     "courses":  {
                     "resources_tools":  "Resources \u0026 Tools",
@@ -630,6 +632,9 @@
                     "folder_empty_sub":  "Drag and drop courses here or use a course\u0027s ⋮ menu to add it.",
                     "folder_delete_title":  "Delete folder?",
                     "folder_delete_body":  "Folder \"{name}\" will be deleted, while all your courses stay safe in My courses.",
+                    "folder_delete_choice_body":  "Folder \"{name}\" contains {count} course(s). What would you like to do?",
+                    "folder_delete_keep_courses":  "Delete folder (keep courses)",
+                    "folder_delete_with_courses":  "Delete folder and its courses",
                     "folder_drop_create":  "Drop to create a folder",
                     "folder_drop_remove":  "Drop here to move out of folder",
                     "move_to_folder":  "Move to folder",

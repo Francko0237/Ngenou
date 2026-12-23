@@ -1,17 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import '../services/avatar_cache_service.dart';
 
-/// Avatar utilisateur réutilisable sans double contour :
-/// image circulaire pleine (ClipOval + BoxFit.cover) ou initiale centrée
-/// sur un fond coloré harmonieux dérivé du nom.
-///
-/// Pendant le chargement de l'image réseau ou en cas d'erreur, l'initiale
-/// colorée s'affiche immédiatement (jamais de cercle blanc/vide).
-///
-/// Accepte une URL réseau (`avatarUrl`) ou des octets locaux (`imageBytes`,
-/// utile pour un aperçu avant upload).
-class UserAvatar extends StatelessWidget {
+/// Avatar utilisateur réutilisable avec cache local mémoire + disque :
+/// - Affiche immédiatement l'image depuis le cache mémoire/disque si disponible.
+/// - Pendant le chargement, hors ligne ou en cas d'échec, affiche la 1re lettre
+///   du nom en majuscule sur un fond coloré harmonieux (jamais de vide blanc).
+/// - Se met automatiquement à jour dès que [AvatarCacheService] télécharge
+///   l'image (y compris après retour de la connexion).
+class UserAvatar extends StatefulWidget {
   final String name;
   final String? avatarUrl;
   final Uint8List? imageBytes;
@@ -36,14 +34,66 @@ class UserAvatar extends StatelessWidget {
     Color(0xFF7C3AED), // Améthyste
   ];
 
+  @override
+  State<UserAvatar> createState() => _UserAvatarState();
+}
+
+class _UserAvatarState extends State<UserAvatar> {
+  Uint8List? _cachedBytes;
+  String? _activeUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    AvatarCacheService.instance.addListener(_onCacheUpdated);
+    _syncUrl();
+  }
+
+  @override
+  void didUpdateWidget(covariant UserAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.avatarUrl != widget.avatarUrl) {
+      _syncUrl();
+    }
+  }
+
+  @override
+  void dispose() {
+    AvatarCacheService.instance.removeListener(_onCacheUpdated);
+    super.dispose();
+  }
+
+  void _syncUrl() {
+    final url = widget.avatarUrl?.trim();
+    _activeUrl = (url != null && url.isNotEmpty) ? url : null;
+    if (_activeUrl == null || widget.imageBytes != null) {
+      _cachedBytes = null;
+      return;
+    }
+
+    final memHit = AvatarCacheService.instance.getCachedSync(_activeUrl);
+    _cachedBytes = memHit;
+    if (memHit == null) {
+      AvatarCacheService.instance.getOrFetch(_activeUrl!);
+    }
+  }
+
+  void _onCacheUpdated() {
+    if (!mounted || _activeUrl == null || widget.imageBytes != null) return;
+    final bytes = AvatarCacheService.instance.getCachedSync(_activeUrl);
+    if (bytes != null && !identical(bytes, _cachedBytes)) {
+      setState(() => _cachedBytes = bytes);
+    }
+  }
+
   Color _colorForName(String raw) {
     final trimmed = raw.trim();
-    if (trimmed.isEmpty) return _palette.first;
+    if (trimmed.isEmpty) return UserAvatar._palette.first;
     int hash = 0;
     for (final code in trimmed.codeUnits) {
       hash = (hash * 31 + code) & 0x7fffffff;
     }
-    return _palette[hash % _palette.length];
+    return UserAvatar._palette[hash % UserAvatar._palette.length];
   }
 
   String _initial(String raw) {
@@ -54,34 +104,24 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = _colorForName(name);
-    final hasUrl = avatarUrl != null && avatarUrl!.trim().isNotEmpty;
-    final size = radius * 2;
+    final bgColor = _colorForName(widget.name);
+    final size = widget.radius * 2;
 
     Widget fallback() => _InitialFallback(
-      initial: _initial(name),
+      initial: _initial(widget.name),
       bgColor: bgColor,
-      radius: radius,
+      radius: widget.radius,
     );
 
+    final bytes = widget.imageBytes ?? _cachedBytes;
     final Widget content;
-    if (imageBytes != null) {
+    if (bytes != null && bytes.isNotEmpty) {
       content = Image.memory(
-        imageBytes!,
+        bytes,
         width: size,
         height: size,
         fit: BoxFit.cover,
-      );
-    } else if (hasUrl) {
-      content = Image.network(
-        avatarUrl!,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        loadingBuilder: (_, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return fallback();
-        },
+        gaplessPlayback: true,
         errorBuilder: (_, __, ___) => fallback(),
       );
     } else {

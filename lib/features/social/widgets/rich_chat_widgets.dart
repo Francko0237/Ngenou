@@ -198,6 +198,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
   bool _hovered = false;
   double _dragOffset = 0.0;
   bool _replyTriggered = false;
+  bool _blockSwipeReply = false;
   final GlobalKey _bubbleKey = GlobalKey();
   late final AnimationController _snapCtrl;
   Animation<double>? _snapAnim;
@@ -222,6 +223,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
   }
 
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
+    if (_blockSwipeReply) return;
     final dx = details.delta.dx;
     if (dx == 0) return;
     _snapCtrl.stop();
@@ -1140,6 +1142,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                     context.t('social_chat.media_audio_fallback')),
           durationMs: message.mediaDurationMs,
           isMine: _isMine,
+          onWaveformInteractChanged: (active) => _blockSwipeReply = active,
         );
 
       default:
@@ -1160,12 +1163,14 @@ class _ChatAudioPlayerTile extends StatefulWidget {
   final String? title;
   final int? durationMs;
   final bool isMine;
+  final ValueChanged<bool>? onWaveformInteractChanged;
 
   const _ChatAudioPlayerTile({
     required this.url,
     this.title,
     this.durationMs,
     required this.isMine,
+    this.onWaveformInteractChanged,
   });
 
   @override
@@ -1175,6 +1180,8 @@ class _ChatAudioPlayerTile extends StatefulWidget {
 class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
   final AudioPlayer _player = AudioPlayer();
   bool _playing = false;
+  bool _sourceLoaded = false;
+  double? _scrubRatio;
   double _speed = 1.0;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -1210,13 +1217,40 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     super.dispose();
   }
 
-  Future<void> _toggle() async {
-    if (_playing) {
-      await _player.pause();
-    } else {
-      await _player.play(UrlSource(widget.url));
-      await _player.setPlaybackRate(_speed);
+  Future<void> _ensureSourceLoaded() async {
+    if (_sourceLoaded) return;
+    await _player.setSourceUrl(widget.url);
+    _sourceLoaded = true;
+    if (_duration.inMilliseconds <= 0) {
+      final d = await _player.getDuration();
+      if (d != null && d.inMilliseconds > 0 && mounted) {
+        setState(() => _duration = d);
+      }
     }
+  }
+
+  Future<void> _toggle() async {
+    try {
+      if (_playing) {
+        await _player.pause();
+        return;
+      }
+      if (!_sourceLoaded) {
+        await _ensureSourceLoaded();
+        await _player.setPlaybackRate(_speed);
+        if (_position > Duration.zero && _position < _duration) {
+          await _player.seek(_position);
+        }
+        await _player.resume();
+      } else if (_duration.inMilliseconds > 0 &&
+          _position >= _duration - const Duration(milliseconds: 150)) {
+        await _player.seek(Duration.zero);
+        await _player.resume();
+      } else {
+        await _player.setPlaybackRate(_speed);
+        await _player.resume();
+      }
+    } catch (_) {}
   }
 
   Future<void> _cycleSpeed() async {
@@ -1227,14 +1261,38 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     } catch (_) {}
   }
 
-  Future<void> _seekToRatio(double ratio) async {
-    final totalMs = _duration.inMilliseconds;
-    if (totalMs <= 0) return;
-    final target = Duration(
-      milliseconds: (ratio.clamp(0.0, 1.0) * totalMs).round(),
-    );
-    await _player.seek(target);
-    if (mounted) setState(() => _position = target);
+  void _updateScrub(double ratio) {
+    final clamped = ratio.clamp(0.0, 1.0);
+    if (mounted) {
+      setState(() {
+        _scrubRatio = clamped;
+        if (_duration.inMilliseconds > 0) {
+          _position = Duration(
+            milliseconds: (clamped * _duration.inMilliseconds).round(),
+          );
+        }
+      });
+    }
+  }
+
+  Future<void> _commitScrub(double ratio) async {
+    final clamped = ratio.clamp(0.0, 1.0);
+    try {
+      await _ensureSourceLoaded();
+      final totalMs = _duration.inMilliseconds;
+      if (totalMs > 0) {
+        final target = Duration(milliseconds: (clamped * totalMs).round());
+        await _player.seek(target);
+        if (mounted) {
+          setState(() {
+            _position = target;
+            _scrubRatio = null;
+          });
+        }
+        return;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _scrubRatio = null);
   }
 
   String _fmt(Duration d) {
@@ -1251,7 +1309,8 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     final fg = widget.isMine ? c.onPrimary : c.textPrimary;
     final playedColor = widget.isMine ? const Color(0xFF53BDEB) : c.primary;
     final totalMs = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
-    final progress = (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+    final progress =
+        _scrubRatio ?? (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
 
     return SizedBox(
       width: 248,
@@ -1290,20 +1349,33 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
                 LayoutBuilder(
                   builder: (ctx, constraints) {
                     final w = constraints.maxWidth.clamp(1.0, 400.0);
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: (d) => _seekToRatio(d.localPosition.dx / w),
-                      onHorizontalDragUpdate: (d) =>
-                          _seekToRatio(d.localPosition.dx / w),
-                      child: SizedBox(
-                        height: 26,
-                        width: w,
-                        child: CustomPaint(
-                          painter: _AudioBarsWaveformPainter(
-                            progress: progress,
-                            seed: widget.url.hashCode,
-                            activeColor: playedColor,
-                            inactiveColor: fg.withValues(alpha: 0.28),
+                    return Listener(
+                      onPointerDown: (_) =>
+                          widget.onWaveformInteractChanged?.call(true),
+                      onPointerUp: (_) =>
+                          widget.onWaveformInteractChanged?.call(false),
+                      onPointerCancel: (_) =>
+                          widget.onWaveformInteractChanged?.call(false),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (d) => _updateScrub(d.localPosition.dx / w),
+                        onTapUp: (d) => _commitScrub(d.localPosition.dx / w),
+                        onHorizontalDragStart: (d) =>
+                            _updateScrub(d.localPosition.dx / w),
+                        onHorizontalDragUpdate: (d) =>
+                            _updateScrub(d.localPosition.dx / w),
+                        onHorizontalDragEnd: (_) =>
+                            _commitScrub(_scrubRatio ?? progress),
+                        child: SizedBox(
+                          height: 30,
+                          width: w,
+                          child: CustomPaint(
+                            painter: _AudioBarsWaveformPainter(
+                              progress: progress,
+                              seed: widget.url.hashCode,
+                              activeColor: playedColor,
+                              inactiveColor: fg.withValues(alpha: 0.28),
+                            ),
                           ),
                         ),
                       ),

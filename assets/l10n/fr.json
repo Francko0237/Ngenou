@@ -572,7 +572,9 @@
                      "manage_filters":  "Gérer mes filtres",
                      "empty_filter_title":  "Aucune publication dans ce filtre",
                      "empty_following_sub":  "Abonne-toi à des enseignants ou créateurs pour suivre leurs nouveautés.",
-                     "empty_filter_sub":  "Sois le premier à lancer la discussion !"
+                     "empty_filter_sub":  "Sois le premier à lancer la discussion !",
+                     "offline_more_title":  "Mode hors connexion",
+                     "offline_more_msg":  "Veuillez vous connecter pour voir plus"
                  },
     "courses":  {
                     "resources_tools":  "Ressources \u0026 Outils",
@@ -630,6 +632,9 @@
                     "folder_empty_sub":  "Glissez-déposez des cours ici ou utilisez le menu ⋮ d\u0027un cours pour l\u0027ajouter.",
                     "folder_delete_title":  "Supprimer le dossier ?",
                     "folder_delete_body":  "Le dossier « {name} » sera supprimé, mais tous vos cours resteront intacts dans Mes cours.",
+                    "folder_delete_choice_body":  "Le dossier « {name} » contient {count} cours. Que souhaitez-vous faire ?",
+                    "folder_delete_keep_courses":  "Supprimer le dossier (conserver les cours)",
+                    "folder_delete_with_courses":  "Supprimer le dossier et ses cours",
                     "folder_drop_create":  "Déposer pour créer un dossier",
                     "folder_drop_remove":  "Glisser ici pour sortir du dossier",
                     "move_to_folder":  "Ranger dans un dossier",

@@ -134,11 +134,30 @@ class SocialGroup {
       rules: json['rules'] as String? ?? '',
       iconKey: json['icon_key'] as String? ?? 'groups',
       coverUrl: json['cover_url'] as String?,
-      myRole: myRole,
-      myStatus: myStatus,
-      membersCount: membersCount,
+      myRole: myRole ?? (json['my_role'] as String?),
+      myStatus: myStatus ?? (json['my_status'] as String?),
+      membersCount: membersCount != 0
+          ? membersCount
+          : ((json['members_count'] as num?)?.toInt() ?? 0),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+    'category': category.value,
+    'visibility': visibility.value,
+    'join_policy': joinPolicy.value,
+    'owner_id': ownerId,
+    'owner_last_active_at': ownerLastActiveAt.toIso8601String(),
+    'rules': rules,
+    'icon_key': iconKey,
+    'cover_url': coverUrl,
+    'my_role': myRole,
+    'my_status': myStatus,
+    'members_count': membersCount,
+  };
 }
 
 class GroupMemberInfo {
@@ -180,6 +199,26 @@ class GroupInvitationItem {
     required this.inviterName,
     required this.createdAt,
   });
+
+  factory GroupInvitationItem.fromJson(Map<String, dynamic> json) {
+    return GroupInvitationItem(
+      id: json['id']?.toString() ?? '',
+      groupId: json['group_id']?.toString() ?? '',
+      groupName: json['group_name'] as String? ?? 'Groupe',
+      inviterName: json['inviter_name'] as String? ?? 'Membre',
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'group_id': groupId,
+    'group_name': groupName,
+    'inviter_name': inviterName,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 class GroupJoinRequestItem {
@@ -266,6 +305,52 @@ class GroupChatMessage {
       createdAt: createdAt,
     );
   }
+
+  factory GroupChatMessage.fromJson(Map<String, dynamic> json) {
+    final rawReactions = json['reactions'];
+    final parsedReactions = <String, List<String>>{};
+    if (rawReactions is Map) {
+      rawReactions.forEach((k, v) {
+        if (v is List) {
+          parsedReactions[k.toString()] = v.map((e) => e.toString()).toList();
+        }
+      });
+    }
+    return GroupChatMessage(
+      id: json['id']?.toString() ?? '',
+      groupId: json['group_id']?.toString() ?? '',
+      senderId: json['sender_id']?.toString() ?? '',
+      senderName: json['sender_name'] as String? ?? 'Membre',
+      body: json['body'] as String? ?? '',
+      messageType: json['message_type'] as String? ?? 'text',
+      mediaUrl: json['media_url'] as String?,
+      mediaName: json['media_name'] as String?,
+      mediaDurationMs: (json['media_duration_ms'] as num?)?.toInt(),
+      replyToId: json['reply_to_id']?.toString(),
+      readBy: (json['read_by'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+      reactions: parsedReactions,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'group_id': groupId,
+    'sender_id': senderId,
+    'sender_name': senderName,
+    'body': body,
+    'message_type': messageType,
+    'media_url': mediaUrl,
+    'media_name': mediaName,
+    'media_duration_ms': mediaDurationMs,
+    'reply_to_id': replyToId,
+    'read_by': readBy,
+    'reactions': reactions,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 class GroupTask {

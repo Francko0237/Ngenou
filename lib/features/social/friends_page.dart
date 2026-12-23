@@ -7,6 +7,7 @@ import '../../core/services/direct_messages_service.dart';
 import '../../core/services/presence_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/services/social_unread_service.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
@@ -55,13 +56,33 @@ class _FriendsPageState extends State<FriendsPage>
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
-    setState(() => _loading = true);
+    // 1. Hydratation instantanée depuis le cache local (zéro spinner au retour d'une conversation)
+    if (_entries.isEmpty && _conversations.isEmpty) {
+      final cachedResults = await Future.wait([
+        SocialFriendsService.getCachedFriendships(),
+        DirectMessagesService.getCachedConversations(),
+      ]);
+      final cachedEntries = cachedResults[0] as List<FriendshipEntry>;
+      final cachedConvs = cachedResults[1] as List<DirectConversationSummary>;
+      if (mounted && (cachedEntries.isNotEmpty || cachedConvs.isNotEmpty)) {
+        setState(() {
+          _entries = cachedEntries;
+          _conversations = cachedConvs;
+          _loading = false;
+        });
+      }
+    }
+
+    // Ne jamais afficher de spinner si on a déjà des amis/conversations en mémoire
+    final showLoader = _entries.isEmpty && _conversations.isEmpty;
+    if (showLoader && mounted) setState(() => _loading = true);
+
     try {
       final results = await Future.wait([
         SocialFriendsService.fetchMyFriendships(forceRefresh: forceRefresh),
-        SocialFriendsService.searchUsers(''),
+        SocialFriendsService.searchUsers('').catchError((_) => _searchResults),
         DirectMessagesService.fetchConversations().catchError(
-          (_) => <DirectConversationSummary>[],
+          (_) => _conversations,
         ),
       ]);
       if (mounted) {
@@ -72,6 +93,7 @@ class _FriendsPageState extends State<FriendsPage>
           _loading = false;
         });
       }
+      SocialUnreadService.instance.refresh();
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -143,12 +165,15 @@ class _FriendsPageState extends State<FriendsPage>
 
   @override
   Widget build(BuildContext context) {
+    final unreadService = context.watch<SocialUnreadService>();
     final friends = _entries.where((e) => e.status == 'accepted').toList();
     final requests = _entries.where((e) => e.status == 'pending').toList();
-    final unreadTotal = _conversations.fold<int>(
-      0,
-      (sum, cv) => sum + cv.unreadCount,
-    );
+    final unreadTotal = unreadService.totalDmUnread > 0
+        ? unreadService.totalDmUnread
+        : _conversations.fold<int>(0, (sum, cv) => sum + cv.unreadCount);
+    final pendingReqBadge = unreadService.pendingFriendRequests > 0
+        ? unreadService.pendingFriendRequests
+        : requests.where((r) => r.isIncoming).length;
 
     final content = Column(
       children: [
@@ -162,11 +187,7 @@ class _FriendsPageState extends State<FriendsPage>
           child: Center(
             child: AppTabBar(
               labels: [
-                unreadTotal > 0
-                    ? context.t('social_chat.tab_messages_count', {
-                        'count': '$unreadTotal',
-                      })
-                    : context.t('social_chat.tab_messages'),
+                context.t('social_chat.tab_messages'),
                 context.t('social_chat.tab_friends_count', {
                   'count': '${friends.length}',
                 }),
@@ -175,6 +196,7 @@ class _FriendsPageState extends State<FriendsPage>
                 }),
                 context.t('common.search'),
               ],
+              badgeCounts: [unreadTotal, 0, pendingReqBadge, 0],
               selectedIndex: _tabIndex,
               scrollable: true,
               onChanged: (idx) {
@@ -335,12 +357,19 @@ class _FriendsPageState extends State<FriendsPage>
   Widget _buildMessageMeta(DirectConversationSummary cv) {
     final c = context.colors;
     final myUid = AuthService.currentUser?.id;
+    final u = cv.otherUser;
+    if (u.id.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final m = cv.lastMessage;
     final local = m.createdAt.toLocal();
     final timeStr =
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 
-    if (cv.unreadCount > 0) {
+    final liveUnread = context.watch<SocialUnreadService>().unreadForUser(u.id);
+    final effectiveUnread = liveUnread > 0 ? liveUnread : cv.unreadCount;
+
+    if (effectiveUnread > 0) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
@@ -348,20 +377,27 @@ class _FriendsPageState extends State<FriendsPage>
           Text(
             timeStr,
             style: context.text.labelSmall?.copyWith(
-              color: c.primary,
+              color: c.error,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: c.primary,
+              color: c.error,
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: Text(
-              '${cv.unreadCount}',
-              style: context.text.labelSmall?.copyWith(color: c.onPrimary),
+              effectiveUnread > 99 ? '99+' : '$effectiveUnread',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                height: 1.0,
+              ),
             ),
           ),
         ],
@@ -462,7 +498,50 @@ class _FriendsPageState extends State<FriendsPage>
                 ),
                 IconButton(
                   tooltip: context.t('social_chat.write_message_tooltip'),
-                  icon: Icon(Icons.chat_bubble_outline_rounded, color: primary),
+                  icon: Builder(
+                    builder: (btnCtx) {
+                      final unread = btnCtx
+                          .watch<SocialUnreadService>()
+                          .unreadForUser(e.otherUser.id);
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            color: primary,
+                          ),
+                          if (unread > 0)
+                            Positioned(
+                              right: -6,
+                              top: -5,
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: btnCtx.colors.error,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  unread > 99 ? '99+' : '$unread',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                   onPressed: () => _openChat(e.otherUser),
                 ),
                 IconButton(

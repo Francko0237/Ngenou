@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
@@ -763,6 +764,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
               : PageView.builder(
                   key: _taskListKey,
                   controller: _recentPageCtrl,
+                  physics: const _SnappyPageScrollPhysics(),
+                  dragStartBehavior: DragStartBehavior.down,
                   itemCount: 3,
                   onPageChanged: (idx) {
                     setState(() {
@@ -983,6 +986,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
               : PageView.builder(
                   key: _taskListKey,
                   controller: _recentPageCtrl,
+                  physics: const _SnappyPageScrollPhysics(),
+                  dragStartBehavior: DragStartBehavior.down,
                   itemCount: 3,
                   onPageChanged: (idx) {
                     setState(() {
@@ -1156,6 +1161,8 @@ class _TasksHubPageState extends State<TasksHubPage> {
         Expanded(
           child: PageView.builder(
             controller: _historyPageCtrl,
+            physics: const _SnappyPageScrollPhysics(),
+            dragStartBehavior: DragStartBehavior.down,
             itemCount: _historyFilterKeys.length,
             onPageChanged: (idx) {
               final key = _historyFilterKeys[idx];
@@ -1361,4 +1368,22 @@ class _FilterTab extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Physique de défilement horizontale plus réactive pour passer d'un jour
+/// ou d'un filtre à l'autre sans sensation de résistance.
+class _SnappyPageScrollPhysics extends PageScrollPhysics {
+  const _SnappyPageScrollPhysics({super.parent});
+
+  @override
+  _SnappyPageScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _SnappyPageScrollPhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  double get minFlingVelocity => 180.0;
+
+  @override
+  SpringDescription get spring =>
+      const SpringDescription(mass: 50, stiffness: 130, damping: 1.0);
 }

@@ -4,7 +4,9 @@ import '../localization/app_l10n.dart';
 import '../models/social_group.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'avatar_cache_service.dart';
 import 'smart_cache.dart';
+import 'social_offline_cache.dart';
 
 class SocialGroupsService {
   static final SupabaseClient _client = Supabase.instance.client;
@@ -109,55 +111,133 @@ class SocialGroupsService {
     SmartCache.instance.invalidatePrefix('groups:');
   }
 
+  static const String _groupsCacheFile = 'groups_visible';
+  static const String _invitesCacheFile = 'group_invitations';
+
+  /// Lit immédiatement les groupes visibles depuis le cache disque.
+  static Future<List<SocialGroup>> getCachedVisibleGroups() async {
+    final mem = SmartCache.instance.peek<List<SocialGroup>>('groups:visible');
+    if (mem != null && mem.isNotEmpty) return mem;
+    final raw = await SocialOfflineCache.instance.readJson(_groupsCacheFile);
+    if (raw is! List) return [];
+    try {
+      final list = raw
+          .map((e) => SocialGroup.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      for (final g in list) {
+        AvatarCacheService.instance.prefetch(g.coverUrl);
+      }
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Lit immédiatement les invitations de groupe depuis le cache disque.
+  static Future<List<GroupInvitationItem>> getCachedInvitations() async {
+    final mem =
+        SmartCache.instance.peek<List<GroupInvitationItem>>('groups:invitations');
+    if (mem != null && mem.isNotEmpty) return mem;
+    final raw = await SocialOfflineCache.instance.readJson(_invitesCacheFile);
+    if (raw is! List) return [];
+    try {
+      return raw
+          .map(
+            (e) =>
+                GroupInvitationItem.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Lit immédiatement les messages d'un groupe depuis le cache disque.
+  static Future<List<GroupChatMessage>> getCachedGroupMessages(
+    String groupId,
+  ) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.groupMessagesKey(groupId),
+    );
+    if (raw is! List) return [];
+    try {
+      return raw
+          .map(
+            (e) =>
+                GroupChatMessage.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
   /// Récupère tous les groupes visibles par l'utilisateur (publics + privés dont il est membre).
   static Future<List<SocialGroup>> fetchVisibleGroups({
     bool forceRefresh = false,
   }) async {
-    return SmartCache.instance.getOrFetch<List<SocialGroup>>(
-      key: 'groups:visible',
-      freshTtl: const Duration(seconds: 60),
-      staleTtl: const Duration(minutes: 10),
-      forceRefresh: forceRefresh,
-      fetcher: () async {
-        final uid = AuthService.currentUser?.id;
-        final rows = await _client
-            .from('groups')
-            .select('*')
-            .order('created_at', ascending: false);
+    try {
+      return await SmartCache.instance.getOrFetch<List<SocialGroup>>(
+        key: 'groups:visible',
+        freshTtl: const Duration(seconds: 60),
+        staleTtl: const Duration(minutes: 10),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final uid = AuthService.currentUser?.id;
+          final rows = await _client
+              .from('groups')
+              .select('*')
+              .order('created_at', ascending: false)
+              .timeout(const Duration(seconds: 6));
 
-        final groupsList = List<Map<String, dynamic>>.from(rows);
-        if (groupsList.isEmpty) return <SocialGroup>[];
-
-        final groupIds = groupsList.map((g) => g['id'].toString()).toList();
-        final memberRows = await _client
-            .from('group_members')
-            .select('group_id, user_id, role, status')
-            .inFilter('group_id', groupIds)
-            .neq('status', 'banned');
-
-        final counts = <String, int>{};
-        final myRoleByGroup = <String, String>{};
-        final myStatusByGroup = <String, String>{};
-        for (final m in memberRows as List) {
-          final gid = m['group_id'].toString();
-          counts[gid] = (counts[gid] ?? 0) + 1;
-          if (uid != null && m['user_id'].toString() == uid) {
-            myRoleByGroup[gid] = m['role'] as String? ?? 'member';
-            myStatusByGroup[gid] = m['status'] as String? ?? 'active';
+          final groupsList = List<Map<String, dynamic>>.from(rows);
+          if (groupsList.isEmpty) {
+            await SocialOfflineCache.instance.writeJson(_groupsCacheFile, []);
+            return <SocialGroup>[];
           }
-        }
 
-        return groupsList.map((g) {
-          final gid = g['id'].toString();
-          return SocialGroup.fromJson(
-            g,
-            myRole: myRoleByGroup[gid],
-            myStatus: myStatusByGroup[gid],
-            membersCount: counts[gid] ?? 0,
+          final groupIds = groupsList.map((g) => g['id'].toString()).toList();
+          final memberRows = await _client
+              .from('group_members')
+              .select('group_id, user_id, role, status')
+              .inFilter('group_id', groupIds)
+              .neq('status', 'banned')
+              .timeout(const Duration(seconds: 6));
+
+          final counts = <String, int>{};
+          final myRoleByGroup = <String, String>{};
+          final myStatusByGroup = <String, String>{};
+          for (final m in memberRows as List) {
+            final gid = m['group_id'].toString();
+            counts[gid] = (counts[gid] ?? 0) + 1;
+            if (uid != null && m['user_id'].toString() == uid) {
+              myRoleByGroup[gid] = m['role'] as String? ?? 'member';
+              myStatusByGroup[gid] = m['status'] as String? ?? 'active';
+            }
+          }
+
+          final groups = groupsList.map((g) {
+            final gid = g['id'].toString();
+            final group = SocialGroup.fromJson(
+              g,
+              myRole: myRoleByGroup[gid],
+              myStatus: myStatusByGroup[gid],
+              membersCount: counts[gid] ?? 0,
+            );
+            AvatarCacheService.instance.prefetch(group.coverUrl);
+            return group;
+          }).toList();
+
+          await SocialOfflineCache.instance.writeJson(
+            _groupsCacheFile,
+            groups.map((g) => g.toJson()).toList(),
           );
-        }).toList();
-      },
-    );
+          return groups;
+        },
+      );
+    } catch (_) {
+      return getCachedVisibleGroups();
+    }
   }
 
   static Future<void> joinOpenGroup(String groupId) async {
@@ -219,59 +299,76 @@ class SocialGroupsService {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return [];
 
-    return SmartCache.instance.getOrFetch<List<GroupInvitationItem>>(
-      key: 'groups:invitations',
-      freshTtl: const Duration(seconds: 60),
-      staleTtl: const Duration(minutes: 10),
-      forceRefresh: forceRefresh,
-      fetcher: () async {
-        final rows = await _client
-            .from('group_invitations')
-            .select('id, group_id, inviter_id, created_at')
-            .eq('invitee_id', uid)
-            .eq('status', 'pending')
-            .order('created_at', ascending: false);
+    try {
+      return await SmartCache.instance.getOrFetch<List<GroupInvitationItem>>(
+        key: 'groups:invitations',
+        freshTtl: const Duration(seconds: 60),
+        staleTtl: const Duration(minutes: 10),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final rows = await _client
+              .from('group_invitations')
+              .select('id, group_id, inviter_id, created_at')
+              .eq('invitee_id', uid)
+              .eq('status', 'pending')
+              .order('created_at', ascending: false)
+              .timeout(const Duration(seconds: 6));
 
-        final list = List<Map<String, dynamic>>.from(rows);
-        if (list.isEmpty) return <GroupInvitationItem>[];
+          final list = List<Map<String, dynamic>>.from(rows);
+          if (list.isEmpty) {
+            await SocialOfflineCache.instance.writeJson(_invitesCacheFile, []);
+            return <GroupInvitationItem>[];
+          }
 
-        final groupIds =
-            list.map((r) => r['group_id'].toString()).toSet().toList();
-        final inviterIds =
-            list.map((r) => r['inviter_id'].toString()).toSet().toList();
+          final groupIds =
+              list.map((r) => r['group_id'].toString()).toSet().toList();
+          final inviterIds =
+              list.map((r) => r['inviter_id'].toString()).toSet().toList();
 
-        final gRows = await _client
-            .from('groups')
-            .select('id, name')
-            .inFilter('id', groupIds);
-        final pRows = await _client
-            .from('public_profiles')
-            .select('id, username')
-            .inFilter('id', inviterIds);
+          final gRows = await _client
+              .from('groups')
+              .select('id, name')
+              .inFilter('id', groupIds)
+              .timeout(const Duration(seconds: 6));
+          final pRows = await _client
+              .from('public_profiles')
+              .select('id, username')
+              .inFilter('id', inviterIds)
+              .timeout(const Duration(seconds: 6));
 
-        final gMap = {
-          for (final g in gRows as List)
-            g['id'].toString(): g['name'] as String? ?? 'Groupe',
-        };
-        final pMap = {
-          for (final p in pRows as List)
-            p['id'].toString(): p['username'] as String? ?? 'Un membre',
-        };
+          final gMap = {
+            for (final g in gRows as List)
+              g['id'].toString(): g['name'] as String? ?? 'Groupe',
+          };
+          final pMap = {
+            for (final p in pRows as List)
+              p['id'].toString(): p['username'] as String? ?? 'Un membre',
+          };
 
-        return list.map((r) {
-          final gid = r['group_id'].toString();
-          final iid = r['inviter_id'].toString();
-          return GroupInvitationItem(
-            id: r['id'].toString(),
-            groupId: gid,
-            groupName: gMap[gid] ?? 'Groupe privé',
-            inviterName: pMap[iid] ?? 'Un membre',
-            createdAt:
-                DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+          final items = list.map((r) {
+            final gid = r['group_id'].toString();
+            final iid = r['inviter_id'].toString();
+            return GroupInvitationItem(
+              id: r['id'].toString(),
+              groupId: gid,
+              groupName: gMap[gid] ?? 'Groupe privé',
+              inviterName: pMap[iid] ?? 'Un membre',
+              createdAt:
+                  DateTime.tryParse(r['created_at'].toString()) ??
+                  DateTime.now(),
+            );
+          }).toList();
+
+          await SocialOfflineCache.instance.writeJson(
+            _invitesCacheFile,
+            items.map((e) => e.toJson()).toList(),
           );
-        }).toList();
-      },
-    );
+          return items;
+        },
+      );
+    } catch (_) {
+      return getCachedInvitations();
+    }
   }
 
   static Future<void> respondInvitation({
@@ -458,79 +555,102 @@ class SocialGroupsService {
     String groupId, {
     int limit = 80,
   }) async {
-    final rows = await _client
-        .from('group_messages')
-        .select('*')
-        .eq('group_id', groupId)
-        .eq('is_deleted', false)
-        .order('created_at', ascending: true)
-        .limit(limit);
-
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
-
-    final uids = list.map((m) => m['sender_id'].toString()).toSet().toList();
-    final msgIds = list.map((m) => m['id'].toString()).toList();
-
-    final profs = await _client
-        .from('public_profiles')
-        .select('id, username')
-        .inFilter('id', uids);
-    final pMap = {
-      for (final p in profs)
-        p['id'].toString(): p['username'] as String? ?? 'Membre',
-    };
-
-    final Map<String, Map<String, List<String>>> reactionsByMsg = {};
     try {
-      final reactRows = await _client
-          .from('group_message_reactions')
-          .select('message_id, user_id, emoji')
-          .inFilter('message_id', msgIds)
-          .timeout(const Duration(seconds: 5));
-      for (final r in reactRows as List) {
-        final m = r as Map<String, dynamic>;
-        final mid = m['message_id'].toString();
-        final emoji = m['emoji'] as String? ?? '';
-        final userId = m['user_id'].toString();
-        if (emoji.isEmpty) continue;
-        reactionsByMsg
-            .putIfAbsent(mid, () => {})
-            .putIfAbsent(emoji, () => [])
-            .add(userId);
+      final rows = await _client
+          .from('group_messages')
+          .select('*')
+          .eq('group_id', groupId)
+          .eq('is_deleted', false)
+          .order('created_at', ascending: true)
+          .limit(limit)
+          .timeout(const Duration(seconds: 6));
+
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty) {
+        await SocialOfflineCache.instance.writeJson(
+          SocialOfflineCache.groupMessagesKey(groupId),
+          [],
+        );
+        return [];
       }
-    } catch (_) {}
 
-    // Marquer les messages reçus du groupe comme lus
-    _client
-        .rpc('mark_group_messages_read', params: {'p_group_id': groupId})
-        .then((_) {})
-        .catchError((_) {});
+      final uids = list.map((m) => m['sender_id'].toString()).toSet().toList();
+      final msgIds = list.map((m) => m['id'].toString()).toList();
 
-    return list.map((m) {
-      final sid = m['sender_id'].toString();
-      final mid = m['id'].toString();
-      final rawReadBy = m['read_by'];
-      final readByList = rawReadBy is List
-          ? rawReadBy.map((e) => e.toString()).toList()
-          : <String>[];
-      return GroupChatMessage(
-        id: mid,
-        groupId: groupId,
-        senderId: sid,
-        senderName: pMap[sid] ?? 'Membre',
-        body: m['body'] as String? ?? '',
-        messageType: m['message_type'] as String? ?? 'text',
-        mediaUrl: m['media_url'] as String?,
-        mediaName: m['media_name'] as String?,
-        mediaDurationMs: m['media_duration_ms'] as int?,
-        replyToId: m['reply_to_id']?.toString(),
-        readBy: readByList,
-        reactions: reactionsByMsg[mid] ?? const {},
-        createdAt:
-            DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now(),
+      final profs = await _client
+          .from('public_profiles')
+          .select('id, username')
+          .inFilter('id', uids)
+          .timeout(const Duration(seconds: 6));
+      final pMap = {
+        for (final p in profs)
+          p['id'].toString(): p['username'] as String? ?? 'Membre',
+      };
+
+      final Map<String, Map<String, List<String>>> reactionsByMsg = {};
+      try {
+        final reactRows = await _client
+            .from('group_message_reactions')
+            .select('message_id, user_id, emoji')
+            .inFilter('message_id', msgIds)
+            .timeout(const Duration(seconds: 5));
+        for (final r in reactRows as List) {
+          final m = r as Map<String, dynamic>;
+          final mid = m['message_id'].toString();
+          final emoji = m['emoji'] as String? ?? '';
+          final userId = m['user_id'].toString();
+          if (emoji.isEmpty) continue;
+          reactionsByMsg
+              .putIfAbsent(mid, () => {})
+              .putIfAbsent(emoji, () => [])
+              .add(userId);
+        }
+      } catch (_) {}
+
+      // Marquer les messages reçus du groupe comme lus
+      _client
+          .rpc('mark_group_messages_read', params: {'p_group_id': groupId})
+          .then((_) {})
+          .catchError((_) {});
+
+      final messages = list.map((m) {
+        final sid = m['sender_id'].toString();
+        final mid = m['id'].toString();
+        final rawReadBy = m['read_by'];
+        final readByList = rawReadBy is List
+            ? rawReadBy.map((e) => e.toString()).toList()
+            : <String>[];
+        return GroupChatMessage(
+          id: mid,
+          groupId: groupId,
+          senderId: sid,
+          senderName: pMap[sid] ?? 'Membre',
+          body: m['body'] as String? ?? '',
+          messageType: m['message_type'] as String? ?? 'text',
+          mediaUrl: m['media_url'] as String?,
+          mediaName: m['media_name'] as String?,
+          mediaDurationMs: m['media_duration_ms'] as int?,
+          replyToId: m['reply_to_id']?.toString(),
+          readBy: readByList,
+          reactions: reactionsByMsg[mid] ?? const {},
+          createdAt:
+              DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now(),
+        );
+      }).toList();
+
+      final toCache = messages.length > SocialOfflineCache.maxCachedMessages
+          ? messages.sublist(
+              messages.length - SocialOfflineCache.maxCachedMessages,
+            )
+          : messages;
+      await SocialOfflineCache.instance.writeJson(
+        SocialOfflineCache.groupMessagesKey(groupId),
+        toCache.map((m) => m.toJson()).toList(),
       );
-    }).toList();
+      return messages;
+    } catch (_) {
+      return getCachedGroupMessages(groupId);
+    }
   }
 
   static Future<void> sendGroupMessage({

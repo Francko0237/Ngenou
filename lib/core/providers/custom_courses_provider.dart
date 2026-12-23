@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../database/database_helper.dart';
 import '../models/course_folder.dart';
 import '../models/custom_course_package.dart';
 import '../../modules/custom_course_module.dart';
 import '../../modules/modules_registry.dart';
 import '../../app.dart';
+import '../services/auth_service.dart';
 import '../services/badge_service.dart';
 import '../services/teacher_courses_service.dart';
 
@@ -32,17 +34,160 @@ class CustomCoursesProvider with ChangeNotifier {
     return null;
   }
 
-  Future<void> _saveHiddenBuiltins() async {
+  Future<void> _saveHiddenBuiltins({bool syncCloud = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_hiddenBuiltinKey, _hiddenBuiltinIds.toList());
+    if (syncCloud) {
+      _pushFoldersToCloud();
+    }
   }
 
-  Future<void> _saveFolders() async {
+  Future<void> _saveFolders({bool syncCloud = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       _foldersKey,
       jsonEncode(_folders.map((f) => f.toJson()).toList()),
     );
+    if (syncCloud) {
+      _pushFoldersToCloud();
+    }
+  }
+
+  Future<void> _pushFoldersToCloud() async {
+    final user = AuthService.currentUser;
+    if (user == null) return;
+    final serializedFolders = _folders.map((f) => f.toJson()).toList();
+    final hiddenList = _hiddenBuiltinIds.toList();
+    final client = Supabase.instance.client;
+
+    try {
+      await client
+          .from('user_course_folders')
+          .upsert({
+            'user_id': user.id,
+            'folders': serializedFolders,
+            'hidden_builtin_ids': hiddenList,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .timeout(const Duration(seconds: 5));
+      return;
+    } catch (_) {
+      // Fallback automatique si la table user_course_folders n'est pas encore créée :
+      // persiste la structure dans les métadonnées Auth utilisateur.
+    }
+
+    try {
+      await client.auth
+          .updateUser(
+            UserAttributes(
+              data: {
+                'course_folders': serializedFolders,
+                'hidden_builtin_courses': hiddenList,
+              },
+            ),
+          )
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {}
+  }
+
+  Future<void> syncFoldersWithCloud() async {
+    final user = AuthService.currentUser;
+    if (user == null) return;
+    final client = Supabase.instance.client;
+
+    List<CourseFolder>? remoteFolders;
+    Set<String>? remoteHidden;
+    bool fetchedFromCloud = false;
+
+    try {
+      final row = await client
+          .from('user_course_folders')
+          .select('folders, hidden_builtin_ids')
+          .eq('user_id', user.id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 5));
+      if (row != null) {
+        fetchedFromCloud = true;
+        final rawF = row['folders'];
+        if (rawF is List) {
+          remoteFolders = rawF
+              .whereType<Map>()
+              .map(
+                (item) => CourseFolder.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              )
+              .where((f) => f.id.isNotEmpty && f.name.isNotEmpty)
+              .toList();
+        }
+        final rawH = row['hidden_builtin_ids'];
+        if (rawH is List) {
+          remoteHidden = rawH
+              .map((e) => e.toString())
+              .where(ModulesRegistry.isBuiltinMatiere)
+              .toSet();
+        }
+      }
+    } catch (_) {
+      // Fallback lecture depuis les métadonnées Auth utilisateur
+      final meta = user.userMetadata;
+      if (meta != null) {
+        final rawF = meta['course_folders'];
+        if (rawF is List) {
+          fetchedFromCloud = true;
+          remoteFolders = rawF
+              .whereType<Map>()
+              .map(
+                (item) => CourseFolder.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              )
+              .where((f) => f.id.isNotEmpty && f.name.isNotEmpty)
+              .toList();
+        }
+        final rawH = meta['hidden_builtin_courses'];
+        if (rawH is List) {
+          fetchedFromCloud = true;
+          remoteHidden = rawH
+              .map((e) => e.toString())
+              .where(ModulesRegistry.isBuiltinMatiere)
+              .toSet();
+        }
+      }
+    }
+
+    if (!fetchedFromCloud) {
+      // Si l'utilisateur a déjà des dossiers en local et rien en cloud, on les pousse
+      if (_folders.isNotEmpty || _hiddenBuiltinIds.isNotEmpty) {
+        await _pushFoldersToCloud();
+      }
+      return;
+    }
+
+    bool changed = false;
+    if (remoteFolders != null &&
+        (remoteFolders.isNotEmpty || _folders.isEmpty)) {
+      _folders
+        ..clear()
+        ..addAll(remoteFolders);
+      await _saveFolders(syncCloud: false);
+      changed = true;
+    } else if (_folders.isNotEmpty &&
+        (remoteFolders == null || remoteFolders.isEmpty)) {
+      await _pushFoldersToCloud();
+    }
+
+    if (remoteHidden != null &&
+        (remoteHidden.isNotEmpty || _hiddenBuiltinIds.isEmpty)) {
+      _hiddenBuiltinIds
+        ..clear()
+        ..addAll(remoteHidden);
+      ModulesRegistry.setHiddenBuiltinIds(_hiddenBuiltinIds);
+      await _saveHiddenBuiltins(syncCloud: false);
+      changed = true;
+    }
+
+    if (changed) notifyListeners();
   }
 
   Future<void> loadCustomCourses() async {
@@ -98,6 +243,8 @@ class CustomCoursesProvider with ChangeNotifier {
     }
     _loaded = true;
     notifyListeners();
+    // Synchronisation cloud non bloquante de la structure des dossiers
+    syncFoldersWithCloud();
   }
 
   Future<String?> importCourse(CustomCoursePackage package, {bool triggerBadges = true}) async {
@@ -188,13 +335,37 @@ class CustomCoursesProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteFolder(String folderId) async {
-    final before = _folders.length;
-    _folders.removeWhere((f) => f.id == folderId);
-    if (_folders.length != before) {
-      await _saveFolders();
-      notifyListeners();
+  Future<void> deleteFolder(
+    String folderId, {
+    bool deleteCourses = false,
+  }) async {
+    final idx = _folders.indexWhere((f) => f.id == folderId);
+    if (idx == -1) return;
+
+    final folder = _folders[idx];
+    bool hiddenChanged = false;
+
+    if (deleteCourses && folder.courseIds.isNotEmpty) {
+      final idsToDelete = List<String>.from(folder.courseIds);
+      for (final courseId in idsToDelete) {
+        if (ModulesRegistry.isBuiltinMatiere(courseId)) {
+          _hiddenBuiltinIds.add(courseId);
+          hiddenChanged = true;
+        } else {
+          await _db.deleteCustomCourse(courseId);
+          _modules.removeWhere((m) => m.matiere.id == courseId);
+          ModulesRegistry.unregisterCustomModule(courseId);
+        }
+      }
+      if (hiddenChanged) {
+        ModulesRegistry.setHiddenBuiltinIds(_hiddenBuiltinIds);
+        await _saveHiddenBuiltins(syncCloud: false);
+      }
     }
+
+    _folders.removeAt(idx);
+    await _saveFolders(syncCloud: true);
+    notifyListeners();
   }
 
   Future<void> moveCourseToFolder(

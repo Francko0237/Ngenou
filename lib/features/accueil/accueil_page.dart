@@ -15,6 +15,7 @@ import '../../core/services/tutorial_service.dart';
 import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/services/social_unread_service.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/tutorial_overlay.dart';
@@ -69,28 +70,33 @@ class _AccueilPageState extends State<AccueilPage> {
   int _unreadNotifs = 0;
   final ValueNotifier<int> _composerSignal = ValueNotifier<int>(0);
 
-  List<AppBottomNavItem> _buildNavItems(BuildContext context) => [
-        AppBottomNavItem(
-          label: context.t('nav.discover'),
-          icon: Icons.explore_outlined,
-          activeIcon: Icons.explore_rounded,
-        ),
-        AppBottomNavItem(
-          label: context.t('nav.community'),
-          icon: Icons.groups_outlined,
-          activeIcon: Icons.groups_rounded,
-        ),
-        AppBottomNavItem(
-          label: context.t('nav.courses'),
-          icon: Icons.auto_stories_outlined,
-          activeIcon: Icons.auto_stories_rounded,
-        ),
-        AppBottomNavItem(
-          label: context.t('nav.daily'),
-          icon: Icons.calendar_today_outlined,
-          activeIcon: Icons.calendar_month_rounded,
-        ),
-      ];
+  List<AppBottomNavItem> _buildNavItems(BuildContext context) {
+    final communityBadge =
+        context.watch<SocialUnreadService>().totalCommunityBadge;
+    return [
+      AppBottomNavItem(
+        label: context.t('nav.discover'),
+        icon: Icons.explore_outlined,
+        activeIcon: Icons.explore_rounded,
+      ),
+      AppBottomNavItem(
+        label: context.t('nav.community'),
+        icon: Icons.groups_outlined,
+        activeIcon: Icons.groups_rounded,
+        badgeCount: communityBadge,
+      ),
+      AppBottomNavItem(
+        label: context.t('nav.courses'),
+        icon: Icons.auto_stories_outlined,
+        activeIcon: Icons.auto_stories_rounded,
+      ),
+      AppBottomNavItem(
+        label: context.t('nav.daily'),
+        icon: Icons.calendar_today_outlined,
+        activeIcon: Icons.calendar_month_rounded,
+      ),
+    ];
+  }
 
   @override
   void initState() {
@@ -411,7 +417,6 @@ class _AccueilPageState extends State<AccueilPage> {
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
     final c = context.colors;
     final isDesktop = context.isDesktop;
     final isCompactSidebar = _sidebarCompactOverride ?? !context.isLargeDesktop;
@@ -431,9 +436,9 @@ class _AccueilPageState extends State<AccueilPage> {
         },
         icon: Badge(
           isLabelVisible: _unreadNotifs > 0,
-          backgroundColor: scheme.primary,
-          textColor: scheme.onPrimary,
-          label: Text('$_unreadNotifs'),
+          backgroundColor: context.colors.error,
+          textColor: Colors.white,
+          label: Text(_unreadNotifs > 99 ? '99+' : '$_unreadNotifs'),
           child: const Icon(Icons.notifications_outlined, size: 21),
         ),
       ),

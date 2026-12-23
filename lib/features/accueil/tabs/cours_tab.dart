@@ -277,7 +277,9 @@ class _CoursTabState extends State<CoursTab> {
   }
 
   Future<void> _confirmDeleteFolder(CourseFolder folder) async {
-    final confirmed = await showDialog<bool>(
+    final hasCourses = folder.courseIds.isNotEmpty;
+    // 'cancel' | 'keep' | 'delete_all'
+    final choice = await showDialog<String>(
       context: context,
       builder: (ctx) {
         final c = ctx.colors;
@@ -289,31 +291,65 @@ class _CoursTabState extends State<CoursTab> {
           ),
           title: Text(ctx.tRead('courses.folder_delete_title')),
           content: Text(
-            ctx.tRead('courses.folder_delete_body', {'name': folder.name}),
+            hasCourses
+                ? ctx.tRead('courses.folder_delete_choice_body', {
+                    'name': folder.name,
+                    'count': '${folder.courseIds.length}',
+                  })
+                : ctx.tRead('courses.folder_delete_body', {
+                    'name': folder.name,
+                  }),
             style: ctx.text.bodyMedium?.copyWith(color: c.textSecondary),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tRead('common.cancel')),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: c.error,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tRead('common.delete')),
-            ),
-          ],
+          actions: hasCourses
+              ? [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, 'cancel'),
+                    child: Text(ctx.tRead('common.cancel')),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, 'keep'),
+                    child: Text(
+                      ctx.tRead('courses.folder_delete_keep_courses'),
+                    ),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.error,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, 'delete_all'),
+                    child: Text(
+                      ctx.tRead('courses.folder_delete_with_courses'),
+                    ),
+                  ),
+                ]
+              : [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, 'cancel'),
+                    child: Text(ctx.tRead('common.cancel')),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.error,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, 'keep'),
+                    child: Text(ctx.tRead('common.delete')),
+                  ),
+                ],
         );
       },
     );
-    if (confirmed == true && mounted) {
+
+    if ((choice == 'keep' || choice == 'delete_all') && mounted) {
       if (_activeFolderId == folder.id) {
         setState(() => _activeFolderId = null);
       }
-      await context.read<CustomCoursesProvider>().deleteFolder(folder.id);
+      await context.read<CustomCoursesProvider>().deleteFolder(
+        folder.id,
+        deleteCourses: choice == 'delete_all',
+      );
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'auth_service.dart';
+import 'avatar_cache_service.dart';
 import 'sync_service.dart';
 
 class ConnectivityService extends ChangeNotifier {
@@ -88,8 +89,11 @@ class ConnectivityService extends ChangeNotifier {
     notifyListeners();
     debugPrint("Connectivité : ${online ? 'ONLINE' : 'OFFLINE'}");
 
-    if (online && AuthService.isAuthenticated) {
-      SyncService.instance.syncAll();
+    if (online) {
+      AvatarCacheService.instance.retryFailedAvatars();
+      if (AuthService.isAuthenticated) {
+        SyncService.instance.syncAll();
+      }
     }
   }
 

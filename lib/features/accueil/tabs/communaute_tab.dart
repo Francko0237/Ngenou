@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
+import '../../../core/services/social_unread_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_section_header.dart';
@@ -30,6 +32,7 @@ class _CommunauteTabState extends State<CommunauteTab> {
   }
 
   Widget _buildMobileLayout(BuildContext context) {
+    final unread = context.watch<SocialUnreadService>();
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(
@@ -63,6 +66,11 @@ class _CommunauteTabState extends State<CommunauteTab> {
                     context.t('community.friends'),
                     context.t('community.my_garden'),
                   ],
+                  badgeCounts: [
+                    unread.totalGroupsBadge,
+                    unread.totalFriendsBadge,
+                    0,
+                  ],
                   selectedIndex: _section,
                   scrollable: false,
                   onChanged: (idx) => setState(() => _section = idx),
@@ -87,6 +95,7 @@ class _CommunauteTabState extends State<CommunauteTab> {
 
   Widget _buildDesktopLayout(BuildContext context) {
     final c = context.colors;
+    final unread = context.watch<SocialUnreadService>();
     final showSidePanel = context.isLargeDesktop;
 
     return Row(
@@ -124,6 +133,11 @@ class _CommunauteTabState extends State<CommunauteTab> {
                                 context.t('community.groups'),
                                 context.t('community.friends'),
                                 context.t('community.my_garden'),
+                              ],
+                              badgeCounts: [
+                                unread.totalGroupsBadge,
+                                unread.totalFriendsBadge,
+                                0,
                               ],
                               selectedIndex: _section,
                               scrollable: true,
@@ -196,6 +210,7 @@ class _CommunauteTabState extends State<CommunauteTab> {
                           title: context.t('community.groups'),
                           subtitle: context.t('community.groups_sub'),
                           selected: _section == 0,
+                          badgeCount: unread.totalGroupsBadge,
                           onTap: () => setState(() => _section = 0),
                         ),
                         const SizedBox(height: AppSpacing.xs + 2),
@@ -204,6 +219,7 @@ class _CommunauteTabState extends State<CommunauteTab> {
                           title: context.t('community.friends_messages'),
                           subtitle: context.t('community.friends_messages_sub'),
                           selected: _section == 1,
+                          badgeCount: unread.totalFriendsBadge,
                           onTap: () => setState(() => _section = 1),
                         ),
                         const SizedBox(height: AppSpacing.xs + 2),
@@ -278,6 +294,7 @@ class _DesktopSectionTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool selected;
+  final int badgeCount;
   final VoidCallback onTap;
 
   const _DesktopSectionTile({
@@ -285,6 +302,7 @@ class _DesktopSectionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.selected,
+    this.badgeCount = 0,
     required this.onTap,
   });
 
@@ -347,6 +365,27 @@ class _DesktopSectionTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (badgeCount > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.error,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    badgeCount > 99 ? '99+' : '$badgeCount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

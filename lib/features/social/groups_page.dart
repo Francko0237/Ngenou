@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_group.dart';
 import '../../core/services/social_groups_service.dart';
+import '../../core/services/social_unread_service.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
@@ -47,7 +49,27 @@ class _GroupsPageState extends State<GroupsPage>
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
-    setState(() => _loading = true);
+    // 1. Hydratation instantanée depuis le cache local (zéro spinner au retour d'un groupe)
+    if (_groups.isEmpty && _invitations.isEmpty) {
+      final cachedResults = await Future.wait([
+        SocialGroupsService.getCachedVisibleGroups(),
+        SocialGroupsService.getCachedInvitations(),
+      ]);
+      final cachedGroups = cachedResults[0] as List<SocialGroup>;
+      final cachedInvites = cachedResults[1] as List<GroupInvitationItem>;
+      if (mounted && (cachedGroups.isNotEmpty || cachedInvites.isNotEmpty)) {
+        setState(() {
+          _groups = cachedGroups;
+          _invitations = cachedInvites;
+          _loading = false;
+        });
+      }
+    }
+
+    // Ne jamais masquer des données déjà affichées derrière un spinner
+    final showLoader = _groups.isEmpty && _invitations.isEmpty;
+    if (showLoader && mounted) setState(() => _loading = true);
+
     try {
       final results = await Future.wait([
         SocialGroupsService.fetchVisibleGroups(forceRefresh: forceRefresh),
@@ -60,6 +82,7 @@ class _GroupsPageState extends State<GroupsPage>
           _loading = false;
         });
       }
+      SocialUnreadService.instance.refresh();
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -88,8 +111,16 @@ class _GroupsPageState extends State<GroupsPage>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final unreadService = context.watch<SocialUnreadService>();
     final myGroups = _groups.where((g) => g.isMember).toList();
     final discoverGroups = _groups.where((g) => !g.isMember).toList();
+    final myGroupsUnread = myGroups.fold<int>(
+      0,
+      (sum, g) => sum + unreadService.unreadForGroup(g.id),
+    );
+    final invitesBadge = unreadService.pendingGroupInvitations > 0
+        ? unreadService.pendingGroupInvitations
+        : _invitations.length;
 
     final bodyContent = Column(
       children: [
@@ -114,6 +145,7 @@ class _GroupsPageState extends State<GroupsPage>
                     'count': '${_invitations.length}',
                   }),
                 ],
+                badgeCounts: [myGroupsUnread, 0, invitesBadge],
                 selectedIndex: _tabIndex,
                 scrollable: constraints.maxWidth < 380,
                 onChanged: (idx) {
@@ -224,6 +256,7 @@ class _GroupsPageState extends State<GroupsPage>
         separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm + 2),
         itemBuilder: (_, idx) {
           final g = list[idx];
+          final unreadCount = context.watch<SocialUnreadService>().unreadForGroup(g.id);
           final memberLabel = g.membersCount > 1
               ? context.t('social_chat.member_many', {
                   'count': '${g.membersCount}',
@@ -255,7 +288,9 @@ class _GroupsPageState extends State<GroupsPage>
                               g.name,
                               style: context.text.titleSmall?.copyWith(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: unreadCount > 0
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -308,11 +343,31 @@ class _GroupsPageState extends State<GroupsPage>
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: c.textSecondary,
-                ),
+                if (unreadCount > 0)
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.error,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      unreadCount > 99 ? '99+' : '$unreadCount',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        height: 1.0,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
               ],
             ),
           );

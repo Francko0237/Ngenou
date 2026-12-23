@@ -7,6 +7,7 @@ import '../../../core/models/social_post.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/connectivity_service.dart';
 import '../../../core/services/media_sources_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/services/social_profile_service.dart';
@@ -65,6 +66,7 @@ class DecouvrirTab extends StatefulWidget {
 class _DecouvrirTabState extends State<DecouvrirTab> {
   bool _loading = true;
   bool _dataSaver = false;
+  bool _isOfflineMode = false;
   _FeedFilter _filter = _FeedFilter.forYou;
   List<SocialPost> _allPosts = [];
   List<RankedPost> _rankedForYou = [];
@@ -114,14 +116,30 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
       setState(() => _loading = true);
     }
 
-    final results = await Future.wait([
-      SocialPostsService.fetchPublicFeed(forceRefresh: forceRefresh),
-      SocialProfileService.getMyFollowingIds(forceRefresh: forceRefresh),
-      SocialPostsService.isDataSaverEnabled(),
-      MediaSourcesService.fetchActiveArticles(forceRefresh: forceRefresh),
-      AdaptiveFeedService.getMutedTopics(),
-      SocialPostsService.getHiddenPostIds(),
-    ]);
+    final hasConnection =
+        mounted ? context.read<ConnectivityService>().hasConnection : true;
+    List<dynamic> results;
+    bool offlineFallback = !hasConnection;
+    try {
+      results = await Future.wait([
+        SocialPostsService.fetchPublicFeed(forceRefresh: forceRefresh),
+        SocialProfileService.getMyFollowingIds(forceRefresh: forceRefresh),
+        SocialPostsService.isDataSaverEnabled(),
+        MediaSourcesService.fetchActiveArticles(forceRefresh: forceRefresh),
+        AdaptiveFeedService.getMutedTopics(),
+        SocialPostsService.getHiddenPostIds(),
+      ]);
+    } catch (_) {
+      offlineFallback = true;
+      results = [
+        await SocialPostsService.getCachedPublicFeed(),
+        _followingIds,
+        await SocialPostsService.isDataSaverEnabled(),
+        _mediaArticles,
+        await AdaptiveFeedService.getMutedTopics(),
+        await SocialPostsService.getHiddenPostIds(),
+      ];
+    }
 
     final allPosts = results[0] as List<SocialPost>;
     final following = results[1] as Set<String>;
@@ -143,6 +161,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
         _mediaArticles = results[3] as List<MediaArticleItem>;
         _mutedTopics = results[4] as Set<String>;
         _hiddenPostIds = results[5] as Set<String>;
+        _isOfflineMode = offlineFallback;
         _loading = false;
       });
     }
@@ -270,6 +289,59 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
     await provider.toggleFocusMode(!provider.isFocusMode);
   }
 
+  Widget _buildOfflineMoreCard(AppColorTokens tokens, Color primary) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 20),
+      child: PostCard(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Column(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tokens.warning.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.wifi_off_rounded,
+                  color: tokens.warning,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                context.t('discover.offline_more_title'),
+                style: context.text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.t('discover.offline_more_msg'),
+                style: context.text.bodySmall?.copyWith(
+                  color: tokens.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: () async {
+                  await context.read<ConnectivityService>().recheck();
+                  if (mounted) await _loadFeed(forceRefresh: true);
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                label: Text(context.t('common.retry')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openComposer() async {
     final created = await Navigator.push<SocialPost>(
       context,
@@ -313,6 +385,8 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.colors;
+    final offlineNow =
+        _isOfflineMode || !context.watch<ConnectivityService>().hasConnection;
     final primary = scheme.primary;
     final isFocusMode = context.watch<ThemeProvider>().isFocusMode;
     final items = _filteredPosts;
@@ -455,47 +529,57 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
             ),
           )
         else if (_filter == _FeedFilter.forYou) ...[
-          ...List.generate(_rankedForYou.length, (idx) {
-            final rp = _rankedForYou[idx];
-            return _AnimatedFeedItem(
-              index: idx,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: SocialPostCard(
-                  post: rp.post,
-                  dataSaverMode: _dataSaver,
-                  adaptiveReason: rp.reasonLabel,
-                  onPostRemoved: _onNewPreferenceItem,
-                  onAuthorBlocked: (_) => _loadFeed(),
-                  onLessOfTopic: _onNewPreferenceItem,
+          ...List.generate(
+            offlineNow && _rankedForYou.length > 3 ? 3 : _rankedForYou.length,
+            (idx) {
+              final rp = _rankedForYou[idx];
+              return _AnimatedFeedItem(
+                index: idx,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: SocialPostCard(
+                    post: rp.post,
+                    dataSaverMode: _dataSaver,
+                    adaptiveReason: rp.reasonLabel,
+                    onPostRemoved: _onNewPreferenceItem,
+                    onAuthorBlocked: (_) => _loadFeed(),
+                    onLessOfTopic: _onNewPreferenceItem,
+                  ),
                 ),
-              ),
-            );
-          }),
-          if (_mediaArticles.isNotEmpty)
+              );
+            },
+          ),
+          if (!offlineNow && _mediaArticles.isNotEmpty)
             ..._mediaArticles.map(
               (art) => Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: MediaArticleCard(article: art),
               ),
             ),
+          if (offlineNow)
+            _buildOfflineMoreCard(tokens, primary),
         ] else ...[
-          ...List.generate(items.length, (idx) {
-            final post = items[idx];
-            return _AnimatedFeedItem(
-              index: idx,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: SocialPostCard(
-                  post: post,
-                  dataSaverMode: _dataSaver,
-                  onPostRemoved: _onNewPreferenceItem,
-                  onAuthorBlocked: (_) => _loadFeed(),
-                  onLessOfTopic: _onNewPreferenceItem,
+          ...List.generate(
+            offlineNow && items.length > 3 ? 3 : items.length,
+            (idx) {
+              final post = items[idx];
+              return _AnimatedFeedItem(
+                index: idx,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: SocialPostCard(
+                    post: post,
+                    dataSaverMode: _dataSaver,
+                    onPostRemoved: _onNewPreferenceItem,
+                    onAuthorBlocked: (_) => _loadFeed(),
+                    onLessOfTopic: _onNewPreferenceItem,
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            },
+          ),
+          if (offlineNow)
+            _buildOfflineMoreCard(tokens, primary),
         ],
       ];
     }

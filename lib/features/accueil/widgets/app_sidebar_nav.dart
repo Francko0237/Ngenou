@@ -332,10 +332,43 @@ class _SidebarNavRowState extends State<_SidebarNavRow> {
                 ),
                 const SizedBox(width: 10),
               ],
-              Icon(
-                widget.selected ? widget.item.activeIcon : widget.item.icon,
-                size: 21,
-                color: widget.selected ? scheme.primary : tokens.mutedText,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    widget.selected ? widget.item.activeIcon : widget.item.icon,
+                    size: 21,
+                    color: widget.selected ? scheme.primary : tokens.mutedText,
+                  ),
+                  if (widget.compact && widget.item.badgeCount > 0)
+                    Positioned(
+                      right: -7,
+                      top: -5,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.error,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          widget.item.badgeCount > 99
+                              ? '99+'
+                              : '${widget.item.badgeCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.0,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               if (!widget.compact) ...[
                 const SizedBox(width: 12),
@@ -357,6 +390,30 @@ class _SidebarNavRowState extends State<_SidebarNavRow> {
                     ),
                   ),
                 ),
+                if (widget.item.badgeCount > 0)
+                  Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 20,
+                      minHeight: 20,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.error,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      widget.item.badgeCount > 99
+                          ? '99+'
+                          : '${widget.item.badgeCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
               ],
             ],
           ),

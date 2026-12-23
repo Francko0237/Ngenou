@@ -5,11 +5,13 @@ class AppBottomNavItem {
   final String label;
   final IconData icon;
   final IconData activeIcon;
+  final int badgeCount;
 
   const AppBottomNavItem({
     required this.label,
     required this.icon,
     required this.activeIcon,
+    this.badgeCount = 0,
   });
 }
 
@@ -91,12 +93,47 @@ class AppBottomNav extends StatelessWidget {
                                 child: AnimatedScale(
                                   scale: selected ? 1.06 : 1.0,
                                   duration: const Duration(milliseconds: 180),
-                                  child: Icon(
-                                    selected ? item.activeIcon : item.icon,
-                                    size: 22,
-                                    color: selected
-                                        ? activeColor
-                                        : tokens.mutedText,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Icon(
+                                        selected ? item.activeIcon : item.icon,
+                                        size: 22,
+                                        color: selected
+                                            ? activeColor
+                                            : tokens.mutedText,
+                                      ),
+                                      if (item.badgeCount > 0)
+                                        Positioned(
+                                          right: -8,
+                                          top: -5,
+                                          child: Container(
+                                            constraints: const BoxConstraints(
+                                              minWidth: 16,
+                                              minHeight: 16,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: Theme.of(context).colorScheme.error,
+                                              borderRadius: BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              item.badgeCount > 99
+                                                  ? '99+'
+                                                  : '${item.badgeCount}',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w800,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               ),

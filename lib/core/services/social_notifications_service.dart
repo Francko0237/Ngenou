@@ -2,11 +2,14 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_service.dart';
+import 'avatar_cache_service.dart';
 import 'smart_cache.dart';
 
 class SocialNotificationItem {
   final String id;
   final String? actorId;
+  final String? actorName;
+  final String? actorAvatarUrl;
   final String type;
   final String title;
   final String body;
@@ -17,6 +20,8 @@ class SocialNotificationItem {
   const SocialNotificationItem({
     required this.id,
     this.actorId,
+    this.actorName,
+    this.actorAvatarUrl,
     required this.type,
     required this.title,
     required this.body,
@@ -29,6 +34,8 @@ class SocialNotificationItem {
     return SocialNotificationItem(
       id: json['id']?.toString() ?? '',
       actorId: json['actor_id']?.toString(),
+      actorName: json['actor_name'] as String?,
+      actorAvatarUrl: json['actor_avatar_url'] as String?,
       type: json['type'] as String? ?? 'post_comment',
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
@@ -108,6 +115,34 @@ class SocialNotificationsService {
             .timeout(const Duration(seconds: 6));
 
         final list = List<Map<String, dynamic>>.from(rows);
+        final actorIds = list
+            .map((r) => r['actor_id']?.toString() ?? '')
+            .where((id) => id.isNotEmpty)
+            .toSet()
+            .toList();
+        if (actorIds.isNotEmpty) {
+          try {
+            final profRows = await _client
+                .from('public_profiles')
+                .select('id, username, avatar_url')
+                .inFilter('id', actorIds)
+                .timeout(const Duration(seconds: 5));
+            final pMap = <String, Map<String, dynamic>>{
+              for (final p in profRows as List)
+                (p as Map<String, dynamic>)['id'].toString(): p,
+            };
+            for (final item in list) {
+              final aid = item['actor_id']?.toString() ?? '';
+              final prof = pMap[aid];
+              if (prof != null) {
+                item['actor_name'] = prof['username'] as String?;
+                final avatar = prof['avatar_url'] as String?;
+                item['actor_avatar_url'] = avatar;
+                AvatarCacheService.instance.prefetch(avatar);
+              }
+            }
+          } catch (_) {}
+        }
         await prefs.setString(_notifCacheKey, jsonEncode(list));
         return list;
       },

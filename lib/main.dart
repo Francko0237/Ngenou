@@ -26,6 +26,7 @@ import 'core/services/sync_service.dart';
 import 'core/services/extensions_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/presence_service.dart';
+import 'core/services/social_unread_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -155,6 +156,7 @@ void main() async {
     Future.microtask(() {
       AuthService.syncLanguageAfterSignIn();
       PresenceService.instance.start();
+      SocialUnreadService.instance.start();
     });
   }
 
@@ -173,6 +175,7 @@ void main() async {
         ChangeNotifierProvider.value(value: SyncService.instance),
         ChangeNotifierProvider.value(value: ExtensionsService.instance),
         ChangeNotifierProvider.value(value: PresenceService.instance),
+        ChangeNotifierProvider.value(value: SocialUnreadService.instance),
       ],
       child: const NgenouApp(),
     ),

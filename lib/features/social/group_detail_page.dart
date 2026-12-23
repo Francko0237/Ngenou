@@ -7,11 +7,14 @@ import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_group.dart';
 import '../../core/models/social_post.dart';
+import 'package:provider/provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/chat_media_service.dart';
+import '../../core/services/chat_sound_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
+import '../../core/services/social_unread_service.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
@@ -66,14 +69,39 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging && mounted) {
         setState(() => _tabIndex = _tabController.index);
+        _syncChatPresence();
       }
     });
+    _hydrateOfflineMessages();
     _load();
     _subscribeChat();
   }
 
+  void _syncChatPresence() {
+    final key = 'group_${_group.id}';
+    if (_tabIndex == 1 && _group.isMember) {
+      ChatSoundService.instance.enterConversation(key);
+      SocialUnreadService.instance.markGroupRead(_group.id);
+    } else {
+      ChatSoundService.instance.leaveConversation(key);
+    }
+  }
+
+  Future<void> _hydrateOfflineMessages() async {
+    if (!_group.isMember || _messages.isNotEmpty) return;
+    final cached = await SocialGroupsService.getCachedGroupMessages(_group.id);
+    if (cached.isNotEmpty && mounted) {
+      setState(() {
+        _messages = cached;
+        _loading = false;
+      });
+      _scrollChatToBottom();
+    }
+  }
+
   @override
   void dispose() {
+    ChatSoundService.instance.leaveConversation('group_${_group.id}');
     _chatChannel?.unsubscribe();
     _chatCtrl.dispose();
     _composerFocusNode.dispose();
@@ -140,11 +168,21 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     try {
       final msgs = await SocialGroupsService.fetchGroupMessages(_group.id);
       if (mounted) {
+        final myUid = AuthService.currentUser?.id ?? '';
         final prevCount = _messages.length;
         final prevLastId = _messages.isNotEmpty ? _messages.last.id : null;
         final nextLastId = msgs.isNotEmpty ? msgs.last.id : null;
         final hasNewMessage = msgs.length > prevCount || nextLastId != prevLastId;
+        final receivedNewFromOther =
+            hasNewMessage &&
+            msgs.isNotEmpty &&
+            msgs.last.senderId != myUid &&
+            msgs.last.id != prevLastId;
         setState(() => _messages = msgs);
+        if (receivedNewFromOther && _tabIndex == 1) {
+          ChatSoundService.instance.playReceivedInChat();
+          SocialUnreadService.instance.markGroupRead(_group.id);
+        }
         if (hasNewMessage) {
           _scrollChatToBottom();
         }
@@ -165,7 +203,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
-    setState(() => _loading = true);
+    if (_messages.isEmpty && _posts.isEmpty && _members.isEmpty) {
+      setState(() => _loading = true);
+    }
     try {
       final groups = await SocialGroupsService.fetchVisibleGroups(
         forceRefresh: forceRefresh,
@@ -938,6 +978,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     final membersCount =
         _members.isNotEmpty ? _members.length : _group.membersCount;
 
+    final groupUnread = context.watch<SocialUnreadService>().unreadForGroup(
+      _group.id,
+    );
     final tabLabels = [
       context.t('social_chat.tab_posts'),
       context.t('social_chat.tab_chat'),
@@ -946,6 +989,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         'count': '${_members.length}',
       }),
       context.t('social_chat.tab_governance'),
+    ];
+    final tabBadges = [
+      0,
+      _tabIndex == 1 ? 0 : groupUnread,
+      if (_isProject) 0,
+      0,
+      0,
     ];
 
     final mainColumn = Column(
@@ -960,11 +1010,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           child: Center(
             child: AppTabBar(
               labels: tabLabels,
+              badgeCounts: tabBadges,
               selectedIndex: _tabIndex,
               scrollable: true,
               onChanged: (idx) {
                 setState(() => _tabIndex = idx);
                 _tabController.animateTo(idx);
+                _syncChatPresence();
               },
             ),
           ),
@@ -1083,6 +1135,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       _messages.add(optimistic);
       _replyTo = null;
     });
+    ChatSoundService.instance.playSent();
 
     try {
       await SocialGroupsService.sendGroupMessage(
@@ -1140,6 +1193,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         replyToId: _replyTo?.id,
       );
       if (mounted) setState(() => _replyTo = null);
+      ChatSoundService.instance.playSent();
       await _reloadChatOnly();
     } catch (e) {
       if (mounted) showUserErrorSnackBar(context, e);

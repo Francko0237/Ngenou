@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/teacher_course_item.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'avatar_cache_service.dart';
 import 'smart_cache.dart';
 
 class PublicProfile {
@@ -134,6 +135,7 @@ class SocialProfileService {
 
           if (row != null) {
             final profile = PublicProfile.fromJson(row);
+            AvatarCacheService.instance.prefetch(profile.avatarUrl);
             await prefs.setString(
               '$_profileCachePrefix$userId',
               jsonEncode(profile.toJson()),

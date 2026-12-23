@@ -7,10 +7,12 @@ import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/chat_media_service.dart';
+import '../../core/services/chat_sound_service.dart';
 import '../../core/services/direct_messages_service.dart';
 import '../../core/services/presence_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_profile_service.dart';
+import '../../core/services/social_unread_service.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_popup_menu.dart';
 import '../../core/widgets/ngenou_feedback.dart';
@@ -52,6 +54,8 @@ class _DirectChatPageState extends State<DirectChatPage> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScrollChanged);
+    ChatSoundService.instance.enterConversation('dm_${widget.otherUser.id}');
+    SocialUnreadService.instance.markDmRead(widget.otherUser.id);
     _load();
     _channel = DirectMessagesService.subscribeToConversation(
       widget.otherUser.id,
@@ -71,6 +75,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
   @override
   void dispose() {
+    ChatSoundService.instance.leaveConversation('dm_${widget.otherUser.id}');
     if (_channel != null) {
       Supabase.instance.client.removeChannel(_channel!);
     }
@@ -138,8 +143,17 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
       final newLastId = merged.isNotEmpty ? merged.last.id : null;
       final hasNewMessage = merged.length > prevCount || newLastId != prevLastId;
+      final receivedNewFromOther =
+          hasNewMessage &&
+          merged.isNotEmpty &&
+          merged.last.senderId != _myUid &&
+          merged.last.id != prevLastId;
 
       setState(() => _messages = merged);
+      if (receivedNewFromOther) {
+        ChatSoundService.instance.playReceivedInChat();
+        SocialUnreadService.instance.markDmRead(widget.otherUser.id);
+      }
       if (hasNewMessage) {
         _scrollToBottom();
       }
@@ -147,7 +161,23 @@ class _DirectChatPageState extends State<DirectChatPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    // 1. Affichage instantané des messages en cache local (mode hors-ligne)
+    if (_messages.isEmpty) {
+      final cachedMsgs = await DirectMessagesService.getCachedConversation(
+        widget.otherUser.id,
+      );
+      if (cachedMsgs.isNotEmpty && mounted) {
+        setState(() {
+          _messages = cachedMsgs;
+          _loading = false;
+        });
+        _scrollToBottom();
+      }
+    }
+    if (_messages.isEmpty && mounted) {
+      setState(() => _loading = true);
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final dismissed = prefs.getBool(_dismissKey) ?? false;
@@ -159,6 +189,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
       final msgs = results[0] as List<DirectMessage>;
       final fInfo =
           results[1] as ({FriendshipStatus status, String? friendshipId});
+      SocialUnreadService.instance.markDmRead(widget.otherUser.id);
       setState(() {
         _messages = msgs;
         _friendStatus = fInfo.status;
@@ -170,7 +201,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
     } catch (e) {
       if (mounted) {
         setState(() => _loading = false);
-        showUserErrorSnackBar(context, e);
+        if (_messages.isEmpty) showUserErrorSnackBar(context, e);
       }
     }
   }
@@ -270,6 +301,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
       _replyTo = null;
     });
     _scrollToBottom();
+    ChatSoundService.instance.playSent();
 
     try {
       final res = await DirectMessagesService.sendMessage(
@@ -357,6 +389,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
         if (res.invitationSent) _friendStatus = FriendshipStatus.pendingSent;
         _uploadingMedia = false;
       });
+      ChatSoundService.instance.playSent();
       _scrollToBottom();
     } catch (e) {
       if (mounted) {
