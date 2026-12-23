@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1922,7 +1921,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                                   fileName: r.title,
                                 );
                             if (localPath == null) {
-                              if (!context.mounted) return;
+                              if (!mounted) return;
                               if (!requireOnline(context)) return;
                               final signedUrl = await SocialGroupsService
                                   .getGroupResourceSignedUrl(r.filePath!);
@@ -1935,7 +1934,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                                   );
                             }
                             if (localPath == null) {
-                              if (context.mounted) {
+                              if (mounted) {
                                 showOfflineRequiredSnackBar(
                                   context,
                                   message: context.tRead(
@@ -1946,7 +1945,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                               return;
                             }
                             if (isImage) {
-                              if (!context.mounted) return;
+                              if (!mounted) return;
                               FullScreenImageViewer.show(
                                 context,
                                 imageProvider: FileImage(File(localPath)),
