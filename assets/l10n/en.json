@@ -1691,7 +1691,17 @@
                         "online_status":  "Online",
                         "offline_status":  "Offline",
                         "more_reactions_tooltip":  "More reactions",
-                        "more_reactions_title":  "Choose a reaction"
+                        "more_reactions_title":  "Choose a reaction",
+                        "default_reactions":  "Default reactions",
+                        "frequent_reactions":  "Frequently used",
+                        "reaction_cat_faces":  "Smileys",
+                        "reaction_cat_gestures":  "Gestures",
+                        "reaction_cat_hearts":  "Hearts",
+                        "reaction_cat_study":  "Study & Projects",
+                        "reaction_cat_symbols":  "Symbols",
+                        "voice_pause":  "Pause",
+                        "voice_resume":  "Resume",
+                        "reply_short":  "Reply"
                     },
     "social_posts":  {
                          "type_discovery":  "Discovery",

@@ -173,7 +173,7 @@ class _NgenouBrandMedallionState extends State<NgenouBrandMedallion>
                   progress: _orbitController.value,
                   primaryColor: accent,
                   secondaryColor: widget.completed ? c.success : _ngenouGold,
-                  trackColor: c.border.withValues(alpha: isDark ? 0.7 : 0.85),
+                  trackColor: c.divider,
                   completed: widget.completed,
                 ),
               );

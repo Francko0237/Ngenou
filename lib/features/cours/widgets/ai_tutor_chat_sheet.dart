@@ -11,8 +11,7 @@ import '../../../core/utils/error_formatter.dart';
 import '../../../core/services/ai_tutor_service.dart';
 import '../../../core/models/deep_seek_model.dart';
 import '../../../core/services/quota_guard.dart';
-import '../../../core/widgets/ai_markdown_text.dart';
-import '../../../core/widgets/tts_button.dart';
+import '../../../core/widgets/ai_response_card.dart';
 import '../../../core/widgets/speech_input_bar.dart';
 import '../../../core/services/tts_service.dart';
 
@@ -1015,151 +1014,28 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
       );
     }
 
-    // Message de Ngenou : Carte moderne et raffinée
-    final cardBg = isDark ? const Color(0xFF161D2D) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF243048) : const Color(0xFFE2E8F0);
-    final textDark = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
+    // Message de Ngenou : présentation éditoriale moderne
+    final canRegenerate =
+        !_isLoading &&
+        msgIndex == _messages.length - 1 &&
+        msgIndex > 0 &&
+        _messages[msgIndex - 1].role == 'user';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 4, right: 16),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(18),
-                  bottomLeft: Radius.circular(18),
-                  bottomRight: Radius.circular(18),
-                ),
-                border: Border.all(
-                  color: cardBorder,
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // En-tête assistant avec avatar & tag
-                  Row(
-                    children: [
-                      Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: primary.withValues(alpha: 0.5),
-                            width: 1.2,
-                          ),
-                        ),
-                        padding: const EdgeInsets.all(1.5),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/images/launcher_icon.png',
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Ngenou',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          context.t('lesson_ui.tutor_badge'),
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: primary,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        _formatTime(msg.timestamp),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  AiMarkdownText(
-                    text: msg.content,
-                    selectable: true,
-                    style: TextStyle(
-                      color: textDark,
-                      fontSize: 14.5,
-                      height: 1.55,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  // Barre d'outils discrète
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TtsButton(
-                        msgId: msg.timestamp.millisecondsSinceEpoch.toString(),
-                        text: msg.content,
-                        isDark: isDark,
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 1,
-                        height: 16,
-                        color: isDark ? const Color(0xFF243048) : const Color(0xFFE2E8F0),
-                      ),
-                      const SizedBox(width: 4),
-                      Tooltip(
-                        message: context.t('common.copy'),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => _copyToClipboard(msg.content),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            child: Icon(
-                              Icons.copy_rounded,
-                              size: 15,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return AiResponseView(
+      msgId: msg.timestamp.millisecondsSinceEpoch.toString(),
+      content: msg.content,
+      badgeLabel: context.t('lesson_ui.tutor_badge'),
+      timeLabel: _formatTime(msg.timestamp),
+      onRegenerate: canRegenerate
+          ? () {
+              final prevText = _messages[msgIndex - 1].content.trim();
+              if (prevText.isEmpty) return;
+              setState(() {
+                _messages.removeRange(msgIndex - 1, _messages.length);
+              });
+              _send(prevText);
+            }
+          : null,
     );
   }
 
@@ -1259,75 +1135,11 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     );
   }
 
-  /// Ligne d'attente d'écriture du tuteur avec design soigné
+  /// Ligne d'attente d'écriture du tuteur assortie à [AiResponseView]
   Widget _buildTypingIndicator(bool isDark, Color primary) {
-    final cardBg = isDark ? const Color(0xFF161D2D) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF243048) : const Color(0xFFE2E8F0);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(4),
-                topRight: Radius.circular(18),
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-              ),
-              border: Border.all(
-                color: cardBorder,
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: primary.withValues(alpha: 0.5),
-                      width: 1.2,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(1.5),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'assets/images/launcher_icon.png',
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  context.t('lesson_ui.tutor_thinking'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const SinusoidalDotIndicator(),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return AiThinkingView(
+      label: context.t('lesson_ui.tutor_thinking'),
+      trailing: const SinusoidalDotIndicator(),
     );
   }
 }

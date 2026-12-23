@@ -1691,7 +1691,17 @@
                         "online_status":  "En ligne",
                         "offline_status":  "Hors ligne",
                         "more_reactions_tooltip":  "Plus de réactions",
-                        "more_reactions_title":  "Choisir une réaction"
+                        "more_reactions_title":  "Choisir une réaction",
+                        "default_reactions":  "Réactions par défaut",
+                        "frequent_reactions":  "Utilisés fréquemment",
+                        "reaction_cat_faces":  "Émotions",
+                        "reaction_cat_gestures":  "Gestes",
+                        "reaction_cat_hearts":  "Cœurs",
+                        "reaction_cat_study":  "Études & Projets",
+                        "reaction_cat_symbols":  "Symboles",
+                        "voice_pause":  "Pause",
+                        "voice_resume":  "Reprendre",
+                        "reply_short":  "Répondre"
                     },
     "social_posts":  {
                          "type_discovery":  "Découverte",

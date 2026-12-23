@@ -31,11 +31,10 @@ import '../../modules/modules_registry.dart';
 import 'package:go_router/go_router.dart';
 import '../cours/widgets/ai_tutor_chat_sheet.dart';
 import '../../core/utils/error_formatter.dart';
-import '../../core/widgets/ai_markdown_text.dart';
+import '../../core/widgets/ai_response_card.dart';
 import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_branded_loader.dart';
 import '../../core/widgets/speech_input_bar.dart';
-import '../../core/widgets/tts_button.dart';
 import '../../core/services/tts_service.dart';
 
 /// Page entière dédiée à la discussion globale et l'historique avec Ngenou.
@@ -987,10 +986,17 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
               vertical: compact ? 7 : 8,
             ),
             decoration: BoxDecoration(
-              color: active ? c.cardSurface : Colors.transparent,
+              color: active
+                  ? (isDark
+                        ? Color.lerp(c.cardSurface, c.primary, 0.22)!
+                        : c.cardSurface)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: active
-                  ? Border.all(color: c.border.withValues(alpha: 0.9))
+                  ? Border.all(
+                      color: c.primary.withValues(alpha: isDark ? 0.30 : 0.16),
+                      width: 1,
+                    )
                   : null,
               boxShadow: (active && !isDark) ? AppShadows.cardLight() : null,
             ),
@@ -1011,7 +1017,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
                     overflow: TextOverflow.ellipsis,
                     style: context.text.labelMedium?.copyWith(
                       fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                      color: active ? c.primary : c.textSecondary,
+                      color: active
+                          ? (isDark ? c.textPrimary : c.primary)
+                          : c.textSecondary,
                     ),
                   ),
                 ),
@@ -1025,9 +1033,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     final pillContent = Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: c.subtleSurface,
+        color: isDark ? c.cardSurface : c.subtleSurface,
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: c.border),
+        border: Border.all(color: c.divider),
       ),
       child: compact
           ? Row(
@@ -2065,132 +2073,32 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     }
 
     // ── MESSAGE DE NGENOU ─────────────────────────────────────────────
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: c.cardSurface,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(6),
-            topRight: Radius.circular(18),
-            bottomLeft: Radius.circular(18),
-            bottomRight: Radius.circular(18),
-          ),
-          border: Border.all(color: c.border),
-          boxShadow: isDark ? null : AppShadows.cardLight(),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: c.subtleSurface,
-                    border: Border.all(
-                      color: c.primary.withValues(alpha: 0.30),
-                      width: 1.2,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(3),
-                  child: Image.asset(
-                    'assets/images/launcher_icon.png',
-                    cacheWidth: 64,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Text(
-                  'Ngenou',
-                  style: context.text.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
-                    color: c.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.primaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    context.t('ai_chat.ai_tutor_badge'),
-                    style: context.text.labelSmall?.copyWith(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: c.primary,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  _formatTime(msg.timestamp),
-                  style: context.text.labelSmall?.copyWith(
-                    fontSize: 10.5,
-                    color: c.textDisabled,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            AiMarkdownText(
-              text: msg.content,
-              selectable: true,
-              style: context.text.bodyMedium?.copyWith(
-                color: c.textPrimary,
-                fontSize: 14.5,
-                height: 1.55,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TtsButton(
-                  msgId: msg.timestamp.millisecondsSinceEpoch.toString(),
-                  text: msg.content,
-                  isDark: isDark,
-                ),
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: context.t('common.copy'),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      _copyToClipboard(msg.content);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(AppL10n.tr('ai_chat.reply_copied')),
-                          duration: const Duration(seconds: 1),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Icon(
-                        Icons.copy_rounded,
-                        size: 16,
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    final canRegenerate =
+        !_isLoading &&
+        msgIndex == _globalMessages.length - 1 &&
+        msgIndex > 0 &&
+        _globalMessages[msgIndex - 1].role == 'user' &&
+        _extractAttachmentFromMessage(_globalMessages[msgIndex - 1]).preview ==
+            null;
+
+    return AiResponseView(
+      msgId: msg.timestamp.millisecondsSinceEpoch.toString(),
+      content: msg.content,
+      badgeLabel: context.t('ai_chat.ai_tutor_badge'),
+      timeLabel: _formatTime(msg.timestamp),
+      onRegenerate: canRegenerate
+          ? () {
+              final prevText = _globalMessages[msgIndex - 1].content.trim();
+              if (prevText.isEmpty) return;
+              setState(() {
+                _globalMessages.removeRange(
+                  msgIndex - 1,
+                  _globalMessages.length,
+                );
+              });
+              _send(prevText);
+            }
+          : null,
     );
   }
 
@@ -3008,56 +2916,9 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   }
 
   Widget _buildTypingIndicator(bool isDark, Color primary) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: c.cardSurface,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(6),
-            topRight: Radius.circular(18),
-            bottomLeft: Radius.circular(18),
-            bottomRight: Radius.circular(18),
-          ),
-          border: Border.all(color: c.border),
-          boxShadow: isDark ? null : AppShadows.cardLight(),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: c.subtleSurface,
-                border: Border.all(
-                  color: c.primary.withValues(alpha: 0.30),
-                  width: 1.2,
-                ),
-              ),
-              padding: const EdgeInsets.all(3),
-              child: Image.asset(
-                'assets/images/launcher_icon.png',
-                cacheWidth: 64,
-                fit: BoxFit.contain,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              context.t('ai_chat.typing'),
-              style: context.text.bodySmall?.copyWith(
-                color: c.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const Spacer(),
-            const SinusoidalDotIndicator(),
-          ],
-        ),
-      ),
+    return AiThinkingView(
+      label: context.t('ai_chat.typing'),
+      trailing: const SinusoidalDotIndicator(),
     );
   }
 }
