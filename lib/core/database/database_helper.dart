@@ -1221,24 +1221,69 @@ class DatabaseHelper {
     return histories;
   }
 
-  /// Élimine les doublons dans tchat_ia_messages en conservant l'enregistrement le plus ancien.
+  /// Élimine les doublons dans tchat_ia_messages (y compris entre formats local/UTC)
+  /// en privilégiant l'enregistrement déjà synchronisé avec `id_distant`, sinon le plus ancien.
   Future<int> deduplicateTchatMessages() async {
     final db = await database;
     try {
-      final count = await db.rawDelete('''
-        DELETE FROM tchat_ia_messages
-        WHERE id NOT IN (
-          SELECT MIN(id)
-          FROM tchat_ia_messages
-          GROUP BY session_key, role, content, timestamp
-        )
-      ''');
-      if (count > 0) {
+      final rows = await db.query(
+        'tchat_ia_messages',
+        where: 'is_deleted = 0',
+        orderBy: 'id ASC',
+      );
+      final Map<String, Map<String, dynamic>> keptBySig = {};
+      final List<int> idsToDelete = [];
+
+      for (final row in rows) {
+        final id = row['id'] as int;
+        final sessionKey = (row['session_key'] ?? '').toString();
+        final role = (row['role'] ?? '').toString();
+        final content = (row['content'] ?? '').toString().trim();
+        final rawTs = (row['timestamp'] ?? '').toString();
+        final parsedTs = DateTime.tryParse(rawTs);
+        final tsKey = parsedTs != null
+            ? '${parsedTs.toUtc().millisecondsSinceEpoch ~/ 1000}'
+            : rawTs;
+        final sig = '$sessionKey|$role|$tsKey|$content';
+
+        final existing = keptBySig[sig];
+        if (existing == null) {
+          keptBySig[sig] = row;
+          continue;
+        }
+
+        final existingHasRemote =
+            (existing['id_distant']?.toString().isNotEmpty ?? false);
+        final currentHasRemote =
+            (row['id_distant']?.toString().isNotEmpty ?? false);
+
+        if (!existingHasRemote && currentHasRemote) {
+          idsToDelete.add(existing['id'] as int);
+          keptBySig[sig] = row;
+        } else {
+          idsToDelete.add(id);
+        }
+      }
+
+      if (idsToDelete.isNotEmpty) {
+        const chunkSize = 100;
+        for (var i = 0; i < idsToDelete.length; i += chunkSize) {
+          final end = (i + chunkSize < idsToDelete.length)
+              ? i + chunkSize
+              : idsToDelete.length;
+          final chunk = idsToDelete.sublist(i, end);
+          final placeholders = List.filled(chunk.length, '?').join(',');
+          await db.delete(
+            'tchat_ia_messages',
+            where: 'id IN ($placeholders)',
+            whereArgs: chunk,
+          );
+        }
         debugPrint(
-          'Nettoyage tchat_ia_messages : $count doublon(s) supprimé(s).',
+          'Nettoyage tchat_ia_messages : ${idsToDelete.length} doublon(s) supprimé(s).',
         );
       }
-      return count;
+      return idsToDelete.length;
     } catch (e) {
       debugPrint('Erreur deduplicateTchatMessages : $e');
       return 0;

@@ -25,6 +25,7 @@ import 'core/services/connectivity_service.dart';
 import 'core/services/sync_service.dart';
 import 'core/services/extensions_service.dart';
 import 'core/services/auth_service.dart';
+import 'core/services/offline_message_queue_service.dart';
 import 'core/services/presence_service.dart';
 import 'core/services/social_unread_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -157,6 +158,7 @@ void main() async {
       AuthService.syncLanguageAfterSignIn();
       PresenceService.instance.start();
       SocialUnreadService.instance.start();
+      OfflineMessageQueueService.instance.init();
     });
   }
 

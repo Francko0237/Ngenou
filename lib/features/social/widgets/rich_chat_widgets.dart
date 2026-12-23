@@ -84,6 +84,7 @@ class ChatMessageModel {
   final bool isDelivered;
   final bool isRead;
   final bool isSending;
+  final bool isQueuedOffline;
   final Map<String, List<String>> reactions; // emoji -> list of userIds
   final DateTime createdAt;
 
@@ -102,6 +103,7 @@ class ChatMessageModel {
     this.isDelivered = true,
     this.isRead = false,
     this.isSending = false,
+    this.isQueuedOffline = false,
     this.reactions = const {},
     required this.createdAt,
   });
@@ -942,6 +944,31 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
   Widget _buildMetaRow(BuildContext context, String timeStr) {
     final c = context.colors;
     final message = widget.message;
+    if (message.isQueuedOffline) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: 12,
+            color: _isMine
+                ? c.onPrimary.withValues(alpha: 0.78)
+                : c.textSecondary,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            context.t('social_chat.pending_offline_short'),
+            style: context.text.labelSmall?.copyWith(
+              fontSize: 10,
+              height: 1.0,
+              color: _isMine
+                  ? c.onPrimary.withValues(alpha: 0.78)
+                  : c.textSecondary,
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -997,37 +1024,60 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (message.mediaUrl != null)
-              GestureDetector(
-                onTap: () async {
-                  final provider = await resolveCachedMediaImageProvider(
-                    message.mediaUrl!,
-                  );
-                  if (!context.mounted) return;
-                  FullScreenImageViewer.show(
-                    context,
-                    imageProvider: provider,
-                  );
-                },
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
-                    child: AppNetworkImage(
-                      url: message.mediaUrl!,
-                      fit: BoxFit.cover,
-                      showErrorLabel: false,
-                      errorWidget: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Icon(
-                          Icons.broken_image_outlined,
-                          color: _isMine
-                              ? c.onPrimary.withValues(alpha: 0.78)
-                              : c.textSecondary,
-                        ),
+              Builder(
+                builder: (imgCtx) {
+                  final rawUrl = message.mediaUrl!;
+                  final isLocalFile =
+                      !kIsWeb &&
+                      !rawUrl.startsWith('http://') &&
+                      !rawUrl.startsWith('https://');
+                  return GestureDetector(
+                    onTap: () async {
+                      final ImageProvider provider = isLocalFile
+                          ? FileImage(File(rawUrl))
+                          : await resolveCachedMediaImageProvider(rawUrl);
+                      if (!imgCtx.mounted) return;
+                      FullScreenImageViewer.show(
+                        imgCtx,
+                        imageProvider: provider,
+                      );
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 280),
+                        child: isLocalFile
+                            ? Image.file(
+                                File(rawUrl),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    color: _isMine
+                                        ? c.onPrimary.withValues(alpha: 0.78)
+                                        : c.textSecondary,
+                                  ),
+                                ),
+                              )
+                            : AppNetworkImage(
+                                url: rawUrl,
+                                fit: BoxFit.cover,
+                                showErrorLabel: false,
+                                errorWidget: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    color: _isMine
+                                        ? c.onPrimary.withValues(alpha: 0.78)
+                                        : c.textSecondary,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             if (message.body.trim().isNotEmpty &&
                 message.body.trim() != '📷 Image') ...[
@@ -1263,9 +1313,16 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     super.dispose();
   }
 
+  bool get _isLocalPath =>
+      !kIsWeb &&
+      !widget.url.startsWith('http://') &&
+      !widget.url.startsWith('https://');
+
   Future<bool> _ensureSourceLoaded({bool notifyIfOffline = false}) async {
     if (_sourceLoaded) return true;
-    if (!kIsWeb) {
+    if (_isLocalPath) {
+      await _player.setSource(DeviceFileSource(widget.url));
+    } else if (!kIsWeb) {
       final localPath = await MediaOfflineCacheService.instance.getOrDownload(
         widget.url,
         fileName: widget.title ?? 'voice.m4a',

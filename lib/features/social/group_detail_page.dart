@@ -15,10 +15,12 @@ import '../../core/services/chat_media_service.dart';
 import '../../core/services/chat_sound_service.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/services/media_offline_cache_service.dart';
+import '../../core/services/offline_message_queue_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/services/social_unread_service.dart';
+import '../../core/utils/error_formatter.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
@@ -67,6 +69,8 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
   bool get _isProject => _group.category == GroupCategory.project;
 
+  int _lastQueueSentRev = 0;
+
   @override
   void initState() {
     super.initState();
@@ -78,8 +82,22 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         _syncChatPresence();
       }
     });
+    _lastQueueSentRev = OfflineMessageQueueService.instance.sentRevision;
+    OfflineMessageQueueService.instance.addListener(_onOfflineQueueChanged);
+    OfflineMessageQueueService.instance.init();
     _initOfflineThenLoad();
     _subscribeChat();
+  }
+
+  void _onOfflineQueueChanged() {
+    if (!mounted) return;
+    final currentRev = OfflineMessageQueueService.instance.sentRevision;
+    if (currentRev != _lastQueueSentRev) {
+      _lastQueueSentRev = currentRev;
+      _reloadChatOnly();
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _initOfflineThenLoad() async {
@@ -163,6 +181,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
   @override
   void dispose() {
+    OfflineMessageQueueService.instance.removeListener(_onOfflineQueueChanged);
     ChatSoundService.instance.leaveConversation('group_${_group.id}');
     _chatChannel?.unsubscribe();
     _chatCtrl.dispose();
@@ -1198,13 +1217,40 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
   Future<void> _sendChatText(String txt) async {
     if (txt.isEmpty) return;
-    if (!requireOnline(context)) return;
+
+    final reply = _replyTo;
+    bool isOnline = true;
+    try {
+      isOnline = Provider.of<ConnectivityService>(
+        context,
+        listen: false,
+      ).hasConnection;
+    } catch (_) {
+      isOnline = true;
+    }
+
+    if (!isOnline) {
+      _chatCtrl.clear();
+      setState(() => _replyTo = null);
+      await OfflineMessageQueueService.instance.enqueueGroupMessage(
+        groupId: _group.id,
+        body: txt,
+        replyToId: reply?.id,
+      );
+      if (mounted) {
+        showOfflineRequiredSnackBar(
+          context,
+          message: context.tRead('social_chat.queued_offline_snack'),
+        );
+      }
+      _scrollChatToBottom();
+      return;
+    }
 
     final myUid = AuthService.currentUser?.id ?? '';
     final myName =
         (AuthService.currentUser?.userMetadata?['username'] as String?) ??
         context.tRead('social_chat.me');
-    final reply = _replyTo;
     final tempId = 'temp_${DateTime.now().microsecondsSinceEpoch}';
     final optimistic = GroupChatMessage(
       id: tempId,
@@ -1236,6 +1282,25 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       }
     } catch (e) {
       if (mounted) {
+        if (isNetworkError(e)) {
+          setState(() {
+            _pendingGroupMsgIds.remove(tempId);
+            _messages.removeWhere((m) => m.id == tempId);
+          });
+          await OfflineMessageQueueService.instance.enqueueGroupMessage(
+            groupId: _group.id,
+            body: txt,
+            replyToId: reply?.id,
+          );
+          if (mounted) {
+            showOfflineRequiredSnackBar(
+              context,
+              message: context.tRead('social_chat.queued_offline_snack'),
+            );
+          }
+          _scrollChatToBottom();
+          return;
+        }
         setState(() {
           _pendingGroupMsgIds.remove(tempId);
           _messages.removeWhere((m) => m.id == tempId);
@@ -1256,7 +1321,58 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     int? durationMs,
   }) async {
     if (_sendingChat) return;
-    if (!requireOnline(context)) return;
+
+    final label = switch (messageType) {
+      'image' => '📷 Image',
+      'voice' => '🎤 ${AppL10n.tr('social_chat.media_voice')}',
+      'audio' => '🎵 $fileName',
+      _ => '📄 $fileName',
+    };
+
+    Future<void> queueMediaOffline() async {
+      final localPath = await MediaOfflineCacheService.instance.saveBytes(
+        'offline_group_${DateTime.now().microsecondsSinceEpoch}',
+        bytes,
+        fileName: fileName,
+      );
+      await OfflineMessageQueueService.instance.enqueueGroupMessage(
+        groupId: _group.id,
+        body: label,
+        messageType: messageType,
+        localMediaPath: localPath,
+        mediaName: fileName,
+        contentType: contentType,
+        mediaDurationMs: durationMs,
+        replyToId: _replyTo?.id,
+      );
+      if (mounted) {
+        setState(() {
+          _replyTo = null;
+          _sendingChat = false;
+        });
+        showOfflineRequiredSnackBar(
+          context,
+          message: context.tRead('social_chat.queued_offline_snack'),
+        );
+      }
+      _scrollChatToBottom();
+    }
+
+    bool isOnline = true;
+    try {
+      isOnline = Provider.of<ConnectivityService>(
+        context,
+        listen: false,
+      ).hasConnection;
+    } catch (_) {
+      isOnline = true;
+    }
+
+    if (!isOnline) {
+      await queueMediaOffline();
+      return;
+    }
+
     setState(() => _sendingChat = true);
     try {
       final url = await ChatMediaService.uploadMedia(
@@ -1265,12 +1381,6 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         folder: 'groups/${_group.id}',
         contentType: contentType,
       );
-      final label = switch (messageType) {
-        'image' => '📷 Image',
-        'voice' => '🎤 ${AppL10n.tr('social_chat.media_voice')}',
-        'audio' => '🎵 $fileName',
-        _ => '📄 $fileName',
-      };
       await SocialGroupsService.sendGroupMessage(
         groupId: _group.id,
         body: label,
@@ -1284,7 +1394,13 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       ChatSoundService.instance.playSent();
       await _reloadChatOnly();
     } catch (e) {
-      if (mounted) showUserErrorSnackBar(context, e);
+      if (mounted) {
+        if (isNetworkError(e)) {
+          await queueMediaOffline();
+          return;
+        }
+        showUserErrorSnackBar(context, e);
+      }
     } finally {
       if (mounted) setState(() => _sendingChat = false);
     }
@@ -1334,11 +1450,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
   Widget _buildChatTab() {
     final myUid = AuthService.currentUser?.id ?? '';
+    final pendingQueue =
+        OfflineMessageQueueService.instance.pendingForGroup(_group.id);
+    final totalCount = _messages.length + pendingQueue.length;
 
     return Column(
       children: [
         Expanded(
-          child: _messages.isEmpty
+          child: (_messages.isEmpty && pendingQueue.isEmpty)
               ? AppEmptyState(
                   icon: Icons.chat_bubble_outline_rounded,
                   title: context.t('social_chat.tab_chat'),
@@ -1347,8 +1466,34 @@ class _GroupDetailPageState extends State<GroupDetailPage>
               : ListView.builder(
                   controller: _chatScrollCtrl,
                   padding: const EdgeInsets.all(14),
-                  itemCount: _messages.length,
+                  itemCount: totalCount,
                   itemBuilder: (_, idx) {
+                    if (idx >= _messages.length) {
+                      final q = pendingQueue[idx - _messages.length];
+                      final model = ChatMessageModel(
+                        id: q.id,
+                        senderId: myUid,
+                        senderName: context.t('social_chat.me'),
+                        body: q.body,
+                        messageType: q.messageType,
+                        mediaUrl: q.localMediaPath,
+                        mediaName: q.mediaName,
+                        mediaDurationMs: q.mediaDurationMs,
+                        replyToId: q.replyToId,
+                        isDelivered: false,
+                        isRead: false,
+                        isSending: true,
+                        isQueuedOffline: true,
+                        createdAt: q.createdOfflineAt,
+                      );
+                      return ChatMessageBubble(
+                        message: model,
+                        myUid: myUid,
+                        showSenderName: true,
+                        onReply: () {},
+                        onToggleReaction: (_) {},
+                      );
+                    }
                     final m = _messages[idx];
                     final showDate =
                         idx == 0 ||

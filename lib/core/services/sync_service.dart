@@ -12,6 +12,8 @@ class SyncService extends ChangeNotifier {
 
   bool _isSyncing = false;
   bool get isSyncing => _isSyncing;
+  bool _isSyncingChat = false;
+  Future<void>? _activeChatSync;
 
   final SupabaseClient _client = Supabase.instance.client;
   Timer? _syncTimer;
@@ -43,14 +45,22 @@ class SyncService extends ChangeNotifier {
   /// sans attendre le timer périodique de 2 minutes.
   Future<void> syncChatMessages() async {
     if (!AuthService.isAuthenticated) return;
-    // Ne pas bloquer si une sync complète est déjà en cours
-    if (_isSyncing) return;
-    try {
-      final userId = AuthService.currentUser!.id;
-      await _syncTable('tchat_ia_messages', 'id', userId, useIdDistant: true);
-    } catch (e) {
-      debugPrint('Erreur syncChatMessages : $e');
-    }
+    // Verrou strict : jamais deux synchros concurrentes sur tchat_ia_messages
+    if (_isSyncing || _isSyncingChat) return;
+    _isSyncingChat = true;
+    final future = () async {
+      try {
+        final userId = AuthService.currentUser!.id;
+        await _syncTable('tchat_ia_messages', 'id', userId, useIdDistant: true);
+      } catch (e) {
+        debugPrint('Erreur syncChatMessages : $e');
+      } finally {
+        _isSyncingChat = false;
+        _activeChatSync = null;
+      }
+    }();
+    _activeChatSync = future;
+    await future;
   }
 
   /// Arrête la synchronisation périodique.
@@ -95,6 +105,9 @@ class SyncService extends ChangeNotifier {
         userId,
         useIdDistant: true,
       );
+      if (_activeChatSync != null) {
+        await _activeChatSync;
+      }
       await _syncTable('tchat_ia_messages', 'id', userId, useIdDistant: true);
       await _syncBadges(userId);
 
@@ -217,6 +230,12 @@ class SyncService extends ChangeNotifier {
 
       _toSupabaseBooleans(map);
       _toUtcScheduledAt(map, tableName);
+      if (tableName == 'tchat_ia_messages' && map['timestamp'] != null) {
+        final ts = DateTime.tryParse(map['timestamp'].toString());
+        if (ts != null) {
+          map['timestamp'] = ts.toUtc().toIso8601String();
+        }
+      }
 
       if (useIdDistant) {
         final localId = row[primaryKey];
@@ -226,22 +245,37 @@ class SyncService extends ChangeNotifier {
 
         try {
           if (idDistant == null || idDistant.toString().isEmpty) {
-            // Anti-doublon spécifique pour tchat_ia_messages dans Supabase
+            // Anti-doublon robuste pour tchat_ia_messages dans Supabase
+            // (tolère les différences de format local/UTC et microsecondes ≤ 3 s)
             if (tableName == 'tchat_ia_messages') {
               try {
+                final targetContent = (map['content'] ?? '').toString().trim();
+                final targetTs = _parseTs(map['timestamp']?.toString());
                 final List<dynamic> existingRemote = await _client
                     .from(tableName)
-                    .select('id, updated_at')
+                    .select('id, content, timestamp, updated_at')
                     .eq('user_id', userId)
                     .eq('session_key', map['session_key'] ?? '')
                     .eq('role', map['role'] ?? '')
-                    .eq('timestamp', map['timestamp'] ?? '')
-                    .limit(1);
+                    .order('id', ascending: false)
+                    .limit(40);
 
-                if (existingRemote.isNotEmpty) {
-                  final remoteId = existingRemote.first['id'];
-                  final remoteUpdatedAt =
-                      existingRemote.first['updated_at']?.toString();
+                Map<String, dynamic>? matched;
+                for (final r in existingRemote) {
+                  final rm = r as Map<String, dynamic>;
+                  final rContent = (rm['content'] ?? '').toString().trim();
+                  final rTs = _parseTs(rm['timestamp']?.toString());
+                  if (rContent == targetContent &&
+                      rTs.difference(targetTs).abs() <=
+                          const Duration(seconds: 3)) {
+                    matched = rm;
+                    break;
+                  }
+                }
+
+                if (matched != null) {
+                  final remoteId = matched['id'];
+                  final remoteUpdatedAt = matched['updated_at']?.toString();
                   await db.update(
                     tableName,
                     {
@@ -354,22 +388,29 @@ class SyncService extends ChangeNotifier {
             final isDeleted = remote['is_deleted'];
             final deleted = isDeleted == true || isDeleted == 1;
             if (!deleted) {
-              // Anti-doublon spécifique tchat_ia_messages :
+              // Anti-doublon robuste tchat_ia_messages :
               // Réconcilier avec un message local qui n'a pas encore reçu son id_distant
+              // (tolère les différences de format local/UTC et microsecondes ≤ 3 s).
               if (tableName == 'tchat_ia_messages') {
-                final matchExisting = await db.query(
+                final rContent = (remote['content'] ?? '').toString().trim();
+                final rTs = _parseTs(remote['timestamp']?.toString());
+                final candidates = await db.query(
                   tableName,
-                  where:
-                      'session_key = ? AND role = ? AND timestamp = ? AND content = ?',
-                  whereArgs: [
-                    remote['session_key'],
-                    remote['role'],
-                    remote['timestamp'],
-                    remote['content'],
-                  ],
+                  where: 'session_key = ? AND role = ? AND is_deleted = 0',
+                  whereArgs: [remote['session_key'], remote['role']],
                 );
-                if (matchExisting.isNotEmpty) {
-                  final matchId = matchExisting.first['id'];
+                Map<String, dynamic>? matchExisting;
+                for (final c in candidates) {
+                  final cContent = (c['content'] ?? '').toString().trim();
+                  final cTs = _parseTs(c['timestamp']?.toString());
+                  if (cContent == rContent &&
+                      cTs.difference(rTs).abs() <= const Duration(seconds: 3)) {
+                    matchExisting = c;
+                    break;
+                  }
+                }
+                if (matchExisting != null) {
+                  final matchId = matchExisting['id'];
                   await db.update(
                     tableName,
                     {
@@ -380,7 +421,7 @@ class SyncService extends ChangeNotifier {
                     whereArgs: [matchId],
                   );
                   localIndex[remoteIdVal] = {
-                    ...matchExisting.first,
+                    ...matchExisting,
                     'id_distant': remoteIdVal,
                     'is_synced': 1,
                   };

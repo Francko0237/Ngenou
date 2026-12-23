@@ -3,15 +3,19 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
+import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/providers/locale_provider.dart';
 import '../../../core/services/ai_tutor_history_service.dart';
+import '../../../core/services/connectivity_service.dart';
+import '../../../core/services/offline_message_queue_service.dart';
 import '../../../core/utils/error_formatter.dart';
 import '../../../core/services/ai_tutor_service.dart';
 import '../../../core/models/deep_seek_model.dart';
 import '../../../core/services/quota_guard.dart';
 import '../../../core/widgets/ai_response_card.dart';
+import '../../../core/widgets/ngenou_feedback.dart';
 import '../../../core/widgets/speech_input_bar.dart';
 import '../../../core/services/tts_service.dart';
 
@@ -58,11 +62,27 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
         context.t('lesson_ui.tutor_suggestion_4'),
       ];
 
+  int _lastQueueSentRev = 0;
+
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScrollChanged);
+    _lastQueueSentRev = OfflineMessageQueueService.instance.sentRevision;
+    OfflineMessageQueueService.instance.addListener(_onOfflineQueueChanged);
+    OfflineMessageQueueService.instance.init();
     _loadPersistedHistory();
+  }
+
+  void _onOfflineQueueChanged() {
+    if (!mounted) return;
+    final currentRev = OfflineMessageQueueService.instance.sentRevision;
+    if (currentRev != _lastQueueSentRev) {
+      _lastQueueSentRev = currentRev;
+      _loadPersistedHistory();
+    } else {
+      setState(() {});
+    }
   }
 
   void _jumpToBottom() {
@@ -103,6 +123,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
 
   @override
   void dispose() {
+    OfflineMessageQueueService.instance.removeListener(_onOfflineQueueChanged);
     _scroll.removeListener(_onScrollChanged);
     if (_typewriterTimer != null && _typewriterTimer!.isActive) {
       _typewriterTimer!.cancel();
@@ -129,6 +150,43 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     _input.clear();
     FocusScope.of(context).unfocus();
 
+    final effectiveContext = LocaleProvider.isEnglishGlobal
+        ? LessonContext(
+            matiereNom: widget.lessonContext.matiereNom,
+            notionNom: widget.lessonContext.notionNom,
+            sectionTitre: widget.lessonContext.sectionTitre,
+            sectionContenu:
+                '${widget.lessonContext.sectionContenu}\n\n[Language instruction: Respond in English. Keep French algorithm pseudocode keywords (Algorithme, Var, Début, Fin, Si, Alors, Sinon, Pour, TantQue, Répéter, Ecrire, Lire, etc.) intact.]',
+          )
+        : widget.lessonContext;
+
+    bool isOnline = true;
+    try {
+      isOnline = Provider.of<ConnectivityService>(
+        context,
+        listen: false,
+      ).hasConnection;
+    } catch (_) {
+      isOnline = true;
+    }
+
+    if (!isOnline) {
+      await OfflineMessageQueueService.instance.enqueueAiMessage(
+        sessionKey: widget.historyKey,
+        body: question,
+        modelName: _selectedModel.name,
+        lessonContext: effectiveContext,
+      );
+      if (mounted) {
+        showOfflineRequiredSnackBar(
+          context,
+          message: context.tRead('ai_chat.queued_offline_snack'),
+        );
+      }
+      _scrollToBottom(force: true);
+      return;
+    }
+
     final userMsg = TutorMessage(
       role: 'user',
       content: question,
@@ -140,18 +198,8 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
       _isLoading = true;
     });
     _scrollToBottom(force: true);
-    await AiTutorHistoryService.saveHistory(widget.historyKey, _messages);
 
     try {
-      final effectiveContext = LocaleProvider.isEnglishGlobal
-          ? LessonContext(
-              matiereNom: widget.lessonContext.matiereNom,
-              notionNom: widget.lessonContext.notionNom,
-              sectionTitre: widget.lessonContext.sectionTitre,
-              sectionContenu:
-                  '${widget.lessonContext.sectionContenu}\n\n[Language instruction: Respond in English. Keep French algorithm pseudocode keywords (Algorithme, Var, Début, Fin, Si, Alors, Sinon, Pour, TantQue, Répéter, Ecrire, Lire, etc.) intact.]',
-            )
-          : widget.lessonContext;
       final tutorResponse = await AiTutorService.ask(
         context: effectiveContext,
         history: _messages,
@@ -210,6 +258,26 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
       }
     } catch (e) {
       if (mounted) {
+        if (isNetworkError(e)) {
+          setState(() {
+            _messages.remove(userMsg);
+            _isLoading = false;
+          });
+          await OfflineMessageQueueService.instance.enqueueAiMessage(
+            sessionKey: widget.historyKey,
+            body: question,
+            modelName: _selectedModel.name,
+            lessonContext: effectiveContext,
+          );
+          if (mounted) {
+            showOfflineRequiredSnackBar(
+              context,
+              message: context.tRead('ai_chat.queued_offline_snack'),
+            );
+          }
+          _scrollToBottom(force: true);
+          return;
+        }
         final errorMsg = formatUserError(e);
         // Log temporaire pour debug — à retirer après diagnostic
         debugPrint('=== ERREUR IA BRUTE : $e ===');
@@ -496,7 +564,10 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             Expanded(
               child: _isInitLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : _messages.isEmpty
+                  : (_messages.isEmpty &&
+                        OfflineMessageQueueService.instance
+                            .pendingForAi(widget.historyKey)
+                            .isEmpty)
                   ? _buildWelcome(isDark, primary)
                   : Stack(
                       children: [
@@ -512,22 +583,45 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
                             }
                             return false;
                           },
-                          child: ListView.builder(
-                            controller: _scroll,
-                            reverse: true,
-                            padding: EdgeInsets.zero,
-                            itemCount: _messages.length + (_isLoading ? 1 : 0),
-                            itemBuilder: (context, i) {
-                              if (_isLoading && i == 0) {
-                                return _buildTypingIndicator(isDark, primary);
-                              }
-                              final msgIndex = _isLoading
-                                  ? _messages.length - i
-                                  : _messages.length - 1 - i;
-                              return _buildLLMMessageRow(
-                                _messages[msgIndex],
-                                isDark,
-                                primary,
+                          child: Builder(
+                            builder: (ctx) {
+                              final pendingQueue = OfflineMessageQueueService
+                                  .instance
+                                  .pendingForAi(widget.historyKey);
+                              final typingSlot = _isLoading ? 1 : 0;
+                              final totalCount =
+                                  _messages.length + pendingQueue.length + typingSlot;
+                              return ListView.builder(
+                                controller: _scroll,
+                                reverse: true,
+                                padding: EdgeInsets.zero,
+                                itemCount: totalCount,
+                                itemBuilder: (context, i) {
+                                  if (_isLoading && i == 0) {
+                                    return _buildTypingIndicator(
+                                      isDark,
+                                      primary,
+                                    );
+                                  }
+                                  final pos = i - typingSlot;
+                                  if (pos < pendingQueue.length) {
+                                    final qIdx = pendingQueue.length - 1 - pos;
+                                    return _buildQueuedAiBubble(
+                                      pendingQueue[qIdx],
+                                      isDark,
+                                      primary,
+                                    );
+                                  }
+                                  final msgIndex =
+                                      _messages.length -
+                                      1 -
+                                      (pos - pendingQueue.length);
+                                  return _buildLLMMessageRow(
+                                    _messages[msgIndex],
+                                    isDark,
+                                    primary,
+                                  );
+                                },
                               );
                             },
                           ),
@@ -912,6 +1006,112 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
   }
 
   /// Bloc de message moderne et professionnel
+  Widget _buildQueuedAiBubble(
+    OfflineQueuedMessage item,
+    bool isDark,
+    Color primary,
+  ) {
+    final flushing = OfflineMessageQueueService.instance.isFlushingItem(item.id);
+    final statusLabel = flushing
+        ? context.t('ai_chat.sending_now_label')
+        : context.t('ai_chat.pending_offline_label');
+
+    return GestureDetector(
+      onLongPress: () async {
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(ctx.tRead('ai_chat.cancel_queued_message')),
+            content: Text(
+              item.body,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(ctx.tRead('common.cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(ctx.tRead('common.delete')),
+              ),
+            ],
+          ),
+        );
+        if (confirm == true) {
+          await OfflineMessageQueueService.instance
+              .removeQueuedMessage(item.id);
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            const SizedBox(width: 48),
+            Flexible(
+              child: Opacity(
+                opacity: 0.88,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: isDark ? 0.42 : 0.85),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(18),
+                      topRight: Radius.circular(18),
+                      bottomLeft: Radius.circular(18),
+                      bottomRight: Radius.circular(4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.body,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          height: 1.45,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            flushing
+                                ? Icons.sync_rounded
+                                : Icons.schedule_rounded,
+                            size: 12.5,
+                            color: Colors.white.withValues(alpha: 0.82),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            statusLabel,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.white.withValues(alpha: 0.82),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildLLMMessageRow(TutorMessage msg, bool isDark, Color primary) {
     final c = context.colors;
     final isUser = msg.role == 'user';

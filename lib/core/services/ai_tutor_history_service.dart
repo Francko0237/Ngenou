@@ -4,10 +4,29 @@ import 'sync_service.dart';
 
 /// Service de persistance pour stocker et charger l'historique des discussions avec Ngenou via SQLite.
 class AiTutorHistoryService {
-  /// Sauvegarde les messages d'une discussion de façon incrémentale.
+  static Future<void> _saveLock = Future.value();
+
+  static String _signatureOf(String role, String content, DateTime timestamp) {
+    final epochSec = timestamp.toUtc().millisecondsSinceEpoch ~/ 1000;
+    return '${role}_${content.trim()}_$epochSec';
+  }
+
+  /// Sauvegarde les messages d'une discussion de façon incrémentale et sérialisée.
   /// Seuls les NOUVEAUX messages non encore présents en base sont insérés.
-  /// Les messages existants et leurs identifiants de synchronisation sont conservés intacts.
+  /// Les timestamps sont normalisés en UTC pour éviter tout doublon à la sync.
   static Future<void> saveHistory(
+    String key,
+    List<TutorMessage> messages,
+  ) {
+    final snapshot = List<TutorMessage>.from(messages);
+    final next = _saveLock
+        .catchError((_) {})
+        .then((_) => _saveHistoryInternal(key, snapshot));
+    _saveLock = next;
+    return next;
+  }
+
+  static Future<void> _saveHistoryInternal(
     String key,
     List<TutorMessage> messages,
   ) async {
@@ -22,28 +41,27 @@ class AiTutorHistoryService {
       orderBy: 'id ASC',
     );
 
-    // Signatures des messages existants : role_content_timestamp
     final existingSet = <String>{};
     for (final row in existingRows) {
       final role = (row['role'] ?? '').toString();
-      final content = (row['content'] ?? '').toString().trim();
-      final ts = (row['timestamp'] ?? '').toString();
-      existingSet.add('${role}_${content}_$ts');
+      final content = (row['content'] ?? '').toString();
+      final ts = DateTime.tryParse((row['timestamp'] ?? '').toString());
+      if (ts != null) {
+        existingSet.add(_signatureOf(role, content, ts));
+      } else {
+        existingSet.add('${role}_${content.trim()}_${row['timestamp']}');
+      }
     }
 
     bool hasNew = false;
     for (final m in messages) {
-      final role = m.role;
-      final content = m.content.trim();
-      final ts = m.timestamp.toIso8601String();
-      final sig = '${role}_${content}_$ts';
-
+      final sig = _signatureOf(m.role, m.content, m.timestamp);
       if (!existingSet.contains(sig)) {
         await db.insertTchatMessage(
           sessionKey: key,
           role: m.role,
           content: m.content,
-          timestamp: ts,
+          timestamp: m.timestamp.toUtc().toIso8601String(),
         );
         existingSet.add(sig);
         hasNew = true;
@@ -72,19 +90,21 @@ class AiTutorHistoryService {
     for (final item in rows) {
       final role = (item['role'] ?? 'user').toString();
       final content = (item['content'] ?? '').toString();
-      final tsStr = item['timestamp']?.toString() ?? DateTime.now().toIso8601String();
+      final tsStr =
+          item['timestamp']?.toString() ?? DateTime.now().toUtc().toIso8601String();
+      final parsedTs = (DateTime.tryParse(tsStr) ?? DateTime.now()).toLocal();
 
-      // Signature anti-doublon (role + contenu normalisé + timestamp)
-      final sig = '${role}_${content.trim()}_$tsStr';
+      final sig = _signatureOf(role, content, parsedTs);
       if (!seen.add(sig)) continue;
 
       list.add(TutorMessage(
         role: role,
         content: content,
-        timestamp: DateTime.tryParse(tsStr) ?? DateTime.now(),
+        timestamp: parsedTs,
       ));
     }
 
+    list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
     return list;
   }
 
@@ -101,17 +121,20 @@ class AiTutorHistoryService {
       for (final item in rows) {
         final role = (item['role'] ?? 'user').toString();
         final content = (item['content'] ?? '').toString();
-        final tsStr = item['timestamp']?.toString() ?? DateTime.now().toIso8601String();
+        final tsStr =
+            item['timestamp']?.toString() ?? DateTime.now().toUtc().toIso8601String();
+        final parsedTs = (DateTime.tryParse(tsStr) ?? DateTime.now()).toLocal();
 
-        final sig = '${role}_${content.trim()}_$tsStr';
+        final sig = _signatureOf(role, content, parsedTs);
         if (!seen.add(sig)) continue;
 
         list.add(TutorMessage(
           role: role,
           content: content,
-          timestamp: DateTime.tryParse(tsStr) ?? DateTime.now(),
+          timestamp: parsedTs,
         ));
       }
+      list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       allHistories[sessionKey] = list;
     });
     return allHistories;

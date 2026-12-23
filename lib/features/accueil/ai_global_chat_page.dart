@@ -18,7 +18,9 @@ import '../../core/localization/app_l10n.dart';
 import '../../core/providers/locale_provider.dart';
 import '../../core/services/ai_tutor_history_service.dart';
 import '../../core/services/ai_tutor_service.dart';
+import '../../core/services/connectivity_service.dart';
 import '../../core/services/ocr_service.dart';
+import '../../core/services/offline_message_queue_service.dart';
 import '../../core/services/permission_rationale_service.dart';
 import '../../core/models/deep_seek_model.dart';
 import '../../core/services/quota_guard.dart';
@@ -34,6 +36,7 @@ import '../../core/utils/error_formatter.dart';
 import '../../core/widgets/ai_response_card.dart';
 import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_branded_loader.dart';
+import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/speech_input_bar.dart';
 import '../../core/services/tts_service.dart';
 
@@ -91,6 +94,8 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         context.t('ai_chat.sug_4'),
       ];
 
+  int _lastQueueSentRev = 0;
+
   @override
   void initState() {
     super.initState();
@@ -108,8 +113,22 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     });
     _scroll.addListener(_onScrollChanged);
     _input.addListener(_onInputChanged);
+    _lastQueueSentRev = OfflineMessageQueueService.instance.sentRevision;
+    OfflineMessageQueueService.instance.addListener(_onOfflineQueueChanged);
+    OfflineMessageQueueService.instance.init();
     _loadGlobalChatHistory();
     _loadAllHistories();
+  }
+
+  void _onOfflineQueueChanged() {
+    if (!mounted) return;
+    final currentRev = OfflineMessageQueueService.instance.sentRevision;
+    if (currentRev != _lastQueueSentRev) {
+      _lastQueueSentRev = currentRev;
+      _loadGlobalChatHistory();
+    } else {
+      setState(() {});
+    }
   }
 
   void _jumpToBottom() {
@@ -166,6 +185,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
   @override
   void dispose() {
+    OfflineMessageQueueService.instance.removeListener(_onOfflineQueueChanged);
     _tabController.dispose();
     _input.removeListener(_onInputChanged);
     _input.dispose();
@@ -474,7 +494,47 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     }
 
     _input.clear();
+    if (!mounted) return;
     FocusScope.of(context).unfocus();
+
+    final lessonContext = await _buildGlobalContext();
+    bool isOnline = true;
+    try {
+      if (mounted) {
+        isOnline = Provider.of<ConnectivityService>(
+          context,
+          listen: false,
+        ).hasConnection;
+      }
+    } catch (_) {
+      isOnline = true;
+    }
+
+    if (!isOnline) {
+      setState(() {
+        _pendingAttachment = null;
+        _quotedAuthor = null;
+        _quotedTitle = null;
+        _quotedBody = null;
+        _isLoading = false;
+      });
+      await OfflineMessageQueueService.instance.enqueueAiMessage(
+        sessionKey: 'global_chat',
+        body: displayContent,
+        attachmentPayload: attachmentPayload,
+        attachmentLocalPath: persistedFilePath,
+        modelName: _selectedModel.name,
+        lessonContext: lessonContext,
+      );
+      if (mounted) {
+        showOfflineRequiredSnackBar(
+          context,
+          message: context.tRead('ai_chat.queued_offline_snack'),
+        );
+      }
+      _scrollToBottom(force: true);
+      return;
+    }
 
     final userMsg = TutorMessage(
       role: 'user',
@@ -493,11 +553,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       _isLoading = true;
     });
     _scrollToBottom(force: true);
-    await AiTutorHistoryService.saveHistory('global_chat', _globalMessages);
 
     try {
       final tutorResponse = await AiTutorService.ask(
-        context: await _buildGlobalContext(),
+        context: lessonContext,
         history: _globalMessages,
         model: _selectedModel,
       );
@@ -557,6 +616,28 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       }
     } catch (e) {
       if (mounted) {
+        if (isNetworkError(e)) {
+          setState(() {
+            _globalMessages.remove(userMsg);
+            _isLoading = false;
+          });
+          await OfflineMessageQueueService.instance.enqueueAiMessage(
+            sessionKey: 'global_chat',
+            body: displayContent,
+            attachmentPayload: attachmentPayload,
+            attachmentLocalPath: persistedFilePath,
+            modelName: _selectedModel.name,
+            lessonContext: lessonContext,
+          );
+          if (mounted) {
+            showOfflineRequiredSnackBar(
+              context,
+              message: context.tRead('ai_chat.queued_offline_snack'),
+            );
+          }
+          _scrollToBottom(force: true);
+          return;
+        }
         final errorMsg = formatUserError(e);
         // Log temporaire pour debug — à retirer après diagnostic
         debugPrint('=== ERREUR IA BRUTE : $e ===');
@@ -1271,6 +1352,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   Widget _buildGlobalChatTab(bool isDark, Color primary, Color inputBg) {
     final c = context.colors;
     final isDesktop = context.isDesktop;
+    final pendingQueue =
+        OfflineMessageQueueService.instance.pendingForAi('global_chat');
+    final typingSlot = _isLoading ? 1 : 0;
+    final totalCount = _globalMessages.length + pendingQueue.length + typingSlot;
 
     final listWidget = ListView.builder(
       controller: _scroll,
@@ -1279,14 +1364,17 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         horizontal: isDesktop ? AppSpacing.sm : 0,
         vertical: 12,
       ),
-      itemCount: _globalMessages.length + (_isLoading ? 1 : 0),
+      itemCount: totalCount,
       itemBuilder: (context, i) {
         if (_isLoading && i == 0) {
           return _buildTypingIndicator(isDark, primary);
         }
-        final msgIndex = _isLoading
-            ? _globalMessages.length - i
-            : _globalMessages.length - 1 - i;
+        final pos = i - typingSlot;
+        if (pos < pendingQueue.length) {
+          final qIdx = pendingQueue.length - 1 - pos;
+          return _buildQueuedAiBubble(pendingQueue[qIdx], isDark, primary);
+        }
+        final msgIndex = _globalMessages.length - 1 - (pos - pendingQueue.length);
         return _buildLLMMessageRow(
           _globalMessages[msgIndex],
           isDark,
@@ -1302,7 +1390,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             children: [
               _isInitLoadingGlobal
                   ? const Center(child: CircularProgressIndicator())
-                  : _globalMessages.isEmpty
+                  : (_globalMessages.isEmpty && pendingQueue.isEmpty)
                   ? _buildWelcome(isDark, primary)
                   : NotificationListener<ScrollNotification>(
                       onNotification: (notification) {
@@ -1970,6 +2058,124 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildQueuedAiBubble(
+    OfflineQueuedMessage item,
+    bool isDark,
+    Color primary,
+  ) {
+    final c = context.colors;
+    final flushing = OfflineMessageQueueService.instance.isFlushingItem(item.id);
+    final statusLabel = flushing
+        ? context.t('ai_chat.sending_now_label')
+        : context.t('ai_chat.pending_offline_label');
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxBubbleWidth = math.min(constraints.maxWidth * 0.80, 560.0);
+        return GestureDetector(
+          onLongPress: () async {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(ctx.tRead('ai_chat.cancel_queued_message')),
+                content: Text(
+                  item.body,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(ctx.tRead('common.cancel')),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(ctx.tRead('common.delete')),
+                  ),
+                ],
+              ),
+            );
+            if (confirm == true) {
+              await OfflineMessageQueueService.instance
+                  .removeQueuedMessage(item.id);
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: Opacity(
+                    opacity: 0.88,
+                    child: Container(
+                      constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Color.lerp(c.cardSurface, c.primary, 0.34)!
+                            : c.primary.withValues(alpha: 0.86),
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(18),
+                          topRight: Radius.circular(18),
+                          bottomLeft: Radius.circular(18),
+                          bottomRight: Radius.circular(4),
+                        ),
+                        border: isDark
+                            ? Border.all(
+                                color: c.primary.withValues(alpha: 0.28),
+                              )
+                            : null,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            item.body,
+                            style: context.text.bodyMedium?.copyWith(
+                              color: c.onPrimary,
+                              fontSize: 14.5,
+                              height: 1.45,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                flushing
+                                    ? Icons.sync_rounded
+                                    : Icons.schedule_rounded,
+                                size: 12.5,
+                                color: c.onPrimary.withValues(alpha: 0.82),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                statusLabel,
+                                style: context.text.labelSmall?.copyWith(
+                                  fontSize: 10.5,
+                                  color: c.onPrimary.withValues(alpha: 0.82),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

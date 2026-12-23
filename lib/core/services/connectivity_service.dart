@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'auth_service.dart';
 import 'avatar_cache_service.dart';
+import 'offline_message_queue_service.dart';
 import 'sync_service.dart';
 
 class ConnectivityService extends ChangeNotifier {
@@ -92,6 +93,7 @@ class ConnectivityService extends ChangeNotifier {
     if (online) {
       AvatarCacheService.instance.retryFailedAvatars();
       if (AuthService.isAuthenticated) {
+        OfflineMessageQueueService.instance.flushAll();
         SyncService.instance.syncAll();
       }
     }
