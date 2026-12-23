@@ -7,7 +7,9 @@ import 'auth_service.dart';
 import 'avatar_cache_service.dart';
 import 'media_offline_cache_service.dart';
 import 'smart_cache.dart';
+import 'social_friends_service.dart';
 import 'social_offline_cache.dart';
+import 'social_profile_service.dart';
 
 class SocialGroupsService {
   static final SupabaseClient _client = Supabase.instance.client;
@@ -383,6 +385,38 @@ class SocialGroupsService {
     SmartCache.instance.invalidatePrefix('groups:');
   }
 
+  /// Nombre maximal de membres par groupe dont la miniature basse qualité
+  /// est mise en cache disque automatiquement (les autres conservent leurs
+  /// infos de profil hors-ligne avec avatar par défaut si hors-ligne).
+  static const int maxGroupAvatarOfflinePrefetch = 8;
+
+  static Set<String> computePriorityAvatarIds(
+    List<GroupMemberInfo> members, {
+    Set<String> friendIds = const {},
+  }) {
+    final ids = <String>{};
+    // 1. Encadrement (Chef, Admins, Modérateurs)
+    for (final m in members) {
+      if (ids.length >= maxGroupAvatarOfflinePrefetch) break;
+      if (m.role == 'owner' || m.role == 'admin' || m.role == 'moderator') {
+        ids.add(m.userId);
+      }
+    }
+    // 2. Amis déjà connus
+    for (final m in members) {
+      if (ids.length >= maxGroupAvatarOfflinePrefetch) break;
+      if (friendIds.contains(m.userId)) {
+        ids.add(m.userId);
+      }
+    }
+    // 3. Compléter jusqu'au quota avec les premiers membres
+    for (final m in members) {
+      if (ids.length >= maxGroupAvatarOfflinePrefetch) break;
+      ids.add(m.userId);
+    }
+    return ids;
+  }
+
   /// Lit immédiatement les membres d'un groupe depuis le cache disque.
   static Future<List<GroupMemberInfo>> getCachedMembers(String groupId) async {
     final raw = await SocialOfflineCache.instance.readJson(
@@ -395,8 +429,19 @@ class SocialGroupsService {
             (e) => GroupMemberInfo.fromJson(Map<String, dynamic>.from(e as Map)),
           )
           .toList();
+      final friends = await SocialFriendsService.getCachedFriendships();
+      final friendIds = friends
+          .where((f) => f.status == 'accepted')
+          .map((f) => f.otherUser.id)
+          .toSet();
+      final priorityIds = computePriorityAvatarIds(list, friendIds: friendIds);
       for (final m in list) {
-        AvatarCacheService.instance.prefetch(m.avatarUrl);
+        if (priorityIds.contains(m.userId)) {
+          AvatarCacheService.instance.prefetch(
+            m.avatarUrl,
+            persistToDisk: true,
+          );
+        }
       }
       return list;
     } catch (_) {
@@ -426,29 +471,53 @@ class SocialGroupsService {
       final uids = list.map((m) => m['user_id'].toString()).toSet().toList();
       final profs = await _client
           .from('public_profiles')
-          .select('id, username, avatar_url')
+          .select('*')
           .inFilter('id', uids)
           .timeout(const Duration(seconds: 6));
-      final pMap = {
-        for (final p in profs as List) p['id'].toString(): p,
-      };
+      final profileObjs = <String, PublicProfile>{};
+      for (final rawProf in profs as List) {
+        final profile = PublicProfile.fromJson(
+          Map<String, dynamic>.from(rawProf as Map),
+        );
+        profileObjs[profile.id] = profile;
+      }
+
+      // Persister les infos textuelles de TOUS les membres pour consultation offline
+      await SocialProfileService.cachePublicProfiles(profileObjs.values);
 
       final members = list.map((m) {
         final uid = m['user_id'].toString();
-        final prof = pMap[uid];
-        final member = GroupMemberInfo(
+        final prof = profileObjs[uid];
+        return GroupMemberInfo(
           userId: uid,
-          username: prof?['username'] as String? ?? 'Membre',
-          avatarUrl: prof?['avatar_url'] as String?,
+          username: prof?.username ?? 'Membre',
+          avatarUrl: prof?.avatarUrl,
           role: m['role'] as String? ?? 'member',
           status: m['status'] as String? ?? 'active',
           mutedUntil: m['muted_until'] != null
               ? DateTime.tryParse(m['muted_until'].toString())
               : null,
         );
-        AvatarCacheService.instance.prefetch(member.avatarUrl);
-        return member;
       }).toList();
+
+      // Ne précharger sur disque (basse qualité) que pour un petit sous-ensemble
+      final friends = await SocialFriendsService.getCachedFriendships();
+      final friendIds = friends
+          .where((f) => f.status == 'accepted')
+          .map((f) => f.otherUser.id)
+          .toSet();
+      final priorityIds = computePriorityAvatarIds(
+        members,
+        friendIds: friendIds,
+      );
+      for (final member in members) {
+        if (priorityIds.contains(member.userId)) {
+          AvatarCacheService.instance.prefetch(
+            member.avatarUrl,
+            persistToDisk: true,
+          );
+        }
+      }
 
       await SocialOfflineCache.instance.writeJson(
         SocialOfflineCache.groupMembersKey(groupId),

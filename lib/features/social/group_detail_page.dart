@@ -2142,6 +2142,9 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   Widget _buildMembersTab() {
     final c = context.colors;
     final myUid = AuthService.currentUser?.id;
+    final priorityAvatarIds = SocialGroupsService.computePriorityAvatarIds(
+      _members,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -2249,6 +2252,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                     name: m.username,
                     avatarUrl: m.avatarUrl,
                     radius: 21,
+                    persistToDisk: priorityAvatarIds.contains(m.userId),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

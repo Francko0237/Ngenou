@@ -447,6 +447,7 @@ class DirectMessagesService {
         for (final p in results[0] as List)
           (p as Map<String, dynamic>)['id'].toString(): PublicProfile.fromJson(p),
       };
+      await SocialProfileService.cachePublicProfiles(profMap.values);
 
       final Map<String, ({FriendshipStatus status, String? id})> friendMap = {};
       for (final f in results[1] as List) {

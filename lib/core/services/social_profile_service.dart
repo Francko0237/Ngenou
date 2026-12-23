@@ -7,6 +7,7 @@ import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 import 'avatar_cache_service.dart';
 import 'smart_cache.dart';
+import 'social_offline_cache.dart';
 
 class PublicProfile {
   final String id;
@@ -114,6 +115,50 @@ class SocialProfileService {
     'Sciences & Tech',
   ];
 
+  /// Persiste un profil public en mémoire + disque pour consultation hors-ligne.
+  static Future<void> cachePublicProfile(PublicProfile profile) async {
+    if (profile.id.isEmpty) return;
+    await SocialOfflineCache.instance.writeJson(
+      SocialOfflineCache.publicProfileKey(profile.id),
+      profile.toJson(),
+    );
+  }
+
+  /// Persiste plusieurs profils publics en parallèle (amis, contacts, membres).
+  static Future<void> cachePublicProfiles(
+    Iterable<PublicProfile> profiles,
+  ) async {
+    final list = profiles.where((p) => p.id.isNotEmpty).toList();
+    if (list.isEmpty) return;
+    await Future.wait(list.map(cachePublicProfile));
+  }
+
+  /// Lit un profil public depuis mémoire ou disque sans appel réseau.
+  static Future<PublicProfile?> getCachedPublicProfile(String userId) async {
+    final mem = SmartCache.instance.peek<PublicProfile?>('profiles:public:$userId');
+    if (mem != null) return mem;
+
+    final disk = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.publicProfileKey(userId),
+    );
+    if (disk is Map) {
+      try {
+        return PublicProfile.fromJson(Map<String, dynamic>.from(disk));
+      } catch (_) {}
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getString('$_profileCachePrefix$userId');
+    if (cached != null && cached.isNotEmpty) {
+      try {
+        return PublicProfile.fromJson(
+          jsonDecode(cached) as Map<String, dynamic>,
+        );
+      } catch (_) {}
+    }
+    return null;
+  }
+
   /// Récupère le profil public depuis `public_profiles` avec cache mémoire SWR + hors-ligne.
   static Future<PublicProfile?> fetchPublicProfile(
     String userId, {
@@ -131,11 +176,16 @@ class SocialProfileService {
               .from('public_profiles')
               .select('*')
               .eq('id', userId)
-              .maybeSingle();
+              .maybeSingle()
+              .timeout(const Duration(seconds: 6));
 
           if (row != null) {
             final profile = PublicProfile.fromJson(row);
-            AvatarCacheService.instance.prefetch(profile.avatarUrl);
+            AvatarCacheService.instance.prefetch(
+              profile.avatarUrl,
+              persistToDisk: true,
+            );
+            await cachePublicProfile(profile);
             await prefs.setString(
               '$_profileCachePrefix$userId',
               jsonEncode(profile.toJson()),
@@ -149,15 +199,7 @@ class SocialProfileService {
       // Fallback cache local si hors-ligne
     }
 
-    final cached = prefs.getString('$_profileCachePrefix$userId');
-    if (cached != null && cached.isNotEmpty) {
-      try {
-        return PublicProfile.fromJson(
-          jsonDecode(cached) as Map<String, dynamic>,
-        );
-      } catch (_) {}
-    }
-    return null;
+    return getCachedPublicProfile(userId);
   }
 
   /// Lit les champs publics (bio, interests, avatar_url) de l'utilisateur courant.
@@ -279,7 +321,8 @@ class SocialProfileService {
           final rows = await _client
               .from('user_follows')
               .select('following_id')
-              .eq('follower_id', user.id);
+              .eq('follower_id', user.id)
+              .timeout(const Duration(seconds: 6));
 
           final ids = (rows as List)
               .map((r) => r['following_id']?.toString() ?? '')
@@ -344,7 +387,31 @@ class SocialProfileService {
     SmartCache.instance.invalidate('profiles:public:${user.id}');
   }
 
-  /// Récupère les cours publiés par un enseignant donné.
+  /// Lit immédiatement les cours publiés par un enseignant depuis le cache disque.
+  static Future<List<TeacherCourseItem>> getCachedPublishedCoursesByTeacher(
+    String teacherId,
+  ) async {
+    final mem = SmartCache.instance.peek<List<TeacherCourseItem>>(
+      'profiles:teacher_courses:$teacherId',
+    );
+    if (mem != null) return mem;
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.teacherCoursesKey(teacherId),
+    );
+    if (raw is! List) return [];
+    try {
+      return raw
+          .map(
+            (e) =>
+                TeacherCourseItem.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Récupère les cours publiés par un enseignant donné (avec cache hors-ligne).
   static Future<List<TeacherCourseItem>> fetchPublishedCoursesByTeacher(
     String teacherId, {
     bool forceRefresh = false,
@@ -361,17 +428,23 @@ class SocialProfileService {
               .select('*')
               .eq('teacher_id', teacherId)
               .eq('is_published', true)
-              .order('created_at', ascending: false);
+              .order('created_at', ascending: false)
+              .timeout(const Duration(seconds: 6));
 
-          return (rows as List)
+          final courses = (rows as List)
               .map(
                 (e) => TeacherCourseItem.fromJson(e as Map<String, dynamic>),
               )
               .toList();
+          await SocialOfflineCache.instance.writeJson(
+            SocialOfflineCache.teacherCoursesKey(teacherId),
+            courses.map((c) => c.toMap()).toList(),
+          );
+          return courses;
         },
       );
     } catch (_) {
-      return [];
+      return getCachedPublishedCoursesByTeacher(teacherId);
     }
   }
 }

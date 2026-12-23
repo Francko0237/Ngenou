@@ -15,12 +15,17 @@ class UserAvatar extends StatefulWidget {
   final Uint8List? imageBytes;
   final double radius;
 
+  /// Si `false`, la miniature reste uniquement en mémoire de session (évite de
+  /// remplir le disque avec les avatars de tout un grand groupe).
+  final bool persistToDisk;
+
   const UserAvatar({
     super.key,
     required this.name,
     this.avatarUrl,
     this.imageBytes,
     this.radius = 22,
+    this.persistToDisk = true,
   });
 
   static const List<Color> _palette = [
@@ -74,7 +79,10 @@ class _UserAvatarState extends State<UserAvatar> {
     final memHit = AvatarCacheService.instance.getCachedSync(_activeUrl);
     _cachedBytes = memHit;
     if (memHit == null) {
-      AvatarCacheService.instance.getOrFetch(_activeUrl!);
+      AvatarCacheService.instance.getOrFetch(
+        _activeUrl!,
+        persistToDisk: widget.persistToDisk,
+      );
     }
   }
 

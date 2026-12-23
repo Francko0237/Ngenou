@@ -376,7 +376,28 @@ class SocialPostsService {
     );
   }
 
-  /// Récupère les publications d'un auteur donné (avec cache si c'est l'utilisateur courant).
+  /// Lit immédiatement les publications d'un auteur depuis le cache disque.
+  static Future<List<SocialPost>> getCachedPostsByAuthor(
+    String authorId,
+  ) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.authorPostsKey(authorId),
+    );
+    if (raw is List) {
+      try {
+        return raw
+            .map((e) => SocialPost.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      } catch (_) {}
+    }
+    if (AuthService.currentUser?.id == authorId) {
+      final prefs = await SharedPreferences.getInstance();
+      return _readCachedPosts(prefs, _myPostsCacheKey);
+    }
+    return [];
+  }
+
+  /// Récupère les publications d'un auteur donné (avec cache disque hors-ligne).
   static Future<List<SocialPost>> fetchPostsByAuthor(
     String authorId, {
     bool forceRefresh = false,
@@ -396,10 +417,16 @@ class SocialPostsService {
               .eq('author_id', authorId)
               .eq('is_deleted', false)
               .order('created_at', ascending: false)
-              .limit(50);
+              .limit(50)
+              .timeout(const Duration(seconds: 6));
 
           final posts = await _hydratePosts(
             List<Map<String, dynamic>>.from(rows),
+          );
+          final toPersist = posts.length > 15 ? posts.sublist(0, 15) : posts;
+          await SocialOfflineCache.instance.writeJson(
+            SocialOfflineCache.authorPostsKey(authorId),
+            toPersist.map((p) => p.toCacheJson()).toList(),
           );
           if (isMine) {
             await prefs.setString(
@@ -411,10 +438,7 @@ class SocialPostsService {
         },
       );
     } catch (_) {
-      if (isMine) {
-        return _readCachedPosts(prefs, _myPostsCacheKey);
-      }
-      return [];
+      return getCachedPostsByAuthor(authorId);
     }
   }
 

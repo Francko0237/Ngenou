@@ -83,4 +83,8 @@ class SocialOfflineCache {
       'group_join_requests_$groupId';
   static String groupAuditLogsKey(String groupId) =>
       'group_audit_logs_$groupId';
+  static String publicProfileKey(String userId) => 'public_profile_$userId';
+  static String authorPostsKey(String authorId) => 'author_posts_$authorId';
+  static String teacherCoursesKey(String teacherId) =>
+      'teacher_courses_$teacherId';
 }

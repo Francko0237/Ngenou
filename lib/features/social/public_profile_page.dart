@@ -8,6 +8,8 @@ import '../../core/models/teacher_course_item.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../../core/services/admin_moderation_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/avatar_cache_service.dart';
+import '../../core/services/connectivity_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/services/social_profile_service.dart';
@@ -18,6 +20,7 @@ import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_popup_menu.dart';
 import '../../core/widgets/app_tab_bar.dart';
+import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../parametres/edit_profile_page.dart';
@@ -54,34 +57,104 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _initOfflineThenLoad();
+  }
+
+  Future<void> _initOfflineThenLoad() async {
+    await _hydrateOffline();
+    if (!mounted) return;
+    await _loadData();
+  }
+
+  Future<void> _hydrateOffline() async {
+    try {
+      final results = await Future.wait([
+        SocialProfileService.getCachedPublicProfile(widget.userId),
+        SocialFriendsService.getCachedFriendshipStatus(widget.userId),
+        SocialProfileService.isFollowing(widget.userId),
+        SocialPostsService.getCachedPostsByAuthor(widget.userId),
+        SocialProfileService.getCachedPublishedCoursesByTeacher(widget.userId),
+      ]);
+      if (!mounted) return;
+      final cachedProfile = results[0] as PublicProfile?;
+      final friendRes =
+          results[1] as ({FriendshipStatus status, String? friendshipId});
+      final following = results[2] as bool;
+      final cachedPosts = results[3] as List<SocialPost>;
+      final cachedCourses = results[4] as List<TeacherCourseItem>;
+
+      if (cachedProfile != null ||
+          cachedPosts.isNotEmpty ||
+          cachedCourses.isNotEmpty) {
+        setState(() {
+          if (cachedProfile != null) _profile = cachedProfile;
+          _friendStatus = friendRes.status;
+          _friendshipId = friendRes.friendshipId;
+          _isFollowing = following;
+          if (cachedPosts.isNotEmpty) _posts = cachedPosts;
+          if (cachedCourses.isNotEmpty) _courses = cachedCourses;
+          _loading = false;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadData({bool forceRefresh = false}) async {
-    setState(() => _loading = true);
+    bool isOnline = true;
+    try {
+      isOnline = Provider.of<ConnectivityService>(
+        context,
+        listen: false,
+      ).hasConnection;
+    } catch (_) {
+      isOnline = true;
+    }
+
+    if (!isOnline) {
+      if (mounted) {
+        setState(() {
+          _profile ??= (widget.initialName != null &&
+                  widget.initialName!.trim().isNotEmpty)
+              ? PublicProfile(
+                  id: widget.userId,
+                  username: widget.initialName!.trim(),
+                )
+              : null;
+          _loading = false;
+        });
+      }
+      return;
+    }
+
+    if (_profile == null && mounted) {
+      setState(() => _loading = true);
+    }
+
     final results = await Future.wait([
       SocialProfileService.fetchPublicProfile(
         widget.userId,
         forceRefresh: forceRefresh,
-      ),
+      ).catchError((_) => _profile),
       SocialProfileService.isFollowing(
         widget.userId,
-      ),
+      ).catchError((_) => _isFollowing),
       SocialProfileService.fetchPublishedCoursesByTeacher(
         widget.userId,
         forceRefresh: forceRefresh,
-      ),
-      SocialFriendsService.getFriendshipStatus(widget.userId),
+      ).catchError((_) => _courses),
+      SocialFriendsService.getFriendshipStatus(
+        widget.userId,
+      ).catchError((_) => (status: _friendStatus, friendshipId: _friendshipId)),
       SocialPostsService.fetchPostsByAuthor(
         widget.userId,
         forceRefresh: forceRefresh,
-      ),
+      ).catchError((_) => _posts),
     ]);
     if (mounted) {
       final friendRes =
           results[3] as ({FriendshipStatus status, String? friendshipId});
       setState(() {
-        _profile = results[0] as PublicProfile?;
+        _profile = (results[0] as PublicProfile?) ?? _profile;
         _isFollowing = results[1] as bool;
         _courses = results[2] as List<TeacherCourseItem>;
         _friendStatus = friendRes.status;
@@ -92,8 +165,41 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
     }
   }
 
+  Future<void> _openAvatarViewer() async {
+    final p = _profile;
+    final rawUrl = p?.avatarUrl?.trim();
+    if (p == null || rawUrl == null || rawUrl.isEmpty) return;
+
+    final lowRes = AvatarCacheService.instance.getCachedSync(rawUrl) ??
+        await AvatarCacheService.instance.getExistingThumbBytes(rawUrl);
+    final hd = AvatarCacheService.instance.getCachedHdSync(rawUrl) ??
+        await AvatarCacheService.instance.getExistingHdBytes(rawUrl);
+
+    if (!mounted) return;
+    bool isOnline = true;
+    try {
+      isOnline = Provider.of<ConnectivityService>(
+        context,
+        listen: false,
+      ).hasConnection;
+    } catch (_) {
+      isOnline = true;
+    }
+
+    // Hors-ligne et aucune miniature/HD disponible : garder l'avatar par défaut
+    if (!isOnline && lowRes == null && hd == null) return;
+
+    await FullScreenImageViewer.showProgressiveAvatar(
+      context,
+      avatarUrl: rawUrl,
+      lowResBytes: lowRes,
+      heroTag: 'profile_avatar_${p.id}',
+    );
+  }
+
   Future<void> _toggleFollow() async {
     if (_followLoading || _isOwnProfile) return;
+    if (!requireOnline(context)) return;
     setState(() => _followLoading = true);
     try {
       if (_isFollowing) {
@@ -126,6 +232,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
 
   Future<void> _handleFriendAction() async {
     if (_friendLoading || _isOwnProfile) return;
+    if (!requireOnline(context)) return;
     setState(() => _friendLoading = true);
     try {
       switch (_friendStatus) {
@@ -185,6 +292,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   }
 
   Future<void> _reportUser() async {
+    if (!requireOnline(context)) return;
     String selectedReason = 'Comportement inapproprié';
     final detailsCtrl = TextEditingController();
     final reasons = <MapEntry<String, String>>[
@@ -278,6 +386,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   }
 
   Future<void> _blockUser() async {
+    if (!requireOnline(context)) return;
     try {
       await SocialPostsService.blockUser(widget.userId);
       if (mounted) {
@@ -293,6 +402,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   }
 
   Future<void> _revokeTeacherRole() async {
+    if (!requireOnline(context)) return;
     final p = _profile;
     if (p == null) return;
     final reasonCtrl = TextEditingController();
@@ -447,16 +557,27 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               ),
               Positioned(
                 bottom: -38,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: c.cardSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: UserAvatar(
-                    name: p.username,
-                    avatarUrl: p.avatarUrl,
-                    radius: 40,
+                child: MouseRegion(
+                  cursor: (p.avatarUrl != null && p.avatarUrl!.trim().isNotEmpty)
+                      ? SystemMouseCursors.click
+                      : SystemMouseCursors.basic,
+                  child: GestureDetector(
+                    onTap: _openAvatarViewer,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: c.cardSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Hero(
+                        tag: 'profile_avatar_${p.id}',
+                        child: UserAvatar(
+                          name: p.username,
+                          avatarUrl: p.avatarUrl,
+                          radius: 40,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

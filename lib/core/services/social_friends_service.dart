@@ -54,6 +54,28 @@ class FriendshipEntry {
 class SocialFriendsService {
   static final SupabaseClient _client = Supabase.instance.client;
 
+  /// Détermine le statut d'amitié hors-ligne depuis le cache local d'amitiés.
+  static Future<({FriendshipStatus status, String? friendshipId})>
+      getCachedFriendshipStatus(String otherUserId) async {
+    final cached = await getCachedFriendships();
+    for (final e in cached) {
+      if (e.otherUser.id == otherUserId) {
+        if (e.status == 'accepted') {
+          return (status: FriendshipStatus.accepted, friendshipId: e.friendshipId);
+        }
+        if (e.status == 'pending') {
+          return (
+            status: e.isIncoming
+                ? FriendshipStatus.pendingReceived
+                : FriendshipStatus.pendingSent,
+            friendshipId: e.friendshipId,
+          );
+        }
+      }
+    }
+    return (status: FriendshipStatus.none, friendshipId: null);
+  }
+
   /// Détermine le statut d'amitié entre l'utilisateur courant et [otherUserId].
   static Future<({FriendshipStatus status, String? friendshipId})>
       getFriendshipStatus(String otherUserId) async {
@@ -70,7 +92,8 @@ class SocialFriendsService {
             'and(requester_id.eq.$uid,addressee_id.eq.$otherUserId),'
             'and(requester_id.eq.$otherUserId,addressee_id.eq.$uid)',
           )
-          .limit(1);
+          .limit(1)
+          .timeout(const Duration(seconds: 5));
 
       final list = rows as List;
       if (list.isEmpty) {
@@ -94,7 +117,7 @@ class SocialFriendsService {
       }
       return (status: FriendshipStatus.none, friendshipId: id);
     } catch (_) {
-      return (status: FriendshipStatus.none, friendshipId: null);
+      return getCachedFriendshipStatus(otherUserId);
     }
   }
 
@@ -212,6 +235,7 @@ class SocialFriendsService {
               (p as Map<String, dynamic>)['id'].toString():
                   PublicProfile.fromJson(p),
           };
+          await SocialProfileService.cachePublicProfiles(profMap.values);
 
           final entries = list.map((r) {
             final isIncoming = r['addressee_id'].toString() == uid;
@@ -220,7 +244,10 @@ class SocialFriendsService {
                 : r['addressee_id'].toString();
             final other = profMap[otherId] ??
                 PublicProfile(id: otherId, username: 'Apprenant');
-            AvatarCacheService.instance.prefetch(other.avatarUrl);
+            AvatarCacheService.instance.prefetch(
+              other.avatarUrl,
+              persistToDisk: true,
+            );
             return FriendshipEntry(
               friendshipId: r['id'].toString(),
               otherUser: other,
