@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -195,9 +196,12 @@ class _OnboardingPageState extends State<OnboardingPage>
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isWide = screenWidth >= 760;
 
-    return Scaffold(
-      backgroundColor: c.background,
-      body: Stack(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: c.background,
+        body: Stack(
         children: [
           // Halos ambiants doux respectant le thème clair / sombre
           Positioned(
@@ -303,8 +307,9 @@ class _OnboardingPageState extends State<OnboardingPage>
                             ),
                           ),
                           const Spacer(),
-                          Tooltip(
-                            message: context.t(
+                          Semantics(
+                            button: true,
+                            label: context.t(
                               'onboarding.theme_toggle_tooltip',
                             ),
                             child: InkWell(
@@ -447,6 +452,7 @@ class _OnboardingPageState extends State<OnboardingPage>
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -654,8 +660,8 @@ class _ThemedMockupCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      width: isWide ? 340 : 286,
-      height: isWide ? 270 : 230,
+      width: isWide ? 340 : 296,
+      constraints: BoxConstraints(minHeight: isWide ? 260 : 216),
       decoration: BoxDecoration(
         color: c.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.sheet),
@@ -697,11 +703,12 @@ class _ThemedMockupCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
-          width: 96,
-          height: 96,
+          width: 84,
+          height: 84,
           decoration: BoxDecoration(
             color: c.primary.withValues(alpha: isDark ? 0.18 : 0.10),
             shape: BoxShape.circle,
@@ -710,15 +717,15 @@ class _ThemedMockupCard extends StatelessWidget {
               width: 2,
             ),
           ),
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Image.asset(
             'assets/images/logo.png',
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) =>
-                Icon(Icons.school_rounded, size: 44, color: c.primary),
+                Icon(Icons.school_rounded, size: 40, color: c.primary),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         Text(
           'Ngenou',
           style: context.text.titleLarge?.copyWith(
@@ -727,24 +734,10 @@ class _ThemedMockupCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            _MiniPill(
-              label: context.t('onboarding.pillar_learn'),
-              color: c.primary,
-            ),
-            _MiniPill(
-              label: context.t('onboarding.pillar_understand'),
-              color: c.info,
-            ),
-            _MiniPill(
-              label: context.t('onboarding.pillar_master'),
-              color: c.success,
-            ),
-          ],
+        _MiniPill(
+          label:
+              '${context.t('onboarding.pillar_learn')} • ${context.t('onboarding.pillar_understand')} • ${context.t('onboarding.pillar_master')}',
+          color: c.primary,
         ),
       ],
     );
