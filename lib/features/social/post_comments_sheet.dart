@@ -5,6 +5,7 @@ import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/chat_sound_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/theme/ngenou_theme_ext.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
@@ -88,6 +89,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   Future<void> _submit() async {
     final text = _ctrl.text.trim();
     if (text.isEmpty || _sending) return;
+    if (!requireOnline(context)) return;
     setState(() => _sending = true);
     try {
       if (_editingComment != null) {
@@ -116,6 +118,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
         body: text,
         parentId: parentId,
       );
+      ChatSoundService.instance.playSent();
       if (mounted) {
         _ctrl.clear();
         setState(() {
@@ -134,12 +137,17 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
   }
 
   Future<void> _toggleLike(PostComment c) async {
+    if (!requireOnline(context)) return;
     final idx = _comments.indexWhere((e) => e.id == c.id);
     if (idx == -1) return;
 
     final prevLiked = c.isLikedByMe;
     final nextLiked = !prevLiked;
     final nextCount = (c.likesCount + (nextLiked ? 1 : -1)).clamp(0, 999999);
+
+    if (nextLiked) {
+      ChatSoundService.instance.playUseful();
+    }
 
     setState(() {
       _comments[idx] = c.copyWith(

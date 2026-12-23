@@ -1,7 +1,64 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import '../localization/app_l10n.dart';
+import '../services/connectivity_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/error_formatter.dart';
+
+/// Affiche un message flottant discret en bas demandant de se connecter à Internet.
+void showOfflineRequiredSnackBar(
+  BuildContext context, {
+  String? message,
+}) {
+  final messenger = ScaffoldMessenger.of(context);
+  final text = message ?? AppL10n.tr('common.connect_internet_required');
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      duration: const Duration(seconds: 3),
+      backgroundColor: isDark ? const Color(0xFF2B2D3A) : const Color(0xFF1F2430),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      content: Row(
+        children: [
+          const Icon(
+            Icons.wifi_off_rounded,
+            color: Colors.white,
+            size: 19,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Vérifie la connexion internet avant une action d'écriture/modification.
+/// Si hors-ligne, affiche immédiatement un message flottant en bas et retourne `false`.
+bool requireOnline(BuildContext context, {String? message}) {
+  bool online = true;
+  try {
+    online = Provider.of<ConnectivityService>(context, listen: false).hasConnection;
+  } catch (_) {
+    online = true;
+  }
+  if (!online) {
+    showOfflineRequiredSnackBar(context, message: message);
+    return false;
+  }
+  return true;
+}
 
 /// Affiche un message d'erreur lisible (sans jargon technique) avec bouton
 /// « Réessayer » optionnel.

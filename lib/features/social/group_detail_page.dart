@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/design/design_system.dart';
@@ -11,6 +14,8 @@ import 'package:provider/provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/chat_media_service.dart';
 import '../../core/services/chat_sound_service.dart';
+import '../../core/services/connectivity_service.dart';
+import '../../core/services/media_offline_cache_service.dart';
 import '../../core/services/social_friends_service.dart';
 import '../../core/services/social_groups_service.dart';
 import '../../core/services/social_posts_service.dart';
@@ -21,11 +26,13 @@ import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_popup_menu.dart';
 import '../../core/widgets/app_tab_bar.dart';
+import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
 import 'post_composer_page.dart';
 import 'public_profile_page.dart';
 import 'widgets/group_form_dialog.dart';
+import 'widgets/in_app_pdf_viewer_page.dart';
 import 'widgets/post_card.dart';
 import 'widgets/rich_chat_widgets.dart';
 import 'widgets/social_post_card.dart';
@@ -72,9 +79,14 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         _syncChatPresence();
       }
     });
-    _hydrateOfflineMessages();
-    _load();
+    _initOfflineThenLoad();
     _subscribeChat();
+  }
+
+  Future<void> _initOfflineThenLoad() async {
+    await _hydrateOfflineGroupData();
+    if (!mounted) return;
+    await _load();
   }
 
   void _syncChatPresence() {
@@ -87,15 +99,66 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     }
   }
 
-  Future<void> _hydrateOfflineMessages() async {
-    if (!_group.isMember || _messages.isNotEmpty) return;
-    final cached = await SocialGroupsService.getCachedGroupMessages(_group.id);
-    if (cached.isNotEmpty && mounted) {
-      setState(() {
-        _messages = cached;
-        _loading = false;
-      });
-      _scrollChatToBottom();
+  Future<void> _hydrateOfflineGroupData() async {
+    try {
+      final cachedGroups = await SocialGroupsService.getCachedVisibleGroups();
+      final cachedGroup = cachedGroups
+          .where((g) => g.id == _group.id)
+          .cast<SocialGroup?>()
+          .firstOrNull;
+      if (cachedGroup != null) {
+        _group = cachedGroup;
+      }
+
+      if (_group.isMember) {
+        final results = await Future.wait([
+          SocialPostsService.getCachedGroupPosts(_group.id),
+          SocialGroupsService.getCachedGroupMessages(_group.id),
+          SocialGroupsService.getCachedMembers(_group.id),
+          _isProject
+              ? SocialGroupsService.getCachedGroupTasks(_group.id)
+              : Future.value(<GroupTask>[]),
+          _isProject
+              ? SocialGroupsService.getCachedGroupResources(_group.id)
+              : Future.value(<GroupResource>[]),
+          _group.canModerate
+              ? SocialGroupsService.getCachedPendingJoinRequests(_group.id)
+              : Future.value(<GroupJoinRequestItem>[]),
+          _group.canModerate
+              ? SocialGroupsService.getCachedAuditLogs(_group.id)
+              : Future.value(<GroupAuditEntry>[]),
+        ]);
+        if (!mounted) return;
+        setState(() {
+          if ((results[0] as List<SocialPost>).isNotEmpty) {
+            _posts = results[0] as List<SocialPost>;
+          }
+          if ((results[1] as List<GroupChatMessage>).isNotEmpty) {
+            _messages = results[1] as List<GroupChatMessage>;
+          }
+          if ((results[2] as List<GroupMemberInfo>).isNotEmpty) {
+            _members = results[2] as List<GroupMemberInfo>;
+          }
+          if ((results[3] as List<GroupTask>).isNotEmpty) {
+            _tasks = results[3] as List<GroupTask>;
+          }
+          if ((results[4] as List<GroupResource>).isNotEmpty) {
+            _resources = results[4] as List<GroupResource>;
+          }
+          if ((results[5] as List<GroupJoinRequestItem>).isNotEmpty) {
+            _joinRequests = results[5] as List<GroupJoinRequestItem>;
+          }
+          if ((results[6] as List<GroupAuditEntry>).isNotEmpty) {
+            _auditLogs = results[6] as List<GroupAuditEntry>;
+          }
+          _loading = false;
+        });
+        if (_messages.isNotEmpty) _scrollChatToBottom();
+      } else if (mounted) {
+        setState(() => _loading = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -120,6 +183,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   Future<void> _toggleGroupReaction(GroupChatMessage m, String emoji) async {
     final myUid = AuthService.currentUser?.id ?? '';
     if (m.id.startsWith('temp_') || myUid.isEmpty) return;
+    if (!requireOnline(context)) return;
     final previous = List<GroupChatMessage>.from(_messages);
     final nextReactions = applySingleUserReaction(m.reactions, myUid, emoji);
     setState(() {
@@ -203,9 +267,17 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
-    if (_messages.isEmpty && _posts.isEmpty && _members.isEmpty) {
-      setState(() => _loading = true);
+    bool online = true;
+    try {
+      online = Provider.of<ConnectivityService>(context, listen: false).hasConnection;
+    } catch (_) {
+      online = true;
     }
+    if (!online) {
+      if (mounted && _loading) setState(() => _loading = false);
+      return;
+    }
+
     try {
       final groups = await SocialGroupsService.fetchVisibleGroups(
         forceRefresh: forceRefresh,
@@ -221,20 +293,32 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           SocialPostsService.fetchGroupPosts(
             _group.id,
             forceRefresh: forceRefresh,
-          ),
-          SocialGroupsService.fetchGroupMessages(_group.id),
-          SocialGroupsService.fetchMembers(_group.id),
+          ).catchError((_) => _posts),
+          SocialGroupsService.fetchGroupMessages(
+            _group.id,
+          ).catchError((_) => _messages),
+          SocialGroupsService.fetchMembers(
+            _group.id,
+          ).catchError((_) => _members),
           _isProject
-              ? SocialGroupsService.fetchGroupTasks(_group.id)
+              ? SocialGroupsService.fetchGroupTasks(
+                  _group.id,
+                ).catchError((_) => _tasks)
               : Future.value(<GroupTask>[]),
           _isProject
-              ? SocialGroupsService.fetchGroupResources(_group.id)
+              ? SocialGroupsService.fetchGroupResources(
+                  _group.id,
+                ).catchError((_) => _resources)
               : Future.value(<GroupResource>[]),
           _group.canModerate
-              ? SocialGroupsService.fetchPendingJoinRequests(_group.id)
+              ? SocialGroupsService.fetchPendingJoinRequests(
+                  _group.id,
+                ).catchError((_) => _joinRequests)
               : Future.value(<GroupJoinRequestItem>[]),
           _group.canModerate
-              ? SocialGroupsService.fetchAuditLogs(_group.id)
+              ? SocialGroupsService.fetchAuditLogs(
+                  _group.id,
+                ).catchError((_) => _auditLogs)
               : Future.value(<GroupAuditEntry>[]),
         ]);
         if (mounted) {
@@ -258,6 +342,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _joinOrRequest() async {
+    if (!requireOnline(context)) return;
     try {
       if (_group.joinPolicy == GroupJoinPolicy.open) {
         await SocialGroupsService.joinOpenGroup(_group.id);
@@ -277,6 +362,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _inviteFriendDialog() async {
+    if (!requireOnline(context)) return;
     final friendships = await SocialFriendsService.fetchMyFriendships();
     final friends = friendships
         .where((e) => e.status == 'accepted')
@@ -343,6 +429,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _openGroupPostComposer() async {
+    if (!requireOnline(context)) return;
     final created = await Navigator.push<SocialPost>(
       context,
       MaterialPageRoute(
@@ -1112,6 +1199,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
   Future<void> _sendChatText(String txt) async {
     if (txt.isEmpty) return;
+    if (!requireOnline(context)) return;
 
     final myUid = AuthService.currentUser?.id ?? '';
     final myName =
@@ -1169,6 +1257,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     int? durationMs,
   }) async {
     if (_sendingChat) return;
+    if (!requireOnline(context)) return;
     setState(() => _sendingChat = true);
     try {
       final url = await ChatMediaService.uploadMedia(
@@ -1428,6 +1517,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _editGroupInfoDialog() async {
+    if (!requireOnline(context)) return;
     final saved = await GroupFormDialog.show(context, existing: _group);
     if (saved == true) {
       if (mounted) {
@@ -1441,6 +1531,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _toggleTaskWithNote(GroupTask t, bool markDone) async {
+    if (!requireOnline(context)) return;
     if (!markDone) {
       await SocialGroupsService.updateGroupTaskStatus(
         taskId: t.id,
@@ -1491,6 +1582,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _addTaskDialog() async {
+    if (!requireOnline(context)) return;
     final titleCtrl = TextEditingController();
     String? assignedTo;
     final ok = await showDialog<bool>(
@@ -1555,6 +1647,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
   }
 
   Future<void> _uploadProjectFile() async {
+    if (!requireOnline(context)) return;
     final res = await FilePicker.pickFiles(withData: true);
     if (res == null || res.files.isEmpty) return;
     final f = res.files.first;
@@ -1789,14 +1882,103 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                       icon: Icon(Icons.download_rounded, color: c.primary),
                       onPressed: () async {
                         if (r.filePath != null) {
-                          final url =
-                              await SocialGroupsService
+                          final resKey = 'group_res:${r.filePath}';
+                          final lowerTitle = r.title.toLowerCase();
+                          final lowerPath = r.filePath!.toLowerCase();
+                          final isPdf =
+                              lowerTitle.endsWith('.pdf') ||
+                              lowerPath.endsWith('.pdf');
+                          final isImage =
+                              lowerTitle.endsWith('.png') ||
+                              lowerTitle.endsWith('.jpg') ||
+                              lowerTitle.endsWith('.jpeg') ||
+                              lowerTitle.endsWith('.webp') ||
+                              lowerPath.endsWith('.png') ||
+                              lowerPath.endsWith('.jpg') ||
+                              lowerPath.endsWith('.jpeg') ||
+                              lowerPath.endsWith('.webp');
+
+                          if (isPdf) {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => InAppPdfViewerPage(
+                                  url: '',
+                                  title: r.title,
+                                  cacheKey: resKey,
+                                  resolveUrl: () => SocialGroupsService
+                                      .getGroupResourceSignedUrl(r.filePath!),
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          if (!kIsWeb) {
+                            String? localPath = await MediaOfflineCacheService
+                                .instance
+                                .getExistingLocalPath(
+                                  resKey,
+                                  fileName: r.title,
+                                );
+                            if (localPath == null) {
+                              if (!context.mounted) return;
+                              if (!requireOnline(context)) return;
+                              final signedUrl = await SocialGroupsService
                                   .getGroupResourceSignedUrl(r.filePath!);
+                              localPath = await MediaOfflineCacheService
+                                  .instance
+                                  .getOrDownload(
+                                    signedUrl,
+                                    cacheKey: resKey,
+                                    fileName: r.title,
+                                  );
+                            }
+                            if (localPath == null) {
+                              if (context.mounted) {
+                                showOfflineRequiredSnackBar(
+                                  context,
+                                  message: context.tRead(
+                                    'social_chat.media_offline_unavailable',
+                                  ),
+                                );
+                              }
+                              return;
+                            }
+                            if (isImage) {
+                              if (!context.mounted) return;
+                              FullScreenImageViewer.show(
+                                context,
+                                imageProvider: FileImage(File(localPath)),
+                              );
+                              return;
+                            }
+                            if (Platform.isWindows ||
+                                Platform.isLinux ||
+                                Platform.isMacOS) {
+                              await launchUrl(
+                                Uri.file(localPath),
+                                mode: LaunchMode.externalApplication,
+                              );
+                            } else {
+                              await Share.shareXFiles(
+                                [XFile(localPath)],
+                                text: r.title,
+                              );
+                            }
+                            return;
+                          }
+
+                          if (!context.mounted) return;
+                          if (!requireOnline(context)) return;
+                          final url = await SocialGroupsService
+                              .getGroupResourceSignedUrl(r.filePath!);
                           await launchUrl(
                             Uri.parse(url),
                             mode: LaunchMode.externalApplication,
                           );
                         } else if (r.externalUrl != null) {
+                          if (!requireOnline(context)) return;
                           await launchUrl(
                             Uri.parse(r.externalUrl!),
                             mode: LaunchMode.externalApplication,
@@ -1871,6 +2053,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                       ),
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () async {
+                        if (!requireOnline(context)) return;
                         await SocialGroupsService.reviewJoinRequest(
                           requestId: r.id,
                           approve: false,
@@ -1886,6 +2069,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                       ),
                       icon: const Icon(Icons.check_rounded, size: 18),
                       onPressed: () async {
+                        if (!requireOnline(context)) return;
                         await SocialGroupsService.reviewJoinRequest(
                           requestId: r.id,
                           approve: true,
@@ -1970,6 +2154,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                         color: c.textSecondary,
                       ),
                       onSelected: (action) async {
+                        if (!requireOnline(context)) return;
                         if (action == 'transfer') {
                           await SocialGroupsService.transferOwnership(
                             groupId: _group.id,
@@ -2231,6 +2416,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   color: c.warning,
                   fullWidth: true,
                   onPressed: () async {
+                    if (!requireOnline(context)) return;
                     await SocialGroupsService.claimInactiveOwnership(_group.id);
                     _load(forceRefresh: true);
                   },
@@ -2245,6 +2431,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
                   color: c.error,
                   fullWidth: true,
                   onPressed: () async {
+                    if (!requireOnline(context)) return;
                     await SocialGroupsService.leaveGroup(_group.id);
                     if (mounted) Navigator.pop(context);
                   },

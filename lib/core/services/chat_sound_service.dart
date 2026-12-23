@@ -6,11 +6,11 @@ class ChatSoundService {
   ChatSoundService._();
   static final ChatSoundService instance = ChatSoundService._();
 
-  static const Duration _minGap = Duration(milliseconds: 300);
+  static const Duration _sameSoundMinGap = Duration(milliseconds: 220);
 
   AudioPlayer? _player;
   String? activeConversationKey;
-  DateTime _lastPlayedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  final Map<String, DateTime> _lastPlayedByAsset = {};
 
   void enterConversation(String key) {
     activeConversationKey = key;
@@ -22,24 +22,35 @@ class ChatSoundService {
     }
   }
 
-  Future<void> playSent() => _playAsset('audio/chat_send.wav');
+  Future<void> playSent() => _playAsset('audio/chat_send.wav', volume: 0.75);
 
-  Future<void> playReceivedInChat() => _playAsset('audio/chat_receive_in.wav');
+  Future<void> playReceivedInChat() =>
+      _playAsset('audio/chat_receive_in.wav', volume: 0.75);
 
-  Future<void> playReceivedOutside() => _playAsset('audio/chat_receive_out.wav');
+  Future<void> playReceivedOutside() =>
+      _playAsset('audio/chat_receive_out.wav', volume: 0.75);
 
-  Future<void> _playAsset(String assetPath) async {
+  Future<void> playUseful() => _playAsset('audio/ui_useful.wav', volume: 0.72);
+
+  Future<void> playMessageHold() =>
+      _playAsset('audio/chat_hold.wav', volume: 0.55);
+
+  Future<void> playReactionPick() =>
+      _playAsset('audio/chat_react.wav', volume: 0.72);
+
+  Future<void> _playAsset(String assetPath, {double volume = 0.75}) async {
     final now = DateTime.now();
-    if (now.difference(_lastPlayedAt) < _minGap) return;
-    _lastPlayedAt = now;
+    final last = _lastPlayedByAsset[assetPath];
+    if (last != null && now.difference(last) < _sameSoundMinGap) return;
+    _lastPlayedByAsset[assetPath] = now;
 
     try {
       final player = _player ??= AudioPlayer()
         ..setReleaseMode(ReleaseMode.stop);
       await player.stop();
-      await player.play(AssetSource(assetPath), volume: 0.75);
+      await player.play(AssetSource(assetPath), volume: volume);
     } catch (_) {
-      // Ne jamais bloquer le chat si l'audio échoue (ex. plateforme muette / desktop).
+      // Ne jamais bloquer l'UI si l'audio échoue (ex. plateforme muette / desktop).
     }
   }
 }

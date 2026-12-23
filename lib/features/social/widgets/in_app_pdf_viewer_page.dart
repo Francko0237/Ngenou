@@ -1,21 +1,36 @@
+import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
+
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
+import '../../../core/services/media_offline_cache_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 
-/// Lecteur PDF intégré, épuré et multi-plateforme (Windows, Web, mobile)
-/// permettant de consulter un document PDF sans quitter l'application.
+/// Lecteur PDF intégré, épuré, cache-first et multi-plateforme (Windows, Web, mobile)
+/// permettant de consulter un document PDF sans quitter l'application — même hors-ligne
+/// une fois téléchargé.
 class InAppPdfViewerPage extends StatefulWidget {
   final String url;
   final String title;
+
+  /// Clé de cache optionnelle (utile lorsque [url] est une URL signée temporaire).
+  final String? cacheKey;
+
+  /// Résolveur d'URL asynchrone optionnel appelé uniquement si le PDF n'est pas
+  /// encore présent dans le cache local.
+  final Future<String> Function()? resolveUrl;
 
   const InAppPdfViewerPage({
     super.key,
     required this.url,
     required this.title,
+    this.cacheKey,
+    this.resolveUrl,
   });
 
   @override
@@ -38,11 +53,67 @@ class _InAppPdfViewerPageState extends State<InAppPdfViewerPage> {
       _loading = true;
       _error = null;
     });
+    final effectiveKey =
+        (widget.cacheKey != null && widget.cacheKey!.trim().isNotEmpty)
+        ? widget.cacheKey!.trim()
+        : widget.url.trim();
+
     try {
+      // 1. Disque local d'abord (instantané en ligne ET 100 % hors-ligne)
+      if (!kIsWeb && effectiveKey.isNotEmpty) {
+        final existingPath = await MediaOfflineCacheService.instance
+            .getExistingLocalPath(effectiveKey, fileName: widget.title);
+        if (existingPath != null) {
+          final bytes = await File(existingPath).readAsBytes();
+          if (bytes.isNotEmpty) {
+            if (mounted) {
+              setState(() {
+                _pdfBytes = bytes;
+                _loading = false;
+              });
+            }
+            return;
+          }
+        }
+      }
+
+      // 2. Absent du cache local : résoudre l'URL si nécessaire puis télécharger
+      final targetUrl = widget.resolveUrl != null
+          ? await widget.resolveUrl!()
+          : widget.url;
+      if (targetUrl.trim().isEmpty) {
+        throw Exception(AppL10n.tr('common.connect_internet_required'));
+      }
+
+      if (!kIsWeb) {
+        final downloadedPath = await MediaOfflineCacheService.instance
+            .getOrDownload(
+              targetUrl,
+              cacheKey: effectiveKey.isNotEmpty ? effectiveKey : targetUrl,
+              fileName: widget.title,
+            );
+        if (downloadedPath != null) {
+          final bytes = await File(downloadedPath).readAsBytes();
+          if (bytes.isNotEmpty) {
+            if (mounted) {
+              setState(() {
+                _pdfBytes = bytes;
+                _loading = false;
+              });
+            }
+            return;
+          }
+        }
+        throw Exception(AppL10n.tr('common.connect_internet_required'));
+      }
+
+      // 3. Web fallback
       final res = await http
-          .get(Uri.parse(widget.url))
+          .get(Uri.parse(targetUrl))
           .timeout(const Duration(seconds: 15));
-      if (res.statusCode >= 200 && res.statusCode < 300 && res.bodyBytes.isNotEmpty) {
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          res.bodyBytes.isNotEmpty) {
         if (mounted) {
           setState(() {
             _pdfBytes = res.bodyBytes;
@@ -56,10 +127,10 @@ class _InAppPdfViewerPageState extends State<InAppPdfViewerPage> {
           }),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
-          _error = AppL10n.tr('social_chat.pdf_load_error_network');
+          _error = AppL10n.tr('common.connect_internet_required');
           _loading = false;
         });
       }

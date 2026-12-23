@@ -1,9 +1,42 @@
-import 'package:material_ui/material_ui.dart';
-import '../design/design_system.dart';
+import 'dart:io';
 
-/// Image réseau avec placeholder animé aux couleurs de Ngenou pendant le
-/// chargement et repli soigné en cas d'erreur (jamais d'écran blanc).
-class AppNetworkImage extends StatelessWidget {
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/design_system.dart';
+import '../services/media_offline_cache_service.dart';
+
+/// Retourne un [ImageProvider] cache-first : utilise le fichier local si déjà
+/// téléchargé (100 % hors-ligne et instantané), sinon retombe sur le réseau.
+ImageProvider cachedMediaImageProvider(String url) {
+  if (!kIsWeb) {
+    final localPath = MediaOfflineCacheService.instance.getLocalPathSync(url);
+    if (localPath != null) {
+      return FileImage(File(localPath));
+    }
+  }
+  return NetworkImage(url);
+}
+
+/// Résout de façon asynchrone le meilleur [ImageProvider] pour [url]
+/// (vérifie aussi le disque local sans jamais déclencher d'appel réseau).
+Future<ImageProvider> resolveCachedMediaImageProvider(String url) async {
+  if (!kIsWeb) {
+    final localPath =
+        await MediaOfflineCacheService.instance.getExistingLocalPath(url);
+    if (localPath != null) {
+      return FileImage(File(localPath));
+    }
+  }
+  return NetworkImage(url);
+}
+
+/// Image réseau cache-first avec placeholder animé aux couleurs de Ngenou.
+///
+/// - Sur mobile/desktop : lit automatiquement depuis `MediaOfflineCacheService`
+///   (même en ligne) et télécharge une seule fois pour un accès 100 % hors-ligne.
+/// - Sur web : affiche directement via `Image.network`.
+class AppNetworkImage extends StatefulWidget {
   final String url;
   final double? width;
   final double? height;
@@ -24,45 +57,169 @@ class AppNetworkImage extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final img = Image.network(
-      url,
-      width: width,
-      height: height,
-      fit: fit,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded) return child;
-        return AnimatedOpacity(
-          opacity: frame == null ? 0.0 : 1.0,
-          duration: AppDurations.normal,
-          curve: Curves.easeOut,
-          child: child,
-        );
-      },
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return _NgenouImagePlaceholder(
-          width: width,
-          height: height,
-          isError: false,
-          showErrorLabel: false,
-        );
-      },
-      errorBuilder: (_, __, ___) {
-        if (errorWidget != null) return errorWidget!;
-        return _NgenouImagePlaceholder(
-          width: width,
-          height: height,
-          isError: true,
-          showErrorLabel: showErrorLabel,
-        );
-      },
-    );
+  State<AppNetworkImage> createState() => _AppNetworkImageState();
+}
 
-    if (borderRadius != null) {
-      return ClipRRect(borderRadius: borderRadius!, child: img);
+class _AppNetworkImageState extends State<AppNetworkImage> {
+  String? _localPath;
+  bool _loading = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    MediaOfflineCacheService.instance.addListener(_onCacheUpdated);
+    if (!kIsWeb) {
+      _resolve();
     }
-    return img;
+  }
+
+  @override
+  void didUpdateWidget(covariant AppNetworkImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _localPath = null;
+      _failed = false;
+      if (!kIsWeb) {
+        _resolve();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    MediaOfflineCacheService.instance.removeListener(_onCacheUpdated);
+    super.dispose();
+  }
+
+  void _onCacheUpdated() {
+    if (kIsWeb || _localPath != null || !mounted) return;
+    final hit = MediaOfflineCacheService.instance.getLocalPathSync(widget.url);
+    if (hit != null && hit != _localPath) {
+      setState(() {
+        _localPath = hit;
+        _loading = false;
+        _failed = false;
+      });
+    }
+  }
+
+  Future<void> _resolve() async {
+    final url = widget.url.trim();
+    if (url.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
+
+    final syncHit = MediaOfflineCacheService.instance.getLocalPathSync(url);
+    if (syncHit != null) {
+      _localPath = syncHit;
+      _loading = false;
+      _failed = false;
+      return;
+    }
+
+    _loading = true;
+    _failed = false;
+
+    final path = await MediaOfflineCacheService.instance.getOrDownload(url);
+    if (!mounted || widget.url.trim() != url) return;
+    setState(() {
+      _localPath = path;
+      _loading = false;
+      _failed = path == null;
+    });
+  }
+
+  Widget _wrapRadius(Widget child) {
+    if (widget.borderRadius != null) {
+      return ClipRRect(borderRadius: widget.borderRadius!, child: child);
+    }
+    return child;
+  }
+
+  Widget _buildError() {
+    if (widget.errorWidget != null) return widget.errorWidget!;
+    return _NgenouImagePlaceholder(
+      width: widget.width,
+      height: widget.height,
+      isError: true,
+      showErrorLabel: widget.showErrorLabel,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb) {
+      final img = Image.network(
+        widget.url,
+        width: widget.width,
+        height: widget.height,
+        fit: widget.fit,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (wasSynchronouslyLoaded) return child;
+          return AnimatedOpacity(
+            opacity: frame == null ? 0.0 : 1.0,
+            duration: AppDurations.normal,
+            curve: Curves.easeOut,
+            child: child,
+          );
+        },
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return _NgenouImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            isError: false,
+            showErrorLabel: false,
+          );
+        },
+        errorBuilder: (_, __, ___) => _buildError(),
+      );
+      return _wrapRadius(img);
+    }
+
+    if (_localPath != null) {
+      final img = Image.file(
+        File(_localPath!),
+        width: widget.width,
+        height: widget.height,
+        fit: widget.fit,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (wasSynchronouslyLoaded) return child;
+          return AnimatedOpacity(
+            opacity: frame == null ? 0.0 : 1.0,
+            duration: AppDurations.normal,
+            curve: Curves.easeOut,
+            child: child,
+          );
+        },
+        errorBuilder: (_, __, ___) {
+          // Fichier local corrompu : évincer et afficher l'état erreur
+          MediaOfflineCacheService.instance.evict(widget.url);
+          return _buildError();
+        },
+      );
+      return _wrapRadius(img);
+    }
+
+    if (_failed && !_loading) {
+      return _wrapRadius(_buildError());
+    }
+
+    return _wrapRadius(
+      _NgenouImagePlaceholder(
+        width: widget.width,
+        height: widget.height,
+        isError: false,
+        showErrorLabel: false,
+      ),
+    );
   }
 }
 

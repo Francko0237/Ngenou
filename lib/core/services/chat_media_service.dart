@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../localization/app_l10n.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'media_offline_cache_service.dart';
 
 class PickedChatMedia {
   final Uint8List bytes;
@@ -135,6 +136,12 @@ class ChatMediaService {
           ),
         );
 
-    return _client.storage.from(bucket).getPublicUrl(path);
+    final publicUrl = _client.storage.from(bucket).getPublicUrl(path);
+    await MediaOfflineCacheService.instance.saveBytes(
+      publicUrl,
+      bytes,
+      fileName: fileName,
+    );
+    return publicUrl;
   }
 }

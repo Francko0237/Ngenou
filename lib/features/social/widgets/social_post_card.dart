@@ -5,6 +5,7 @@ import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/social_post.dart';
 import '../../../core/services/adaptive_feed_service.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/chat_sound_service.dart';
 import '../../../core/services/social_posts_service.dart';
 import '../../../core/theme/ngenou_theme_ext.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -66,9 +67,14 @@ class _SocialPostCardState extends State<SocialPostCard> {
   bool get _isMine => AuthService.currentUser?.id == _post.authorId;
 
   Future<void> _react(ReactionType target) async {
+    if (!requireOnline(context)) return;
     final prev = _post.myReaction;
     final removing = prev == target;
     final delta = removing ? -1 : (prev == null ? 1 : 0);
+
+    if (!removing) {
+      ChatSoundService.instance.playUseful();
+    }
 
     setState(() {
       _post = _post.copyWith(
@@ -97,6 +103,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
   }
 
   Future<void> _toggleSave() async {
+    if (!requireOnline(context)) return;
     final prev = _post.isSaved;
     setState(() => _post = _post.copyWith(isSaved: !prev));
     widget.onPostUpdated?.call(_post);
@@ -139,6 +146,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
   }
 
   Future<void> _reportPost() async {
+    if (!requireOnline(context)) return;
     String selectedReason = 'Contenu inapproprié';
     final detailsCtrl = TextEditingController();
     final reasons = <MapEntry<String, String>>[
@@ -231,6 +239,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
   }
 
   Future<void> _blockAuthor() async {
+    if (!requireOnline(context)) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -690,10 +699,16 @@ class _SocialPostCardState extends State<SocialPostCard> {
               )
             else
               GestureDetector(
-                onTap: () => FullScreenImageViewer.show(
-                  context,
-                  imageProvider: NetworkImage(_post.mediaUrls.first),
-                ),
+                onTap: () async {
+                  final provider = await resolveCachedMediaImageProvider(
+                    _post.mediaUrls.first,
+                  );
+                  if (!context.mounted) return;
+                  FullScreenImageViewer.show(
+                    context,
+                    imageProvider: provider,
+                  );
+                },
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: ConstrainedBox(
@@ -736,6 +751,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
               );
             },
             onReshare: () async {
+              if (!requireOnline(context)) return;
               final prefix = _post.title != null && _post.title!.isNotEmpty
                   ? context.tRead('social_posts.reshare_prefix_title', {
                       'author': _post.authorName,

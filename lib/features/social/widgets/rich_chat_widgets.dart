@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
@@ -8,12 +9,16 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/services/chat_media_service.dart';
+import '../../../core/services/chat_sound_service.dart';
+import '../../../core/services/media_offline_cache_service.dart';
 import '../../../core/services/permission_rationale_service.dart';
+import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/fullscreen_image_viewer.dart';
 import '../../../core/widgets/ngenou_feedback.dart';
 import 'in_app_pdf_viewer_page.dart';
@@ -267,6 +272,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
           reactions: widget.message.reactions,
           myUid: widget.myUid,
           onSelect: (emoji) {
+            ChatSoundService.instance.playReactionPick();
             Navigator.pop(ctx);
             widget.onToggleReaction(emoji);
           },
@@ -286,6 +292,8 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
   }
 
   void _showActionsSheet(BuildContext context) {
+    ChatSoundService.instance.playMessageHold();
+    HapticFeedback.selectionClick();
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final message = widget.message;
@@ -351,6 +359,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                 return InkWell(
                   borderRadius: BorderRadius.circular(999),
                   onTap: () {
+                    ChatSoundService.instance.playReactionPick();
                     Navigator.pop(ctx);
                     widget.onToggleReaction(emoji);
                   },
@@ -825,7 +834,10 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                               final mine = e.value.contains(widget.myUid);
                               final totalCount = e.value.length;
                               return GestureDetector(
-                                onTap: () => widget.onToggleReaction(e.key),
+                                onTap: () {
+                                  ChatSoundService.instance.playReactionPick();
+                                  widget.onToggleReaction(e.key);
+                                },
                                 child: Container(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: totalCount > 1 ? 8 : 6,
@@ -987,18 +999,25 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
           children: [
             if (message.mediaUrl != null)
               GestureDetector(
-                onTap: () => FullScreenImageViewer.show(
-                  context,
-                  imageProvider: NetworkImage(message.mediaUrl!),
-                ),
+                onTap: () async {
+                  final provider = await resolveCachedMediaImageProvider(
+                    message.mediaUrl!,
+                  );
+                  if (!context.mounted) return;
+                  FullScreenImageViewer.show(
+                    context,
+                    imageProvider: provider,
+                  );
+                },
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 280),
-                    child: Image.network(
-                      message.mediaUrl!,
+                    child: AppNetworkImage(
+                      url: message.mediaUrl!,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Padding(
+                      showErrorLabel: false,
+                      errorWidget: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Icon(
                           Icons.broken_image_outlined,
@@ -1045,12 +1064,34 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                   builder: (_) => InAppPdfViewerPage(url: url, title: docName),
                 ),
               );
-            } else {
-              await launchUrl(
-                Uri.parse(url),
-                mode: LaunchMode.externalApplication,
-              );
+              return;
             }
+            if (!kIsWeb) {
+              final localPath = await MediaOfflineCacheService.instance
+                  .getOrDownload(url, fileName: docName);
+              if (localPath != null) {
+                if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+                  await launchUrl(
+                    Uri.file(localPath),
+                    mode: LaunchMode.externalApplication,
+                  );
+                } else {
+                  await Share.shareXFiles([XFile(localPath)], text: docName);
+                }
+                return;
+              }
+              if (context.mounted) {
+                showOfflineRequiredSnackBar(
+                  context,
+                  message: context.tRead('social_chat.media_offline_unavailable'),
+                );
+              }
+              return;
+            }
+            await launchUrl(
+              Uri.parse(url),
+              mode: LaunchMode.externalApplication,
+            );
           },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -1195,6 +1236,12 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     if (widget.durationMs != null && widget.durationMs! > 0) {
       _duration = Duration(milliseconds: widget.durationMs!);
     }
+    if (!kIsWeb) {
+      MediaOfflineCacheService.instance.prefetch(
+        widget.url,
+        fileName: widget.title ?? 'voice.m4a',
+      );
+    }
     _stateSub = _player.onPlayerStateChanged.listen((s) {
       if (mounted) {
         setState(() => _playing = s == PlayerState.playing);
@@ -1217,9 +1264,26 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
     super.dispose();
   }
 
-  Future<void> _ensureSourceLoaded() async {
-    if (_sourceLoaded) return;
-    await _player.setSourceUrl(widget.url);
+  Future<bool> _ensureSourceLoaded({bool notifyIfOffline = false}) async {
+    if (_sourceLoaded) return true;
+    if (!kIsWeb) {
+      final localPath = await MediaOfflineCacheService.instance.getOrDownload(
+        widget.url,
+        fileName: widget.title ?? 'voice.m4a',
+      );
+      if (localPath == null) {
+        if (notifyIfOffline && mounted) {
+          showOfflineRequiredSnackBar(
+            context,
+            message: context.tRead('social_chat.media_offline_unavailable'),
+          );
+        }
+        return false;
+      }
+      await _player.setSource(DeviceFileSource(localPath));
+    } else {
+      await _player.setSourceUrl(widget.url);
+    }
     _sourceLoaded = true;
     if (_duration.inMilliseconds <= 0) {
       final d = await _player.getDuration();
@@ -1227,6 +1291,7 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
         setState(() => _duration = d);
       }
     }
+    return true;
   }
 
   Future<void> _toggle() async {
@@ -1236,7 +1301,8 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
         return;
       }
       if (!_sourceLoaded) {
-        await _ensureSourceLoaded();
+        final ready = await _ensureSourceLoaded(notifyIfOffline: true);
+        if (!ready) return;
         await _player.setPlaybackRate(_speed);
         if (_position > Duration.zero && _position < _duration) {
           await _player.seek(_position);
@@ -1250,7 +1316,14 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
         await _player.setPlaybackRate(_speed);
         await _player.resume();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        showOfflineRequiredSnackBar(
+          context,
+          message: context.tRead('social_chat.media_offline_unavailable'),
+        );
+      }
+    }
   }
 
   Future<void> _cycleSpeed() async {
@@ -1278,7 +1351,11 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
   Future<void> _commitScrub(double ratio) async {
     final clamped = ratio.clamp(0.0, 1.0);
     try {
-      await _ensureSourceLoaded();
+      final ready = await _ensureSourceLoaded(notifyIfOffline: true);
+      if (!ready) {
+        if (mounted) setState(() => _scrubRatio = null);
+        return;
+      }
       final totalMs = _duration.inMilliseconds;
       if (totalMs > 0) {
         final target = Duration(milliseconds: (clamped * totalMs).round());

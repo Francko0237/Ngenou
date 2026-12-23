@@ -75,4 +75,12 @@ class SocialOfflineCache {
 
   static String dmMessagesKey(String otherUserId) => 'dm_messages_$otherUserId';
   static String groupMessagesKey(String groupId) => 'group_messages_$groupId';
+  static String groupPostsKey(String groupId) => 'group_posts_$groupId';
+  static String groupMembersKey(String groupId) => 'group_members_$groupId';
+  static String groupTasksKey(String groupId) => 'group_tasks_$groupId';
+  static String groupResourcesKey(String groupId) => 'group_resources_$groupId';
+  static String groupJoinRequestsKey(String groupId) =>
+      'group_join_requests_$groupId';
+  static String groupAuditLogsKey(String groupId) =>
+      'group_audit_logs_$groupId';
 }

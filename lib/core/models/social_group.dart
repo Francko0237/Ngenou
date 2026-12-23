@@ -183,6 +183,28 @@ class GroupMemberInfo {
         'moderator' => 'Modérateur',
         _ => 'Membre',
       };
+
+  factory GroupMemberInfo.fromJson(Map<String, dynamic> json) {
+    return GroupMemberInfo(
+      userId: json['user_id']?.toString() ?? '',
+      username: json['username'] as String? ?? 'Membre',
+      avatarUrl: json['avatar_url'] as String?,
+      role: json['role'] as String? ?? 'member',
+      status: json['status'] as String? ?? 'active',
+      mutedUntil: json['muted_until'] != null
+          ? DateTime.tryParse(json['muted_until'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'user_id': userId,
+    'username': username,
+    'avatar_url': avatarUrl,
+    'role': role,
+    'status': status,
+    'muted_until': mutedUntil?.toIso8601String(),
+  };
 }
 
 class GroupInvitationItem {
@@ -237,6 +259,28 @@ class GroupJoinRequestItem {
     required this.message,
     required this.createdAt,
   });
+
+  factory GroupJoinRequestItem.fromJson(Map<String, dynamic> json) {
+    return GroupJoinRequestItem(
+      id: json['id']?.toString() ?? '',
+      groupId: json['group_id']?.toString() ?? '',
+      userId: json['user_id']?.toString() ?? '',
+      username: json['username'] as String? ?? 'Apprenant',
+      message: json['message'] as String? ?? '',
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'group_id': groupId,
+    'user_id': userId,
+    'username': username,
+    'message': message,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 class GroupAuditEntry {
@@ -255,6 +299,28 @@ class GroupAuditEntry {
     required this.details,
     required this.createdAt,
   });
+
+  factory GroupAuditEntry.fromJson(Map<String, dynamic> json) {
+    return GroupAuditEntry(
+      id: json['id']?.toString() ?? '',
+      action: json['action'] as String? ?? '',
+      actorName: json['actor_name'] as String? ?? 'Système',
+      targetName: json['target_name'] as String?,
+      details: json['details'] as String? ?? '',
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'action': action,
+    'actor_name': actorName,
+    'target_name': targetName,
+    'details': details,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 class GroupChatMessage {
@@ -375,6 +441,34 @@ class GroupTask {
     this.completionNote = '',
     required this.createdAt,
   });
+
+  factory GroupTask.fromJson(Map<String, dynamic> json) {
+    return GroupTask(
+      id: json['id']?.toString() ?? '',
+      groupId: json['group_id']?.toString() ?? '',
+      title: json['title'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      assignedTo: json['assigned_to']?.toString(),
+      assignedToName: json['assigned_to_name'] as String?,
+      status: json['status'] as String? ?? 'todo',
+      completionNote: json['completion_note'] as String? ?? '',
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'group_id': groupId,
+    'title': title,
+    'description': description,
+    'assigned_to': assignedTo,
+    'assigned_to_name': assignedToName,
+    'status': status,
+    'completion_note': completionNote,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 class GroupResource {
@@ -399,4 +493,32 @@ class GroupResource {
     this.externalUrl,
     required this.createdAt,
   });
+
+  factory GroupResource.fromJson(Map<String, dynamic> json) {
+    return GroupResource(
+      id: json['id']?.toString() ?? '',
+      groupId: json['group_id']?.toString() ?? '',
+      uploaderId: json['uploader_id']?.toString() ?? '',
+      uploaderName: json['uploader_name'] as String? ?? 'Membre',
+      title: json['title'] as String? ?? 'Ressource',
+      resourceType: json['resource_type'] as String? ?? 'file',
+      filePath: json['file_path'] as String?,
+      externalUrl: json['external_url'] as String?,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'group_id': groupId,
+    'uploader_id': uploaderId,
+    'uploader_name': uploaderName,
+    'title': title,
+    'resource_type': resourceType,
+    'file_path': filePath,
+    'external_url': externalUrl,
+    'created_at': createdAt.toIso8601String(),
+  };
 }

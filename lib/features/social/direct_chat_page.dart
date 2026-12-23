@@ -95,6 +95,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
   Future<void> _toggleReaction(DirectMessage m, String emoji) async {
     if (m.id.startsWith('temp_') || _myUid.isEmpty) return;
+    if (!requireOnline(context)) return;
     final previous = List<DirectMessage>.from(_messages);
     final nextReactions = applySingleUserReaction(m.reactions, _myUid, emoji);
     setState(() {
@@ -226,6 +227,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
   Future<void> _acceptFriend() async {
     if (_friendshipId == null || _actingFriend) return;
+    if (!requireOnline(context)) return;
     setState(() => _actingFriend = true);
     try {
       await SocialFriendsService.acceptRequest(_friendshipId!);
@@ -257,6 +259,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
   Future<void> _declineFriend() async {
     if (_friendshipId == null || _actingFriend) return;
+    if (!requireOnline(context)) return;
     setState(() => _actingFriend = true);
     try {
       await SocialFriendsService.declineRequest(_friendshipId!);
@@ -280,6 +283,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
   Future<void> _sendText(String text) async {
     if (text.isEmpty) return;
+    if (!requireOnline(context)) return;
 
     final reply = _replyTo;
     final tempId = 'temp_${DateTime.now().microsecondsSinceEpoch}';
@@ -357,6 +361,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
     int? durationMs,
   }) async {
     if (_uploadingMedia) return;
+    if (!requireOnline(context)) return;
     setState(() => _uploadingMedia = true);
     try {
       final url = await ChatMediaService.uploadMedia(

@@ -6,7 +6,10 @@ import '../localization/app_l10n.dart';
 import '../models/social_post.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'avatar_cache_service.dart';
+import 'media_offline_cache_service.dart';
 import 'smart_cache.dart';
+import 'social_offline_cache.dart';
 import 'social_profile_service.dart';
 
 class SocialPostsService {
@@ -103,7 +106,13 @@ class SocialPostsService {
             finalBytes,
             fileOptions: FileOptions(contentType: contentType, upsert: false),
           );
-      mediaUrls.add(_client.storage.from('post-media').getPublicUrl(path));
+      final publicUrl = _client.storage.from('post-media').getPublicUrl(path);
+      mediaUrls.add(publicUrl);
+      await MediaOfflineCacheService.instance.saveBytes(
+        publicUrl,
+        finalBytes,
+        fileName: imageFileName,
+      );
     }
 
     final row = await _client
@@ -224,29 +233,68 @@ class SocialPostsService {
     }).toList();
   }
 
-  /// Récupère les publications internes d'un groupe.
+  /// Lit immédiatement les publications d'un groupe depuis le cache disque.
+  static Future<List<SocialPost>> getCachedGroupPosts(String groupId) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.groupPostsKey(groupId),
+    );
+    if (raw is! List) return [];
+    try {
+      final list = raw
+          .map((e) => SocialPost.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      for (final p in list) {
+        AvatarCacheService.instance.prefetch(p.authorAvatarUrl);
+      }
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Récupère les publications internes d'un groupe (avec cache disque hors-ligne).
   static Future<List<SocialPost>> fetchGroupPosts(
     String groupId, {
     int limit = 40,
     bool forceRefresh = false,
   }) async {
-    return SmartCache.instance.getOrFetch<List<SocialPost>>(
-      key: 'posts:group:$groupId:$limit',
-      freshTtl: const Duration(seconds: 30),
-      staleTtl: const Duration(minutes: 5),
-      forceRefresh: forceRefresh,
-      fetcher: () async {
-        final rows = await _client
-            .from('posts')
-            .select('*')
-            .eq('is_deleted', false)
-            .eq('audience', 'group')
-            .eq('group_id', groupId)
-            .order('created_at', ascending: false)
-            .limit(limit);
-        return _hydratePosts(List<Map<String, dynamic>>.from(rows));
-      },
-    );
+    try {
+      return await SmartCache.instance.getOrFetch<List<SocialPost>>(
+        key: 'posts:group:$groupId:$limit',
+        freshTtl: const Duration(seconds: 30),
+        staleTtl: const Duration(minutes: 5),
+        forceRefresh: forceRefresh,
+        fetcher: () async {
+          final rows = await _client
+              .from('posts')
+              .select('*')
+              .eq('is_deleted', false)
+              .eq('audience', 'group')
+              .eq('group_id', groupId)
+              .order('created_at', ascending: false)
+              .limit(limit)
+              .timeout(const Duration(seconds: 6));
+          final hydrated = await _hydratePosts(
+            List<Map<String, dynamic>>.from(rows),
+          );
+          await SocialOfflineCache.instance.writeJson(
+            SocialOfflineCache.groupPostsKey(groupId),
+            hydrated.map((p) => p.toCacheJson()).toList(),
+          );
+          final dataSaver = await isDataSaverEnabled();
+          for (var i = 0; i < hydrated.length; i++) {
+            final p = hydrated[i];
+            AvatarCacheService.instance.prefetch(p.authorAvatarUrl);
+            if (!dataSaver && i < 6 && p.mediaUrls.isNotEmpty) {
+              MediaOfflineCacheService.instance.prefetch(p.mediaUrls.first);
+            }
+          }
+          return hydrated;
+        },
+      );
+    } catch (_) {
+      return getCachedGroupPosts(groupId);
+    }
   }
 
   /// Lit immédiatement le fil public depuis le cache disque (filtré des posts masqués).
@@ -288,6 +336,14 @@ class SocialPostsService {
             _feedCacheKey,
             jsonEncode(hydrated.map((p) => p.toCacheJson()).toList()),
           );
+          final dataSaver = await isDataSaverEnabled();
+          for (var i = 0; i < hydrated.length; i++) {
+            final p = hydrated[i];
+            AvatarCacheService.instance.prefetch(p.authorAvatarUrl);
+            if (!dataSaver && i < 6 && p.mediaUrls.isNotEmpty) {
+              MediaOfflineCacheService.instance.prefetch(p.mediaUrls.first);
+            }
+          }
           return hydrated;
         },
       );

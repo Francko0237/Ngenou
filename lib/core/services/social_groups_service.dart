@@ -5,6 +5,7 @@ import '../models/social_group.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 import 'avatar_cache_service.dart';
+import 'media_offline_cache_service.dart';
 import 'smart_cache.dart';
 import 'social_offline_cache.dart';
 
@@ -382,77 +383,157 @@ class SocialGroupsService {
     SmartCache.instance.invalidatePrefix('groups:');
   }
 
+  /// Lit immédiatement les membres d'un groupe depuis le cache disque.
+  static Future<List<GroupMemberInfo>> getCachedMembers(String groupId) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.groupMembersKey(groupId),
+    );
+    if (raw is! List) return [];
+    try {
+      final list = raw
+          .map(
+            (e) => GroupMemberInfo.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+      for (final m in list) {
+        AvatarCacheService.instance.prefetch(m.avatarUrl);
+      }
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
+
   static Future<List<GroupMemberInfo>> fetchMembers(String groupId) async {
-    final rows = await _client
-        .from('group_members')
-        .select('*')
-        .eq('group_id', groupId)
-        .neq('status', 'banned')
-        .order('joined_at', ascending: true);
+    try {
+      final rows = await _client
+          .from('group_members')
+          .select('*')
+          .eq('group_id', groupId)
+          .neq('status', 'banned')
+          .order('joined_at', ascending: true)
+          .timeout(const Duration(seconds: 6));
 
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty) {
+        await SocialOfflineCache.instance.writeJson(
+          SocialOfflineCache.groupMembersKey(groupId),
+          [],
+        );
+        return [];
+      }
 
-    final uids = list.map((m) => m['user_id'].toString()).toSet().toList();
-    final profs = await _client
-        .from('public_profiles')
-        .select('id, username, avatar_url')
-        .inFilter('id', uids);
-    final pMap = {
-      for (final p in profs as List) p['id'].toString(): p,
-    };
+      final uids = list.map((m) => m['user_id'].toString()).toSet().toList();
+      final profs = await _client
+          .from('public_profiles')
+          .select('id, username, avatar_url')
+          .inFilter('id', uids)
+          .timeout(const Duration(seconds: 6));
+      final pMap = {
+        for (final p in profs as List) p['id'].toString(): p,
+      };
 
-    return list.map((m) {
-      final uid = m['user_id'].toString();
-      final prof = pMap[uid];
-      return GroupMemberInfo(
-        userId: uid,
-        username: prof?['username'] as String? ?? 'Membre',
-        avatarUrl: prof?['avatar_url'] as String?,
-        role: m['role'] as String? ?? 'member',
-        status: m['status'] as String? ?? 'active',
-        mutedUntil: m['muted_until'] != null
-            ? DateTime.tryParse(m['muted_until'].toString())
-            : null,
+      final members = list.map((m) {
+        final uid = m['user_id'].toString();
+        final prof = pMap[uid];
+        final member = GroupMemberInfo(
+          userId: uid,
+          username: prof?['username'] as String? ?? 'Membre',
+          avatarUrl: prof?['avatar_url'] as String?,
+          role: m['role'] as String? ?? 'member',
+          status: m['status'] as String? ?? 'active',
+          mutedUntil: m['muted_until'] != null
+              ? DateTime.tryParse(m['muted_until'].toString())
+              : null,
+        );
+        AvatarCacheService.instance.prefetch(member.avatarUrl);
+        return member;
+      }).toList();
+
+      await SocialOfflineCache.instance.writeJson(
+        SocialOfflineCache.groupMembersKey(groupId),
+        members.map((m) => m.toJson()).toList(),
       );
-    }).toList();
+      return members;
+    } catch (_) {
+      return getCachedMembers(groupId);
+    }
+  }
+
+  /// Lit immédiatement les demandes d'adhésion en attente depuis le cache disque.
+  static Future<List<GroupJoinRequestItem>> getCachedPendingJoinRequests(
+    String groupId,
+  ) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.groupJoinRequestsKey(groupId),
+    );
+    if (raw is! List) return [];
+    try {
+      return raw
+          .map(
+            (e) => GroupJoinRequestItem.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static Future<List<GroupJoinRequestItem>> fetchPendingJoinRequests(
     String groupId,
   ) async {
-    final rows = await _client
-        .from('group_join_requests')
-        .select('*')
-        .eq('group_id', groupId)
-        .eq('status', 'pending')
-        .order('created_at', ascending: true);
+    try {
+      final rows = await _client
+          .from('group_join_requests')
+          .select('*')
+          .eq('group_id', groupId)
+          .eq('status', 'pending')
+          .order('created_at', ascending: true)
+          .timeout(const Duration(seconds: 6));
 
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty) {
+        await SocialOfflineCache.instance.writeJson(
+          SocialOfflineCache.groupJoinRequestsKey(groupId),
+          [],
+        );
+        return [];
+      }
 
-    final uids = list.map((r) => r['user_id'].toString()).toSet().toList();
-    final profs = await _client
-        .from('public_profiles')
-        .select('id, username')
-        .inFilter('id', uids);
-    final pMap = {
-      for (final p in profs as List)
-        p['id'].toString(): p['username'] as String? ?? 'Apprenant',
-    };
+      final uids = list.map((r) => r['user_id'].toString()).toSet().toList();
+      final profs = await _client
+          .from('public_profiles')
+          .select('id, username')
+          .inFilter('id', uids)
+          .timeout(const Duration(seconds: 6));
+      final pMap = {
+        for (final p in profs as List)
+          p['id'].toString(): p['username'] as String? ?? 'Apprenant',
+      };
 
-    return list.map((r) {
-      final uid = r['user_id'].toString();
-      return GroupJoinRequestItem(
-        id: r['id'].toString(),
-        groupId: groupId,
-        userId: uid,
-        username: pMap[uid] ?? 'Apprenant',
-        message: r['message'] as String? ?? '',
-        createdAt:
-            DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+      final items = list.map((r) {
+        final uid = r['user_id'].toString();
+        return GroupJoinRequestItem(
+          id: r['id'].toString(),
+          groupId: groupId,
+          userId: uid,
+          username: pMap[uid] ?? 'Apprenant',
+          message: r['message'] as String? ?? '',
+          createdAt:
+              DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+        );
+      }).toList();
+
+      await SocialOfflineCache.instance.writeJson(
+        SocialOfflineCache.groupJoinRequestsKey(groupId),
+        items.map((e) => e.toJson()).toList(),
       );
-    }).toList();
+      return items;
+    } catch (_) {
+      return getCachedPendingJoinRequests(groupId);
+    }
   }
 
   static Future<void> reviewJoinRequest({
@@ -506,47 +587,84 @@ class SocialGroupsService {
     SmartCache.instance.invalidatePrefix('groups:');
   }
 
-  static Future<List<GroupAuditEntry>> fetchAuditLogs(String groupId) async {
-    final rows = await _client
-        .from('group_audit_logs')
-        .select('*')
-        .eq('group_id', groupId)
-        .order('created_at', ascending: false)
-        .limit(40);
-
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
-
-    final uids = <String>{};
-    for (final r in list) {
-      if (r['actor_id'] != null) uids.add(r['actor_id'].toString());
-      if (r['target_user_id'] != null) uids.add(r['target_user_id'].toString());
+  /// Lit immédiatement le journal de modération depuis le cache disque.
+  static Future<List<GroupAuditEntry>> getCachedAuditLogs(
+    String groupId,
+  ) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.groupAuditLogsKey(groupId),
+    );
+    if (raw is! List) return [];
+    try {
+      return raw
+          .map(
+            (e) => GroupAuditEntry.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
     }
+  }
 
-    final profs = uids.isEmpty
-        ? <dynamic>[]
-        : await _client
-            .from('public_profiles')
-            .select('id, username')
-            .inFilter('id', uids.toList());
-    final pMap = {
-      for (final p in profs)
-        p['id'].toString(): p['username'] as String? ?? 'Membre',
-    };
+  static Future<List<GroupAuditEntry>> fetchAuditLogs(String groupId) async {
+    try {
+      final rows = await _client
+          .from('group_audit_logs')
+          .select('*')
+          .eq('group_id', groupId)
+          .order('created_at', ascending: false)
+          .limit(40)
+          .timeout(const Duration(seconds: 6));
 
-    return list.map((r) {
-      final aid = r['actor_id']?.toString();
-      final tid = r['target_user_id']?.toString();
-      return GroupAuditEntry(
-        id: r['id'].toString(),
-        action: r['action'] as String? ?? '',
-        actorName: aid != null ? (pMap[aid] ?? 'Membre') : 'Système',
-        targetName: tid != null ? pMap[tid] : null,
-        details: r['details'] as String? ?? '',
-        createdAt:
-            DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty) {
+        await SocialOfflineCache.instance.writeJson(
+          SocialOfflineCache.groupAuditLogsKey(groupId),
+          [],
+        );
+        return [];
+      }
+
+      final uids = <String>{};
+      for (final r in list) {
+        if (r['actor_id'] != null) uids.add(r['actor_id'].toString());
+        if (r['target_user_id'] != null) uids.add(r['target_user_id'].toString());
+      }
+
+      final profs = uids.isEmpty
+          ? <dynamic>[]
+          : await _client
+                .from('public_profiles')
+                .select('id, username')
+                .inFilter('id', uids.toList())
+                .timeout(const Duration(seconds: 6));
+      final pMap = {
+        for (final p in profs)
+          p['id'].toString(): p['username'] as String? ?? 'Membre',
+      };
+
+      final logs = list.map((r) {
+        final aid = r['actor_id']?.toString();
+        final tid = r['target_user_id']?.toString();
+        return GroupAuditEntry(
+          id: r['id'].toString(),
+          action: r['action'] as String? ?? '',
+          actorName: aid != null ? (pMap[aid] ?? 'Membre') : 'Système',
+          targetName: tid != null ? pMap[tid] : null,
+          details: r['details'] as String? ?? '',
+          createdAt:
+              DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+        );
+      }).toList();
+
+      await SocialOfflineCache.instance.writeJson(
+        SocialOfflineCache.groupAuditLogsKey(groupId),
+        logs.map((e) => e.toJson()).toList(),
       );
-    }).toList();
+      return logs;
+    } catch (_) {
+      return getCachedAuditLogs(groupId);
+    }
   }
 
   // ── MESSAGERIE DE GROUPE ──────────────────────────────────────────────────
@@ -647,6 +765,21 @@ class SocialGroupsService {
         SocialOfflineCache.groupMessagesKey(groupId),
         toCache.map((m) => m.toJson()).toList(),
       );
+
+      // Précharger automatiquement les images/vocaux/audios des 15 derniers messages
+      final recentStart = messages.length > 15 ? messages.length - 15 : 0;
+      for (final m in messages.sublist(recentStart)) {
+        if ((m.messageType == 'image' ||
+                m.messageType == 'voice' ||
+                m.messageType == 'audio') &&
+            m.mediaUrl != null &&
+            m.mediaUrl!.isNotEmpty) {
+          MediaOfflineCacheService.instance.prefetch(
+            m.mediaUrl,
+            fileName: m.mediaName ?? (m.messageType == 'voice' ? 'voice.m4a' : null),
+          );
+        }
+      }
       return messages;
     } catch (_) {
       return getCachedGroupMessages(groupId);
@@ -716,47 +849,80 @@ class SocialGroupsService {
 
   // ── TÂCHES DE PROJET ──────────────────────────────────────────────────────
 
-  static Future<List<GroupTask>> fetchGroupTasks(String groupId) async {
-    final rows = await _client
-        .from('group_tasks')
-        .select('*')
-        .eq('group_id', groupId)
-        .order('created_at', ascending: false);
-
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
-
-    final uids = list
-        .map((t) => t['assigned_to']?.toString())
-        .whereType<String>()
-        .toSet()
-        .toList();
-    final pMap = <String, String>{};
-    if (uids.isNotEmpty) {
-      final profs = await _client
-          .from('public_profiles')
-          .select('id, username')
-          .inFilter('id', uids);
-      for (final p in profs) {
-        pMap[p['id'].toString()] = p['username'] as String? ?? 'Membre';
-      }
+  /// Lit immédiatement les tâches d'un projet depuis le cache disque.
+  static Future<List<GroupTask>> getCachedGroupTasks(String groupId) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.groupTasksKey(groupId),
+    );
+    if (raw is! List) return [];
+    try {
+      return raw
+          .map((e) => GroupTask.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return [];
     }
+  }
 
-    return list.map((t) {
-      final aid = t['assigned_to']?.toString();
-      return GroupTask(
-        id: t['id'].toString(),
-        groupId: groupId,
-        title: t['title'] as String? ?? '',
-        description: t['description'] as String? ?? '',
-        assignedTo: aid,
-        assignedToName: aid != null ? pMap[aid] : null,
-        status: t['status'] as String? ?? 'todo',
-        completionNote: t['completion_note'] as String? ?? '',
-        createdAt:
-            DateTime.tryParse(t['created_at'].toString()) ?? DateTime.now(),
+  static Future<List<GroupTask>> fetchGroupTasks(String groupId) async {
+    try {
+      final rows = await _client
+          .from('group_tasks')
+          .select('*')
+          .eq('group_id', groupId)
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 6));
+
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty) {
+        await SocialOfflineCache.instance.writeJson(
+          SocialOfflineCache.groupTasksKey(groupId),
+          [],
+        );
+        return [];
+      }
+
+      final uids = list
+          .map((t) => t['assigned_to']?.toString())
+          .whereType<String>()
+          .toSet()
+          .toList();
+      final pMap = <String, String>{};
+      if (uids.isNotEmpty) {
+        final profs = await _client
+            .from('public_profiles')
+            .select('id, username')
+            .inFilter('id', uids)
+            .timeout(const Duration(seconds: 6));
+        for (final p in profs) {
+          pMap[p['id'].toString()] = p['username'] as String? ?? 'Membre';
+        }
+      }
+
+      final tasks = list.map((t) {
+        final aid = t['assigned_to']?.toString();
+        return GroupTask(
+          id: t['id'].toString(),
+          groupId: groupId,
+          title: t['title'] as String? ?? '',
+          description: t['description'] as String? ?? '',
+          assignedTo: aid,
+          assignedToName: aid != null ? pMap[aid] : null,
+          status: t['status'] as String? ?? 'todo',
+          completionNote: t['completion_note'] as String? ?? '',
+          createdAt:
+              DateTime.tryParse(t['created_at'].toString()) ?? DateTime.now(),
+        );
+      }).toList();
+
+      await SocialOfflineCache.instance.writeJson(
+        SocialOfflineCache.groupTasksKey(groupId),
+        tasks.map((e) => e.toJson()).toList(),
       );
-    }).toList();
+      return tasks;
+    } catch (_) {
+      return getCachedGroupTasks(groupId);
+    }
   }
 
   static Future<void> createGroupTask({
@@ -790,41 +956,78 @@ class SocialGroupsService {
 
   // ── RESSOURCES & FICHIERS PRIVÉS DU GROUPE ────────────────────────────────
 
+  /// Lit immédiatement les ressources d'un projet depuis le cache disque.
+  static Future<List<GroupResource>> getCachedGroupResources(
+    String groupId,
+  ) async {
+    final raw = await SocialOfflineCache.instance.readJson(
+      SocialOfflineCache.groupResourcesKey(groupId),
+    );
+    if (raw is! List) return [];
+    try {
+      return raw
+          .map(
+            (e) => GroupResource.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
   static Future<List<GroupResource>> fetchGroupResources(String groupId) async {
-    final rows = await _client
-        .from('group_resources')
-        .select('*')
-        .eq('group_id', groupId)
-        .order('created_at', ascending: false);
+    try {
+      final rows = await _client
+          .from('group_resources')
+          .select('*')
+          .eq('group_id', groupId)
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 6));
 
-    final list = List<Map<String, dynamic>>.from(rows);
-    if (list.isEmpty) return [];
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty) {
+        await SocialOfflineCache.instance.writeJson(
+          SocialOfflineCache.groupResourcesKey(groupId),
+          [],
+        );
+        return [];
+      }
 
-    final uids = list.map((r) => r['uploader_id'].toString()).toSet().toList();
-    final profs = await _client
-        .from('public_profiles')
-        .select('id, username')
-        .inFilter('id', uids);
-    final pMap = {
-      for (final p in profs)
-        p['id'].toString(): p['username'] as String? ?? 'Membre',
-    };
+      final uids = list.map((r) => r['uploader_id'].toString()).toSet().toList();
+      final profs = await _client
+          .from('public_profiles')
+          .select('id, username')
+          .inFilter('id', uids)
+          .timeout(const Duration(seconds: 6));
+      final pMap = {
+        for (final p in profs)
+          p['id'].toString(): p['username'] as String? ?? 'Membre',
+      };
 
-    return list.map((r) {
-      final uid = r['uploader_id'].toString();
-      return GroupResource(
-        id: r['id'].toString(),
-        groupId: groupId,
-        uploaderId: uid,
-        uploaderName: pMap[uid] ?? 'Membre',
-        title: r['title'] as String? ?? 'Ressource',
-        resourceType: r['resource_type'] as String? ?? 'file',
-        filePath: r['file_path'] as String?,
-        externalUrl: r['external_url'] as String?,
-        createdAt:
-            DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+      final resources = list.map((r) {
+        final uid = r['uploader_id'].toString();
+        return GroupResource(
+          id: r['id'].toString(),
+          groupId: groupId,
+          uploaderId: uid,
+          uploaderName: pMap[uid] ?? 'Membre',
+          title: r['title'] as String? ?? 'Ressource',
+          resourceType: r['resource_type'] as String? ?? 'file',
+          filePath: r['file_path'] as String?,
+          externalUrl: r['external_url'] as String?,
+          createdAt:
+              DateTime.tryParse(r['created_at'].toString()) ?? DateTime.now(),
+        );
+      }).toList();
+
+      await SocialOfflineCache.instance.writeJson(
+        SocialOfflineCache.groupResourcesKey(groupId),
+        resources.map((e) => e.toJson()).toList(),
       );
-    }).toList();
+      return resources;
+    } catch (_) {
+      return getCachedGroupResources(groupId);
+    }
   }
 
   static Future<void> uploadGroupResourceFile({
@@ -843,6 +1046,11 @@ class SocialGroupsService {
     final path = '$groupId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
 
     await _client.storage.from('group-resources').uploadBinary(path, bytes);
+    await MediaOfflineCacheService.instance.saveBytes(
+      'group_res:$path',
+      bytes,
+      fileName: fileName,
+    );
     await _client.from('group_resources').insert({
       'group_id': groupId,
       'uploader_id': uid,

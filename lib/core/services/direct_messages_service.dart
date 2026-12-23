@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../localization/app_l10n.dart';
 import 'auth_service.dart';
 import 'avatar_cache_service.dart';
+import 'media_offline_cache_service.dart';
 import 'social_friends_service.dart';
 import 'social_offline_cache.dart';
 import 'social_profile_service.dart';
@@ -248,6 +249,21 @@ class DirectMessagesService {
         SocialOfflineCache.dmMessagesKey(otherUserId),
         toCache.map((m) => m.toJson()).toList(),
       );
+
+      // Précharger automatiquement les images/vocaux/audios des 15 derniers messages
+      final recentStart = messages.length > 15 ? messages.length - 15 : 0;
+      for (final m in messages.sublist(recentStart)) {
+        if ((m.messageType == 'image' ||
+                m.messageType == 'voice' ||
+                m.messageType == 'audio') &&
+            m.mediaUrl != null &&
+            m.mediaUrl!.isNotEmpty) {
+          MediaOfflineCacheService.instance.prefetch(
+            m.mediaUrl,
+            fileName: m.mediaName ?? (m.messageType == 'voice' ? 'voice.m4a' : null),
+          );
+        }
+      }
 
       final hasUnread = messages.any((m) => m.recipientId == uid && !m.isRead);
       if (hasUnread) {

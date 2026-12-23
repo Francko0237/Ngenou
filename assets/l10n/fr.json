@@ -35,7 +35,8 @@
                    "ai_label":  "Ngenou IA",
                    "friend_fallback":  "Ami",
                    "learner_fallback":  "Apprenant",
-                   "create":  "Créer"
+                   "create":  "Créer",
+                   "connect_internet_required":  "Veuillez vous connecter à Internet"
                },
     "errors":  {
                    "network":  "Pas de connexion internet ou serveur inaccessible. Vérifiez votre réseau et réessayez.",
@@ -1695,6 +1696,7 @@
                         "dm_interests_label":  "Centres d\u0027intérêt",
                         "online_status":  "En ligne",
                         "offline_status":  "Hors ligne",
+                        "media_offline_unavailable":  "Ce fichier n\u0027est pas encore téléchargé. Veuillez vous connecter à Internet.",
                         "more_reactions_tooltip":  "Plus de réactions",
                         "more_reactions_title":  "Choisir une réaction",
                         "default_reactions":  "Réactions par défaut",

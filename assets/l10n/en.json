@@ -35,7 +35,8 @@
                    "ai_label":  "Ngenou AI",
                    "friend_fallback":  "Friend",
                    "learner_fallback":  "Learner",
-                   "create":  "Create"
+                   "create":  "Create",
+                   "connect_internet_required":  "Please connect to the internet"
                },
     "errors":  {
                    "network":  "No internet connection or server unreachable. Check your network and try again.",
@@ -1695,6 +1696,7 @@
                         "dm_interests_label":  "Interests",
                         "online_status":  "Online",
                         "offline_status":  "Offline",
+                        "media_offline_unavailable":  "This file isn\u0027t downloaded yet. Please connect to the internet.",
                         "more_reactions_tooltip":  "More reactions",
                         "more_reactions_title":  "Choose a reaction",
                         "default_reactions":  "Default reactions",
