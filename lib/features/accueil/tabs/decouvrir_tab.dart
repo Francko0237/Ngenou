@@ -47,6 +47,7 @@ class DecouvrirTab extends StatefulWidget {
   final ValueListenable<int>? composerSignal;
   final GlobalKey? optionsKey;
   final GlobalKey? publishKey;
+  final GlobalKey? aiCardKey;
 
   const DecouvrirTab({
     super.key,
@@ -57,6 +58,7 @@ class DecouvrirTab extends StatefulWidget {
     this.composerSignal,
     this.optionsKey,
     this.publishKey,
+    this.aiCardKey,
   });
 
   @override
@@ -824,6 +826,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
               onOpenAi: () => context.push('/ngenou-chat'),
               onExploreCourses: widget.onExploreCourses ?? () {},
               onOpenQuotidien: widget.onOpenQuotidien ?? () {},
+              aiCardKey: widget.aiCardKey,
             ),
           ],
         ],

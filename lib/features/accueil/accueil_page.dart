@@ -45,6 +45,7 @@ class _AccueilPageState extends State<AccueilPage> {
 
   // ── Clés globales pour le tutoriel Dashboard (onglet Cours) ─────────────
   final _keyTutorialBtn = GlobalKey();
+  final _keyCourseFolderSearch = GlobalKey();
   final _keyCourseToggle = GlobalKey();
   final _keyFab = GlobalKey();
   final _keyBottomBar = GlobalKey();
@@ -54,6 +55,7 @@ class _AccueilPageState extends State<AccueilPage> {
   // ── Clés pour le tutoriel Découvrir (onglet index 0) ─────────────────────
   final _keyDecouvrirOptions = GlobalKey();
   final _keyDecouvrirPublish = GlobalKey();
+  final _keyDecouvrirAiCard = GlobalKey();
 
   // ── Clés pour le tutoriel Communauté (onglet index 1) ────────────────────
   final _keyCommunauteSegment = GlobalKey();
@@ -253,6 +255,17 @@ class _AccueilPageState extends State<AccueilPage> {
 
   List<TutorialStep> _buildSteps() => [
     TutorialStep(
+      targetKey: _keyCourseFolderSearch,
+      category: context.tRead('tutorials.dash_cat_folders'),
+      icon: Icons.create_new_folder_outlined,
+      title: context.tRead('tutorials.dash_title_folders'),
+      description: context.tRead('tutorials.dash_desc_folders'),
+      highlights: context.tRead('tutorials.dash_hl_folders').split('|'),
+      spotShape: SpotShape.roundedRect,
+      spotRadius: 18,
+      padding: const EdgeInsets.all(6),
+    ),
+    TutorialStep(
       targetKey: _keyCourseToggle,
       category: context.tRead('tutorials.dash_cat_learn'),
       icon: Icons.auto_stories_rounded,
@@ -280,22 +293,27 @@ class _AccueilPageState extends State<AccueilPage> {
         final box = _keyBottomBar.currentContext?.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize && box.attached) {
           final pos = box.localToGlobal(Offset.zero);
+          if (box.size.height > box.size.width) {
+            // Barre latérale Desktop (AppSidebarNav)
+            return Rect.fromLTWH(
+              pos.dx + 4,
+              pos.dy + 4,
+              box.size.width - 8,
+              box.size.height - 8,
+            );
+          }
+          // Barre de navigation inférieure Mobile (AppBottomNav)
           return Rect.fromLTWH(
-            pos.dx + box.size.width * 0.33,
+            pos.dx + 6,
             pos.dy + 4,
-            box.size.width * 0.65,
+            box.size.width - 12,
             box.size.height - 8,
           );
         }
-        return Rect.fromLTWH(
-          screen.width * 0.33,
-          screen.height - 76,
-          screen.width * 0.65,
-          64,
-        );
+        return Rect.fromLTWH(6, screen.height - 76, screen.width - 12, 64);
       },
       category: context.tRead('tutorials.dash_cat_daily'),
-      icon: Icons.local_fire_department_rounded,
+      icon: Icons.explore_rounded,
       title: context.tRead('tutorials.dash_title_daily'),
       description: context.tRead('tutorials.dash_desc_daily'),
       highlights: context.tRead('tutorials.dash_hl_daily').split('|'),
@@ -363,7 +381,7 @@ class _AccueilPageState extends State<AccueilPage> {
     ),
   ];
 
-  List<TutorialStep> _buildDecouvrirSteps() => [
+  List<TutorialStep> _buildDecouvrirSteps({required bool useRightPanelAiCard}) => [
     TutorialStep(
       targetKey: _keyDecouvrirPublish,
       spotShape: SpotShape.roundedRect,
@@ -387,9 +405,9 @@ class _AccueilPageState extends State<AccueilPage> {
       highlights: context.tRead('tutorials.disc_hl_ctrl').split('|'),
     ),
     TutorialStep(
-      targetKey: _keyFab,
+      targetKey: useRightPanelAiCard ? _keyDecouvrirAiCard : _keyFab,
       spotShape: SpotShape.roundedRect,
-      spotRadius: 28,
+      spotRadius: useRightPanelAiCard ? 16 : 28,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       category: context.tRead('tutorials.disc_cat_ai'),
       icon: Icons.psychology_rounded,
@@ -485,6 +503,7 @@ class _AccueilPageState extends State<AccueilPage> {
           composerSignal: _composerSignal,
           optionsKey: _keyDecouvrirOptions,
           publishKey: _keyDecouvrirPublish,
+          aiCardKey: _keyDecouvrirAiCard,
         ),
         CommunauteTab(segmentedKey: _keyCommunauteSegment),
         CoursTab(
@@ -494,6 +513,7 @@ class _AccueilPageState extends State<AccueilPage> {
           onSubTabChanged: (val) => setState(() => _selectedSubTab = val),
           onRefresh: _refreshAllDataQuietly,
           toggleKey: _keyCourseToggle,
+          folderSearchKey: _keyCourseFolderSearch,
         ),
         QuotidienTab(
           defiHeroKey: _keyDefiHero,
@@ -658,7 +678,7 @@ class _AccueilPageState extends State<AccueilPage> {
         if (_showDecouvrirTutorial && _navIndex == 0)
           TutorialOverlay(
             tutorialId: 'decouvrir_tab',
-            steps: _buildDecouvrirSteps(),
+            steps: _buildDecouvrirSteps(useRightPanelAiCard: hideFab),
             onDone: () => setState(() => _showDecouvrirTutorial = false),
           ),
 

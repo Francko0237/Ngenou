@@ -32,6 +32,7 @@ class CoursTab extends StatefulWidget {
   final ValueChanged<int> onSubTabChanged;
   final VoidCallback onRefresh;
   final GlobalKey? toggleKey;
+  final GlobalKey? folderSearchKey;
 
   const CoursTab({
     super.key,
@@ -41,6 +42,7 @@ class CoursTab extends StatefulWidget {
     required this.onSubTabChanged,
     required this.onRefresh,
     this.toggleKey,
+    this.folderSearchKey,
   });
 
   @override
@@ -718,22 +720,29 @@ class _CoursTabState extends State<CoursTab> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        _iconActionButton(
-                          context: context,
-                          icon: _searchExpanded
-                              ? Icons.search_off_rounded
-                              : Icons.search_rounded,
-                          tooltip: context.t('courses.search_tooltip'),
-                          active: _searchExpanded || _searchQuery.isNotEmpty,
-                          onPressed:
-                              _searchExpanded ? _closeSearch : _openSearch,
-                        ),
-                        const SizedBox(width: 8),
-                        _iconActionButton(
-                          context: context,
-                          icon: Icons.create_new_folder_outlined,
-                          tooltip: context.t('courses.new_folder_tooltip'),
-                          onPressed: () => _showFolderFormDialog(),
+                        Row(
+                          key: widget.folderSearchKey,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _iconActionButton(
+                              context: context,
+                              icon: _searchExpanded
+                                  ? Icons.search_off_rounded
+                                  : Icons.search_rounded,
+                              tooltip: context.t('courses.search_tooltip'),
+                              active:
+                                  _searchExpanded || _searchQuery.isNotEmpty,
+                              onPressed:
+                                  _searchExpanded ? _closeSearch : _openSearch,
+                            ),
+                            const SizedBox(width: 8),
+                            _iconActionButton(
+                              context: context,
+                              icon: Icons.create_new_folder_outlined,
+                              tooltip: context.t('courses.new_folder_tooltip'),
+                              onPressed: () => _showFolderFormDialog(),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1021,22 +1030,29 @@ class _CoursTabState extends State<CoursTab> {
                             ],
                           ),
                         ),
-                        _iconActionButton(
-                          context: context,
-                          icon: _searchExpanded
-                              ? Icons.search_off_rounded
-                              : Icons.search_rounded,
-                          tooltip: context.t('courses.search_tooltip'),
-                          active: _searchExpanded || _searchQuery.isNotEmpty,
-                          onPressed:
-                              _searchExpanded ? _closeSearch : _openSearch,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        _iconActionButton(
-                          context: context,
-                          icon: Icons.create_new_folder_outlined,
-                          tooltip: context.t('courses.new_folder_tooltip'),
-                          onPressed: () => _showFolderFormDialog(),
+                        Row(
+                          key: widget.folderSearchKey,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _iconActionButton(
+                              context: context,
+                              icon: _searchExpanded
+                                  ? Icons.search_off_rounded
+                                  : Icons.search_rounded,
+                              tooltip: context.t('courses.search_tooltip'),
+                              active:
+                                  _searchExpanded || _searchQuery.isNotEmpty,
+                              onPressed:
+                                  _searchExpanded ? _closeSearch : _openSearch,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            _iconActionButton(
+                              context: context,
+                              icon: Icons.create_new_folder_outlined,
+                              tooltip: context.t('courses.new_folder_tooltip'),
+                              onPressed: () => _showFolderFormDialog(),
+                            ),
+                          ],
                         ),
                         if (!showSidePanel) ...[
                           const SizedBox(width: AppSpacing.sm),

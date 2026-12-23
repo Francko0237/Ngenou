@@ -149,6 +149,9 @@ class _ParametresPageState extends State<ParametresPage>
         title: context.tRead('tutorials.set_title_acc'),
         description: context.tRead('tutorials.set_desc_acc'),
         highlights: context.tRead('tutorials.set_hl_acc').split('|'),
+        onEnter: () {
+          if (mounted && context.isDesktop) _selectDesktopCategory('account');
+        },
       ),
       TutorialStep(
         targetKey: _keyAppearanceCard,
@@ -160,6 +163,11 @@ class _ParametresPageState extends State<ParametresPage>
         title: context.tRead('tutorials.set_title_app'),
         description: context.tRead('tutorials.set_desc_app'),
         highlights: context.tRead('tutorials.set_hl_app').split('|'),
+        onEnter: () {
+          if (mounted && context.isDesktop) {
+            _selectDesktopCategory('appearance');
+          }
+        },
       ),
       TutorialStep(
         targetKey: _keyFocusCard,
@@ -171,6 +179,9 @@ class _ParametresPageState extends State<ParametresPage>
         title: context.tRead('tutorials.set_title_focus'),
         description: context.tRead('tutorials.set_desc_focus'),
         highlights: context.tRead('tutorials.set_hl_focus').split('|'),
+        onEnter: () {
+          if (mounted && context.isDesktop) _selectDesktopCategory('focus');
+        },
       ),
       TutorialStep(
         targetKey: _keyAlarmsCard,
@@ -182,6 +193,9 @@ class _ParametresPageState extends State<ParametresPage>
         title: context.tRead('tutorials.set_title_alarm'),
         description: context.tRead('tutorials.set_desc_alarm'),
         highlights: context.tRead('tutorials.set_hl_alarm').split('|'),
+        onEnter: () {
+          if (mounted && context.isDesktop) _selectDesktopCategory('alarms');
+        },
       ),
       TutorialStep(
         targetKey: _keyHelpCard,
@@ -193,6 +207,9 @@ class _ParametresPageState extends State<ParametresPage>
         title: context.tRead('tutorials.set_title_help'),
         description: context.tRead('tutorials.set_desc_help'),
         highlights: context.tRead('tutorials.set_hl_help').split('|'),
+        onEnter: () {
+          if (mounted && context.isDesktop) _selectDesktopCategory('help');
+        },
       ),
     ];
   }

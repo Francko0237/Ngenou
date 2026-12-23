@@ -16,6 +16,7 @@ class DecouvrirRightPanel extends StatelessWidget {
   final VoidCallback onOpenAi;
   final VoidCallback onExploreCourses;
   final VoidCallback onOpenQuotidien;
+  final GlobalKey? aiCardKey;
 
   const DecouvrirRightPanel({
     super.key,
@@ -24,6 +25,7 @@ class DecouvrirRightPanel extends StatelessWidget {
     required this.onOpenAi,
     required this.onExploreCourses,
     required this.onOpenQuotidien,
+    this.aiCardKey,
   });
 
   @override
@@ -41,6 +43,7 @@ class DecouvrirRightPanel extends StatelessWidget {
           children: [
             // ── 1. Carte Ngenou IA ───────────────────────────────────────────
             PostCard(
+              key: aiCardKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

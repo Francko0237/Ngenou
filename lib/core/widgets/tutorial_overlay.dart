@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../design/design_system.dart';
 import '../localization/app_l10n.dart';
 import '../services/tutorial_service.dart';
 
@@ -29,6 +30,10 @@ class TutorialStep {
   final SpotShape spotShape;
   final EdgeInsets? padding;
 
+  /// Callback exécuté à l'entrée de cette étape (ex. changer la catégorie active
+  /// dans un écran Paramètres desktop avant la mesure du spotlight).
+  final VoidCallback? onEnter;
+
   const TutorialStep({
     this.targetKey,
     this.targetKey2,
@@ -41,6 +46,7 @@ class TutorialStep {
     this.spotRadius = 24,
     this.spotShape = SpotShape.circle,
     this.padding,
+    this.onEnter,
   });
 }
 
@@ -106,8 +112,36 @@ class _TutorialOverlayState extends State<TutorialOverlay>
     _fadeCtrl.forward();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _computeTarget(animate: false);
+      if (!mounted) return;
+      _enterCurrentStep(animate: false);
     });
+  }
+
+  Future<void> _enterCurrentStep({required bool animate}) async {
+    if (_current >= widget.steps.length) return;
+    final step = widget.steps[_current];
+    step.onEnter?.call();
+    // Laisser une frame au changement d'onglet/catégorie éventuel
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+
+    final targetCtx = step.targetKey?.currentContext;
+    if (step.customTargetBuilder == null && targetCtx != null && targetCtx.mounted) {
+      try {
+        final scrollable = Scrollable.maybeOf(targetCtx);
+        if (scrollable != null && targetCtx.mounted) {
+          await Scrollable.ensureVisible(
+            targetCtx,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: 0.35,
+          );
+          if (!mounted) return;
+        }
+      } catch (_) {}
+    }
+
+    _computeTarget(animate: animate);
   }
 
   @override
@@ -198,7 +232,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
     HapticFeedback.lightImpact();
     if (_current < widget.steps.length - 1) {
       setState(() => _current++);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _computeTarget(animate: true));
+      _enterCurrentStep(animate: true);
     } else {
       _finish();
     }
@@ -208,7 +242,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
     HapticFeedback.lightImpact();
     if (_current > 0) {
       setState(() => _current--);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _computeTarget(animate: true));
+      _enterCurrentStep(animate: true);
     }
   }
 
@@ -227,7 +261,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
   @override
   Widget build(BuildContext context) {
     final step = widget.steps[_current];
-    final primary = Theme.of(context).primaryColor;
+    final primary = context.colors.primary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screen = MediaQuery.of(context).size;
     final isLast = _current == widget.steps.length - 1;
@@ -391,11 +425,31 @@ class _TutorialOverlayState extends State<TutorialOverlay>
     );
   }
 
+  bool _isSideTarget(Rect targetRect, Size screen) {
+    return targetRect != Rect.zero &&
+        targetRect.height > screen.height * 0.50 &&
+        targetRect.width < screen.width * 0.45;
+  }
+
   /// Calcule la position géométrique estimée du bloc de texte pour le traceur de flèche
   Rect _calculateTextRect({required Size screen, required Rect targetRect}) {
+    const estimatedHeight = 230.0;
+
+    if (_isSideTarget(targetRect, screen)) {
+      final isOnLeft = targetRect.center.dx < screen.width * 0.5;
+      final availableWidth = isOnLeft
+          ? (screen.width - targetRect.right - 88.0)
+          : (targetRect.left - 88.0);
+      final textWidth = availableWidth.clamp(260.0, 500.0);
+      final textLeft = isOnLeft
+          ? (targetRect.right + 56.0).clamp(24.0, screen.width - textWidth - 24.0)
+          : (targetRect.left - 56.0 - textWidth).clamp(24.0, screen.width - textWidth - 24.0);
+      final top = ((screen.height - estimatedHeight) / 2).clamp(60.0, screen.height - estimatedHeight - 24.0);
+      return Rect.fromLTWH(textLeft, top, textWidth, estimatedHeight);
+    }
+
     final textWidth = math.min(screen.width - 48.0, 520.0);
     final textLeft = (screen.width - textWidth) / 2;
-    const estimatedHeight = 220.0;
 
     if (targetRect == Rect.zero) {
       return Rect.fromLTWH(textLeft, (screen.height - estimatedHeight) / 2, textWidth, estimatedHeight);
@@ -422,23 +476,42 @@ class _TutorialOverlayState extends State<TutorialOverlay>
     required bool isDark,
     required bool isLast,
   }) {
-    final textWidth = math.min(screen.width - 48.0, 520.0);
-
-    // Calcul de l'ancrage vertical
+    final isSide = _isSideTarget(targetRect, screen);
+    final double textWidth;
+    double left = 24;
+    double right = 24;
     double? top;
     double? bottom;
 
-    if (targetRect == Rect.zero) {
-      top = (screen.height / 2) - 130;
-    } else if (targetRect.center.dy < screen.height * 0.48) {
-      top = (targetRect.bottom + 65.0).clamp(30.0, screen.height - 300.0);
+    if (isSide) {
+      final isOnLeft = targetRect.center.dx < screen.width * 0.5;
+      final availableWidth = isOnLeft
+          ? (screen.width - targetRect.right - 88.0)
+          : (targetRect.left - 88.0);
+      textWidth = availableWidth.clamp(260.0, 500.0);
+      if (isOnLeft) {
+        left = (targetRect.right + 56.0).clamp(24.0, screen.width - textWidth - 24.0);
+        right = 24;
+      } else {
+        left = 24;
+        right = (screen.width - targetRect.left + 56.0).clamp(24.0, screen.width - textWidth - 24.0);
+      }
+      top = 0;
+      bottom = 0;
     } else {
-      bottom = (screen.height - targetRect.top + 65.0).clamp(30.0, screen.height - 300.0);
+      textWidth = math.min(screen.width - 48.0, 520.0);
+      if (targetRect == Rect.zero) {
+        top = (screen.height / 2) - 130;
+      } else if (targetRect.center.dy < screen.height * 0.48) {
+        top = (targetRect.bottom + 65.0).clamp(30.0, screen.height - 300.0);
+      } else {
+        bottom = (screen.height - targetRect.top + 65.0).clamp(30.0, screen.height - 300.0);
+      }
     }
 
     return Positioned(
-      left: 24,
-      right: 24,
+      left: left,
+      right: right,
       top: top,
       bottom: bottom,
       child: Center(
@@ -810,41 +883,52 @@ class _CurvedArcArrowPainter extends CustomPainter {
       return;
     }
 
-    final isTargetAbove = targetRect.center.dy < textRect.center.dy;
-
-    // Détermination de l'ancrage horizontal
-    final targetX = targetRect.center.dx.clamp(
-      targetRect.left + 16.0,
-      targetRect.right - 16.0,
-    );
-    final textCenterX = textRect.center.dx;
-    final dxToTarget = targetX - textCenterX;
-
-    // On ancre le départ légèrement vers le côté de la cible
-    final arrowStartX = (textCenterX + (dxToTarget * 0.35)).clamp(
-      textRect.left + 30.0,
-      textRect.right - 30.0,
-    );
+    final isSideTarget = targetRect.height > size.height * 0.50 &&
+        targetRect.width < size.width * 0.45;
 
     final Offset p0;
     final Offset p2;
 
-    if (isTargetAbove) {
-      // Flèche vers le HAUT (vers le bas de la cible)
-      p0 = Offset(arrowStartX, textRect.top - 6.0);
-      p2 = Offset(targetX, targetRect.bottom + 9.0);
+    if (isSideTarget) {
+      final isOnLeft = targetRect.center.dx < size.width * 0.5;
+      p0 = Offset(
+        isOnLeft ? textRect.left - 8.0 : textRect.right + 8.0,
+        textRect.center.dy,
+      );
+      p2 = Offset(
+        isOnLeft ? targetRect.right + 9.0 : targetRect.left - 9.0,
+        textRect.center.dy.clamp(targetRect.top + 48.0, targetRect.bottom - 48.0),
+      );
     } else {
-      // Flèche vers le BAS (vers le haut de la cible)
-      p0 = Offset(arrowStartX, textRect.bottom + 6.0);
-      p2 = Offset(targetX, targetRect.top - 9.0);
+      final isTargetAbove = targetRect.center.dy < textRect.center.dy;
+      final targetX = targetRect.center.dx.clamp(
+        targetRect.left + 16.0,
+        targetRect.right - 16.0,
+      );
+      final textCenterX = textRect.center.dx;
+      final dxToTarget = targetX - textCenterX;
+      final arrowStartX = (textCenterX + (dxToTarget * 0.35)).clamp(
+        textRect.left + 30.0,
+        textRect.right - 30.0,
+      );
+
+      if (isTargetAbove) {
+        // Flèche vers le HAUT (vers le bas de la cible)
+        p0 = Offset(arrowStartX, textRect.top - 6.0);
+        p2 = Offset(targetX, targetRect.bottom + 9.0);
+      } else {
+        // Flèche vers le BAS (vers le haut de la cible)
+        p0 = Offset(arrowStartX, textRect.bottom + 6.0);
+        p2 = Offset(targetX, targetRect.top - 9.0);
+      }
     }
 
     // Point de contrôle pour créer un bel arc courbé fluide
     final midY = (p0.dy + p2.dy) / 2;
-    final curveBend = (p2.dx >= p0.dx) ? -42.0 : 42.0;
+    final curveBend = isSideTarget ? 0.0 : ((p2.dx >= p0.dx) ? -42.0 : 42.0);
     final p1 = Offset(
       p0.dx + ((p2.dx - p0.dx) * 0.45) + curveBend,
-      midY,
+      isSideTarget ? midY - 22.0 : midY,
     );
 
     final path = Path()
