@@ -1305,6 +1305,7 @@ class _CoursTabState extends State<CoursTab> {
       // 1. Dossiers existants (en vue racine)
       for (final folder in foldersToShow)
         _FolderGridCard(
+          key: ValueKey('folder_${folder.id}'),
           folder: folder,
           courseCount: folder.courseIds
               .where((id) => visibleById.containsKey(id))
@@ -1312,29 +1313,26 @@ class _CoursTabState extends State<CoursTab> {
           onTap: () => setState(() => _activeFolderId = folder.id),
           onRename: () => _showFolderFormDialog(existing: folder),
           onDelete: () => _confirmDeleteFolder(folder),
-          onDropCourse: (courseId) async {
-            await context.read<CustomCoursesProvider>().moveCourseToFolder(
-              courseId,
-              folder.id,
-            );
-            if (mounted) {
-              _showSnack(
-                context.tRead('courses.course_moved_to', {
-                  'folder': folder.name,
-                }),
+          onDropCourse: (courseId) {
+            setState(() => _draggingCourseId = null);
+            WidgetsBinding.instance.addPostFrameCallback((_) async {
+              if (!mounted) return;
+              await context.read<CustomCoursesProvider>().moveCourseToFolder(
+                courseId,
+                folder.id,
               );
-            }
+              if (mounted) {
+                _showSnack(
+                  context.tRead('courses.course_moved_to', {
+                    'folder': folder.name,
+                  }),
+                );
+              }
+            });
           },
         ),
 
-      // 2. Cible "Créer un dossier" visible uniquement pendant un glisser-déposer
-      if (showNewFolderDrop)
-        _NewFolderDropTile(
-          onDropCourse: (courseId) =>
-              _showFolderFormDialog(initialCourseIdToMove: courseId),
-        ),
-
-      // 3. Cartes de cours (avec glisser-déposer PC/Mobile + menu ⋮)
+      // 2. Cartes de cours (avec glisser-déposer PC/Mobile + menu ⋮)
       for (final matiere in coursesToShow)
         _buildDraggableCourseCard(
           matiere: matiere,
@@ -1356,21 +1354,43 @@ class _CoursTabState extends State<CoursTab> {
             ),
           ),
 
+        // Bannière "Créer un dossier" hors de la grille pendant un glisser-déposer racine
+        if (showNewFolderDrop)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
+              child: _NewFolderDropTile(
+                onDropCourse: (courseId) {
+                  setState(() => _draggingCourseId = null);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    _showFolderFormDialog(initialCourseIdToMove: courseId);
+                  });
+                },
+              ),
+            ),
+          ),
+
         // Zone de dépôt "Sortir du dossier" pendant un glissement à l'intérieur d'un dossier
         if (!isSearching && activeFolder != null && _draggingCourseId != null)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
               child: DragTarget<String>(
-                onAcceptWithDetails: (details) async {
-                  await context
-                      .read<CustomCoursesProvider>()
-                      .moveCourseToFolder(details.data, null);
-                  if (mounted) {
-                    _showSnack(
-                      context.tRead('courses.course_removed_from_folder'),
-                    );
-                  }
+                onAcceptWithDetails: (details) {
+                  final courseId = details.data;
+                  setState(() => _draggingCourseId = null);
+                  WidgetsBinding.instance.addPostFrameCallback((_) async {
+                    if (!mounted) return;
+                    await context
+                        .read<CustomCoursesProvider>()
+                        .moveCourseToFolder(courseId, null);
+                    if (mounted) {
+                      _showSnack(
+                        context.tRead('courses.course_removed_from_folder'),
+                      );
+                    }
+                  });
                 },
                 builder: (ctx, candidateData, _) {
                   final hovered = candidateData.isNotEmpty;
@@ -1454,10 +1474,7 @@ class _CoursTabState extends State<CoursTab> {
                 crossAxisSpacing: 14,
                 childAspectRatio: ratio,
               ),
-              delegate: SliverChildBuilderDelegate(
-                (_, index) => gridChildren[index],
-                childCount: gridChildren.length,
-              ),
+              delegate: SliverChildListDelegate(gridChildren),
             ),
           ),
       ],
@@ -1657,13 +1674,23 @@ class _CoursTabState extends State<CoursTab> {
 
     if (isDesktop) {
       return Draggable<String>(
+        key: ValueKey('course_${matiere.id}'),
         data: matiere.id,
         onDragStarted: () => setState(() => _draggingCourseId = matiere.id),
+        onDragCompleted: () {
+          if (mounted && _draggingCourseId != null) {
+            setState(() => _draggingCourseId = null);
+          }
+        },
         onDragEnd: (_) {
-          if (mounted) setState(() => _draggingCourseId = null);
+          if (mounted && _draggingCourseId != null) {
+            setState(() => _draggingCourseId = null);
+          }
         },
         onDraggableCanceled: (_, __) {
-          if (mounted) setState(() => _draggingCourseId = null);
+          if (mounted && _draggingCourseId != null) {
+            setState(() => _draggingCourseId = null);
+          }
         },
         feedback: feedback,
         childWhenDragging: draggingChild,
@@ -1672,15 +1699,25 @@ class _CoursTabState extends State<CoursTab> {
     }
 
     return LongPressDraggable<String>(
+      key: ValueKey('course_${matiere.id}'),
       data: matiere.id,
       delay: const Duration(milliseconds: 240),
       hapticFeedbackOnStart: true,
       onDragStarted: () => setState(() => _draggingCourseId = matiere.id),
+      onDragCompleted: () {
+        if (mounted && _draggingCourseId != null) {
+          setState(() => _draggingCourseId = null);
+        }
+      },
       onDragEnd: (_) {
-        if (mounted) setState(() => _draggingCourseId = null);
+        if (mounted && _draggingCourseId != null) {
+          setState(() => _draggingCourseId = null);
+        }
       },
       onDraggableCanceled: (_, __) {
-        if (mounted) setState(() => _draggingCourseId = null);
+        if (mounted && _draggingCourseId != null) {
+          setState(() => _draggingCourseId = null);
+        }
       },
       feedback: feedback,
       childWhenDragging: draggingChild,
@@ -2106,6 +2143,7 @@ class _FolderGridCard extends StatelessWidget {
   final ValueChanged<String> onDropCourse;
 
   const _FolderGridCard({
+    super.key,
     required this.folder,
     required this.courseCount,
     required this.onTap,
@@ -2269,38 +2307,38 @@ class _NewFolderDropTile extends StatelessWidget {
       onAcceptWithDetails: (details) => onDropCourse(details.data),
       builder: (ctx, candidateData, _) {
         final hovered = candidateData.isNotEmpty;
-        return AnimatedScale(
-          scale: hovered ? 1.04 : 1.0,
+        return AnimatedContainer(
           duration: AppDurations.fast,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: hovered ? c.primaryContainer : c.subtleSurface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(
-                color: hovered ? c.primary : c.border,
-                width: hovered ? 2.0 : 1.5,
-              ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: hovered ? c.primaryContainer : c.subtleSurface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+              color: hovered ? c.primary : c.border,
+              width: hovered ? 1.8 : 1.2,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.create_new_folder_rounded,
-                  size: 32,
-                  color: hovered ? c.primary : c.textSecondary,
-                ),
-                const SizedBox(height: 10),
-                Text(
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.create_new_folder_rounded,
+                size: 18,
+                color: hovered ? c.primary : c.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
                   context.t('courses.folder_drop_create'),
-                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: context.text.labelMedium?.copyWith(
                     color: hovered ? c.primary : c.textSecondary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
