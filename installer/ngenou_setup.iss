@@ -5,7 +5,7 @@
 ; =============================================================================
 
 #define AppName "Ngenou"
-#define AppVersion "1.1.2"
+#define AppVersion "1.2.0"
 #define AppPublisher "YAMGA MOKUBE FRANCK DANIEL"
 #define AppURL "https://www.ngenou.top"
 #define AppExeName "ngenou.exe"
