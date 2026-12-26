@@ -860,91 +860,40 @@ class _CoursTabState extends State<CoursTab> {
                     if (widget.userRole == 'teacher' ||
                         widget.userRole == 'admin') ...[
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          GestureDetector(
-                            onTap: () => context
-                                .push('/enseignant')
-                                .then((_) => widget.onRefresh()),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.chip,
-                                ),
-                                border: Border.all(
-                                  color: primary.withValues(alpha: 0.3),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.co_present_rounded,
-                                    size: 16,
-                                    color: primary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    context.t('courses.teacher_space'),
-                                    style: context.text.labelSmall?.copyWith(
-                                      color: primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                      GestureDetector(
+                        onTap: () => context
+                            .push('/enseignant')
+                            .then((_) => widget.onRefresh()),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
+                            border: Border.all(
+                              color: primary.withValues(alpha: 0.3),
                             ),
                           ),
-                          if (widget.userRole == 'admin')
-                            GestureDetector(
-                              onTap: () => context
-                                  .push('/admin')
-                                  .then((_) => widget.onRefresh()),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF7C3AED).withValues(
-                                    alpha: 0.14,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.chip,
-                                  ),
-                                  border: Border.all(
-                                    color: const Color(0xFF7C3AED).withValues(
-                                      alpha: 0.38,
-                                    ),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.admin_panel_settings_rounded,
-                                      size: 16,
-                                      color: Color(0xFF7C3AED),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      context.t('admin.hub_shortcut'),
-                                      style: context.text.labelSmall?.copyWith(
-                                        color: const Color(0xFF7C3AED),
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.co_present_rounded,
+                                size: 16,
+                                color: primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                context.t('courses.teacher_space'),
+                                style: context.text.labelSmall?.copyWith(
+                                  color: primary,
                                 ),
                               ),
-                            ),
-                        ],
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 14),
@@ -1244,18 +1193,6 @@ class _CoursTabState extends State<CoursTab> {
                             color: primary,
                             onTap: () => context
                                 .push('/enseignant')
-                                .then((_) => widget.onRefresh()),
-                          ),
-                        ],
-                        if (widget.userRole == 'admin') ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          _quickToolChip(
-                            context: context,
-                            icon: Icons.admin_panel_settings_rounded,
-                            label: context.t('admin.hub_shortcut'),
-                            color: const Color(0xFF7C3AED),
-                            onTap: () => context
-                                .push('/admin')
                                 .then((_) => widget.onRefresh()),
                           ),
                         ],

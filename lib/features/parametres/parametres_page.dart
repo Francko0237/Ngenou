@@ -23,10 +23,6 @@ import '../../core/services/sync_service.dart';
 import '../../core/services/connectivity_service.dart';
 import 'package:go_router/go_router.dart';
 import '../auth/login_page.dart';
-import '../admin/admin_reports_page.dart';
-import '../admin/app_feedback_admin_page.dart';
-import '../admin/media_sources_admin_page.dart';
-import '../admin/teacher_requests_admin_page.dart';
 import '../splash/onboarding_page.dart';
 import '../accueil/widgets/first_steps_checklist_card.dart';
 import 'edit_profile_page.dart';
@@ -769,11 +765,6 @@ class _ParametresPageState extends State<ParametresPage>
                           ),
                           _buildSocialCard(context),
                         ],
-                        if (_userRole == 'admin') ...[
-                          const SizedBox(height: 20),
-                          AppSectionLabel(context.t('settings.section_admin')),
-                          _buildAdminCard(context),
-                        ],
                         const SizedBox(height: 20),
                         AppSectionLabel(
                           context.t('settings.section_appearance'),
@@ -885,19 +876,9 @@ class _ParametresPageState extends State<ParametresPage>
             activeIcon: Icons.help_rounded,
             label: context.t('settings.section_help'),
           ),
-          if (_userRole == 'admin')
-            (
-              id: 'admin',
-              icon: Icons.admin_panel_settings_outlined,
-              activeIcon: Icons.admin_panel_settings_rounded,
-              label: context.t('settings.section_admin'),
-            ),
         ];
 
-    final effectiveCategory =
-        (_activeDesktopCategory == 'admin' && _userRole != 'admin')
-        ? 'account'
-        : _activeDesktopCategory;
+    final effectiveCategory = _activeDesktopCategory;
     final activeItem = navItems.firstWhere(
       (it) => it.id == effectiveCategory,
       orElse: () => navItems.first,
@@ -1051,12 +1032,6 @@ class _ParametresPageState extends State<ParametresPage>
               AppSectionLabel(context.t('settings.section_about')),
               _buildAboutCard(context),
             ],
-          );
-        case 'admin':
-          return Column(
-            key: const ValueKey('cat_admin'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [buildCategoryHeader(), _buildAdminCard(context)],
           );
         case 'account':
         default:
@@ -1524,84 +1499,6 @@ class _ParametresPageState extends State<ParametresPage>
                   ),
                 );
               }
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAdminCard(BuildContext context) {
-    final c = context.colors;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          AppSettingsTile(
-            icon: Icons.space_dashboard_rounded,
-            iconColor: const Color(0xFF6366F1),
-            title: context.t('admin.hub_open_title'),
-            subtitle: context.t('admin.hub_open_sub'),
-            onTap: () => context.push('/admin'),
-          ),
-          Divider(height: 1, color: c.divider),
-          AppSettingsTile(
-            icon: Icons.admin_panel_settings_rounded,
-            iconColor: c.warning,
-            title: context.t('settings.admin_teachers'),
-            subtitle: context.t('settings.admin_teachers_sub'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (ctx) => const TeacherRequestsAdminPage(),
-                ),
-              );
-            },
-          ),
-          Divider(height: 1, color: c.divider),
-          AppSettingsTile(
-            icon: Icons.newspaper_rounded,
-            iconColor: c.success,
-            title: context.t('settings.admin_media'),
-            subtitle: context.t('settings.admin_media_sub'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (ctx) => const MediaSourcesAdminPage(),
-                ),
-              );
-            },
-          ),
-          Divider(height: 1, color: c.divider),
-          AppSettingsTile(
-            icon: Icons.star_rate_rounded,
-            iconColor: c.warning,
-            title: context.t('settings.admin_feedback'),
-            subtitle: context.t('settings.admin_feedback_sub'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (ctx) => const AppFeedbackAdminPage(),
-                ),
-              );
-            },
-          ),
-          Divider(height: 1, color: c.divider),
-          AppSettingsTile(
-            icon: Icons.flag_rounded,
-            iconColor: c.error,
-            title: context.t('admin.reports_tile_title'),
-            subtitle: context.t('admin.reports_tile_sub'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (ctx) => const AdminReportsPage(),
-                ),
-              );
             },
           ),
         ],

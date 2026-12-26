@@ -20,59 +20,11 @@ import 'app_feedback_admin_page.dart';
 import 'media_sources_admin_page.dart';
 import 'teacher_requests_admin_page.dart';
 
-/// Palette sémantique dédiée à la console d'administration Ngenou.
-class _AdminPalette {
-  final Color live;
-  final Color indigo;
-  final Color violet;
-  final Color rose;
-  final Color amber;
-  final Color cyan;
-  final List<Color> headerGradient;
-
-  const _AdminPalette({
-    required this.live,
-    required this.indigo,
-    required this.violet,
-    required this.rose,
-    required this.amber,
-    required this.cyan,
-    required this.headerGradient,
-  });
-
-  static _AdminPalette of(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (isDark) {
-      return const _AdminPalette(
-        live: Color(0xFF34D399),
-        indigo: Color(0xFF818CF8),
-        violet: Color(0xFFA78BFA),
-        rose: Color(0xFFFB7185),
-        amber: Color(0xFFFBBF24),
-        cyan: Color(0xFF38BDF8),
-        headerGradient: [
-          Color(0xFF11132E),
-          Color(0xFF1E1B4B),
-          Color(0xFF1E3A8A),
-        ],
-      );
-    }
-    return const _AdminPalette(
-      live: Color(0xFF10B981),
-      indigo: Color(0xFF4F46E5),
-      violet: Color(0xFF7C3AED),
-      rose: Color(0xFFE11D48),
-      amber: Color(0xFFD97706),
-      cyan: Color(0xFF0284C7),
-      headerGradient: [
-        Color(0xFF262066),
-        Color(0xFF3730A3),
-        Color(0xFF1D4ED8),
-      ],
-    );
-  }
-}
-
+/// Console d'administration Ngenou — palette sobre & cohérente avec le thème actif.
+/// - Couleur de marque unique (`c.primary` / `c.primaryContainer`) sur la structure
+///   (navigation, filtres, graphiques, actions principales).
+/// - Couleurs sémantiques (`c.success`, `c.warning`, `c.error`) réservées
+///   strictement aux états réels (en ligne, en attente, signalé / suppression).
 class AdminCommandCenterPage extends StatefulWidget {
   final bool embedded;
   final int initialSection;
@@ -105,7 +57,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
 
   final TextEditingController _postSearchCtrl = TextEditingController();
   String _postQuery = '';
-  String _postFilter = 'all'; // all | flagged | question | discovery | project_showcase | discussion
+  String _postFilter = 'all';
 
   late final AnimationController _pulseCtrl;
   Timer? _clockTimer;
@@ -116,9 +68,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     _section = widget.initialSection.clamp(0, 4);
     _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 1800),
     )..repeat(reverse: true);
-    // Rafraîchit les durées "en ligne depuis X min" chaque minute
     _clockTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (mounted) setState(() {});
     });
@@ -242,12 +193,6 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     _ => context.t('admin.hub_role_student'),
   };
 
-  Color _roleColor(_AdminPalette pal, String role) => switch (role) {
-    'admin' => pal.violet,
-    'teacher' => pal.amber,
-    _ => pal.indigo,
-  };
-
   String _levelLabel(BuildContext context, String? level) =>
       switch ((level ?? '').toLowerCase()) {
         'primaire' => context.t('auth.level_primary'),
@@ -263,13 +208,6 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     PostType.projectShowcase => context.t('admin.hub_post_filter_projects'),
     PostType.discussion => context.t('admin.hub_post_filter_discussions'),
     PostType.discovery => context.t('admin.hub_post_filter_discoveries'),
-  };
-
-  Color _postTypeColor(_AdminPalette pal, PostType t) => switch (t) {
-    PostType.question => pal.amber,
-    PostType.projectShowcase => pal.cyan,
-    PostType.discussion => pal.indigo,
-    PostType.discovery => pal.violet,
   };
 
   Future<void> _confirmPromoteTeacher(AdminMemberRecord m) async {
@@ -590,7 +528,6 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final pal = _AdminPalette.of(context);
     final presence = context.watch<PresenceService>();
     final onlineIds = presence.onlineUserIds;
     if (onlineIds.isNotEmpty) {
@@ -600,31 +537,31 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     }
     final onlineVisitors = _resolveOnlineVisitors(onlineIds);
     final snap = _snapshot;
-    const maxWidth = 1180.0;
+    const maxWidth = 1140.0;
 
     final body = Column(
       children: [
-        // ── En-tête exécutif + Alerte urgente + Barre des 5 espaces ──────────
+        // ── En-tête sobre + Bandeau d'état + Navigation unifiée ──────────────
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: maxWidth),
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 context.isDesktop ? AppSpacing.lg : AppSpacing.md,
-                AppSpacing.sm + 2,
+                AppSpacing.sm + 4,
                 context.isDesktop ? AppSpacing.lg : AppSpacing.md,
                 AppSpacing.xs,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildExecutiveHeader(pal, onlineVisitors.length),
+                  _buildExecutiveHeader(c, onlineVisitors.length),
                   if (snap != null) ...[
                     const SizedBox(height: 10),
-                    _buildUrgentStrip(pal, snap),
+                    _buildUrgentStrip(c, snap),
                   ],
                   const SizedBox(height: 12),
-                  _buildWorkspaceBar(pal, onlineVisitors.length, snap),
+                  _buildWorkspaceBar(c, onlineVisitors.length, snap),
                 ],
               ),
             ),
@@ -635,11 +572,11 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           child: _loading && snap == null
               ? const Center(child: CircularProgressIndicator())
               : switch (_section) {
-                  0 => _buildCockpitSection(pal, snap!, onlineVisitors),
-                  1 => _buildMembersSection(pal, snap!, onlineIds),
-                  2 => _buildPostsSection(pal, snap!, onlineIds),
-                  3 => _buildModerationSection(pal, snap),
-                  _ => _buildEcosystemSection(pal, snap),
+                  0 => _buildCockpitSection(c, snap!, onlineVisitors),
+                  1 => _buildMembersSection(c, snap!, onlineIds),
+                  2 => _buildPostsSection(c, snap!, onlineIds),
+                  3 => _buildModerationSection(c, snap),
+                  _ => _buildEcosystemSection(c, snap),
                 },
         ),
       ],
@@ -655,273 +592,174 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     );
   }
 
-  Widget _buildExecutiveHeader(_AdminPalette pal, int liveCount) {
+  Widget _buildExecutiveHeader(AppColorTokens c, int liveCount) {
     final isWide = context.screenWidth >= 700;
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: pal.headerGradient,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: [
-          BoxShadow(
-            color: pal.headerGradient.last.withValues(alpha: 0.28),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
+    return AppCard(
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 20 : 14,
+        vertical: isWide ? 16 : 13,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
+      child: Row(
         children: [
-          Positioned(
-            top: -50,
-            right: -30,
-            child: IgnorePointer(
+          if (!widget.embedded && Navigator.of(context).canPop()) ...[
+            InkWell(
+              onTap: () => Navigator.of(context).pop(),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
               child: Container(
-                width: 180,
-                height: 180,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      pal.violet.withValues(alpha: 0.34),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -60,
-            left: -20,
-            child: IgnorePointer(
-              child: Container(
-                width: 160,
-                height: 160,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      pal.live.withValues(alpha: 0.22),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: isWide ? 22 : 16,
-              vertical: isWide ? 18 : 14,
-            ),
-            child: Row(
-              children: [
-                if (!widget.embedded && Navigator.of(context).canPop()) ...[
-                  InkWell(
-                    onTap: () => Navigator.of(context).pop(),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.24),
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
-                        size: 19,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.admin_panel_settings_rounded,
-                                  size: 13,
-                                  color: pal.amber,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  context.t('admin.hub_badge'),
-                                  style: context.text.labelSmall?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Pill visiteur actif en direct avec point pulsant
-                          InkWell(
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                            onTap: () => setState(() {
-                              _section = 1;
-                              _memberFilter = 'online';
-                            }),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: pal.live.withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.pill,
-                                ),
-                                border: Border.all(
-                                  color: pal.live.withValues(alpha: 0.55),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AnimatedBuilder(
-                                    animation: _pulseCtrl,
-                                    builder: (_, __) => Container(
-                                      width: 7,
-                                      height: 7,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: pal.live,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: pal.live.withValues(
-                                              alpha:
-                                                  0.3 + _pulseCtrl.value * 0.6,
-                                            ),
-                                            blurRadius:
-                                                4 + _pulseCtrl.value * 6,
-                                            spreadRadius:
-                                                _pulseCtrl.value * 1.5,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    context.t('admin.hub_live_badge', {
-                                      'count': '$liveCount',
-                                    }),
-                                    style: context.text.labelSmall?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 10.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        context.t('admin.hub_title'),
-                        style: context.text.headlineMedium?.copyWith(
-                          color: Colors.white,
-                          fontSize: isWide ? 24 : 20,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.t('admin.hub_subtitle'),
-                        style: context.text.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.80),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                InkWell(
-                  onTap: _refreshing
-                      ? null
-                      : () => _loadSnapshot(forceRefresh: true),
+                  color: c.subtleSurface,
                   borderRadius: BorderRadius.circular(AppRadius.chip),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isWide ? 14 : 10,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.28),
+                  border: Border.all(color: c.border),
+                ),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  color: c.textPrimary,
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: c.primaryContainer,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              Icons.admin_panel_settings_rounded,
+              color: c.primary,
+              size: 23,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      context.t('admin.hub_title'),
+                      style: context.text.titleLarge?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_refreshing)
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        else
-                          const Icon(
-                            Icons.refresh_rounded,
-                            color: Colors.white,
-                            size: 18,
+                    // Pastille temps réel discrète et professionnelle
+                    InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      onTap: () => setState(() {
+                        _section = 1;
+                        _memberFilter = 'online';
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.success.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(
+                            color: c.success.withValues(alpha: 0.30),
                           ),
-                        if (isWide) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            context.t('common.refresh'),
-                            style: context.text.labelLarge?.copyWith(
-                              color: Colors.white,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedBuilder(
+                              animation: _pulseCtrl,
+                              builder: (_, __) => Container(
+                                width: 6.5,
+                                height: 6.5,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: c.success.withValues(
+                                    alpha: 0.65 + _pulseCtrl.value * 0.35,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ],
+                            const SizedBox(width: 6),
+                            Text(
+                              context.t('admin.hub_live_badge', {
+                                'count': '$liveCount',
+                              }),
+                              style: context.text.labelSmall?.copyWith(
+                                color: c.success,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  context.t('admin.hub_subtitle'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          InkWell(
+            onTap: _refreshing ? null : () => _loadSnapshot(forceRefresh: true),
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: isWide ? 12 : 9,
+                vertical: 9,
+              ),
+              decoration: BoxDecoration(
+                color: c.subtleSurface,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_refreshing)
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: c.primary,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.refresh_rounded,
+                      color: c.textPrimary,
+                      size: 18,
+                    ),
+                  if (isWide) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      context.t('common.refresh'),
+                      style: context.text.labelLarge?.copyWith(
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
@@ -929,13 +767,13 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     );
   }
 
-  Widget _buildUrgentStrip(_AdminPalette pal, AdminDashboardSnapshot snap) {
+  Widget _buildUrgentStrip(AppColorTokens c, AdminDashboardSnapshot snap) {
     final alerts = <Widget>[];
     if (snap.pendingReportsCount > 0) {
       alerts.add(
         _alertChip(
-          color: pal.rose,
-          icon: Icons.flag_rounded,
+          color: c.error,
+          icon: Icons.flag_outlined,
           label: context.t('admin.hub_alert_reports', {
             'count': '${snap.pendingReportsCount}',
           }),
@@ -949,8 +787,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     if (snap.pendingTeacherRequestsCount > 0) {
       alerts.add(
         _alertChip(
-          color: pal.amber,
-          icon: Icons.school_rounded,
+          color: c.warning,
+          icon: Icons.school_outlined,
           label: context.t('admin.hub_alert_teachers', {
             'count': '${snap.pendingTeacherRequestsCount}',
           }),
@@ -964,8 +802,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     if (snap.newFeedbackCount > 0) {
       alerts.add(
         _alertChip(
-          color: pal.cyan,
-          icon: Icons.rate_review_rounded,
+          color: c.primary,
+          icon: Icons.rate_review_outlined,
           label: context.t('admin.hub_alert_feedback', {
             'count': '${snap.newFeedbackCount}',
           }),
@@ -981,20 +819,20 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: pal.live.withValues(alpha: 0.10),
+          color: c.cardSurface,
           borderRadius: BorderRadius.circular(AppRadius.chip),
-          border: Border.all(color: pal.live.withValues(alpha: 0.28)),
+          border: Border.all(color: c.border),
         ),
         child: Row(
           children: [
-            Icon(Icons.verified_rounded, size: 17, color: pal.live),
+            Icon(Icons.verified_outlined, size: 16, color: c.success),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 context.t('admin.hub_all_clear'),
                 style: context.text.bodySmall?.copyWith(
-                  color: pal.live,
-                  fontWeight: FontWeight.w700,
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -1012,8 +850,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     required String label,
     required VoidCallback onTap,
   }) {
+    final c = context.colors;
     return Material(
-      color: color.withValues(alpha: 0.12),
+      color: c.cardSurface,
       borderRadius: BorderRadius.circular(AppRadius.pill),
       child: InkWell(
         onTap: onTap,
@@ -1027,12 +866,12 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: color),
+              Icon(icon, size: 14, color: color),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: context.text.labelSmall?.copyWith(
-                  color: color,
+                  color: c.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1046,7 +885,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   }
 
   Widget _buildWorkspaceBar(
-    _AdminPalette pal,
+    AppColorTokens c,
     int liveCount,
     AdminDashboardSnapshot? snap,
   ) {
@@ -1059,36 +898,35 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
       (
         icon: Icons.space_dashboard_rounded,
         label: context.t('admin.hub_tab_overview'),
-        color: pal.indigo,
         badge: 0,
+        urgent: false,
       ),
       (
         icon: Icons.groups_2_rounded,
         label: context.t('admin.hub_tab_members'),
-        color: pal.live,
         badge: liveCount,
+        urgent: false,
       ),
       (
         icon: Icons.dynamic_feed_rounded,
         label: context.t('admin.hub_tab_posts'),
-        color: pal.violet,
         badge: 0,
+        urgent: false,
       ),
       (
         icon: Icons.gavel_rounded,
         label: context.t('admin.hub_tab_moderation'),
-        color: pal.rose,
         badge: modBadge,
+        urgent: modBadge > 0,
       ),
       (
         icon: Icons.layers_rounded,
         label: context.t('admin.hub_tab_ecosystem'),
-        color: pal.cyan,
         badge: ecoBadge,
+        urgent: false,
       ),
     ];
 
-    final c = context.colors;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -1099,7 +937,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Material(
-              color: active ? t.color : c.cardSurface,
+              color: active ? c.primary : c.cardSurface,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               child: InkWell(
                 onTap: () => setState(() => _section = i),
@@ -1112,8 +950,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     border: Border.all(
-                      color: active ? t.color : c.border,
-                      width: 1.1,
+                      color: active ? c.primary : c.border,
+                      width: 1,
                     ),
                   ),
                   child: Row(
@@ -1122,14 +960,14 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                       Icon(
                         t.icon,
                         size: 16,
-                        color: active ? Colors.white : t.color,
+                        color: active ? c.onPrimary : c.textSecondary,
                       ),
                       const SizedBox(width: 7),
                       Text(
                         t.label,
                         style: context.text.labelLarge?.copyWith(
-                          color: active ? Colors.white : c.textPrimary,
-                          fontWeight: FontWeight.w700,
+                          color: active ? c.onPrimary : c.textPrimary,
+                          fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                           fontSize: 12.5,
                         ),
                       ),
@@ -1142,8 +980,10 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                           ),
                           decoration: BoxDecoration(
                             color: active
-                                ? Colors.white.withValues(alpha: 0.25)
-                                : t.color.withValues(alpha: 0.16),
+                                ? c.onPrimary.withValues(alpha: 0.22)
+                                : (t.urgent
+                                      ? c.error.withValues(alpha: 0.14)
+                                      : c.subtleSurface),
                             borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Text(
@@ -1151,7 +991,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
-                              color: active ? Colors.white : t.color,
+                              color: active
+                                  ? c.onPrimary
+                                  : (t.urgent ? c.error : c.textSecondary),
                             ),
                           ),
                         ),
@@ -1170,16 +1012,15 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   // ── SECTION 0 : COCKPIT (VUE D'ENSEMBLE) ───────────────────────────────────
 
   Widget _buildCockpitSection(
-    _AdminPalette pal,
+    AppColorTokens c,
     AdminDashboardSnapshot snap,
     List<AdminMemberRecord> onlineVisitors,
   ) {
-    final c = context.colors;
     final hPad = context.isDesktop ? AppSpacing.lg : AppSpacing.md;
     final isWide = context.screenWidth >= 960;
 
     return RefreshIndicator(
-      color: pal.indigo,
+      color: c.primary,
       onRefresh: () => _loadSnapshot(forceRefresh: true),
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(
@@ -1188,16 +1029,14 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
         padding: EdgeInsets.fromLTRB(hPad, AppSpacing.sm, hPad, 96),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1180),
+            constraints: const BoxConstraints(maxWidth: 1140),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Grille KPI colorée ────────────────────────────────────────
+                // ── Grille KPI sobre et unifiée ──────────────────────────────
                 LayoutBuilder(
                   builder: (_, constraints) {
-                    final cols = constraints.maxWidth >= 920
-                        ? 3
-                        : (constraints.maxWidth >= 500 ? 2 : 2);
+                    final cols = constraints.maxWidth >= 900 ? 3 : 2;
                     const gap = 12.0;
                     final cardW =
                         (constraints.maxWidth - gap * (cols - 1)) / cols;
@@ -1207,7 +1046,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         value: '${onlineVisitors.length}',
                         pill: context.t('admin.hub_kpi_online_pill'),
                         icon: Icons.radar_rounded,
-                        color: pal.live,
+                        iconColor: c.success,
                         onTap: () => setState(() {
                           _section = 1;
                           _memberFilter = 'online';
@@ -1217,8 +1056,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         title: context.t('admin.hub_kpi_users'),
                         value: '${snap.totalUsers}',
                         pill: '+${snap.newUsers7d} / 7j',
-                        icon: Icons.people_alt_rounded,
-                        color: pal.indigo,
+                        icon: Icons.people_alt_outlined,
+                        iconColor: c.primary,
                         onTap: () => setState(() {
                           _section = 1;
                           _memberFilter = 'all';
@@ -1228,16 +1067,21 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         title: context.t('admin.hub_kpi_posts'),
                         value: '${snap.totalPosts}',
                         pill: '+${snap.newPosts7d} / 7j',
-                        icon: Icons.article_rounded,
-                        color: pal.violet,
+                        icon: Icons.article_outlined,
+                        iconColor: c.primary,
                         onTap: () => setState(() => _section = 2),
                       ),
                       _KpiCardData(
                         title: context.t('admin.hub_kpi_reports'),
                         value: '${snap.pendingReportsCount}',
                         pill: '${snap.totalReportsCount} total',
-                        icon: Icons.shield_outlined,
-                        color: pal.rose,
+                        icon: Icons.flag_outlined,
+                        iconColor: snap.pendingReportsCount > 0
+                            ? c.error
+                            : c.primary,
+                        highlightBorder: snap.pendingReportsCount > 0
+                            ? c.error.withValues(alpha: 0.42)
+                            : null,
                         onTap: () => setState(() {
                           _section = 3;
                           _modSubTab = 0;
@@ -1247,8 +1091,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         title: context.t('admin.hub_kpi_teachers'),
                         value: '${snap.teachersCount}',
                         pill: '${snap.pendingTeacherRequestsCount} en attente',
-                        icon: Icons.co_present_rounded,
-                        color: pal.amber,
+                        icon: Icons.co_present_outlined,
+                        iconColor: c.primary,
                         onTap: () => setState(() {
                           _section = 3;
                           _modSubTab = 1;
@@ -1258,9 +1102,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         title: context.t('admin.hub_kpi_ecosystem'),
                         value: '${snap.publicCoursesCount}',
                         pill:
-                            '${snap.groupsCount} grp • ${snap.averageRating.toStringAsFixed(1)}★',
-                        icon: Icons.hub_rounded,
-                        color: pal.cyan,
+                            '${snap.groupsCount} grp · ${snap.averageRating.toStringAsFixed(1)}★',
+                        icon: Icons.hub_outlined,
+                        iconColor: c.primary,
                         onTap: () => setState(() => _section = 4),
                       ),
                     ];
@@ -1271,7 +1115,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         for (final k in kpis)
                           SizedBox(
                             width: cardW,
-                            child: _buildKpiCard(k),
+                            child: _buildKpiCard(c, k),
                           ),
                       ],
                     );
@@ -1279,8 +1123,12 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                 ),
                 const SizedBox(height: 16),
 
-                // ── Visiteurs actifs en direct (avec leurs noms !) ───────────
-                _buildLiveVisitorsPanel(pal, onlineVisitors),
+                // ── Visiteurs actifs en direct (avec leurs noms) ──────────────
+                _buildLiveVisitorsPanel(c, onlineVisitors),
+                const SizedBox(height: 16),
+
+                // ── Modules d'administration directe (rapatriés des Paramètres)
+                _buildAdminModulesCard(c, snap),
                 const SizedBox(height: 16),
 
                 // ── Graphique 7 jours + Répartition ──────────────────────────
@@ -1290,19 +1138,19 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                     children: [
                       Expanded(
                         flex: 6,
-                        child: _buildActivityChartCard(pal, snap),
+                        child: _buildActivityChartCard(c, snap),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
                         flex: 5,
-                        child: _buildDistributionCard(pal, snap),
+                        child: _buildDistributionCard(c, snap),
                       ),
                     ],
                   )
                 else ...[
-                  _buildActivityChartCard(pal, snap),
+                  _buildActivityChartCard(c, snap),
                   const SizedBox(height: 14),
-                  _buildDistributionCard(pal, snap),
+                  _buildDistributionCard(c, snap),
                 ],
                 const SizedBox(height: 16),
 
@@ -1316,8 +1164,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         children: [
                           Icon(
                             Icons.dynamic_feed_rounded,
-                            size: 19,
-                            color: pal.violet,
+                            size: 18,
+                            color: c.primary,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -1344,7 +1192,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         )
                       else
                         for (final rec in snap.recentPosts.take(4)) ...[
-                          _buildCompactPostRow(pal, rec),
+                          _buildCompactPostRow(c, rec),
                           if (rec != snap.recentPosts.take(4).last)
                             Divider(height: 16, color: c.divider),
                         ],
@@ -1359,9 +1207,171 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     );
   }
 
-  Widget _buildKpiCard(_KpiCardData k) {
-    final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildAdminModulesCard(AppColorTokens c, AdminDashboardSnapshot snap) {
+    final rows = [
+      (
+        icon: Icons.admin_panel_settings_outlined,
+        title: context.t('settings.admin_teachers'),
+        subtitle: context.t('settings.admin_teachers_sub'),
+        badge: snap.pendingTeacherRequestsCount,
+        urgent: false,
+        onTap: () => setState(() {
+          _section = 3;
+          _modSubTab = 1;
+        }),
+      ),
+      (
+        icon: Icons.flag_outlined,
+        title: context.t('admin.reports_tile_title'),
+        subtitle: context.t('admin.reports_tile_sub'),
+        badge: snap.pendingReportsCount,
+        urgent: snap.pendingReportsCount > 0,
+        onTap: () => setState(() {
+          _section = 3;
+          _modSubTab = 0;
+        }),
+      ),
+      (
+        icon: Icons.newspaper_outlined,
+        title: context.t('settings.admin_media'),
+        subtitle: context.t('settings.admin_media_sub'),
+        badge: 0,
+        urgent: false,
+        onTap: () => setState(() {
+          _section = 4;
+          _ecoSubTab = 1;
+        }),
+      ),
+      (
+        icon: Icons.star_outline_rounded,
+        title: context.t('settings.admin_feedback'),
+        subtitle: context.t('settings.admin_feedback_sub'),
+        badge: snap.newFeedbackCount,
+        urgent: false,
+        onTap: () => setState(() {
+          _section = 4;
+          _ecoSubTab = 0;
+        }),
+      ),
+      (
+        icon: Icons.system_update_outlined,
+        title: context.t('admin.hub_eco_releases'),
+        subtitle:
+            '${snap.releases.length} version(s) · ${context.t('admin.hub_release_published')}',
+        badge: 0,
+        urgent: false,
+        onTap: () => setState(() {
+          _section = 4;
+          _ecoSubTab = 2;
+        }),
+      ),
+    ];
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Text(
+              context.t('settings.section_admin'),
+              style: context.text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Divider(height: 1, color: c.divider),
+          for (int i = 0; i < rows.length; i++) ...[
+            InkWell(
+              onTap: rows[i].onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: rows[i].urgent
+                            ? c.error.withValues(alpha: 0.12)
+                            : c.primaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        rows[i].icon,
+                        size: 18,
+                        color: rows[i].urgent ? c.error : c.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            rows[i].title,
+                            style: context.text.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            rows[i].subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (rows[i].badge > 0) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: rows[i].urgent
+                              ? c.error.withValues(alpha: 0.14)
+                              : c.primaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          '${rows[i].badge}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: rows[i].urgent ? c.error : c.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 19,
+                      color: c.textDisabled,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (i < rows.length - 1) Divider(height: 1, color: c.divider),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiCard(AppColorTokens c, _KpiCardData k) {
     return Material(
       color: c.cardSurface,
       borderRadius: BorderRadius.circular(AppRadius.card),
@@ -1373,16 +1383,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(
-              color: k.color.withValues(alpha: isDark ? 0.30 : 0.20),
-              width: 1.15,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                k.color.withValues(alpha: isDark ? 0.12 : 0.06),
-                c.cardSurface,
-              ],
+              color: k.highlightBorder ?? c.border,
+              width: 1,
             ),
           ),
           child: Column(
@@ -1394,10 +1396,10 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: k.color.withValues(alpha: isDark ? 0.22 : 0.14),
-                      borderRadius: BorderRadius.circular(11),
+                      color: k.iconColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(k.icon, color: k.color, size: 19),
+                    child: Icon(k.icon, color: k.iconColor, size: 19),
                   ),
                   const Spacer(),
                   Flexible(
@@ -1407,17 +1409,17 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: k.color.withValues(alpha: 0.12),
+                        color: c.subtleSurface,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(
                         k.pill,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: context.text.labelSmall?.copyWith(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: k.color,
+                          color: c.textSecondary,
                         ),
                       ),
                     ),
@@ -1429,9 +1431,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                 k.value,
                 style: context.text.headlineMedium?.copyWith(
                   color: c.textPrimary,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                  fontSize: 25,
                 ),
               ),
               const SizedBox(height: 2),
@@ -1452,10 +1454,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   }
 
   Widget _buildLiveVisitorsPanel(
-    _AdminPalette pal,
+    AppColorTokens c,
     List<AdminMemberRecord> visitors,
   ) {
-    final c = context.colors;
     return AppCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1464,17 +1465,11 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           Row(
             children: [
               Container(
-                width: 10,
-                height: 10,
+                width: 9,
+                height: 9,
                 decoration: BoxDecoration(
-                  color: pal.live,
+                  color: c.success,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: pal.live.withValues(alpha: 0.5),
-                      blurRadius: 8,
-                    ),
-                  ],
                 ),
               ),
               const SizedBox(width: 9),
@@ -1546,9 +1541,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(AppRadius.card),
-                            border: Border.all(
-                              color: pal.live.withValues(alpha: 0.30),
-                            ),
+                            border: Border.all(color: c.border),
                           ),
                           child: Row(
                             children: [
@@ -1566,7 +1559,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                                       width: 11,
                                       height: 11,
                                       decoration: BoxDecoration(
-                                        color: pal.live,
+                                        color: c.success,
                                         shape: BoxShape.circle,
                                         border: Border.all(
                                           color: c.subtleSurface,
@@ -1599,7 +1592,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
-                                        color: _roleColor(pal, v.role),
+                                        color: c.primary,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -1635,11 +1628,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     );
   }
 
-  Widget _buildActivityChartCard(
-    _AdminPalette pal,
-    AdminDashboardSnapshot snap,
-  ) {
-    final c = context.colors;
+  Widget _buildActivityChartCard(AppColorTokens c, AdminDashboardSnapshot snap) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryBar = c.primary.withValues(alpha: isDark ? 0.38 : 0.28);
     final pts = snap.dailyActivity7d;
     int maxVal = 1;
     for (final p in pts) {
@@ -1654,7 +1645,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
         children: [
           Row(
             children: [
-              Icon(Icons.trending_up_rounded, size: 19, color: pal.indigo),
+              Icon(Icons.trending_up_rounded, size: 18, color: c.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1670,8 +1661,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           Wrap(
             spacing: 14,
             children: [
-              _legendDot(pal.indigo, context.t('admin.hub_chart_users')),
-              _legendDot(pal.violet, context.t('admin.hub_chart_posts')),
+              _legendDot(c.primary, context.t('admin.hub_chart_users')),
+              _legendDot(secondaryBar, context.t('admin.hub_chart_posts')),
             ],
           ),
           const SizedBox(height: 18),
@@ -1694,14 +1685,14 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                               height: p.newUsers == 0
                                   ? 4
                                   : (p.newUsers / maxVal) * maxBarHeight,
-                              color: pal.indigo,
+                              color: c.primary,
                             ),
                             const SizedBox(width: 3),
                             _chartBar(
                               height: p.newPosts == 0
                                   ? 4
                                   : (p.newPosts / maxVal) * maxBarHeight,
-                              color: pal.violet,
+                              color: secondaryBar,
                             ),
                           ],
                         ),
@@ -1732,7 +1723,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
       height: height.clamp(4.0, 110.0),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
       ),
     );
   }
@@ -1752,10 +1743,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     );
   }
 
-  Widget _buildDistributionCard(
-    _AdminPalette pal,
-    AdminDashboardSnapshot snap,
-  ) {
+  Widget _buildDistributionCard(AppColorTokens c, AdminDashboardSnapshot snap) {
     final total = math.max(1, snap.totalUsers);
     return AppCard(
       padding: const EdgeInsets.all(16),
@@ -1764,7 +1752,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
         children: [
           Row(
             children: [
-              Icon(Icons.pie_chart_rounded, size: 19, color: pal.cyan),
+              Icon(Icons.pie_chart_outline_rounded, size: 18, color: c.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1778,38 +1766,38 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           ),
           const SizedBox(height: 14),
           _distBar(
+            c: c,
             label: context.t('admin.hub_role_student'),
             count: snap.studentsCount,
             total: total,
-            color: pal.indigo,
           ),
           const SizedBox(height: 9),
           _distBar(
+            c: c,
             label: context.t('admin.hub_role_teacher'),
             count: snap.teachersCount,
             total: total,
-            color: pal.amber,
           ),
           const SizedBox(height: 9),
           _distBar(
+            c: c,
             label: context.t('auth.level_secondary'),
             count: snap.levelCounts['secondaire'] ?? 0,
             total: total,
-            color: pal.cyan,
           ),
           const SizedBox(height: 9),
           _distBar(
+            c: c,
             label: context.t('auth.level_higher'),
             count: snap.levelCounts['superieur'] ?? 0,
             total: total,
-            color: pal.violet,
           ),
           const SizedBox(height: 9),
           _distBar(
+            c: c,
             label: 'FR / EN',
             count: snap.languageCounts['fr'] ?? 0,
             total: total,
-            color: pal.live,
             customValue:
                 '${snap.languageCounts['fr'] ?? 0} FR · ${snap.languageCounts['en'] ?? 0} EN',
           ),
@@ -1819,13 +1807,12 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   }
 
   Widget _distBar({
+    required AppColorTokens c,
     required String label,
     required int count,
     required int total,
-    required Color color,
     String? customValue,
   }) {
-    final c = context.colors;
     final ratio = (count / math.max(1, total)).clamp(0.0, 1.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1844,8 +1831,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
             Text(
               customValue ?? '$count (${(ratio * 100).round()}%)',
               style: context.text.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w800,
+                color: c.textSecondary,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -1857,17 +1844,16 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
             value: ratio,
             minHeight: 6,
             backgroundColor: c.subtleSurface,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
+            valueColor: AlwaysStoppedAnimation<Color>(c.primary),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCompactPostRow(_AdminPalette pal, AdminPostRecord rec) {
-    final c = context.colors;
+  Widget _buildCompactPostRow(AppColorTokens c, AdminPostRecord rec) {
     final p = rec.post;
-    final typeColor = _postTypeColor(pal, p.postType);
+    final flagged = rec.reportCount > 0;
     return InkWell(
       onTap: () => Navigator.push(
         context,
@@ -1897,7 +1883,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                   ),
                 ),
                 Text(
-                  '${p.authorName} • ${_formatShortDate(p.createdAt)} • ${p.reactionsCount}♥ ${p.commentsCount}💬',
+                  '${p.authorName} · ${_formatShortDate(p.createdAt)} · ${p.reactionsCount}♥ ${p.commentsCount}💬',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.text.bodySmall?.copyWith(
@@ -1908,24 +1894,14 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: (rec.reportCount > 0 ? pal.rose : typeColor).withValues(
-                alpha: 0.14,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
-            child: Text(
-              rec.reportCount > 0
-                  ? '⚑ ${rec.reportCount}'
-                  : _postTypeLabel(context, p.postType),
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: rec.reportCount > 0 ? pal.rose : typeColor,
-              ),
-            ),
+          _smallTag(
+            flagged
+                ? '⚑ ${rec.reportCount}'
+                : _postTypeLabel(context, p.postType),
+            flagged ? c.error : c.textSecondary,
+            bgColor: flagged
+                ? c.error.withValues(alpha: 0.12)
+                : c.subtleSurface,
           ),
         ],
       ),
@@ -1935,7 +1911,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   // ── SECTION 1 : VISITEURS & MEMBRES ────────────────────────────────────────
 
   Widget _buildMembersSection(
-    _AdminPalette pal,
+    AppColorTokens c,
     AdminDashboardSnapshot snap,
     Set<String> onlineIds,
   ) {
@@ -1968,10 +1944,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           m.role.toLowerCase().contains(query);
     }).toList();
 
-    final c = context.colors;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1180),
+        constraints: const BoxConstraints(maxWidth: 1140),
         child: Column(
           children: [
             Padding(
@@ -1981,7 +1956,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                 onChanged: (v) => setState(() => _memberQuery = v),
                 decoration: InputDecoration(
                   hintText: context.t('admin.hub_members_search'),
-                  prefixIcon: Icon(Icons.search_rounded, color: pal.indigo),
+                  prefixIcon: Icon(Icons.search_rounded, color: c.textSecondary),
                   suffixIcon: _memberQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.close_rounded, size: 18),
@@ -2011,37 +1986,37 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
               child: Row(
                 children: [
                   _filterChip(
+                    c,
                     'all',
                     '${context.t('admin.hub_filter_all')} (${allMembers.length})',
-                    pal.indigo,
                     _memberFilter,
                     (v) => setState(() => _memberFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'online',
                     '${context.t('admin.hub_filter_online')} (${onlineIds.length})',
-                    pal.live,
                     _memberFilter,
                     (v) => setState(() => _memberFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'teacher',
                     '${context.t('admin.hub_role_teacher')} (${snap.teachersCount})',
-                    pal.amber,
                     _memberFilter,
                     (v) => setState(() => _memberFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'student',
                     '${context.t('admin.hub_role_student')} (${snap.studentsCount})',
-                    pal.cyan,
                     _memberFilter,
                     (v) => setState(() => _memberFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'admin',
                     '${context.t('admin.hub_role_admin')} (${snap.adminsCount})',
-                    pal.violet,
                     _memberFilter,
                     (v) => setState(() => _memberFilter = v),
                   ),
@@ -2056,7 +2031,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                       subtitle: '',
                     )
                   : RefreshIndicator(
-                      color: pal.live,
+                      color: c.primary,
                       onRefresh: () => _loadSnapshot(forceRefresh: true),
                       child: ListView.separated(
                         padding: EdgeInsets.fromLTRB(
@@ -2068,7 +2043,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         itemCount: filtered.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (_, i) => _buildMemberCard(
-                          pal,
+                          c,
                           filtered[i],
                           onlineIds.contains(filtered[i].id),
                         ),
@@ -2082,12 +2057,11 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   }
 
   Widget _buildMemberCard(
-    _AdminPalette pal,
+    AppColorTokens c,
     AdminMemberRecord m,
     bool isOnline,
   ) {
-    final c = context.colors;
-    final rColor = _roleColor(pal, m.role);
+    final isElevated = m.role == 'admin' || m.role == 'teacher';
     return AppCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -2110,7 +2084,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         width: 12,
                         height: 12,
                         decoration: BoxDecoration(
-                          color: pal.live,
+                          color: c.success,
                           shape: BoxShape.circle,
                           border: Border.all(color: c.cardSurface, width: 2),
                         ),
@@ -2140,26 +2114,34 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                           Icon(
                             Icons.verified_rounded,
                             size: 15,
-                            color: pal.cyan,
+                            color: c.primary,
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        _smallTag(_roleLabel(context, m.role), rColor),
+                        _smallTag(
+                          _roleLabel(context, m.role),
+                          isElevated ? c.primary : c.textSecondary,
+                          bgColor: isElevated
+                              ? c.primaryContainer
+                              : c.subtleSurface,
+                        ),
                         _smallTag(
                           _levelLabel(context, m.schoolLevel),
                           c.textSecondary,
+                          bgColor: c.subtleSurface,
                         ),
                         if (m.preferredLanguage != null &&
                             m.preferredLanguage!.isNotEmpty)
                           _smallTag(
                             m.preferredLanguage!.toUpperCase(),
-                            pal.indigo,
+                            c.textSecondary,
+                            bgColor: c.subtleSurface,
                           ),
                         if (isOnline)
                           _smallTag(
@@ -2167,7 +2149,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                               context,
                               PresenceService.instance.onlineSince(m.id),
                             ),
-                            pal.live,
+                            c.success,
+                            bgColor: c.success.withValues(alpha: 0.12),
                           ),
                       ],
                     ),
@@ -2196,7 +2179,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
               if (m.aiTokensToday > 0 || m.aiCoursesToday > 0)
                 _smallTag(
                   'IA: ${m.aiTokensToday} tok · ${m.aiCoursesToday} cours',
-                  pal.violet,
+                  c.primary,
+                  bgColor: c.primaryContainer,
                 ),
             ],
           ),
@@ -2221,14 +2205,14 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
               if (m.role == 'student')
                 FilledButton.tonalIcon(
                   onPressed: () => _confirmPromoteTeacher(m),
-                  icon: Icon(Icons.verified_rounded, size: 16, color: pal.amber),
+                  icon: Icon(Icons.verified_rounded, size: 16, color: c.primary),
                   label: Text(context.t('admin.hub_promote_action')),
                 ),
               if (m.role == 'teacher')
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: pal.rose,
-                    side: BorderSide(color: pal.rose.withValues(alpha: 0.4)),
+                    foregroundColor: c.error,
+                    side: BorderSide(color: c.error.withValues(alpha: 0.4)),
                   ),
                   onPressed: () => _confirmRevokeTeacher(m),
                   icon: const Icon(Icons.person_off_rounded, size: 16),
@@ -2244,11 +2228,10 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   // ── SECTION 2 : SUPERVISION DES PUBLICATIONS ───────────────────────────────
 
   Widget _buildPostsSection(
-    _AdminPalette pal,
+    AppColorTokens c,
     AdminDashboardSnapshot snap,
     Set<String> onlineIds,
   ) {
-    final c = context.colors;
     final hPad = context.isDesktop ? AppSpacing.lg : AppSpacing.md;
     final query = _postQuery.trim().toLowerCase();
 
@@ -2272,7 +2255,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1180),
+        constraints: const BoxConstraints(maxWidth: 1140),
         child: Column(
           children: [
             Padding(
@@ -2282,7 +2265,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                 onChanged: (v) => setState(() => _postQuery = v),
                 decoration: InputDecoration(
                   hintText: context.t('admin.hub_posts_search'),
-                  prefixIcon: Icon(Icons.search_rounded, color: pal.violet),
+                  prefixIcon: Icon(Icons.search_rounded, color: c.textSecondary),
                   suffixIcon: _postQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.close_rounded, size: 18),
@@ -2312,44 +2295,45 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
               child: Row(
                 children: [
                   _filterChip(
+                    c,
                     'all',
                     '${context.t('admin.hub_filter_all')} (${snap.recentPosts.length})',
-                    pal.violet,
                     _postFilter,
                     (v) => setState(() => _postFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'flagged',
                     '${context.t('admin.hub_post_filter_flagged')} ($flaggedCount)',
-                    pal.rose,
                     _postFilter,
                     (v) => setState(() => _postFilter = v),
+                    accentOverride: flaggedCount > 0 ? c.error : null,
                   ),
                   _filterChip(
+                    c,
                     'question',
                     context.t('admin.hub_post_filter_questions'),
-                    pal.amber,
                     _postFilter,
                     (v) => setState(() => _postFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'discovery',
                     context.t('admin.hub_post_filter_discoveries'),
-                    pal.indigo,
                     _postFilter,
                     (v) => setState(() => _postFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'project_showcase',
                     context.t('admin.hub_post_filter_projects'),
-                    pal.cyan,
                     _postFilter,
                     (v) => setState(() => _postFilter = v),
                   ),
                   _filterChip(
+                    c,
                     'discussion',
                     context.t('admin.hub_post_filter_discussions'),
-                    pal.live,
                     _postFilter,
                     (v) => setState(() => _postFilter = v),
                   ),
@@ -2364,7 +2348,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                       subtitle: '',
                     )
                   : RefreshIndicator(
-                      color: pal.violet,
+                      color: c.primary,
                       onRefresh: () => _loadSnapshot(forceRefresh: true),
                       child: ListView.separated(
                         padding: EdgeInsets.fromLTRB(
@@ -2376,7 +2360,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         itemCount: filtered.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (_, i) => _buildPostSupervisionCard(
-                          pal,
+                          c,
                           filtered[i],
                           onlineIds.contains(filtered[i].post.authorId),
                         ),
@@ -2390,13 +2374,11 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   }
 
   Widget _buildPostSupervisionCard(
-    _AdminPalette pal,
+    AppColorTokens c,
     AdminPostRecord rec,
     bool authorOnline,
   ) {
-    final c = context.colors;
     final p = rec.post;
-    final tColor = _postTypeColor(pal, p.postType);
     return AppCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -2419,7 +2401,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                         width: 10,
                         height: 10,
                         decoration: BoxDecoration(
-                          color: pal.live,
+                          color: c.success,
                           shape: BoxShape.circle,
                           border: Border.all(color: c.cardSurface, width: 1.5),
                         ),
@@ -2452,9 +2434,17 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
               Wrap(
                 spacing: 6,
                 children: [
-                  _smallTag(_postTypeLabel(context, p.postType), tColor),
+                  _smallTag(
+                    _postTypeLabel(context, p.postType),
+                    c.textSecondary,
+                    bgColor: c.subtleSurface,
+                  ),
                   if (rec.reportCount > 0)
-                    _smallTag('⚑ ${rec.reportCount}', pal.rose),
+                    _smallTag(
+                      '⚑ ${rec.reportCount}',
+                      c.error,
+                      bgColor: c.error.withValues(alpha: 0.12),
+                    ),
                 ],
               ),
             ],
@@ -2483,12 +2473,24 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           const SizedBox(height: 10),
           Row(
             children: [
-              _smallTag('${p.reactionsCount} ♥', pal.rose),
+              _smallTag(
+                '${p.reactionsCount} ♥',
+                c.textSecondary,
+                bgColor: c.subtleSurface,
+              ),
               const SizedBox(width: 6),
-              _smallTag('${p.commentsCount} 💬', pal.indigo),
+              _smallTag(
+                '${p.commentsCount} 💬',
+                c.textSecondary,
+                bgColor: c.subtleSurface,
+              ),
               if (p.mediaUrls.isNotEmpty) ...[
                 const SizedBox(width: 6),
-                _smallTag('${p.mediaUrls.length} 🖼', pal.cyan),
+                _smallTag(
+                  '${p.mediaUrls.length} 🖼',
+                  c.textSecondary,
+                  bgColor: c.subtleSurface,
+                ),
               ],
             ],
           ),
@@ -2520,8 +2522,8 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: pal.rose,
-                  side: BorderSide(color: pal.rose.withValues(alpha: 0.4)),
+                  foregroundColor: c.error,
+                  side: BorderSide(color: c.error.withValues(alpha: 0.4)),
                 ),
                 onPressed: () => _confirmDeletePost(rec),
                 icon: const Icon(Icons.delete_outline_rounded, size: 16),
@@ -2537,7 +2539,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   // ── SECTION 3 : MODÉRATION & ENSEIGNANTS ───────────────────────────────────
 
   Widget _buildModerationSection(
-    _AdminPalette pal,
+    AppColorTokens c,
     AdminDashboardSnapshot? snap,
   ) {
     final hPad = context.isDesktop ? AppSpacing.lg : AppSpacing.md;
@@ -2551,19 +2553,19 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
               child: Row(
                 children: [
                   _subTogglePill(
+                    c: c,
                     label:
                         '${context.t('admin.hub_mod_reports')} (${snap?.pendingReportsCount ?? 0})',
-                    icon: Icons.flag_rounded,
-                    color: pal.rose,
+                    icon: Icons.flag_outlined,
                     selected: _modSubTab == 0,
                     onTap: () => setState(() => _modSubTab = 0),
                   ),
                   const SizedBox(width: 8),
                   _subTogglePill(
+                    c: c,
                     label:
                         '${context.t('admin.hub_mod_teachers')} (${snap?.pendingTeacherRequestsCount ?? 0})',
-                    icon: Icons.verified_user_rounded,
-                    color: pal.amber,
+                    icon: Icons.verified_user_outlined,
                     selected: _modSubTab == 1,
                     onTap: () => setState(() => _modSubTab = 1),
                   ),
@@ -2584,7 +2586,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   // ── SECTION 4 : ÉCOSYSTÈME, AVIS & VERSIONS ────────────────────────────────
 
   Widget _buildEcosystemSection(
-    _AdminPalette pal,
+    AppColorTokens c,
     AdminDashboardSnapshot? snap,
   ) {
     final hPad = context.isDesktop ? AppSpacing.lg : AppSpacing.md;
@@ -2600,27 +2602,27 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                 child: Row(
                   children: [
                     _subTogglePill(
+                      c: c,
                       label:
                           '${context.t('admin.hub_eco_feedback')} (${snap?.newFeedbackCount ?? 0})',
-                      icon: Icons.star_rate_rounded,
-                      color: pal.amber,
+                      icon: Icons.star_outline_rounded,
                       selected: _ecoSubTab == 0,
                       onTap: () => setState(() => _ecoSubTab = 0),
                     ),
                     const SizedBox(width: 8),
                     _subTogglePill(
+                      c: c,
                       label: context.t('admin.hub_eco_media'),
-                      icon: Icons.newspaper_rounded,
-                      color: pal.cyan,
+                      icon: Icons.newspaper_outlined,
                       selected: _ecoSubTab == 1,
                       onTap: () => setState(() => _ecoSubTab = 1),
                     ),
                     const SizedBox(width: 8),
                     _subTogglePill(
+                      c: c,
                       label:
                           '${context.t('admin.hub_eco_releases')} (${snap?.releases.length ?? 0})',
-                      icon: Icons.system_update_rounded,
-                      color: pal.indigo,
+                      icon: Icons.system_update_outlined,
                       selected: _ecoSubTab == 2,
                       onTap: () => setState(() => _ecoSubTab = 2),
                     ),
@@ -2634,7 +2636,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           child: switch (_ecoSubTab) {
             0 => const AppFeedbackAdminPage(embedded: true),
             1 => const MediaSourcesAdminPage(embedded: true),
-            _ => _buildReleasesView(pal, snap?.releases ?? const []),
+            _ => _buildReleasesView(c, snap?.releases ?? const []),
           },
         ),
       ],
@@ -2642,10 +2644,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   }
 
   Widget _buildReleasesView(
-    _AdminPalette pal,
+    AppColorTokens c,
     List<AdminReleaseRecord> releases,
   ) {
-    final c = context.colors;
     final hPad = context.isDesktop ? AppSpacing.lg : AppSpacing.md;
     return Center(
       child: ConstrainedBox(
@@ -2693,20 +2694,25 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                                 children: [
                                   _smallTag(
                                     'v${r.versionName} · #${r.versionCode}',
-                                    pal.indigo,
+                                    c.primary,
+                                    bgColor: c.primaryContainer,
                                   ),
                                   const SizedBox(width: 6),
                                   _smallTag(
                                     r.isPublished
                                         ? context.t('admin.hub_release_published')
                                         : context.t('admin.hub_release_draft'),
-                                    r.isPublished ? pal.live : c.textSecondary,
+                                    r.isPublished ? c.success : c.textSecondary,
+                                    bgColor: r.isPublished
+                                        ? c.success.withValues(alpha: 0.12)
+                                        : c.subtleSurface,
                                   ),
                                   if (r.forceUpdate) ...[
                                     const SizedBox(width: 6),
                                     _smallTag(
                                       context.t('admin.hub_release_forced_tag'),
-                                      pal.rose,
+                                      c.error,
+                                      bgColor: c.error.withValues(alpha: 0.12),
                                     ),
                                   ],
                                   const Spacer(),
@@ -2753,7 +2759,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                                   const SizedBox(width: 6),
                                   TextButton.icon(
                                     style: TextButton.styleFrom(
-                                      foregroundColor: pal.rose,
+                                      foregroundColor: c.error,
                                     ),
                                     onPressed: () => _confirmDeleteRelease(r),
                                     icon: const Icon(
@@ -2779,18 +2785,21 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   // ── Helpers UI ─────────────────────────────────────────────────────────────
 
   Widget _filterChip(
+    AppColorTokens c,
     String value,
     String label,
-    Color color,
     String current,
-    ValueChanged<String> onSelect,
-  ) {
-    final c = context.colors;
+    ValueChanged<String> onSelect, {
+    Color? accentOverride,
+  }) {
     final selected = current == value;
+    final activeColor = accentOverride ?? c.primary;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Material(
-        color: selected ? color.withValues(alpha: 0.16) : c.cardSurface,
+        color: selected
+            ? activeColor.withValues(alpha: 0.14)
+            : c.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.pill),
         child: InkWell(
           onTap: () => onSelect(value),
@@ -2800,14 +2809,14 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: Border.all(
-                color: selected ? color : c.border,
-                width: selected ? 1.4 : 1.0,
+                color: selected ? activeColor : c.border,
+                width: selected ? 1.2 : 1.0,
               ),
             ),
             child: Text(
               label,
               style: context.text.labelSmall?.copyWith(
-                color: selected ? color : c.textSecondary,
+                color: selected ? activeColor : c.textSecondary,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -2818,15 +2827,14 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   }
 
   Widget _subTogglePill({
+    required AppColorTokens c,
     required String label,
     required IconData icon,
-    required Color color,
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final c = context.colors;
     return Material(
-      color: selected ? color.withValues(alpha: 0.16) : c.cardSurface,
+      color: selected ? c.primaryContainer : c.cardSurface,
       borderRadius: BorderRadius.circular(AppRadius.pill),
       child: InkWell(
         onTap: onTap,
@@ -2836,19 +2844,23 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
-              color: selected ? color : c.border,
-              width: selected ? 1.4 : 1.0,
+              color: selected ? c.primary : c.border,
+              width: selected ? 1.2 : 1.0,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: selected ? color : c.textSecondary),
+              Icon(
+                icon,
+                size: 15,
+                color: selected ? c.primary : c.textSecondary,
+              ),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: context.text.labelSmall?.copyWith(
-                  color: selected ? color : c.textPrimary,
+                  color: selected ? c.primary : c.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2859,11 +2871,11 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     );
   }
 
-  Widget _smallTag(String label, Color color) {
+  Widget _smallTag(String label, Color fgColor, {required Color bgColor}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
+        color: bgColor,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
@@ -2871,7 +2883,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
-          color: color,
+          color: fgColor,
         ),
       ),
     );
@@ -2883,7 +2895,8 @@ class _KpiCardData {
   final String value;
   final String pill;
   final IconData icon;
-  final Color color;
+  final Color iconColor;
+  final Color? highlightBorder;
   final VoidCallback onTap;
 
   const _KpiCardData({
@@ -2891,7 +2904,8 @@ class _KpiCardData {
     required this.value,
     required this.pill,
     required this.icon,
-    required this.color,
+    required this.iconColor,
+    this.highlightBorder,
     required this.onTap,
   });
 }
