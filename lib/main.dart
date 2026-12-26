@@ -138,9 +138,9 @@ void main() async {
       title: "Ngenou",
     );
 
-    // Set native window icon
-    if (Platform.isLinux || Platform.isWindows) {
-      await windowManager.setIcon('assets/images/logo.png');
+    // Set native window icon (Windows utilise directement IDI_APP_ICON multi-résolutions)
+    if (Platform.isLinux) {
+      await windowManager.setIcon('assets/images/desktop_app_icon.png');
     }
 
     windowManager.waitUntilReadyToShow(windowOptions, () async {

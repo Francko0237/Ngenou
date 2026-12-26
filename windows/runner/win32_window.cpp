@@ -88,15 +88,22 @@ WindowClassRegistrar* WindowClassRegistrar::instance_ = nullptr;
 
 const wchar_t* WindowClassRegistrar::GetWindowClass() {
   if (!class_registered_) {
-    WNDCLASS window_class{};
+    WNDCLASSEX window_class{};
+    window_class.cbSize = sizeof(WNDCLASSEX);
     window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
     window_class.lpszClassName = kWindowClassName;
     window_class.style = CS_HREDRAW | CS_VREDRAW;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
     window_class.hInstance = GetModuleHandle(nullptr);
-    // Load the small icon (16x16) for the window title bar
     window_class.hIcon =
+        static_cast<HICON>(LoadImage(window_class.hInstance,
+                                     MAKEINTRESOURCE(IDI_APP_ICON),
+                                     IMAGE_ICON,
+                                     GetSystemMetrics(SM_CXICON),
+                                     GetSystemMetrics(SM_CYICON),
+                                     LR_DEFAULTCOLOR));
+    window_class.hIconSm =
         static_cast<HICON>(LoadImage(window_class.hInstance,
                                      MAKEINTRESOURCE(IDI_APP_ICON),
                                      IMAGE_ICON,
@@ -106,7 +113,7 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
     window_class.hbrBackground = 0;
     window_class.lpszMenuName = nullptr;
     window_class.lpfnWndProc = Win32Window::WndProc;
-    RegisterClass(&window_class);
+    RegisterClassEx(&window_class);
     class_registered_ = true;
   }
   return kWindowClassName;
@@ -150,26 +157,30 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
-  // Set the large taskbar icon (48x48 at 96 DPI, scales with DPI)
+  // Set the large taskbar / Alt+Tab icon (DPI-scaled from 32px base)
+  const int big_cx = Scale(32, scale_factor);
+  const int big_cy = Scale(32, scale_factor);
   HICON icon_big = static_cast<HICON>(LoadImage(
       GetModuleHandle(nullptr),
       MAKEINTRESOURCE(IDI_APP_ICON),
       IMAGE_ICON,
-      GetSystemMetrics(SM_CXICON),   // 32px at 96dpi, 48px at 144dpi
-      GetSystemMetrics(SM_CYICON),
+      big_cx > 0 ? big_cx : GetSystemMetrics(SM_CXICON),
+      big_cy > 0 ? big_cy : GetSystemMetrics(SM_CYICON),
       LR_DEFAULTCOLOR));
   if (icon_big) {
     SendMessage(window, WM_SETICON, ICON_BIG,
                 reinterpret_cast<LPARAM>(icon_big));
   }
 
-  // Set the small title bar icon (16x16)
+  // Set the small title bar icon (DPI-scaled from 16px base)
+  const int small_cx = Scale(16, scale_factor);
+  const int small_cy = Scale(16, scale_factor);
   HICON icon_small = static_cast<HICON>(LoadImage(
       GetModuleHandle(nullptr),
       MAKEINTRESOURCE(IDI_APP_ICON),
       IMAGE_ICON,
-      GetSystemMetrics(SM_CXSMICON),
-      GetSystemMetrics(SM_CYSMICON),
+      small_cx > 0 ? small_cx : GetSystemMetrics(SM_CXSMICON),
+      small_cy > 0 ? small_cy : GetSystemMetrics(SM_CYSMICON),
       LR_DEFAULTCOLOR));
   if (icon_small) {
     SendMessage(window, WM_SETICON, ICON_SMALL,
