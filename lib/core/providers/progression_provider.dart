@@ -53,18 +53,14 @@ class ProgressionProvider with ChangeNotifier {
       return;
     }
 
-    int completedNotions = 0;
-    int inProgressNotions = 0;
     double currentWeight = 0.0;
 
     for (final notion in notions) {
       try {
         final p = list.firstWhere((e) => e.notionId == notion.id);
         if (p.statut == 'termine') {
-          completedNotions++;
           currentWeight += 1.0;
         } else if (p.statut == 'en_cours') {
-          inProgressNotions++;
           // Progression réelle de lecture (entre 0.0 et 1.0, ex: 0.25 pour 1/4)
           final lectureP = p.progressionLecture > 0.0 ? p.progressionLecture : 0.25;
           currentWeight += lectureP;

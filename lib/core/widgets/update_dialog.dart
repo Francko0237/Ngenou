@@ -1,9 +1,10 @@
-import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../design/design_system.dart';
 import '../localization/app_l10n.dart';
+import '../services/app_update_service.dart';
 
-/// Boîte de dialogue de mise à jour pour l'application Ngenou (Mobile & PC Windows)
+/// Boîte de dialogue de mise à jour Ngenou (Mobile & PC Windows).
+/// Redirige l'utilisateur vers la page Nouveautés du site officiel (`https://www.ngenou.top/nouveautes`).
 class UpdateDialog extends StatelessWidget {
   final String versionName;
   final int versionCode;
@@ -20,66 +21,75 @@ class UpdateDialog extends StatelessWidget {
     required this.versionCode,
     required this.title,
     required this.notes,
-    required this.apkUrl,
+    this.apkUrl = '',
     this.windowsUrl = '',
     required this.forceUpdate,
     this.features = const [],
   });
 
-  Future<void> _handleDownload(BuildContext context) async {
-    String targetUrl;
-    if (Platform.isWindows) {
-      targetUrl = windowsUrl.isNotEmpty
-          ? windowsUrl
-          : (apkUrl.isNotEmpty
-              ? apkUrl.replaceAll('.apk', '-windows.zip')
-              : 'https://github.com/Francko0237/Ngenou_Web/releases/latest');
-    } else {
-      targetUrl = apkUrl.isNotEmpty
-          ? apkUrl
-          : 'https://github.com/Francko0237/Ngenou_Web/releases/latest';
+  Future<void> _handleUpdate(BuildContext context) async {
+    if (!forceUpdate && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
     }
-
-    final uri = Uri.parse(targetUrl);
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      debugPrint('Erreur ouverture lien mise à jour : $e');
-    }
+    await AppUpdateService.openNouveautesPage();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F1A33) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF1E2E52) : const Color(0xFFE2E8F0);
-    final textColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final subtextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final c = context.colors;
 
     return PopScope(
       canPop: !forceUpdate,
       child: AlertDialog(
-        backgroundColor: bgColor,
+        backgroundColor: c.cardSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: borderColor, width: 1.5),
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          side: BorderSide(color: c.border, width: 1.2),
         ),
         titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
         contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.system_update_rounded,
-                color: Color(0xFF38BDF8),
-                size: 26,
-              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF101B3A),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: c.primary.withValues(alpha: 0.35),
+                      width: 1.4,
+                    ),
+                  ),
+                  child: Image.asset(
+                    'assets/images/desktop_app_icon.png',
+                    fit: BoxFit.contain,
+                  ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 21,
+                    height: 21,
+                    decoration: BoxDecoration(
+                      color: forceUpdate ? c.error : c.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.cardSurface, width: 2),
+                    ),
+                    child: const Icon(
+                      Icons.system_update_rounded,
+                      color: Colors.white,
+                      size: 11.5,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -90,19 +100,14 @@ class UpdateDialog extends StatelessWidget {
                     forceUpdate
                         ? context.t('update.required_title')
                         : context.t('update.title'),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
+                    style: context.text.titleLarge?.copyWith(fontSize: 18),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     context.t('update.version_label', {'version': versionName}),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF38BDF8),
+                    style: context.text.labelMedium?.copyWith(
+                      color: forceUpdate ? c.error : c.primary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -120,10 +125,8 @@ class UpdateDialog extends StatelessWidget {
                 if (title.isNotEmpty) ...[
                   Text(
                     title,
-                    style: TextStyle(
-                      fontSize: 15,
+                    style: context.text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: textColor,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -131,22 +134,20 @@ class UpdateDialog extends StatelessWidget {
                 if (notes.isNotEmpty) ...[
                   Text(
                     notes,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.55,
-                      color: subtextColor,
+                    style: context.text.bodyMedium?.copyWith(
+                      color: c.textSecondary,
+                      height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                 ],
                 if (features.isNotEmpty) ...[
                   Text(
                     context.t('update.whats_new'),
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: context.text.labelMedium?.copyWith(
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                      letterSpacing: 0.4,
+                      color: c.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -156,12 +157,12 @@ class UpdateDialog extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Padding(
-                            padding: EdgeInsets.only(top: 4, right: 10),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3, right: 10),
                             child: Icon(
                               Icons.check_circle_rounded,
                               size: 16,
-                              color: Color(0xFF10B981),
+                              color: c.success,
                             ),
                           ),
                           Expanded(
@@ -170,18 +171,16 @@ class UpdateDialog extends StatelessWidget {
                               children: [
                                 Text(
                                   feature['title'] ?? '',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
+                                  style: context.text.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
-                                    color: textColor,
+                                    color: c.textPrimary,
                                   ),
                                 ),
                                 if ((feature['body'] ?? '').isNotEmpty)
                                   Text(
                                     feature['body']!,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: subtextColor,
+                                    style: context.text.bodySmall?.copyWith(
+                                      color: c.textSecondary,
                                       height: 1.4,
                                     ),
                                   ),
@@ -193,6 +192,68 @@ class UpdateDialog extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (forceUpdate) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: c.error.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          color: c.error,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.t('update.mandatory'),
+                            style: context.text.bodySmall?.copyWith(
+                              color: c.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(
+                      color: c.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.open_in_new_rounded,
+                        size: 16,
+                        color: c.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          context.t('update.redirect_hint'),
+                          style: context.text.bodySmall?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -205,29 +266,24 @@ class UpdateDialog extends StatelessWidget {
               child: Text(
                 context.t('update.later'),
                 style: TextStyle(
-                  color: subtextColor,
+                  color: c.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           FilledButton.icon(
-            onPressed: () => _handleDownload(context),
+            onPressed: () => _handleUpdate(context),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF38BDF8),
-              foregroundColor: const Color(0xFF040814),
+              backgroundColor: c.primary,
+              foregroundColor: c.onPrimary,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.button),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             ),
-            icon: Icon(
-              Platform.isWindows ? Icons.desktop_windows_rounded : Icons.download_rounded,
-              size: 18,
-            ),
+            icon: const Icon(Icons.system_update_alt_rounded, size: 18),
             label: Text(
-              Platform.isWindows
-                  ? context.t('update.download_windows')
-                  : context.t('update.download_apk'),
+              context.t('update.update_now'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
@@ -236,4 +292,3 @@ class UpdateDialog extends StatelessWidget {
     );
   }
 }
-

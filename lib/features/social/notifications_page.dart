@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
+import '../../core/services/app_flow_service.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/social_posts_service.dart';
 import '../../core/widgets/app_chip.dart';
@@ -167,6 +169,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
         AppSemanticTone.warning,
         context.t('social_chat.notif_type_role'),
       ),
+      'app_update' || 'new_release' => (
+        Icons.system_update_rounded,
+        AppSemanticTone.primary,
+        context.t('social_chat.notif_type_update'),
+      ),
       _ => (
         Icons.notifications_rounded,
         AppSemanticTone.primary,
@@ -274,6 +281,23 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
       );
       _load(forceRefresh: true);
+      return;
+    }
+
+    if (n.type == 'app_update' || n.type == 'new_release') {
+      AppFlowService.notifySocialDataChanged();
+      AppReleaseInfo? rel;
+      try {
+        rel = await AppUpdateService.fetchLatestUpdate();
+      } catch (_) {
+        rel = await AppUpdateService.getCachedLatestUpdate();
+      }
+      if (!mounted) return;
+      if (rel != null) {
+        await AppUpdateService.showUpdateDialog(context, rel);
+      } else {
+        await AppUpdateService.openNouveautesPage();
+      }
       return;
     }
 
@@ -469,7 +493,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final c = context.colors;
     final (icon, tone, tag) = _styleFor(context, n.type);
     final accent = _accentForTone(tone, c);
+    final isUpdateNotif = n.type == 'app_update' || n.type == 'new_release';
     final isActionable =
+        isUpdateNotif ||
         n.type == 'post_comment' ||
         n.type == 'post_reaction' ||
         n.type == 'friend_request' ||
@@ -504,7 +530,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (n.actorId != null && n.actorId!.isNotEmpty)
+              if (isUpdateNotif)
+                _buildNgenouUpdateAvatar(c, accent, icon)
+              else if (n.actorId != null && n.actorId!.isNotEmpty)
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -601,6 +629,49 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildNgenouUpdateAvatar(
+    AppColorTokens c,
+    Color accent,
+    IconData badgeIcon,
+  ) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: const Color(0xFF101B3A),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: accent.withValues(alpha: 0.35),
+              width: 1.2,
+            ),
+          ),
+          child: Image.asset(
+            'assets/images/desktop_app_icon.png',
+            fit: BoxFit.contain,
+          ),
+        ),
+        Positioned(
+          right: -2,
+          bottom: -2,
+          child: Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: accent,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.cardSurface, width: 2),
+            ),
+            child: Icon(badgeIcon, color: Colors.white, size: 11.5),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -49,7 +49,6 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
   bool _isGeneratingCourses = false;
   List<String> _generatedMatiereIds = [];
   String? _createdProjetId;
-  String? _generationError;
 
   @override
   void dispose() {
@@ -131,7 +130,6 @@ class _CreateProjectWizardPageState extends State<CreateProjectWizardPage> {
     setState(() {
       _isGeneratingCourses = true;
       _generationIndex = 0;
-      _generationError = null;
       _generatedMatiereIds = [];
     });
 

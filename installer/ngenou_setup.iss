@@ -7,7 +7,7 @@
 #define AppName "Ngenou"
 #define AppVersion "1.1.2"
 #define AppPublisher "YAMGA MOKUBE FRANCK DANIEL"
-#define AppURL "https://ngenou.vercel.app"
+#define AppURL "https://www.ngenou.top"
 #define AppExeName "ngenou.exe"
 #define AppBuildDir "..\build\windows\x64\runner\Release"
 

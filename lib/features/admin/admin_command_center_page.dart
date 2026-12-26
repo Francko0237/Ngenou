@@ -354,6 +354,9 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     final apkUrlCtrl = TextEditingController(text: existing?.apkUrl ?? '');
+    final windowsUrlCtrl = TextEditingController(
+      text: existing?.windowsUrl ?? '',
+    );
     bool forceUpdate = existing?.forceUpdate ?? false;
     bool isPublished = existing?.isPublished ?? true;
 
@@ -418,6 +421,13 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                       labelText: ctx.tRead('admin.hub_release_apk_label'),
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: windowsUrlCtrl,
+                    decoration: InputDecoration(
+                      labelText: ctx.tRead('admin.hub_release_windows_label'),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -460,11 +470,13 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     final title = titleCtrl.text.trim();
     final notes = notesCtrl.text.trim();
     final apkUrl = apkUrlCtrl.text.trim();
+    final windowsUrl = windowsUrlCtrl.text.trim();
     versionNameCtrl.dispose();
     versionCodeCtrl.dispose();
     titleCtrl.dispose();
     notesCtrl.dispose();
     apkUrlCtrl.dispose();
+    windowsUrlCtrl.dispose();
 
     if (saved != true || !mounted) return;
     try {
@@ -475,6 +487,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
         title: title,
         notes: notes,
         apkUrl: apkUrl,
+        windowsUrl: windowsUrl,
         forceUpdate: forceUpdate,
         isPublished: isPublished,
       );

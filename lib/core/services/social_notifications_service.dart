@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
+import 'app_flow_service.dart';
+import 'app_update_service.dart';
 import 'auth_service.dart';
 import 'avatar_cache_service.dart';
 import 'smart_cache.dart';
@@ -67,7 +70,53 @@ class SocialNotificationsService {
   static final SupabaseClient _client = Supabase.instance.client;
   static const String _prefFriendsKey = 'ngenou_notif_friends_v1';
   static const String _prefInteractionsKey = 'ngenou_notif_interactions_v1';
+  static const String appUpdateIdPrefix = '__app_update__:';
   static String _cacheKeyFor(String uid) => 'ngenou_notifications_cache_$uid';
+  static String _readUpdateKey(String uid, String releaseKey) =>
+      'ngenou_read_update_${uid}_$releaseKey';
+
+  static SocialNotificationItem _buildVirtualUpdateItem({
+    required String uid,
+    required AppReleaseInfo release,
+    required SharedPreferences prefs,
+  }) {
+    final isRead = prefs.getBool(_readUpdateKey(uid, release.releaseKey)) ?? false;
+    final createdAt = AppUpdateService.getOrInitSeenAt(prefs, release);
+    final bodyText = release.title.trim().isNotEmpty
+        ? '${release.title.trim()} — ${AppL10n.tr('update.notif_cta')}'
+        : AppL10n.tr('update.notif_body_default');
+
+    return SocialNotificationItem(
+      id: '$appUpdateIdPrefix${release.releaseKey}',
+      type: 'app_update',
+      targetId: release.releaseKey,
+      title: AppL10n.tr('update.notif_title', {
+        'version': release.displayVersion,
+      }),
+      body: bodyText,
+      isRead: isRead,
+      createdAt: createdAt,
+    );
+  }
+
+  static List<SocialNotificationItem> _prependUpdateIfNeeded({
+    required List<SocialNotificationItem> items,
+    required String uid,
+    required AppReleaseInfo? release,
+    required SharedPreferences prefs,
+  }) {
+    if (release == null) return items;
+    final hasDbUpdate = items.any(
+      (n) => n.type == 'app_update' || n.type == 'new_release',
+    );
+    if (hasDbUpdate) return items;
+    final virtual = _buildVirtualUpdateItem(
+      uid: uid,
+      release: release,
+      prefs: prefs,
+    );
+    return [virtual, ...items];
+  }
 
   static Future<bool> isFriendNotifEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -93,18 +142,25 @@ class SocialNotificationsService {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return [];
     final prefs = await SharedPreferences.getInstance();
+    final cachedRelease = await AppUpdateService.getCachedLatestUpdate();
     final raw = prefs.getString(_cacheKeyFor(uid));
-    if (raw == null || raw.isEmpty) return [];
-    try {
-      final list = jsonDecode(raw) as List;
-      return list
-          .map(
-            (e) => SocialNotificationItem.fromJson(e as Map<String, dynamic>),
-          )
-          .toList();
-    } catch (_) {
-      return [];
+    List<SocialNotificationItem> items = [];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final list = jsonDecode(raw) as List;
+        items = list
+            .map(
+              (e) => SocialNotificationItem.fromJson(e as Map<String, dynamic>),
+            )
+            .toList();
+      } catch (_) {}
     }
+    return _prependUpdateIfNeeded(
+      items: items,
+      uid: uid,
+      release: cachedRelease,
+      prefs: prefs,
+    );
   }
 
   static Future<void> _updateLocalCacheRead({
@@ -203,7 +259,7 @@ class SocialNotificationsService {
     final friendsEnabled = await isFriendNotifEnabled();
     final interactionsEnabled = await isInteractionNotifEnabled();
 
-    return rawList.map(SocialNotificationItem.fromJson).where((n) {
+    final items = rawList.map(SocialNotificationItem.fromJson).where((n) {
       if (!friendsEnabled &&
           (n.type == 'friend_request' || n.type == 'friend_accepted')) {
         return false;
@@ -214,11 +270,29 @@ class SocialNotificationsService {
       }
       return true;
     }).toList();
+
+    AppReleaseInfo? latestUpdate;
+    try {
+      latestUpdate = await AppUpdateService.fetchLatestUpdate(
+        forceRefresh: forceRefresh,
+      );
+    } catch (_) {
+      latestUpdate = await AppUpdateService.getCachedLatestUpdate();
+    }
+
+    return _prependUpdateIfNeeded(
+      items: items,
+      uid: uid,
+      release: latestUpdate,
+      prefs: prefs,
+    );
   }
 
   static Future<int> fetchUnreadCount({bool forceRefresh = false}) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return 0;
+    int count = 0;
+    bool hasUnreadDbUpdate = false;
     try {
       final rows = await SmartCache.instance.getOrFetch<List<dynamic>>(
         key: 'notifs:unread_count',
@@ -240,7 +314,6 @@ class SocialNotificationsService {
       final friendsEnabled = await isFriendNotifEnabled();
       final interactionsEnabled = await isInteractionNotifEnabled();
       final seenReactionTargets = <String>{};
-      int count = 0;
       for (final r in rows) {
         final t = r['type'] as String? ?? '';
         if (!friendsEnabled &&
@@ -251,6 +324,9 @@ class SocialNotificationsService {
             (t == 'post_comment' || t == 'post_reaction')) {
           continue;
         }
+        if (t == 'app_update' || t == 'new_release') {
+          hasUnreadDbUpdate = true;
+        }
         if (t == 'post_reaction') {
           final targetId = r['target_id']?.toString() ?? '';
           if (targetId.isNotEmpty) {
@@ -260,14 +336,44 @@ class SocialNotificationsService {
         }
         count++;
       }
-      return count;
-    } catch (_) {
-      return 0;
+    } catch (_) {}
+
+    if (!hasUnreadDbUpdate) {
+      try {
+        AppReleaseInfo? latestUpdate;
+        try {
+          latestUpdate = await AppUpdateService.fetchLatestUpdate(
+            forceRefresh: forceRefresh,
+          );
+        } catch (_) {
+          latestUpdate = await AppUpdateService.getCachedLatestUpdate();
+        }
+        if (latestUpdate != null) {
+          final prefs = await SharedPreferences.getInstance();
+          final isRead =
+              prefs.getBool(_readUpdateKey(uid, latestUpdate.releaseKey)) ??
+              false;
+          if (!isRead) count++;
+        }
+      } catch (_) {}
     }
+
+    return count;
   }
 
   static Future<void> markAsRead(String notificationId) async {
     final uid = AuthService.currentUser?.id;
+    if (notificationId.startsWith(appUpdateIdPrefix)) {
+      if (uid != null) {
+        final releaseKey = notificationId.substring(appUpdateIdPrefix.length);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_readUpdateKey(uid, releaseKey), true);
+      }
+      SmartCache.instance.invalidatePrefix('notifs:');
+      AppFlowService.notifySocialDataChanged();
+      return;
+    }
+
     final query = _client
         .from('notifications')
         .update({'is_read': true})
@@ -303,12 +409,32 @@ class SocialNotificationsService {
   static Future<void> markAllAsRead() async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) return;
-    await _client
-        .from('notifications')
-        .update({'is_read': true})
-        .eq('user_id', uid)
-        .eq('is_read', false);
+    try {
+      await _client
+          .from('notifications')
+          .update({'is_read': true})
+          .eq('user_id', uid)
+          .eq('is_read', false);
+    } catch (_) {}
     await _updateLocalCacheRead(uid: uid, markAll: true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedRelease = await AppUpdateService.getCachedLatestUpdate();
+      if (cachedRelease != null) {
+        await prefs.setBool(
+          _readUpdateKey(uid, cachedRelease.releaseKey),
+          true,
+        );
+      }
+      AppReleaseInfo? liveRelease;
+      try {
+        liveRelease = await AppUpdateService.fetchLatestUpdate();
+      } catch (_) {}
+      if (liveRelease != null) {
+        await prefs.setBool(_readUpdateKey(uid, liveRelease.releaseKey), true);
+      }
+    } catch (_) {}
     SmartCache.instance.invalidatePrefix('notifs:');
+    AppFlowService.notifySocialDataChanged();
   }
 }

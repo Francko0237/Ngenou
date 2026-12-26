@@ -8,9 +8,11 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../database/database_helper.dart';
 import '../localization/app_l10n.dart';
 import '../models/study_task.dart';
+import 'app_update_service.dart';
 import 'file_provider_helper.dart';
 
 typedef TaskAlarmCallback = void Function(StudyTask task, String action);
@@ -31,6 +33,7 @@ class ScheduleNotificationService {
   // avec un nouvel ID, ce qui contourne son cache de paramètres.
   static const int _channelVersion = 3;
   static const String _channelBase = 'ngenou_alarm_v$_channelVersion';
+  static const String _updatesChannelId = 'ngenou_updates_v1';
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -75,9 +78,12 @@ class ScheduleNotificationService {
 
     final existing = await androidPlugin.getNotificationChannels() ?? [];
 
-    // Supprimer tous les canaux Ngenou qui ne correspondent PAS au canal actuel
+    // Supprimer tous les canaux Ngenou d'alarme qui ne correspondent PAS au canal actuel
+    // (en préservant le canal dédié aux mises à jour de l'application).
     for (final ch in existing) {
-      if (ch.id.startsWith('ngenou') && ch.id != channelId) {
+      if (ch.id.startsWith('ngenou') &&
+          ch.id != channelId &&
+          ch.id != _updatesChannelId) {
         await androidPlugin.deleteNotificationChannel(ch.id);
         debugPrint('Deleted old channel: ${ch.id}');
       }
@@ -338,6 +344,14 @@ class ScheduleNotificationService {
 
     try {
       final map = jsonDecode(payload) as Map<String, dynamic>;
+      if (map['__kind'] == 'app_update') {
+        final rawUrl = map['url']?.toString() ?? AppUpdateService.nouveautesUrl;
+        final uri = Uri.tryParse(rawUrl);
+        if (uri != null) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+        return;
+      }
       final task = StudyTask.fromMap(map);
       final action = response.actionId;
 
@@ -384,6 +398,14 @@ class ScheduleNotificationService {
 
     try {
       final map = jsonDecode(payload) as Map<String, dynamic>;
+      if (map['__kind'] == 'app_update') {
+        final rawUrl = map['url']?.toString() ?? AppUpdateService.nouveautesUrl;
+        final uri = Uri.tryParse(rawUrl);
+        if (uri != null) {
+          launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+        return;
+      }
       final task = StudyTask.fromMap(map);
       final action = response.actionId ?? 'open';
 
@@ -633,5 +655,69 @@ class ScheduleNotificationService {
       ),
       payload: payload,
     );
+  }
+
+  /// Affiche une notification système discrète (non alarme) annonçant une nouvelle version.
+  /// Un clic ouvre directement la page officielle des Nouveautés (`https://www.ngenou.top/nouveautes`).
+  static Future<void> showAppUpdateNotification({
+    required String versionName,
+    required String releaseTitle,
+  }) async {
+    if (!Platform.isAndroid && !Platform.isLinux) return;
+    try {
+      if (!_initialized) await init();
+      final enabled = await areNotificationsEnabled();
+      if (!enabled) return;
+
+      final androidPlugin = _androidPlugin;
+      if (Platform.isAndroid && androidPlugin != null) {
+        await androidPlugin.createNotificationChannel(
+          AndroidNotificationChannel(
+            _updatesChannelId,
+            AppL10n.tr('update.channel_name'),
+            description: AppL10n.tr('update.channel_desc'),
+            importance: Importance.high,
+            playSound: true,
+            enableVibration: true,
+            audioAttributesUsage: AudioAttributesUsage.notification,
+          ),
+        );
+      }
+
+      final title = AppL10n.tr('update.notif_title', {'version': versionName});
+      final body = releaseTitle.trim().isNotEmpty
+          ? '${releaseTitle.trim()} — ${AppL10n.tr('update.notif_cta')}'
+          : AppL10n.tr('update.notif_body_default');
+
+      await _plugin.show(
+        _notifIdForTask('app_update_$versionName'),
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            _updatesChannelId,
+            AppL10n.tr('update.channel_name'),
+            channelDescription: AppL10n.tr('update.channel_desc'),
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@mipmap/ic_launcher',
+            largeIcon: const DrawableResourceAndroidBitmap(
+              '@mipmap/ic_launcher',
+            ),
+            color: const Color(0xFF101B3A),
+            autoCancel: true,
+          ),
+          linux: const LinuxNotificationDetails(
+            urgency: LinuxNotificationUrgency.normal,
+          ),
+        ),
+        payload: jsonEncode({
+          '__kind': 'app_update',
+          'url': AppUpdateService.nouveautesUrl,
+        }),
+      );
+    } catch (e) {
+      debugPrint('showAppUpdateNotification error: $e');
+    }
   }
 }

@@ -1076,36 +1076,7 @@ class _LoginPageState extends State<LoginPage> {
           textAlign: TextAlign.center,
           style: context.text.bodyMedium?.copyWith(color: c.textSecondary),
         ),
-        const SizedBox(height: 12),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6),
       ],
-    );
-  }
-
-  Widget _valuePill(IconData icon, String label) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: c.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: c.primary),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: context.text.labelSmall?.copyWith(
-              color: c.textPrimary,
-              fontWeight: FontWeight.w600,
-              fontSize: 11,
-            ),
-          ),
-        ],
-      ),
     );
   }
 

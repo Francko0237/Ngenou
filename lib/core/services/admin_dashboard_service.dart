@@ -87,6 +87,7 @@ class AdminReleaseRecord {
   final String title;
   final String notes;
   final String? apkUrl;
+  final String? windowsUrl;
   final bool forceUpdate;
   final bool isPublished;
   final DateTime? publishedAt;
@@ -99,6 +100,7 @@ class AdminReleaseRecord {
     required this.title,
     required this.notes,
     this.apkUrl,
+    this.windowsUrl,
     this.forceUpdate = false,
     this.isPublished = false,
     this.publishedAt,
@@ -113,6 +115,7 @@ class AdminReleaseRecord {
       title: (row['title'] as String?)?.trim() ?? '',
       notes: (row['notes'] as String?) ?? '',
       apkUrl: (row['apk_url'] as String?)?.trim(),
+      windowsUrl: (row['windows_url'] as String?)?.trim(),
       forceUpdate: (row['force_update'] as bool?) ?? false,
       isPublished: (row['is_published'] as bool?) ?? false,
       publishedAt: row['published_at'] != null
@@ -599,6 +602,7 @@ class AdminDashboardService {
     required String title,
     required String notes,
     String? apkUrl,
+    String? windowsUrl,
     required bool forceUpdate,
     required bool isPublished,
   }) async {
@@ -611,16 +615,36 @@ class AdminDashboardService {
       'apk_url': (apkUrl != null && apkUrl.trim().isNotEmpty)
           ? apkUrl.trim()
           : null,
+      'windows_url': (windowsUrl != null && windowsUrl.trim().isNotEmpty)
+          ? windowsUrl.trim()
+          : null,
       'force_update': forceUpdate,
       'is_published': isPublished,
       'published_at': isPublished ? nowIso : null,
     };
-    if (id != null && id.isNotEmpty) {
-      await _client.from('app_releases').update(payload).eq('id', id);
-    } else {
-      await _client.from('app_releases').insert(payload);
+    try {
+      if (id != null && id.isNotEmpty) {
+        await _client.from('app_releases').update(payload).eq('id', id);
+      } else {
+        await _client.from('app_releases').insert(payload);
+      }
+    } catch (e) {
+      // Compatibilité si la colonne `windows_url` n'a pas encore été migrée côté DB
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('windows_url')) {
+        payload.remove('windows_url');
+        if (id != null && id.isNotEmpty) {
+          await _client.from('app_releases').update(payload).eq('id', id);
+        } else {
+          await _client.from('app_releases').insert(payload);
+        }
+      } else {
+        rethrow;
+      }
     }
     SmartCache.instance.invalidatePrefix('admin:');
+    SmartCache.instance.invalidatePrefix('app_update:');
+    SmartCache.instance.invalidatePrefix('notifs:');
   }
 
   static Future<void> toggleReleasePublished(String id, bool isPublished) async {
@@ -634,10 +658,14 @@ class AdminDashboardService {
         })
         .eq('id', id);
     SmartCache.instance.invalidatePrefix('admin:');
+    SmartCache.instance.invalidatePrefix('app_update:');
+    SmartCache.instance.invalidatePrefix('notifs:');
   }
 
   static Future<void> deleteRelease(String id) async {
     await _client.from('app_releases').delete().eq('id', id);
     SmartCache.instance.invalidatePrefix('admin:');
+    SmartCache.instance.invalidatePrefix('app_update:');
+    SmartCache.instance.invalidatePrefix('notifs:');
   }
 }
