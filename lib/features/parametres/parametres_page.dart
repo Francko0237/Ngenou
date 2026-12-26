@@ -1538,6 +1538,14 @@ class _ParametresPageState extends State<ParametresPage>
       child: Column(
         children: [
           AppSettingsTile(
+            icon: Icons.space_dashboard_rounded,
+            iconColor: const Color(0xFF6366F1),
+            title: context.t('admin.hub_open_title'),
+            subtitle: context.t('admin.hub_open_sub'),
+            onTap: () => context.push('/admin'),
+          ),
+          Divider(height: 1, color: c.divider),
+          AppSettingsTile(
             icon: Icons.admin_panel_settings_rounded,
             iconColor: c.warning,
             title: context.t('settings.admin_teachers'),

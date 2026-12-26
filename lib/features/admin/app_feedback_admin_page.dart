@@ -9,7 +9,8 @@ import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 
 class AppFeedbackAdminPage extends StatefulWidget {
-  const AppFeedbackAdminPage({super.key});
+  final bool embedded;
+  const AppFeedbackAdminPage({super.key, this.embedded = false});
 
   @override
   State<AppFeedbackAdminPage> createState() => _AppFeedbackAdminPageState();
@@ -105,24 +106,12 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
       context.t('admin.feedback_filter_resolved'),
     ];
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Text(
-          context.t('admin.feedback_title'),
-          style: context.text.titleLarge,
-        ),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppBreakpoints.feedMaxWidth,
-          ),
-          child: Column(
-            children: [
-              if (!_loading && _items.isNotEmpty)
+    final content = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Column(
+          children: [
+            if (!_loading && _items.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
@@ -310,7 +299,21 @@ class _AppFeedbackAdminPageState extends State<AppFeedbackAdminPage> {
             ],
           ),
         ),
+      );
+
+    if (widget.embedded) return content;
+
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppBar(
+        title: Text(
+          context.t('admin.feedback_title'),
+          style: context.text.titleLarge,
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
       ),
+      body: content,
     );
   }
 }

@@ -12,11 +12,14 @@ class PresenceService extends ChangeNotifier {
   static const String _channelName = 'ngenou_online_presence';
 
   final Set<String> _onlineUserIds = {};
+  final Map<String, DateTime> _onlineSince = {};
   RealtimeChannel? _channel;
   String? _trackedUserId;
   bool _starting = false;
 
   Set<String> get onlineUserIds => Set.unmodifiable(_onlineUserIds);
+
+  DateTime? onlineSince(String userId) => _onlineSince[userId];
 
   bool isOnline(String userId) =>
       userId.isNotEmpty && _onlineUserIds.contains(userId);
@@ -65,25 +68,49 @@ class PresenceService extends ChangeNotifier {
     if (channel == null) return;
 
     final next = <String>{};
+    final nextSince = <String, DateTime>{};
+    final nowUtc = DateTime.now().toUtc();
     try {
       for (final entry in channel.presenceState()) {
-        if (entry.key.isNotEmpty) {
-          next.add(entry.key);
+        final keyUid = entry.key;
+        if (keyUid.isNotEmpty) {
+          next.add(keyUid);
         }
         for (final p in entry.presences) {
-          final uid = p.payload['user_id']?.toString();
-          if (uid != null && uid.isNotEmpty) {
+          final uid = (p.payload['user_id']?.toString().isNotEmpty ?? false)
+              ? p.payload['user_id'].toString()
+              : keyUid;
+          if (uid.isNotEmpty) {
             next.add(uid);
+            final rawAt = p.payload['online_at']?.toString();
+            final parsedAt = rawAt != null ? DateTime.tryParse(rawAt)?.toUtc() : null;
+            final candidate = parsedAt ?? _onlineSince[uid] ?? nowUtc;
+            final existing = nextSince[uid];
+            if (existing == null || candidate.isBefore(existing)) {
+              nextSince[uid] = candidate;
+            }
           }
         }
       }
+      for (final uid in next) {
+        nextSince.putIfAbsent(uid, () => _onlineSince[uid] ?? nowUtc);
+      }
     } catch (_) {}
 
-    if (next.length != _onlineUserIds.length ||
-        !_onlineUserIds.containsAll(next)) {
+    final idsChanged =
+        next.length != _onlineUserIds.length ||
+        !_onlineUserIds.containsAll(next);
+    final sinceChanged =
+        nextSince.length != _onlineSince.length ||
+        nextSince.entries.any((e) => _onlineSince[e.key] != e.value);
+
+    if (idsChanged || sinceChanged) {
       _onlineUserIds
         ..clear()
         ..addAll(next);
+      _onlineSince
+        ..clear()
+        ..addAll(nextSince);
       notifyListeners();
     }
   }
@@ -102,8 +129,9 @@ class PresenceService extends ChangeNotifier {
       } catch (_) {}
     }
 
-    if (_onlineUserIds.isNotEmpty) {
+    if (_onlineUserIds.isNotEmpty || _onlineSince.isNotEmpty) {
       _onlineUserIds.clear();
+      _onlineSince.clear();
       notifyListeners();
     }
   }

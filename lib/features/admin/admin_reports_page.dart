@@ -15,7 +15,8 @@ import '../social/public_profile_page.dart';
 /// Tableau de bord administrateur pour traiter les signalements
 /// d'utilisateurs, de publications et de commentaires.
 class AdminReportsPage extends StatefulWidget {
-  const AdminReportsPage({super.key});
+  final bool embedded;
+  const AdminReportsPage({super.key, this.embedded = false});
 
   @override
   State<AdminReportsPage> createState() => _AdminReportsPageState();
@@ -268,6 +269,76 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     final items = _filtered;
     final pendingCount = _reports.where((r) => r.isPending).length;
 
+    final content = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AppTabBar(
+                      labels: [
+                        '${context.t('admin.reports_filter_pending')} ($pendingCount)',
+                        context.t('admin.reports_filter_handled'),
+                        context.t('admin.reports_filter_all'),
+                      ],
+                      selectedIndex: _tabIndex,
+                      scrollable: false,
+                      onChanged: (idx) => setState(() => _tabIndex = idx),
+                    ),
+                  ),
+                  if (widget.embedded) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: context.t('common.refresh'),
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      onPressed: () => _load(forceRefresh: true),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? NgenouErrorView(
+                      error: _error!,
+                      onRetry: () => _load(forceRefresh: true),
+                    )
+                  : items.isEmpty
+                  ? AppEmptyState(
+                      icon: Icons.verified_user_outlined,
+                      title: context.t('admin.reports_empty_title'),
+                      subtitle: context.t('admin.reports_empty_sub'),
+                    )
+                  : RefreshIndicator(
+                      color: c.primary,
+                      onRefresh: () => _load(forceRefresh: true),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: 12),
+                        itemBuilder: (_, idx) => _buildReportCard(items[idx]),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (widget.embedded) return content;
+
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
@@ -290,59 +361,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
-                child: AppTabBar(
-                  labels: [
-                    '${context.t('admin.reports_filter_pending')} ($pendingCount)',
-                    context.t('admin.reports_filter_handled'),
-                    context.t('admin.reports_filter_all'),
-                  ],
-                  selectedIndex: _tabIndex,
-                  scrollable: false,
-                  onChanged: (idx) => setState(() => _tabIndex = idx),
-                ),
-              ),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _error != null
-                    ? NgenouErrorView(
-                        error: _error!,
-                        onRetry: () => _load(forceRefresh: true),
-                      )
-                    : items.isEmpty
-                    ? AppEmptyState(
-                        icon: Icons.verified_user_outlined,
-                        title: context.t('admin.reports_empty_title'),
-                        subtitle: context.t('admin.reports_empty_sub'),
-                      )
-                    : RefreshIndicator(
-                        color: c.primary,
-                        onRefresh: () => _load(forceRefresh: true),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (_, idx) => _buildReportCard(items[idx]),
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      body: content,
     );
   }
 

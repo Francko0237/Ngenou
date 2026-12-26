@@ -12,7 +12,8 @@ import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 
 class TeacherRequestsAdminPage extends StatefulWidget {
-  const TeacherRequestsAdminPage({super.key});
+  final bool embedded;
+  const TeacherRequestsAdminPage({super.key, this.embedded = false});
 
   @override
   State<TeacherRequestsAdminPage> createState() =>
@@ -278,43 +279,39 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
       context.t('admin.teacher_filter_rejected'),
     ];
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Text(
-          context.t('admin.teacher_page_title'),
-          style: context.text.titleLarge,
-        ),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        actions: [
-          IconButton(
-            tooltip: context.t('common.refresh'),
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadRequests,
-          ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppBreakpoints.feedMaxWidth,
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: 10,
-                ),
-                child: AppTabBar(
-                  labels: filterLabels,
-                  selectedIndex: filterKeys.indexOf(_filter),
-                  scrollable: false,
-                  onChanged: (idx) => setState(() => _filter = filterKeys[idx]),
-                ),
+    final content = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 10,
               ),
-              Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AppTabBar(
+                      labels: filterLabels,
+                      selectedIndex: filterKeys.indexOf(_filter),
+                      scrollable: false,
+                      onChanged: (idx) =>
+                          setState(() => _filter = filterKeys[idx]),
+                    ),
+                  ),
+                  if (widget.embedded) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: context.t('common.refresh'),
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      onPressed: _loadRequests,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
@@ -448,7 +445,28 @@ class _TeacherRequestsAdminPageState extends State<TeacherRequestsAdminPage> {
             ],
           ),
         ),
+      );
+
+    if (widget.embedded) return content;
+
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppBar(
+        title: Text(
+          context.t('admin.teacher_page_title'),
+          style: context.text.titleLarge,
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: context.t('common.refresh'),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadRequests,
+          ),
+        ],
       ),
+      body: content,
     );
   }
 }

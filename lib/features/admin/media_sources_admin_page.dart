@@ -6,7 +6,8 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_empty_state.dart';
 
 class MediaSourcesAdminPage extends StatefulWidget {
-  const MediaSourcesAdminPage({super.key});
+  final bool embedded;
+  const MediaSourcesAdminPage({super.key, this.embedded = false});
 
   @override
   State<MediaSourcesAdminPage> createState() => _MediaSourcesAdminPageState();
@@ -164,6 +165,100 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final listOrEmpty = _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _sources.isEmpty
+        ? AppEmptyState(
+            icon: Icons.newspaper_rounded,
+            title: context.t('admin.media_empty_title'),
+            subtitle: context.t('admin.media_empty_sub'),
+          )
+        : ListView.separated(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            itemCount: _sources.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (_, idx) {
+              final s = _sources[idx];
+              return AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.name, style: context.text.titleSmall),
+                  subtitle: Text(
+                    '${s.slug} • ${s.apiType}',
+                    style: context.text.bodySmall,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: context.t('admin.media_publish_test_tooltip'),
+                        icon: const Icon(Icons.post_add_rounded),
+                        onPressed: () => _publishArticleDialog(s),
+                      ),
+                      Switch(
+                        value: s.isActive,
+                        onChanged: (v) async {
+                          await MediaSourcesService.toggleSourceActiveAdmin(
+                            s.id,
+                            v,
+                          );
+                          _load();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+
+    if (widget.embedded) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      context.t('admin.media_page_title'),
+                      style: context.text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: context.t('common.refresh'),
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      onPressed: _load,
+                    ),
+                    const SizedBox(width: 6),
+                    FilledButton.icon(
+                      onPressed: _createSourceDialog,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(context.t('admin.media_add_source_fab')),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: listOrEmpty),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
@@ -184,56 +279,7 @@ class _MediaSourcesAdminPageState extends State<MediaSourcesAdminPage> {
           constraints: const BoxConstraints(
             maxWidth: AppBreakpoints.feedMaxWidth,
           ),
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _sources.isEmpty
-                  ? AppEmptyState(
-                      icon: Icons.newspaper_rounded,
-                      title: context.t('admin.media_empty_title'),
-                      subtitle: context.t('admin.media_empty_sub'),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      itemCount: _sources.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (_, idx) {
-                        final s = _sources[idx];
-                        return AppCard(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(s.name, style: context.text.titleSmall),
-                            subtitle: Text(
-                              '${s.slug} • ${s.apiType}',
-                              style: context.text.bodySmall,
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: context.t(
-                                    'admin.media_publish_test_tooltip',
-                                  ),
-                                  icon: const Icon(Icons.post_add_rounded),
-                                  onPressed: () => _publishArticleDialog(s),
-                                ),
-                                Switch(
-                                  value: s.isActive,
-                                  onChanged: (v) async {
-                                    await MediaSourcesService
-                                        .toggleSourceActiveAdmin(s.id, v);
-                                    _load();
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+          child: listOrEmpty,
         ),
       ),
     );

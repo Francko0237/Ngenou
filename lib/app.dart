@@ -39,6 +39,7 @@ import 'features/splash/onboarding_page.dart';
 import 'features/splash/initial_sync_overlay.dart';
 import 'features/auth/login_page.dart';
 import 'features/catalogue/catalogue_courses_page.dart';
+import 'features/admin/admin_command_center_page.dart';
 import 'features/enseignant/enseignant_dashboard_page.dart';
 import 'features/extensions/extensions_manager_page.dart';
 import 'features/extensions/extension_host_page.dart';
@@ -201,6 +202,10 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: '/enseignant',
       builder: (context, state) => const EnseignantDashboardPage(),
+    ),
+    GoRoute(
+      path: '/admin',
+      builder: (context, state) => const AdminCommandCenterPage(),
     ),
     GoRoute(
       path: '/extensions',

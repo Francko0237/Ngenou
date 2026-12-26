@@ -8,6 +8,7 @@ import '../../core/providers/progression_provider.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/schedule_provider.dart';
 import '../../core/providers/theme_provider.dart';
+import '../../core/services/admin_dashboard_service.dart';
 import '../../core/services/app_flow_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/sync_service.dart';
@@ -20,6 +21,7 @@ import '../../core/services/social_unread_service.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/tutorial_overlay.dart';
+import '../admin/admin_command_center_page.dart';
 import '../social/notifications_page.dart';
 import '../social/public_profile_page.dart';
 import 'tabs/communaute_tab.dart';
@@ -71,6 +73,7 @@ class _AccueilPageState extends State<AccueilPage> {
   bool _showTutorial = false;
   bool _showQuotidienTutorial = false;
   int _unreadNotifs = 0;
+  int _adminPendingAlerts = 0;
   final ValueNotifier<int> _composerSignal = ValueNotifier<int>(0);
 
   List<AppBottomNavItem> _buildNavItems(BuildContext context) {
@@ -98,6 +101,13 @@ class _AccueilPageState extends State<AccueilPage> {
         icon: Icons.calendar_today_outlined,
         activeIcon: Icons.calendar_month_rounded,
       ),
+      if (_userRole == 'admin')
+        AppBottomNavItem(
+          label: context.t('nav.admin'),
+          icon: Icons.shield_outlined,
+          activeIcon: Icons.admin_panel_settings_rounded,
+          badgeCount: _adminPendingAlerts,
+        ),
     ];
   }
 
@@ -190,7 +200,18 @@ class _AccueilPageState extends State<AccueilPage> {
     final count = await SocialNotificationsService.fetchUnreadCount(
       forceRefresh: forceRefresh,
     );
-    if (mounted) setState(() => _unreadNotifs = count);
+    int adminAlerts = 0;
+    if (_userRole == 'admin') {
+      adminAlerts = await AdminDashboardService.fetchAlertBadgeCount(
+        forceRefresh: forceRefresh,
+      );
+    }
+    if (mounted) {
+      setState(() {
+        _unreadNotifs = count;
+        _adminPendingAlerts = adminAlerts;
+      });
+    }
   }
 
   Future<void> _refreshAllDataQuietly() async {
@@ -482,7 +503,11 @@ class _AccueilPageState extends State<AccueilPage> {
     final isDesktop = context.isDesktop;
     final isCompactSidebar = _sidebarCompactOverride ?? !context.isLargeDesktop;
     final showRightPanel = context.isLargeDesktop;
-    final hideFab = isDesktop && _navIndex == 0 && showRightPanel;
+    final isAdmin = _userRole == 'admin';
+    final effectiveNavIndex = (!isAdmin && _navIndex >= 4) ? 0 : _navIndex;
+    final hideFab =
+        (isDesktop && effectiveNavIndex == 0 && showRightPanel) ||
+        effectiveNavIndex == 4;
 
     final actionButtons = <Widget>[
       IconButton(
@@ -536,7 +561,7 @@ class _AccueilPageState extends State<AccueilPage> {
     ];
 
     final tabsBody = IndexedStack(
-      index: _navIndex,
+      index: effectiveNavIndex,
       children: [
         DecouvrirTab(
           username: _username,
@@ -564,6 +589,7 @@ class _AccueilPageState extends State<AccueilPage> {
           tachesSectionKey: _keyTachesSection,
           planningSectionKey: _keyPlanningSection,
         ),
+        if (isAdmin) const AdminCommandCenterPage(embedded: true),
       ],
     );
 
@@ -652,7 +678,7 @@ class _AccueilPageState extends State<AccueilPage> {
                       AppSidebarNav(
                         key: _keyBottomBar,
                         compact: isCompactSidebar,
-                        selectedIndex: _navIndex,
+                        selectedIndex: effectiveNavIndex,
                         onDestinationSelected: _onTabChanged,
                         items: _buildNavItems(context),
                         username: _username,
@@ -712,7 +738,7 @@ class _AccueilPageState extends State<AccueilPage> {
                 ? null
                 : AppBottomNav(
                     key: _keyBottomBar,
-                    selectedIndex: _navIndex,
+                    selectedIndex: effectiveNavIndex,
                     onDestinationSelected: _onTabChanged,
                     items: _buildNavItems(context),
                   ),
