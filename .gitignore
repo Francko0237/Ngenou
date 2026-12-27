@@ -59,5 +59,7 @@ landing_page/Ngenou.zip
 landing_page/*.apk
 landing_page/*.zip
 
-# Installateur Windows (fichiers de build et exécutables)
-/installer/
+# Installateur Windows (garder le script texte .iss, ignorer les binaires)
+/installer/output/
+/installer/*.exe
+/installer/*.zip
