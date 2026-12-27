@@ -5,7 +5,9 @@
 ; =============================================================================
 
 #define AppName "Ngenou"
-#define AppVersion "2.0.0"
+#ifndef AppVersion
+  #define AppVersion "2.0.0"
+#endif
 #define AppPublisher "YAMGA MOKUBE FRANCK DANIEL"
 #define AppURL "https://www.ngenou.top"
 #define AppExeName "ngenou.exe"
@@ -58,22 +60,8 @@ Name: "quicklaunchicon"; Description: "{cm:CreateQuickLaunchIcon}"; GroupDescrip
 ; Exécutable principal
 Source: "{#AppBuildDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
-; DLLs Flutter et plugins
-Source: "{#AppBuildDir}\flutter_windows.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\app_links_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\audioplayers_windows_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\connectivity_plus_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\file_selector_windows_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\flutter_timezone_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\flutter_tts_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\pdfium.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\printing_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\screen_retriever_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\share_plus_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\speech_to_text_windows_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\sqlite3.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\url_launcher_windows_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppBuildDir}\window_manager_plugin.dll"; DestDir: "{app}"; Flags: ignoreversion
+; DLLs Flutter et tous les plugins (inclus automatiquement, ex: record_windows, etc.)
+Source: "{#AppBuildDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 ; Dossier data Flutter (assets, fonts, etc.)
 Source: "{#AppBuildDir}\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
