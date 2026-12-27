@@ -2,6 +2,12 @@ name: Build Ngenou Windows Release (.exe)
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publier aussi le .exe directement dans les Releases de Ngenou_Web (sans zip)"
+        required: false
+        type: boolean
+        default: true
   push:
     tags:
       - "v*"
@@ -48,26 +54,34 @@ jobs:
           }
 
       - name: Générer l'installateur Windows (NgenouSetup)
+        id: build_installer
         shell: pwsh
         run: |
           $match = Select-String -Path "pubspec.yaml" -Pattern "^version:\s*([^+\s]+)"
           $ver = $match.Matches[0].Groups[1].Value.Trim()
           Write-Host "Version détectée : $ver"
+          "version=$ver" >> $env:GITHUB_OUTPUT
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "installer\ngenou_setup.iss"
           Get-ChildItem "installer\output" | Format-Table Name, Length
 
-      - name: Publier l'installateur Windows (.exe)
+      - name: Publier le .exe directement dans les Releases de Francko0237/Ngenou_Web
+        if: github.event_name == 'push' || inputs.publish_release == true
+        env:
+          WEB_RELEASE_TOKEN: ${{ secrets.WEB_RELEASE_TOKEN }}
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: Francko0237/Ngenou_Web
+          token: ${{ secrets.WEB_RELEASE_TOKEN }}
+          tag_name: "v${{ steps.build_installer.outputs.version }}"
+          name: "Ngenou ${{ steps.build_installer.outputs.version }}"
+          draft: false
+          prerelease: false
+          files: installer/output/*.exe
+
+      - name: Archiver aussi l'installateur en Artifact (secours)
         uses: actions/upload-artifact@v4
         with:
           name: Ngenou-Windows-Installer
           path: installer/output/*.exe
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publier le dossier portable Windows (Release)
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ngenou-Windows-Portable
-          path: build/windows/x64/runner/Release/**
-          if-no-files-found: error
-          retention-days: 14
