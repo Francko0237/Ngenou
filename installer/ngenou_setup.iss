@@ -31,7 +31,7 @@ LicenseFile=..\LICENSE.txt
 ; Icône de l'installateur et des raccourcis (logo officiel Ngenou)
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 OutputDir=..\installer\output
-OutputBaseFilename=NgenouSetup_{#AppVersion}_Windows_x64
+OutputBaseFilename=Ngenou-{#AppVersion}-setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
