@@ -1,0 +1,73 @@
+name: Build Ngenou Windows Release (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows Release (.exe + Installateur)
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v4
+
+      - name: Installer Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Vérifier la version Flutter & installer les dépendances
+        shell: pwsh
+        run: |
+          flutter --version
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: Compiler Ngenou Windows (Release)
+        shell: pwsh
+        run: flutter build windows --release
+
+      - name: Installer Inno Setup 6 (si absent)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "ISCC.exe introuvable après installation d'Inno Setup."
+          }
+
+      - name: Générer l'installateur Windows (NgenouSetup)
+        shell: pwsh
+        run: |
+          $match = Select-String -Path "pubspec.yaml" -Pattern "^version:\s*([^+\s]+)"
+          $ver = $match.Matches[0].Groups[1].Value.Trim()
+          Write-Host "Version détectée : $ver"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "installer\ngenou_setup.iss"
+          Get-ChildItem "installer\output" | Format-Table Name, Length
+
+      - name: Publier l'installateur Windows (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ngenou-Windows-Installer
+          path: installer/output/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publier le dossier portable Windows (Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ngenou-Windows-Portable
+          path: build/windows/x64/runner/Release/**
+          if-no-files-found: error
+          retention-days: 14
