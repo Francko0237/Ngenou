@@ -1,13 +1,23 @@
-name: Build Ngenou Windows Release (.exe)
+name: Build Ngenou Releases (Windows, Android, Linux)
 
 on:
   workflow_dispatch:
     inputs:
-      publish_release:
-        description: "Publier aussi le .exe directement dans les Releases de Ngenou_Web (sans zip)"
+      build_windows:
+        description: "Compiler Windows (Ngenou-X.X.X-setup.exe -> Release 'Ngenou Windows')"
         required: false
         type: boolean
         default: true
+      build_android:
+        description: "Compiler Android (Ngenou-X.X.X.apk -> Release 'Ngenou android')"
+        required: false
+        type: boolean
+        default: false
+      build_linux:
+        description: "Compiler Linux (Ngenou-X.X.X-x86_64.AppImage -> Release 'Ngenou Linux')"
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -16,8 +26,12 @@ permissions:
   contents: read
 
 jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # WINDOWS (.exe installateur -> dans la release existante tag "1.1.2")
+  # ═══════════════════════════════════════════════════════════════════════════
   build-windows:
-    name: Windows Release (.exe + Installateur)
+    name: Windows (.exe)
+    if: github.event_name == 'push' || inputs.build_windows == true
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -31,16 +45,13 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Vérifier la version Flutter & installer les dépendances
+      - name: Installer les dépendances & compiler Windows (Release)
         shell: pwsh
         run: |
           flutter --version
           flutter config --enable-windows-desktop
           flutter pub get
-
-      - name: Compiler Ngenou Windows (Release)
-        shell: pwsh
-        run: flutter build windows --release
+          flutter build windows --release
 
       - name: Installer Inno Setup 6 (si absent)
         shell: pwsh
@@ -53,7 +64,7 @@ jobs:
             throw "ISCC.exe introuvable après installation d'Inno Setup."
           }
 
-      - name: Générer l'installateur Windows (NgenouSetup)
+      - name: Générer Ngenou-X.X.X-setup.exe
         id: build_installer
         shell: pwsh
         run: |
@@ -64,24 +75,184 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "installer\ngenou_setup.iss"
           Get-ChildItem "installer\output" | Format-Table Name, Length
 
-      - name: Publier le .exe directement dans les Releases de Francko0237/Ngenou_Web
-        if: github.event_name == 'push' || inputs.publish_release == true
-        env:
-          WEB_RELEASE_TOKEN: ${{ secrets.WEB_RELEASE_TOKEN }}
+      - name: Ajouter le .exe dans la release existante "Ngenou Windows" (tag 1.1.2)
         uses: softprops/action-gh-release@v2
         with:
           repository: Francko0237/Ngenou_Web
           token: ${{ secrets.WEB_RELEASE_TOKEN }}
-          tag_name: "v${{ steps.build_installer.outputs.version }}"
-          name: "Ngenou ${{ steps.build_installer.outputs.version }}"
-          draft: false
-          prerelease: false
-          files: installer/output/*.exe
+          tag_name: "1.1.2"
+          name: "Ngenou Windows"
+          make_latest: "false"
+          files: installer/output/Ngenou-${{ steps.build_installer.outputs.version }}-setup.exe
 
-      - name: Archiver aussi l'installateur en Artifact (secours)
+      - name: Archiver en Artifact (secours)
         uses: actions/upload-artifact@v4
         with:
           name: Ngenou-Windows-Installer
           path: installer/output/*.exe
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # ANDROID (APK universel signé -> dans la release existante tag "1.1.3")
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-android:
+    name: Android (.apk)
+    if: github.event_name == 'push' || inputs.build_android == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v4
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Installer Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Restaurer la keystore Android depuis les Secrets GitHub
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret KEYSTORE_BASE64 manquant (Settings > Secrets > Actions)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/ngenou-release.jks
+
+      - name: Compiler l'APK universel signé
+        id: build_apk
+        env:
+          storeFile: ngenou-release.jks
+          storePassword: ${{ secrets.STORE_PASSWORD }}
+          keyAlias: ${{ secrets.KEY_ALIAS }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          VER=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:\s*([^+[:space:]]+).*/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          flutter --version
+          flutter pub get
+          flutter build apk --release
+          mkdir -p out_android
+          cp build/app/outputs/flutter-apk/app-release.apk "out_android/Ngenou-${VER}.apk"
+          ls -lh "out_android/Ngenou-${VER}.apk"
+
+      - name: Supprimer la keystore temporaire
+        if: always()
+        run: rm -f android/app/ngenou-release.jks
+
+      - name: Ajouter l'APK dans la release existante "Ngenou android" (tag 1.1.3)
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: Francko0237/Ngenou_Web
+          token: ${{ secrets.WEB_RELEASE_TOKEN }}
+          tag_name: "1.1.3"
+          name: "Ngenou android"
+          make_latest: "false"
+          files: out_android/Ngenou-${{ steps.build_apk.outputs.version }}.apk
+
+      - name: Archiver en Artifact (secours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ngenou-Android-APK
+          path: out_android/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # LINUX (AppImage -> dans la release "Ngenou Linux" tag "linux")
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-linux:
+    name: Linux (.AppImage)
+    if: github.event_name == 'push' || inputs.build_linux == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v4
+
+      - name: Installer les dépendances système Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libsecret-1-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libsqlite3-dev libcurl4-openssl-dev file
+
+      - name: Installer Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Compiler Ngenou Linux (Release)
+        id: build_lin
+        run: |
+          VER=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:\s*([^+[:space:]]+).*/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          flutter --version
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release
+
+      - name: Empaqueter en AppImage
+        env:
+          VER: ${{ steps.build_lin.outputs.version }}
+        run: |
+          mkdir -p AppDir/usr/bin AppDir/usr/share/icons/hicolor/512x512/apps AppDir/usr/share/applications
+          cp -r build/linux/x64/release/bundle/* AppDir/usr/bin/
+          cp assets/images/desktop_app_icon.png AppDir/ngenou.png
+          cp assets/images/desktop_app_icon.png AppDir/usr/share/icons/hicolor/512x512/apps/ngenou.png
+
+          cat > AppDir/ngenou.desktop << 'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Ngenou
+          Comment=Apprends, comprends et maitrise
+          Exec=ngenou
+          Icon=ngenou
+          Categories=Education;
+          Terminal=false
+          EOF
+          cp AppDir/ngenou.desktop AppDir/usr/share/applications/ngenou.desktop
+
+          cat > AppDir/AppRun << 'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/ngenou" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
+          chmod +x appimagetool
+          mkdir -p out_linux
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "out_linux/Ngenou-${VER}-x86_64.AppImage"
+          ls -lh "out_linux/Ngenou-${VER}-x86_64.AppImage"
+
+      - name: Ajouter l'AppImage dans la release "Ngenou Linux" (tag linux)
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: Francko0237/Ngenou_Web
+          token: ${{ secrets.WEB_RELEASE_TOKEN }}
+          tag_name: "linux"
+          name: "Ngenou Linux"
+          make_latest: "false"
+          files: out_linux/Ngenou-${{ steps.build_lin.outputs.version }}-x86_64.AppImage
+
+      - name: Archiver en Artifact (secours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ngenou-Linux-AppImage
+          path: out_linux/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
