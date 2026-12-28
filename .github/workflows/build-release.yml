@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   # ═══════════════════════════════════════════════════════════════════════════
-  # WINDOWS (.exe installateur -> dans la release existante tag "1.1.2")
+  # WINDOWS (.exe installateur -> dans la release existante tag "windows")
   # ═══════════════════════════════════════════════════════════════════════════
   build-windows:
     name: Windows (.exe)
@@ -80,12 +80,12 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "installer\ngenou_setup.iss"
           Get-ChildItem "installer\output" | Format-Table Name, Length
 
-      - name: Ajouter le .exe dans la release existante "Ngenou Windows" (tag 1.1.2)
+      - name: Ajouter le .exe dans la release existante "Ngenou Windows" (tag windows)
         uses: softprops/action-gh-release@v2
         with:
           repository: Francko0237/Ngenou_Web
           token: ${{ secrets.WEB_RELEASE_TOKEN }}
-          tag_name: "1.1.2"
+          tag_name: "windows"
           name: "Ngenou Windows"
           make_latest: "false"
           files: installer/output/Ngenou-${{ steps.build_installer.outputs.version }}-setup.exe
@@ -173,7 +173,7 @@ jobs:
           retention-days: 30
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # ANDROID (APK universel signé -> dans la release existante tag "1.1.3")
+  # ANDROID (APK signé 32+64 bits -> dans la release existante tag "android")
   # ═══════════════════════════════════════════════════════════════════════════
   build-android:
     name: Android (.apk)
@@ -219,21 +219,33 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           flutter --version
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --target-platform android-arm,android-arm64
           mkdir -p out_android
-          cp build/app/outputs/flutter-apk/app-release.apk "out_android/Ngenou-${VER}.apk"
-          ls -lh "out_android/Ngenou-${VER}.apk"
+          APK_PATH="out_android/Ngenou-${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
+          APK_BYTES=$(stat -c%s "$APK_PATH")
+          APK_MB=$(awk -v b="$APK_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')
+          echo "APK généré : $APK_PATH (${APK_MB} Mo / ${APK_BYTES} octets)"
+          ls -lh "$APK_PATH"
+
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/apksigner" ]; then
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_PATH"
+          fi
+          if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/aapt2" ]; then
+            "$BUILD_TOOLS/aapt2" dump badging "$APK_PATH" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+          fi
 
       - name: Supprimer la keystore temporaire
         if: always()
         run: rm -f android/app/ngenou-release.jks
 
-      - name: Ajouter l'APK dans la release existante "Ngenou android" (tag 1.1.3)
+      - name: Ajouter l'APK dans la release existante "Ngenou android" (tag android)
         uses: softprops/action-gh-release@v2
         with:
           repository: Francko0237/Ngenou_Web
           token: ${{ secrets.WEB_RELEASE_TOKEN }}
-          tag_name: "1.1.3"
+          tag_name: "android"
           name: "Ngenou android"
           make_latest: "false"
           files: out_android/Ngenou-${{ steps.build_apk.outputs.version }}.apk
