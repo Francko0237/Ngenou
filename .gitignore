@@ -61,5 +61,7 @@ landing_page/*.zip
 
 # Installateur Windows (garder le script texte .iss, ignorer les binaires)
 /installer/output/
+/installer/msix/
 /installer/*.exe
+/installer/*.msix
 /installer/*.zip

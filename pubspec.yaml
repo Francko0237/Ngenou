@@ -78,6 +78,18 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^3.0.0
   flutter_launcher_icons: ^0.13.1
+  msix: ^3.18.0
+
+msix_config:
+  display_name: Ngenou
+  publisher_display_name: YAMGA MOKUBE FRANCK DANIEL
+  identity_name: com.ngenou.app
+  logo_path: assets/images/desktop_app_icon.png
+  trim_logo: false
+  capabilities: internetClient, microphone
+  languages: fr-fr, en-us
+  output_path: installer/msix
+  store: true
 
 flutter_launcher_icons:
   android: true

@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: true
+      build_msix:
+        description: "Compiler Microsoft Store (Ngenou-X.X.X.msix -> Artifact Partner Center)"
+        required: false
+        type: boolean
+        default: false
       build_android:
         description: "Compiler Android (Ngenou-X.X.X.apk -> Release 'Ngenou android')"
         required: false
@@ -92,6 +97,80 @@ jobs:
           path: installer/output/*.exe
           if-no-files-found: error
           retention-days: 14
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # MICROSOFT STORE (.msix non signé -> Microsoft le signe gratuitement)
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-windows-msix:
+    name: Windows Store (.msix)
+    if: inputs.build_msix == true
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v4
+
+      - name: Vérifier les secrets Microsoft Partner Center
+        shell: pwsh
+        env:
+          MS_STORE_IDENTITY_NAME: ${{ secrets.MS_STORE_IDENTITY_NAME }}
+          MS_STORE_PUBLISHER: ${{ secrets.MS_STORE_PUBLISHER }}
+          MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.MS_STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $missing = @()
+          if ([string]::IsNullOrWhiteSpace($env:MS_STORE_IDENTITY_NAME)) { $missing += "MS_STORE_IDENTITY_NAME" }
+          if ([string]::IsNullOrWhiteSpace($env:MS_STORE_PUBLISHER)) { $missing += "MS_STORE_PUBLISHER" }
+          if ([string]::IsNullOrWhiteSpace($env:MS_STORE_PUBLISHER_DISPLAY_NAME)) { $missing += "MS_STORE_PUBLISHER_DISPLAY_NAME" }
+          if ($missing.Count -gt 0) {
+            Write-Host "::error::Secrets GitHub manquants : $($missing -join ', '). Voir installer/MICROSOFT_STORE.md."
+            exit 1
+          }
+
+      - name: Installer Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Installer les dépendances & compiler Windows (Release)
+        shell: pwsh
+        run: |
+          flutter --version
+          flutter config --enable-windows-desktop
+          flutter pub get
+          flutter build windows --release
+
+      - name: Générer le package Microsoft Store (.msix)
+        id: build_msix
+        shell: pwsh
+        env:
+          MS_STORE_IDENTITY_NAME: ${{ secrets.MS_STORE_IDENTITY_NAME }}
+          MS_STORE_PUBLISHER: ${{ secrets.MS_STORE_PUBLISHER }}
+          MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.MS_STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $match = Select-String -Path "pubspec.yaml" -Pattern "^version:\s*([^+\s]+)"
+          $ver = $match.Matches[0].Groups[1].Value.Trim()
+          $msixVer = "$ver.0"
+          Write-Host "Version MSIX (Store) : $msixVer"
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          dart run msix:create `
+            --build-windows false `
+            --version "$msixVer" `
+            --identity-name "$env:MS_STORE_IDENTITY_NAME" `
+            --publisher "$env:MS_STORE_PUBLISHER" `
+            --publisher-display-name "$env:MS_STORE_PUBLISHER_DISPLAY_NAME" `
+            --output-path "installer/msix" `
+            --output-name "Ngenou-$ver"
+          Get-ChildItem "installer\msix" | Format-Table Name, Length
+
+      - name: Archiver le .msix pour Microsoft Partner Center
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ngenou-Microsoft-Store-MSIX
+          path: installer/msix/*.msix
+          if-no-files-found: error
+          retention-days: 30
 
   # ═══════════════════════════════════════════════════════════════════════════
   # ANDROID (APK universel signé -> dans la release existante tag "1.1.3")
