@@ -11,9 +11,16 @@ import 'dart:io';
 /// Options :
 ///   --title="Titre de la mise à jour"
 ///   --notes="Description détaillée des changements"
+///   --apk-url="https://..."
+///   --windows-url="https://..."
+///   --linux-url="https://..."
+///   --apk-size="88.5"
+///   --windows-size="24.2"
+///   --linux-size="25.2"
 ///   --force                  (force la mise à jour obligatoire sur mobile)
 ///   --dry-run                (affiche ce qui sera fait sans modifier Supabase)
-///   --bump="1.2.0+2"         (met à jour pubspec.yaml et AppUpdateService avant de publier)
+///   --bump="2.0.1+5002"      (met à jour pubspec.yaml et AppUpdateService avant de publier)
+///   --token="..."            (optionnel ; préférer la variable d'environnement PUBLISH_RELEASE_TOKEN)
 void main(List<String> args) async {
   print('====================================================');
   print('🚀  NGENOU - PUBLICATION DYNAMIQUE DE NOUVELLE VERSION');
@@ -93,28 +100,23 @@ void main(List<String> args) async {
   final title = argMap['title'] ?? 'Mise à jour Ngenou v$versionName';
   final notes = argMap['notes'] ??
       'Cette mise à jour apporte des améliorations de performance, des corrections de bugs et de nouvelles fonctionnalités.';
-  final apkFileName = 'ngenou-v$versionName.apk';
+  final apkFileName = 'Ngenou-$versionName.apk';
   final apkUrl = argMap['apk-url'] ??
-      'https://github.com/Francko0237/Ngenou_Web/releases/download/v$versionName/$apkFileName';
+      'https://github.com/Francko0237/Ngenou_Web/releases/download/android/$apkFileName';
 
-  final apkArm64FileName = 'ngenou-v$versionName-arm64.apk';
-  final apkArm64Url = argMap['apk-arm64-url'] ??
-      'https://github.com/Francko0237/Ngenou_Web/releases/download/v$versionName/$apkArm64FileName';
-
-  final apkArm32FileName = 'ngenou-v$versionName-arm32.apk';
-  final apkArm32Url = argMap['apk-arm32-url'] ??
-      'https://github.com/Francko0237/Ngenou_Web/releases/download/v$versionName/$apkArm32FileName';
-
-  final windowsFileName = 'ngenou-v$versionName-windows.zip';
+  final windowsFileName = 'Ngenou-$versionName-setup.exe';
   final windowsUrl = argMap['windows-url'] ??
-      'https://github.com/Francko0237/Ngenou_Web/releases/download/v$versionName/$windowsFileName';
+      'https://github.com/Francko0237/Ngenou_Web/releases/download/windows/$windowsFileName';
+
+  final linuxFileName = 'Ngenou-$versionName-x86_64.AppImage';
+  final linuxUrl = argMap['linux-url'] ??
+      'https://github.com/Francko0237/Ngenou_Web/releases/download/linux/$linuxFileName';
 
   print('📝 Titre : $title');
   print('📄 Notes : $notes');
-  print('🔗 URL APK Universel   : $apkUrl');
-  print('🔗 URL APK 64 bits     : $apkArm64Url');
-  print('🔗 URL APK 32 bits     : $apkArm32Url');
-  print('🔗 URL Windows PC      : $windowsUrl');
+  print('🔗 URL Android APK  : $apkUrl');
+  print('🔗 URL Windows PC   : $windowsUrl');
+  print('🔗 URL Linux PC     : $linuxUrl');
   print('⚠️ Mise à jour requise : $isForce');
 
   // 3. Analyse des captures d'écran (Mise à jour visuelle)
@@ -198,82 +200,60 @@ void main(List<String> args) async {
     return;
   }
 
-  // 4. Publication sur Supabase
+  // 4. Publication sécurisée via la Edge Function Supabase `publish-release`
   const supabaseUrl = 'https://qfthojymggrpdxfhhzii.supabase.co';
-  const serviceKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmdGhvanltZ2dycGR4ZmhoemlpIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTgyMTQ3NCwiZXhwIjoyMTExMzk3NDc0fQ.q9P377tuxP3KPN0HinaVA-5H6xMRmwf-O9UYNig60T8';
+  const functionUrl = '$supabaseUrl/functions/v1/publish-release';
 
-  print('\n🌐 Enregistrement dans Supabase...');
+  final publishToken = (argMap['token'] ??
+          Platform.environment['PUBLISH_RELEASE_TOKEN'] ??
+          '')
+      .trim();
+
+  if (publishToken.isEmpty) {
+    print('❌ Erreur : token manquant.');
+    print('   Définis la variable d\'environnement PUBLISH_RELEASE_TOKEN (ou passe --token=...).');
+    print('   Voir supabase/functions/publish-release/DEPLOY.md pour la configuration.');
+    exit(1);
+  }
+
+  print('\n🌐 Envoi vers la Edge Function publish-release...');
 
   final httpClient = HttpClient();
   try {
-    // A. Upsert dans app_releases
-    final releasePayload = {
+    final payload = <String, dynamic>{
       'version_name': versionName,
       'version_code': versionCode,
       'title': title,
       'notes': notes,
       'apk_url': apkUrl,
-      'apk_url_arm64': apkArm64Url,
-      'apk_url_arm32': apkArm32Url,
       'windows_url': windowsUrl,
+      'linux_url': linuxUrl,
       'force_update': isForce,
       'is_published': true,
       'published_at': DateTime.now().toUtc().toIso8601String(),
+      'features': features,
     };
 
-    final releaseUri = Uri.parse('$supabaseUrl/rest/v1/app_releases?on_conflict=version_code');
-    final req = await httpClient.postUrl(releaseUri);
-    req.headers.set('apikey', serviceKey);
-    req.headers.set('Authorization', 'Bearer $serviceKey');
+    if (argMap.containsKey('apk-size')) payload['apk_size'] = argMap['apk-size'];
+    if (argMap.containsKey('windows-size')) payload['windows_size'] = argMap['windows-size'];
+    if (argMap.containsKey('linux-size')) payload['linux_size'] = argMap['linux-size'];
+
+    final req = await httpClient.postUrl(Uri.parse(functionUrl));
+    req.headers.set('x-publish-token', publishToken);
     req.headers.set('Content-Type', 'application/json');
-    req.headers.set('Prefer', 'resolution=merge-duplicates,return=representation');
-    req.add(utf8.encode(jsonEncode(releasePayload)));
+    req.add(utf8.encode(jsonEncode(payload)));
 
     final res = await req.close();
     final resBody = await res.transform(utf8.decoder).join();
 
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      print('❌ Erreur Supabase app_releases (${res.statusCode}): $resBody');
+      print('❌ Erreur Edge Function publish-release (${res.statusCode}): $resBody');
       exit(1);
     }
 
-    final insertedReleases = jsonDecode(resBody) as List;
-    final releaseId = insertedReleases.first['id'] as String;
-    print('✅ Version enregistrée dans app_releases (ID: $releaseId)');
-
-    // B. Nettoyer les anciennes features de cette release pour idempotence
-    final delUri = Uri.parse('$supabaseUrl/rest/v1/release_features?release_id=eq.$releaseId');
-    final delReq = await httpClient.deleteUrl(delUri);
-    delReq.headers.set('apikey', serviceKey);
-    delReq.headers.set('Authorization', 'Bearer $serviceKey');
-    await delReq.close();
-
-    // C. Insérer les nouvelles features
-    final featuresPayload = features.map((f) {
-      return {
-        'release_id': releaseId,
-        'title': f['title'],
-        'body': f['body'],
-        'image_url': f['image_url'],
-        'sort_order': f['sort_order'],
-      };
-    }).toList();
-
-    final featUri = Uri.parse('$supabaseUrl/rest/v1/release_features');
-    final featReq = await httpClient.postUrl(featUri);
-    featReq.headers.set('apikey', serviceKey);
-    featReq.headers.set('Authorization', 'Bearer $serviceKey');
-    featReq.headers.set('Content-Type', 'application/json');
-    featReq.add(utf8.encode(jsonEncode(featuresPayload)));
-
-    final featRes = await featReq.close();
-    if (featRes.statusCode >= 200 && featRes.statusCode < 300) {
-      print('✅ ${features.length} fonctionnalités / captures enregistrées dans release_features.');
-    } else {
-      final fBody = await featRes.transform(utf8.decoder).join();
-      print('⚠️ Erreur enregistrement release_features: $fBody');
-    }
+    final result = jsonDecode(resBody) as Map<String, dynamic>;
+    print('✅ Version enregistrée dans app_releases (ID: ${result['release_id']})');
+    print('✅ ${result['features_count']} fonctionnalités / captures enregistrées dans release_features.');
   } catch (e) {
     print('❌ Erreur réseau ou Supabase : $e');
     exit(1);
@@ -282,19 +262,13 @@ void main(List<String> args) async {
   }
 
   print('\n🎉 PUBLICATION SUPABASE RÉUSSIE !');
-  print('   Le site web Ngenou_Web et les clients Ngenou (Mobile & PC Windows) sont synchronisés en direct.');
+  print('   Le site web Ngenou_Web et les clients Ngenou (Mobile & PC) sont synchronisés en direct.');
   print('\n📦 ÉTAPES GITHUB RELEASES (Francko0237/Ngenou_Web) :');
   print('   -------------------------------------------------');
-  print('   📱 Pour Android (Split APKs 64 bits et 32 bits) :');
-  print('      flutter build apk --split-per-abi');
-  print('      gh release upload v$versionName build/app/outputs/flutter-apk/app-arm64-v8a-release.apk#$apkArm64FileName --repo Francko0237/Ngenou_Web');
-  print('      gh release upload v$versionName build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk#$apkArm32FileName --repo Francko0237/Ngenou_Web');
-  print('');
-  print('   💻 Pour Windows PC :');
-  print('      flutter build windows --release');
-  print('      Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/windows/x64/runner/$windowsFileName');
-  print('      gh release upload v$versionName build/windows/x64/runner/$windowsFileName --repo Francko0237/Ngenou_Web');
-  print('      (ou téléversez manuellement votre exécutable/setup sur GitHub Releases sous le tag v$versionName)');
+  print('   Utilise GitHub Actions (.github/workflows/build-release.yml) pour compiler et publier :');
+  print('   📱 Android : $apkFileName -> tag "android"');
+  print('   💻 Windows : $windowsFileName -> tag "windows"');
+  print('   🐧 Linux   : $linuxFileName -> tag "linux"');
   print('');
   print('   🖼️ Pour les captures d\'écran :');
   print('      git add assets/screenshots && git commit -m "feat: captures v$versionName" && git push');

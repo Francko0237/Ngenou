@@ -116,7 +116,7 @@ class AppUpdateService {
 
   /// Version actuelle de l'application (synchronisée avec `pubspec.yaml`).
   static const String currentVersionName = '2.0.0';
-  static const int currentVersionCode = 13;
+  static const int currentVersionCode = 5001;
 
   /// Compare deux chaînes sémantiques `major.minor.patch` (en ignorant `v` et `+build`).
   /// Retourne > 0 si [a] > [b], < 0 si [a] < [b], 0 si égales, null si non-semver.
