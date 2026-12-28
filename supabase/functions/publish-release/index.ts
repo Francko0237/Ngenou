@@ -85,10 +85,41 @@ function isValidOptionalUrl(value: unknown): boolean {
   }
 }
 
+function resolveServerKey(): { key: string; isNewSecretKey: boolean } {
+  const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS")?.trim() ?? "";
+  if (secretKeysRaw) {
+    try {
+      const parsed = JSON.parse(secretKeysRaw) as Record<string, string>;
+      const defaultKey = (parsed["default"] ?? Object.values(parsed)[0] ?? "").trim();
+      if (defaultKey) {
+        return { key: defaultKey, isNewSecretKey: defaultKey.startsWith("sb_secret_") };
+      }
+    } catch (e) {
+      console.error("Failed to parse SUPABASE_SECRET_KEYS:", e);
+    }
+  }
+  const legacyKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ?? "";
+  return { key: legacyKey, isNewSecretKey: legacyKey.startsWith("sb_secret_") };
+}
+
+function buildAdminHeaders(
+  serverKey: { key: string; isNewSecretKey: boolean },
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: serverKey.key,
+    "Content-Type": "application/json",
+  };
+  // Les nouvelles clés sb_secret_* doivent être envoyées uniquement dans `apikey`.
+  if (!serverKey.isNewSecretKey) {
+    headers.Authorization = `Bearer ${serverKey.key}`;
+  }
+  return headers;
+}
+
 async function authorizeRequest(
   req: Request,
   supabaseUrl: string,
-  serviceRoleKey: string,
+  serverKey: { key: string; isNewSecretKey: boolean },
 ): Promise<{ authorized: boolean; mode?: "token" | "admin_jwt"; error?: string; status?: number }> {
   // 1. Authentification par secret dédié `x-publish-token`
   const providedToken = req.headers.get("x-publish-token")?.trim() ?? "";
@@ -120,7 +151,7 @@ async function authorizeRequest(
 
   const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: {
-      apikey: serviceRoleKey,
+      apikey: serverKey.key,
       Authorization: `Bearer ${jwt}`,
     },
   });
@@ -135,10 +166,7 @@ async function authorizeRequest(
   const profileRes = await fetch(
     `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userData.id)}&select=role&limit=1`,
     {
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
+      headers: buildAdminHeaders(serverKey),
     },
   );
   if (!profileRes.ok) {
@@ -162,14 +190,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim() ?? "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ?? "";
-  if (!supabaseUrl || !serviceRoleKey) {
-    console.error("SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing");
+  const serverKey = resolveServerKey();
+  if (!supabaseUrl || !serverKey.key) {
+    console.error("SUPABASE_URL or SUPABASE_SECRET_KEYS/SUPABASE_SERVICE_ROLE_KEY is missing");
     return errorResponse("Server configuration error", 500);
   }
 
   // ── Vérification d'identité ──────────────────────────────────────────────
-  const auth = await authorizeRequest(req, supabaseUrl, serviceRoleKey);
+  const auth = await authorizeRequest(req, supabaseUrl, serverKey);
   if (!auth.authorized) {
     return errorResponse(auth.error ?? "Unauthorized", auth.status ?? 401);
   }
@@ -241,11 +269,7 @@ Deno.serve(async (req: Request) => {
   if (payload.windows_size !== undefined) releaseRow.windows_size = payload.windows_size;
   if (payload.linux_size !== undefined) releaseRow.linux_size = payload.linux_size;
 
-  const adminHeaders: Record<string, string> = {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
-    "Content-Type": "application/json",
-  };
+  const adminHeaders = buildAdminHeaders(serverKey);
 
   // ── Upsert dans `public.app_releases` (par `version_code`) ───────────────
   const upsertRes = await fetch(
