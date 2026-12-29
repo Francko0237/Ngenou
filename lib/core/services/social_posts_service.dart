@@ -86,9 +86,7 @@ class SocialPostsService {
       if (finalBytes.lengthInBytes > 5 * 1024 * 1024) {
         throw Exception(AppL10n.tr('services.err_image_max_5mb'));
       }
-      final ext = compressed.isPng
-          ? 'png'
-          : imageFileName.split('.').last.toLowerCase();
+      final ext = ImageCompressionHelper.detectExtension(finalBytes);
       final safeExt = switch (ext) {
         'png' => 'png',
         'webp' => 'webp',
@@ -99,11 +97,13 @@ class SocialPostsService {
         'webp' => 'image/webp',
         _ => 'image/jpeg',
       };
+      final baseName = imageFileName.replaceAll(RegExp(r'\.[^.]+$'), '');
+      final finalFileName = '$baseName.$safeExt';
       String publicUrl;
       try {
         publicUrl = await CloudflareR2MediaService.uploadPostImage(
           bytes: finalBytes,
-          fileName: imageFileName,
+          fileName: finalFileName,
           contentType: contentType,
         );
       } on CloudflareR2TransientException {

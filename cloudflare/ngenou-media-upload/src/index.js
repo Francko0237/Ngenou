@@ -5,7 +5,7 @@
  *        (`https://media.ngenou.top`) pour :
  *        - scope = "posts" : images de publications (max 5 Mo, jpeg/png/webp)
  *        - scope = "chat"  : fichiers de conversations DMs & groupes
- *                            (voice, audio, image, PDF, documents, max 10 Mo)
+ *                            (voice, audio, image, PDF, documents, max 5 Mo)
  *
  * Sécurité :
  *  - Vérifie le JWT utilisateur Supabase via `/auth/v1/user` avec la clé
@@ -15,7 +15,7 @@
  */
 
 const POST_MAX_BYTES = 5 * 1024 * 1024; // 5 Mo
-const CHAT_MAX_BYTES = 10 * 1024 * 1024; // 10 Mo
+const CHAT_MAX_BYTES = 5 * 1024 * 1024; // 5 Mo max (tout fichier)
 
 const POST_ALLOWED_EXT_MIME = new Map([
   ["jpg", "image/jpeg"],

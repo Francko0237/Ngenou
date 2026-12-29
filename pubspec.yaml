@@ -49,6 +49,7 @@ dependencies:
   screenshot: ^2.1.0
   printing: ^5.11.1
   http: ^1.2.0
+  image: ^4.8.0
   flutter_svg: ^2.0.17
   do_not_disturb: ^1.0.3
   flutter_local_notifications: ^18.0.1

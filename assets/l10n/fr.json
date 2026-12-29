@@ -1471,7 +1471,7 @@
                      "err_login_join_group":  "Connecte-toi pour rejoindre un groupe.",
                      "err_login_request_group":  "Connecte-toi pour demander l\u0027adhésion.",
                      "err_login_share_file":  "Connecte-toi pour partager un fichier.",
-                     "err_file_max_10mb":  "Le fichier ne doit pas dépasser 10 Mo.",
+                     "err_file_max_10mb":  "Le fichier ne doit pas dépasser 5 Mo.",
                      "err_login_publish":  "Vous devez être connecté pour publier.",
                      "err_image_max_5mb":  "L\u0027image ne doit pas dépasser 5 Mo.",
                      "err_reshare_restricted":  "Ce contenu est restreint et ne peut pas être repartagé.",
@@ -1481,8 +1481,8 @@
                      "err_login_comment":  "Connecte-toi pour commenter.",
                      "err_login_report":  "Connecte-toi pour signaler un contenu.",
                      "err_login_publish_course":  "Vous devez être connecté pour publier un cours.",
-                     "err_doc_max_10mb":  "Document limité à 10 Mo maximum.",
-                     "err_audio_max_10mb":  "Fichier audio limité à 10 Mo maximum.",
+                     "err_doc_max_10mb":  "Document limité à 5 Mo maximum.",
+                     "err_audio_max_10mb":  "Fichier audio limité à 5 Mo maximum.",
                      "err_login_send_file":  "Connecte-toi pour envoyer un fichier."
                  },
     "social_chat":  {

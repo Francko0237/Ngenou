@@ -18,7 +18,7 @@ class CloudflareR2TransientException implements Exception {
 /// Service d'upload vers Cloudflare R2 (`https://media.ngenou.top`) via le
 /// Worker sécurisé `https://upload.ngenou.top/upload` :
 /// - `posts` : images de publications (max 5 Mo)
-/// - `chat`  : fichiers de conversations (voice, audio, image, PDF, documents, max 10 Mo)
+/// - `chat`  : fichiers de conversations & ressources de groupes (voice, audio, image, PDF, documents, max 5 Mo)
 ///
 /// Les textes, profils/avatars et fichiers personnels restent sur Supabase.
 class CloudflareR2MediaService {

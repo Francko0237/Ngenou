@@ -33,9 +33,7 @@ class SocialGroupsService {
       throw Exception(AppL10n.tr('services.err_logo_too_large'));
     }
 
-    final ext = compressed.isPng
-        ? 'png'
-        : fileName.split('.').last.toLowerCase();
+    final ext = ImageCompressionHelper.detectExtension(finalBytes);
     final safeExt = switch (ext) {
       'png' => 'png',
       'webp' => 'webp',
@@ -1109,32 +1107,59 @@ class SocialGroupsService {
   }) async {
     final uid = AuthService.currentUser?.id;
     if (uid == null) throw Exception(AppL10n.tr('services.err_login_share_file'));
-    if (bytes.lengthInBytes > 10 * 1024 * 1024) {
+
+    var finalBytes = bytes;
+    var finalFileName = fileName;
+    final lowerName = fileName.trim().toLowerCase();
+    final isCompressibleImage = lowerName.endsWith('.jpg') ||
+        lowerName.endsWith('.jpeg') ||
+        lowerName.endsWith('.png') ||
+        lowerName.endsWith('.webp');
+    if (isCompressibleImage && bytes.isNotEmpty) {
+      final compressed = await ImageCompressionHelper.compressImageBytes(
+        bytes,
+        maxDimension: 1280,
+        maxBytes: 450 * 1024,
+      );
+      finalBytes = compressed.bytes;
+      final detectedExt = ImageCompressionHelper.detectExtension(finalBytes);
+      final safeExt = switch (detectedExt) {
+        'png' => 'png',
+        'webp' => 'webp',
+        _ => 'jpg',
+      };
+      final baseName = fileName.trim().replaceAll(RegExp(r'\.[^.]+$'), '');
+      finalFileName = '$baseName.$safeExt';
+    }
+
+    if (finalBytes.lengthInBytes > 5 * 1024 * 1024) {
       throw Exception(AppL10n.tr('services.err_file_max_10mb'));
     }
 
-    final safeName = fileName.trim().replaceAll(RegExp(r'[^\w.\-]'), '_');
+    final safeName = finalFileName.trim().replaceAll(RegExp(r'[^\w.\-]'), '_');
     String storedPath;
 
     try {
       storedPath = await CloudflareR2MediaService.uploadChatMedia(
-        bytes: bytes,
-        fileName: fileName,
+        bytes: finalBytes,
+        fileName: finalFileName,
         folder: 'groups/$groupId',
-        contentType: ChatMediaService.inferContentType(fileName),
+        contentType: ChatMediaService.inferContentType(finalFileName),
       );
     } on CloudflareR2TransientException {
       // Secours automatique Supabase Storage si Cloudflare R2 est indisponible.
       final path =
           '$groupId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
-      await _client.storage.from('group-resources').uploadBinary(path, bytes);
+      await _client.storage
+          .from('group-resources')
+          .uploadBinary(path, finalBytes);
       storedPath = path;
     }
 
     await MediaOfflineCacheService.instance.saveBytes(
       'group_res:$storedPath',
-      bytes,
-      fileName: fileName,
+      finalBytes,
+      fileName: finalFileName,
     );
     await _client.from('group_resources').insert({
       'group_id': groupId,

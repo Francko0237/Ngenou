@@ -253,9 +253,7 @@ class SocialProfileService {
         throw Exception('L\'image d\'avatar ne doit pas dépasser 2 Mo.');
       }
 
-      final ext = compressed.isPng
-          ? 'png'
-          : avatarFileName.split('.').last.toLowerCase();
+      final ext = ImageCompressionHelper.detectExtension(finalBytes);
       final safeExt = switch (ext) {
         'png' => 'png',
         'webp' => 'webp',

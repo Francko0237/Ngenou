@@ -24,7 +24,7 @@ class PickedChatMedia {
 class ChatMediaService {
   static final SupabaseClient _client = Supabase.instance.client;
   static const String bucket = 'chat_media';
-  static const int _maxFileBytes = 10 * 1024 * 1024; // 10 Mo
+  static const int _maxFileBytes = 5 * 1024 * 1024; // 5 Mo max (tout fichier)
 
   static Future<PickedChatMedia?> pickImage() async {
     final res = await FilePicker.pickFiles(
@@ -40,14 +40,30 @@ class ChatMediaService {
     final compressed = await ImageCompressionHelper.compressImageBytes(
       raw,
       maxDimension: 1280,
-      maxBytes: 500 * 1024,
+      maxBytes: 450 * 1024,
     );
+    if (compressed.bytes.lengthInBytes > _maxFileBytes) {
+      throw Exception(AppL10n.tr('services.err_image_max_5mb'));
+    }
     final baseName = file.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+    final ext = ImageCompressionHelper.detectExtension(compressed.bytes);
+    final safeExt = switch (ext) {
+      'png' => 'png',
+      'webp' => 'webp',
+      'gif' => 'gif',
+      _ => 'jpg',
+    };
+    final mime = switch (safeExt) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };
     return PickedChatMedia(
       bytes: compressed.bytes,
-      fileName: '$baseName.${compressed.isPng ? 'png' : 'jpg'}',
+      fileName: '$baseName.$safeExt',
       messageType: 'image',
-      contentType: compressed.isPng ? 'image/png' : 'image/jpeg',
+      contentType: mime,
     );
   }
 
@@ -153,6 +169,9 @@ class ChatMediaService {
     final uid = AuthService.currentUser?.id;
     if (uid == null) {
       throw Exception(AppL10n.tr('services.err_login_send_file'));
+    }
+    if (bytes.lengthInBytes > _maxFileBytes) {
+      throw Exception(AppL10n.tr('services.err_file_max_10mb'));
     }
 
     final resolvedMime = inferContentType(fileName, contentType);

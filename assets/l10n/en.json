@@ -1471,7 +1471,7 @@
                      "err_login_join_group":  "Sign in to join a group.",
                      "err_login_request_group":  "Sign in to request membership.",
                      "err_login_share_file":  "Sign in to share a file.",
-                     "err_file_max_10mb":  "The file must not exceed 10 MB.",
+                     "err_file_max_10mb":  "The file must not exceed 5 MB.",
                      "err_login_publish":  "You must be signed in to publish.",
                      "err_image_max_5mb":  "The image must not exceed 5 MB.",
                      "err_reshare_restricted":  "This content is restricted and cannot be reshared.",
@@ -1481,8 +1481,8 @@
                      "err_login_comment":  "Sign in to comment.",
                      "err_login_report":  "Sign in to report content.",
                      "err_login_publish_course":  "You must be signed in to publish a course.",
-                     "err_doc_max_10mb":  "Document limited to 10 MB maximum.",
-                     "err_audio_max_10mb":  "Audio file limited to 10 MB maximum.",
+                     "err_doc_max_10mb":  "Document limited to 5 MB maximum.",
+                     "err_audio_max_10mb":  "Audio file limited to 5 MB maximum.",
                      "err_login_send_file":  "Sign in to send a file."
                  },
     "social_chat":  {

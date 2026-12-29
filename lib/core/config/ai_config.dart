@@ -38,8 +38,8 @@ class AiConfig {
   /// (~2 500 tokens max, après nettoyage local des espaces/lignes vides).
   static const int maxAttachmentChars = 10000;
 
-  /// Taille maximale autorisée pour une image (10 Mo).
-  static const int maxImageSizeBytes = 10 * 1024 * 1024;
+  /// Taille maximale autorisée pour une image (5 Mo).
+  static const int maxImageSizeBytes = 5 * 1024 * 1024;
 
   /// Taille maximale autorisée pour un fichier texte/code (5 Mo).
   static const int maxTextFileSizeBytes = 5 * 1024 * 1024;
