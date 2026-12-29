@@ -219,7 +219,7 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           flutter --version
           flutter pub get
-          flutter build apk --release --target-platform android-arm,android-arm64
+          flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/app/outputs/symbols
           mkdir -p out_android
           APK_PATH="out_android/Ngenou-${VER}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"

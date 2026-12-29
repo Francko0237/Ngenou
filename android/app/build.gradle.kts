@@ -68,6 +68,14 @@ android {
             )
         }
     }
+
+    packaging {
+        jniLibs {
+            // Compresse les bibliothèques natives (.so) dans l'APK distribué hors Play Store
+            // (~45 % de gain au téléchargement). Mettre à false pour une publication Play Store en .aab.
+            useLegacyPackaging = true
+        }
+    }
 }
 
 kotlin {
