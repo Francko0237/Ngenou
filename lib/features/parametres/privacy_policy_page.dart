@@ -17,7 +17,7 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  static const String publicPolicyUrl = 'https://ngenou.app/privacy';
+  static const String publicPolicyUrl = 'https://www.ngenou.top/confidentialite';
 
   @override
   void initState() {
