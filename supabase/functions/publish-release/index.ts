@@ -26,7 +26,9 @@ const corsHeaders: Record<string, string> = {
 
 interface FeatureInput {
   title: string;
+  title_en?: string | null;
   body?: string;
+  body_en?: string | null;
   description?: string;
   image_url?: string | null;
   icon?: string;
@@ -37,7 +39,9 @@ interface ReleasePayload {
   version_name: string;
   version_code: number;
   title: string;
+  title_en?: string | null;
   notes?: string;
+  notes_en?: string | null;
   apk_url?: string;
   windows_url?: string;
   linux_url?: string;
@@ -260,6 +264,16 @@ Deno.serve(async (req: Request) => {
     updated_at: new Date().toISOString(),
   };
 
+  if (typeof payload.title_en === "string") {
+    releaseRow.title_en = payload.title_en.trim();
+  } else if (payload.title_en === null) {
+    releaseRow.title_en = null;
+  }
+  if (typeof payload.notes_en === "string") {
+    releaseRow.notes_en = payload.notes_en.trim();
+  } else if (payload.notes_en === null) {
+    releaseRow.notes_en = null;
+  }
   if (typeof payload.apk_url === "string") releaseRow.apk_url = payload.apk_url.trim();
   if (typeof payload.windows_url === "string") {
     releaseRow.windows_url = payload.windows_url.trim();
@@ -322,9 +336,11 @@ Deno.serve(async (req: Request) => {
       .map((f, index) => ({
         release_id: releaseId,
         title: f.title.trim(),
+        title_en: typeof f.title_en === "string" ? f.title_en.trim() : null,
         body: typeof f.body === "string"
           ? f.body
           : (typeof f.description === "string" ? f.description : ""),
+        body_en: typeof f.body_en === "string" ? f.body_en.trim() : null,
         description: typeof f.description === "string" ? f.description : "",
         image_url: f.image_url ?? null,
         icon: typeof f.icon === "string" && f.icon.trim() ? f.icon.trim() : "star",
