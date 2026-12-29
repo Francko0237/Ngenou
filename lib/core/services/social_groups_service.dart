@@ -5,6 +5,8 @@ import '../models/social_group.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 import 'avatar_cache_service.dart';
+import 'chat_media_service.dart';
+import 'cloudflare_r2_media_service.dart';
 import 'media_offline_cache_service.dart';
 import 'smart_cache.dart';
 import 'social_friends_service.dart';
@@ -1112,11 +1114,25 @@ class SocialGroupsService {
     }
 
     final safeName = fileName.trim().replaceAll(RegExp(r'[^\w.\-]'), '_');
-    final path = '$groupId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+    String storedPath;
 
-    await _client.storage.from('group-resources').uploadBinary(path, bytes);
+    try {
+      storedPath = await CloudflareR2MediaService.uploadChatMedia(
+        bytes: bytes,
+        fileName: fileName,
+        folder: 'groups/$groupId',
+        contentType: ChatMediaService.inferContentType(fileName),
+      );
+    } on CloudflareR2TransientException {
+      // Secours automatique Supabase Storage si Cloudflare R2 est indisponible.
+      final path =
+          '$groupId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+      await _client.storage.from('group-resources').uploadBinary(path, bytes);
+      storedPath = path;
+    }
+
     await MediaOfflineCacheService.instance.saveBytes(
-      'group_res:$path',
+      'group_res:$storedPath',
       bytes,
       fileName: fileName,
     );
@@ -1125,7 +1141,7 @@ class SocialGroupsService {
       'uploader_id': uid,
       'title': title.trim().isNotEmpty ? title.trim() : safeName,
       'resource_type': 'file',
-      'file_path': path,
+      'file_path': storedPath,
     });
   }
 
@@ -1146,6 +1162,9 @@ class SocialGroupsService {
   }
 
   static Future<String> getGroupResourceSignedUrl(String filePath) async {
+    if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
+      return filePath;
+    }
     return _client.storage
         .from('group-resources')
         .createSignedUrl(filePath, 300);

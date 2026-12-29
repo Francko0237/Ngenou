@@ -111,7 +111,7 @@ class ChatMediaService {
     return 'audio/mp4';
   }
 
-  static String _inferContentType(String name, String? explicit) {
+  static String inferContentType(String name, [String? explicit]) {
     if (explicit != null && explicit.trim().isNotEmpty) {
       return explicit.trim();
     }
@@ -155,7 +155,7 @@ class ChatMediaService {
       throw Exception(AppL10n.tr('services.err_login_send_file'));
     }
 
-    final resolvedMime = _inferContentType(fileName, contentType);
+    final resolvedMime = inferContentType(fileName, contentType);
     String publicUrl;
 
     try {
