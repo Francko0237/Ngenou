@@ -1,26 +1,32 @@
 /**
  * Edge Function Supabase : send-email (send-welcome-email)
- * Envoi d'e-mails transactionnels Ngenou (Bienvenue, OTP Reset, Confirmation) via Gmail SMTP (nodemailer).
- * Exécuté de manière 100% sécurisée côté serveur Supabase avec les secrets d'environnement.
+ * Envoi d'e-mails transactionnels Ngenou (Bienvenue, OTP Reset, Confirmation) via l'API HTTP Brevo.
+ * Exécuté de manière 100% sécurisée côté serveur Supabase avec le secret BREVO_API_KEY.
  */
-
-import nodemailer from "npm:nodemailer@6.9.16";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const GMAIL_USER = "ngenou.support@gmail.com";
-const GMAIL_PASS = Deno.env.get("GMAIL_APP_PASSWORD");
+const SENDER_NAME = "Ngenou";
+const SENDER_EMAIL = "noreply@ngenou.top";
+const SUPPORT_EMAIL = "support@ngenou.top";
+const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: GMAIL_USER,
-    pass: GMAIL_PASS,
-  },
-});
+function isBrevoQuotaError(status: number, bodyText: string): boolean {
+  if (status === 429 || status === 402) return true;
+  const lower = bodyText.toLowerCase();
+  return [
+    "not_enough_credits",
+    "out_of_plan",
+    "daily_limit",
+    "limit_reached",
+    "quota",
+    "too_many_requests",
+    "rate_limit",
+  ].some((token) => lower.includes(token));
+}
 
 function buildWelcomeHtml(displayName: string | null): string {
   const salutation = displayName
@@ -67,7 +73,7 @@ function buildWelcomeHtml(displayName: string | null): string {
         <tr><td style="padding:20px 32px;background:#0B0F19;border-top:1px solid #1F2937;">
           <p style="margin:0;color:#64748B;font-size:11.5px;line-height:1.5;">
             © 2026 Ngenou. Tous droits réservés.<br>
-            Contact : <a href="mailto:ngenou.support@gmail.com" style="color:#64748B;">ngenou.support@gmail.com</a>
+            Contact : <a href="mailto:${SUPPORT_EMAIL}" style="color:#64748B;">${SUPPORT_EMAIL}</a>
           </p>
         </td></tr>
       </table>
@@ -135,7 +141,7 @@ function buildResetOtpHtml(code: string): string {
             <td style="padding: 20px 32px; background-color: #0B0F19; border-top: 1px solid #1F2937;">
               <p style="margin: 0; color: #64748B; font-size: 11.5px; line-height: 1.5;">
                 © 2026 Ngenou. Tous droits réservés.<br>
-                Une question ? Écrivez-nous à <a href="mailto:ngenou.support@gmail.com" style="color: #64748B; text-decoration: underline;">ngenou.support@gmail.com</a>.
+                Une question ? Écrivez-nous à <a href="mailto:${SUPPORT_EMAIL}" style="color: #64748B; text-decoration: underline;">${SUPPORT_EMAIL}</a>.
               </p>
             </td>
           </tr>
@@ -191,7 +197,7 @@ function buildResetSuccessHtml(): string {
                   🔒 Vous n'êtes pas à l'origine de cette action ?
                 </p>
                 <p style="margin: 0; color: #94A3B8; font-size: 12px; line-height: 1.6;">
-                  Si vous n'avez pas demandé cette réinitialisation, veuillez sécuriser votre compte et nous contacter sans attendre à <a href="mailto:ngenou.support@gmail.com" style="color: #38BDF8; text-decoration: underline;">ngenou.support@gmail.com</a>.
+                  Si vous n'avez pas demandé cette réinitialisation, veuillez sécuriser votre compte et nous contacter sans attendre à <a href="mailto:${SUPPORT_EMAIL}" style="color: #38BDF8; text-decoration: underline;">${SUPPORT_EMAIL}</a>.
                 </p>
               </div>
             </td>
@@ -200,7 +206,7 @@ function buildResetSuccessHtml(): string {
             <td style="padding: 20px 32px; background-color: #0B0F19; border-top: 1px solid #1F2937;">
               <p style="margin: 0; color: #64748B; font-size: 11.5px; line-height: 1.5;">
                 © 2026 Ngenou. Tous droits réservés.<br>
-                Contact : <a href="mailto:ngenou.support@gmail.com" style="color: #64748B; text-decoration: underline;">ngenou.support@gmail.com</a>
+                Contact : <a href="mailto:${SUPPORT_EMAIL}" style="color: #64748B; text-decoration: underline;">${SUPPORT_EMAIL}</a>
               </p>
             </td>
           </tr>
@@ -244,6 +250,15 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const brevoApiKey = Deno.env.get("BREVO_API_KEY")?.trim();
+    if (!brevoApiKey) {
+      console.warn(`[send-welcome-email] ⚠️ BREVO_API_KEY manquant — email [${type}] ignoré`);
+      return new Response(JSON.stringify({ sent: false, reason: "email_not_configured" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     let subject = "";
     let htmlContent = "";
     let textContent = "";
@@ -256,7 +271,7 @@ Deno.serve(async (req: Request) => {
     } else if (type === "reset_success") {
       subject = "Confirmation : Votre mot de passe Ngenou a été modifié ✅";
       htmlContent = buildResetSuccessHtml();
-      textContent = `Bonjour,\n\nVotre mot de passe Ngenou a été réinitialisé avec succès.\n\nVous pouvez désormais vous connecter à votre compte avec votre nouveau mot de passe.\n\nSi vous n'êtes pas à l'origine de cette action, veuillez contacter le support immédiatement à ngenou.support@gmail.com.\n\nL'équipe Ngenou`;
+      textContent = `Bonjour,\n\nVotre mot de passe Ngenou a été réinitialisé avec succès.\n\nVous pouvez désormais vous connecter à votre compte avec votre nouveau mot de passe.\n\nSi vous n'êtes pas à l'origine de cette action, veuillez contacter le support immédiatement à ${SUPPORT_EMAIL}.\n\nL'équipe Ngenou`;
     } else {
       // Type welcome
       const displayName = body.username?.trim() || null;
@@ -269,20 +284,47 @@ Deno.serve(async (req: Request) => {
         : `Bienvenue dans l'aventure Ngenou !\n\nVotre compte est actif. Bonne découverte !\nL'équipe Ngenou`;
     }
 
-    const info = await transporter.sendMail({
-      from: '"Ngenou" <ngenou.support@gmail.com>',
-      to: toEmail,
-      subject,
-      html: htmlContent,
-      text: textContent,
+    const brevoRes = await fetch(BREVO_API_URL, {
+      method: "POST",
+      headers: {
+        "api-key": brevoApiKey,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: SENDER_NAME, email: SENDER_EMAIL },
+        replyTo: { name: "Support Ngenou", email: SUPPORT_EMAIL },
+        to: [{ email: toEmail }],
+        subject,
+        htmlContent,
+        textContent,
+      }),
     });
 
-    console.log(`[send-welcome-email] ✅ Email [${type}] envoyé avec succès à ${toEmail}, id: ${info.messageId}`);
-    return new Response(JSON.stringify({ sent: true, id: info.messageId }), {
+    if (!brevoRes.ok) {
+      const errText = await brevoRes.text();
+      if (isBrevoQuotaError(brevoRes.status, errText)) {
+        console.warn(`[send-welcome-email] ⏸️ Limite Brevo atteinte — email [${type}] non envoyé (${brevoRes.status})`);
+        return new Response(
+          JSON.stringify({ sent: false, reason: "daily_limit_reached" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      console.error(`[send-welcome-email] ❌ Erreur Brevo (${brevoRes.status}):`, errText);
+      return new Response(
+        JSON.stringify({ sent: false, error: `Brevo API error (${brevoRes.status})` }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const data = await brevoRes.json();
+    const messageId = data?.messageId ?? null;
+    console.log(`[send-welcome-email] ✅ Email [${type}] envoyé avec succès à ${toEmail}, id: ${messageId}`);
+    return new Response(JSON.stringify({ sent: true, id: messageId }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-
   } catch (error) {
     console.error("[send-welcome-email] ❌ Erreur:", error);
     return new Response(
