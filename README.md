@@ -137,7 +137,7 @@ Les builds officiels sont générés automatiquement via **GitHub Actions → `B
 Vous rencontrez un bug, une erreur de traduction ou avez une idée d'amélioration ?
 
 - 🐛 **Ouvrir un ticket GitHub** : [github.com/Francko0237/Ngenou/issues](https://github.com/Francko0237/Ngenou/issues) *(précisez la version, la plateforme Android/Windows/Linux, la langue et les étapes pour reproduire)*
-- 📧 **Support & Protection des données** : `ngenou.support@gmail.com`
+- 📧 **Support & Protection des données** : `support@ngenou.top`
 
 ---
 

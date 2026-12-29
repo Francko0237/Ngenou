@@ -1,7 +1,7 @@
 ; =============================================================================
 ; Script Inno Setup — Ngenou Installer pour Windows
 ; Auteur : YAMGA MOKUBE FRANCK DANIEL
-; Contact : danielfranck215@gmail.com
+; Contact : support@ngenou.top
 ; =============================================================================
 
 #define AppName "Ngenou"

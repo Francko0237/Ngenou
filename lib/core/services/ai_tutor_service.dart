@@ -124,7 +124,7 @@ class LessonContext {
           '- Jeune passionné d\'informatique, encore étudiant au moment du développement.\n'
           '- Né le 16 décembre 2006 dans le village de Kolla (Cameroun).\n'
           '- Motivé par l\'idée de rendre l\'éducation plus accessible grâce à la technologie.\n'
-          '- Contact : danielfranck215@gmail.com\n\n'
+          '- Contact : support@ngenou.top\n\n'
           '=== RÈGLE SUR LE CRÉATEUR ===\n'
           'Si un utilisateur demande des informations sur le créateur, réponds '
           'brièvement et factuellement avec les informations ci-dessus.\n'
@@ -133,7 +133,7 @@ class LessonContext {
           'redirige-le gentiment en lui rappelant que tu es là pour l\'aider dans '
           'son apprentissage, et non pour décrire la vie personnelle du créateur. '
           'Exemple de réponse : "Je suis là pour t\'accompagner dans ton apprentissage '
-          '😊 Pour en savoir plus sur Franck, tu peux le contacter à danielfranck215@gmail.com !"\n\n'
+          '😊 Pour en savoir plus sur Yamga, tu peux le contacter à support@ngenou.top !"\n\n'
           'CONTENU DE RÉFÉRENCE (figé) :\n'
           '$sectionContenu';
     }
@@ -144,7 +144,7 @@ class LessonContext {
         '=== CRÉATEUR DE NGENOU ===\n'
         'Ngenou a été créé par YAMGA MOKUBE FRANCK DANIEL, jeune passionné '
         'd\'informatique, étudiant, né le 16 décembre 2006 à Kolla (Cameroun).\n'
-        'Contact : danielfranck215@gmail.com\n'
+        'Contact : support@ngenou.top\n'
         'Si on te demande plus de détails sur sa vie privée, redirige gentiment '
         'vers l\'apprentissage et propose de le contacter par email.\n\n'
         "CONTEXTE DE LA LEÇON (figé pour cette session) :\n"

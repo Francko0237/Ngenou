@@ -21,7 +21,7 @@ ARTICLE 1 — DÉFINITIONS
 
 1.2 « Auteur » désigne YAMGA MOKUBE FRANCK DANIEL, créateur et titulaire
     exclusif de tous droits sur l'Application, né le 16 décembre 2006 au
-    village de Kolla, Cameroun. Contact : danielfranck215@gmail.com
+    village de Kolla, Cameroun. Contact : support@ngenou.top
 
 1.3 « Utilisateur » désigne toute personne physique ou morale qui installe,
     accède ou utilise l'Application.
@@ -101,7 +101,7 @@ ARTICLE 5 — CONFIDENTIALITÉ ET PROTECTION DES DONNÉES
 5.2 Aucune donnée personnelle n'est vendue à des tiers.
 
 5.3 L'Utilisateur est informé qu'il peut contacter l'Auteur à l'adresse
-    danielfranck215@gmail.com pour toute question relative à ses données
+    support@ngenou.top pour toute question relative à ses données
     personnelles.
 
 5.4 L'utilisation de l'Application implique l'acceptation de la politique de
@@ -193,7 +193,7 @@ Pour toute question concernant ce Contrat de Licence, veuillez contacter :
 
     YAMGA MOKUBE FRANCK DANIEL
     Créateur de Ngenou
-    Email : danielfranck215@gmail.com
+    Email : support@ngenou.top
 
 ================================================================================
 
@@ -208,7 +208,7 @@ any warranty. The author is not liable for any damages arising from the use of
 the application. This agreement is governed by Cameroonian law and applicable
 international intellectual property treaties.
 
-For any inquiries: danielfranck215@gmail.com
+For any inquiries: support@ngenou.top
 
 ================================================================================
    Copyright (c) 2024-2025 YAMGA MOKUBE FRANCK DANIEL. Tous droits réservés.
