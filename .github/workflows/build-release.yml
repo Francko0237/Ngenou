@@ -86,6 +86,8 @@ jobs:
           Get-ChildItem "installer\output" | Format-Table Name, Length
 
       - name: Publier le .exe sur Cloudflare R2 (dl.ngenou.top)
+        id: r2_upload
+        continue-on-error: true
         shell: pwsh
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -127,6 +129,30 @@ jobs:
           path: installer/output/*.exe
           if-no-files-found: error
           retention-days: 14
+
+      - name: Afficher le résumé des liens & tailles
+        if: always()
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.build_installer.outputs.version }}"
+          $fileName = "Ngenou-$ver-setup.exe"
+          $localPath = "installer/output/$fileName"
+          $sizeMb = "—"
+          if (Test-Path $localPath) {
+            $sizeMb = "{0:N2}" -f ((Get-Item $localPath).Length / 1MB)
+          }
+          $r2Status = if ("${{ steps.r2_upload.outcome }}" -eq "success") { "✅ En ligne" } else { "⚠️ Échec — secours GitHub actif" }
+          @"
+          ### 💻 Windows — Ngenou $ver
+
+          | Champ | Valeur |
+          |---|---|
+          | **Fichier** | ``$fileName`` |
+          | **Taille (Mo)** | **$sizeMb** |
+          | **Statut R2** | $r2Status |
+          | **Lien principal (R2)** | https://dl.ngenou.top/windows/$fileName |
+          | **Miroir / historique (GitHub)** | https://github.com/Francko0237/Ngenou_Web/releases/download/windows/$fileName |
+          "@ >> $env:GITHUB_STEP_SUMMARY
 
   # ═══════════════════════════════════════════════════════════════════════════
   # MICROSOFT STORE (.msix non signé -> Microsoft le signe gratuitement)
@@ -271,6 +297,8 @@ jobs:
         run: rm -f android/app/ngenou-release.jks
 
       - name: Publier l'APK sur Cloudflare R2 (dl.ngenou.top)
+        id: r2_upload
+        continue-on-error: true
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -309,6 +337,34 @@ jobs:
           path: out_android/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Afficher le résumé des liens & tailles
+        if: always()
+        run: |
+          VER="${{ steps.build_apk.outputs.version }}"
+          FILE_NAME="Ngenou-${VER}.apk"
+          LOCAL_PATH="out_android/${FILE_NAME}"
+          SIZE_MB="—"
+          if [ -f "$LOCAL_PATH" ]; then
+            BYTES=$(stat -c%s "$LOCAL_PATH")
+            SIZE_MB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f", b / 1000000 }')
+          fi
+          if [ "${{ steps.r2_upload.outcome }}" = "success" ]; then
+            R2_STATUS="✅ En ligne"
+          else
+            R2_STATUS="⚠️ Échec — secours GitHub actif"
+          fi
+          {
+            echo "### 📱 Android — Ngenou ${VER}"
+            echo ""
+            echo "| Champ | Valeur |"
+            echo "|---|---|"
+            echo "| **Fichier** | \`${FILE_NAME}\` |"
+            echo "| **Taille (Mo)** | **${SIZE_MB}** |"
+            echo "| **Statut R2** | ${R2_STATUS} |"
+            echo "| **Lien principal (R2)** | https://dl.ngenou.top/android/${FILE_NAME} |"
+            echo "| **Miroir / historique (GitHub)** | https://github.com/Francko0237/Ngenou_Web/releases/download/android/${FILE_NAME} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ═══════════════════════════════════════════════════════════════════════════
   # LINUX (AppImage -> dans la release "Ngenou Linux" tag "linux")
@@ -383,6 +439,8 @@ jobs:
           ls -lh "out_linux/Ngenou-${VER}-x86_64.AppImage"
 
       - name: Publier l'AppImage sur Cloudflare R2 (dl.ngenou.top)
+        id: r2_upload
+        continue-on-error: true
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -421,6 +479,34 @@ jobs:
           path: out_linux/*.AppImage
           if-no-files-found: error
           retention-days: 14
+
+      - name: Afficher le résumé des liens & tailles
+        if: always()
+        run: |
+          VER="${{ steps.build_lin.outputs.version }}"
+          FILE_NAME="Ngenou-${VER}-x86_64.AppImage"
+          LOCAL_PATH="out_linux/${FILE_NAME}"
+          SIZE_MB="—"
+          if [ -f "$LOCAL_PATH" ]; then
+            BYTES=$(stat -c%s "$LOCAL_PATH")
+            SIZE_MB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f", b / 1000000 }')
+          fi
+          if [ "${{ steps.r2_upload.outcome }}" = "success" ]; then
+            R2_STATUS="✅ En ligne"
+          else
+            R2_STATUS="⚠️ Échec — secours GitHub actif"
+          fi
+          {
+            echo "### 🐧 Linux — Ngenou ${VER}"
+            echo ""
+            echo "| Champ | Valeur |"
+            echo "|---|---|"
+            echo "| **Fichier** | \`${FILE_NAME}\` |"
+            echo "| **Taille (Mo)** | **${SIZE_MB}** |"
+            echo "| **Statut R2** | ${R2_STATUS} |"
+            echo "| **Lien principal (R2)** | https://dl.ngenou.top/linux/${FILE_NAME} |"
+            echo "| **Miroir / historique (GitHub)** | https://github.com/Francko0237/Ngenou_Web/releases/download/linux/${FILE_NAME} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ═══════════════════════════════════════════════════════════════════════════
   # MIGRATION RAPIDE : copier les 3 binaires actuels GitHub -> Cloudflare R2
@@ -475,10 +561,22 @@ jobs:
           upload_asset "linux" "Ngenou-${VER}-x86_64.AppImage" "application/octet-stream"
 
           echo "=== Vérification HTTP 200 sur https://dl.ngenou.top ==="
-          for path in \
-            "android/Ngenou-${VER}.apk" \
-            "windows/Ngenou-${VER}-setup.exe" \
-            "linux/Ngenou-${VER}-x86_64.AppImage"; do
+          {
+            echo "### 🔄 Synchronisation GitHub Releases → Cloudflare R2 (v${VER})"
+            echo ""
+            echo "| Plateforme | Taille (Mo) | Lien principal (R2) | Miroir / historique (GitHub) |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for entry in \
+            "android:Ngenou-${VER}.apk:Android" \
+            "windows:Ngenou-${VER}-setup.exe:Windows" \
+            "linux:Ngenou-${VER}-x86_64.AppImage:Linux"; do
+            IFS=':' read -r platform file label <<< "$entry"
+            path="${platform}/${file}"
             echo "--- https://dl.ngenou.top/${path} ---"
             curl -fsSI "https://dl.ngenou.top/${path}" | grep -iE "^HTTP/|^content-length:|^content-type:|^content-disposition:"
+            BYTES=$(stat -c%s "sync_r2/${file}")
+            SIZE_MB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f", b / 1000000 }')
+            echo "| **${label}** | **${SIZE_MB}** | https://dl.ngenou.top/${path} | ${BASE_GH}/${path} |" >> "$GITHUB_STEP_SUMMARY"
           done
