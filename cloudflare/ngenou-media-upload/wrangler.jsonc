@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ngenou-media-upload",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-29",
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "routes": [
+    {
+      "pattern": "upload.ngenou.top",
+      "custom_domain": true
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "ngenou-media"
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://qfthojymggrpdxfhhzii.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_eJiqM3WJki2ABQkvqxyq7A_daq6gfsB",
+    "PUBLIC_MEDIA_BASE_URL": "https://media.ngenou.top"
+  }
+}

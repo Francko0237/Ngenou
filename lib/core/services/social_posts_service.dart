@@ -7,6 +7,7 @@ import '../models/social_post.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
 import 'avatar_cache_service.dart';
+import 'cloudflare_r2_media_service.dart';
 import 'media_offline_cache_service.dart';
 import 'smart_cache.dart';
 import 'social_offline_cache.dart';
@@ -98,15 +99,25 @@ class SocialPostsService {
         'webp' => 'image/webp',
         _ => 'image/jpeg',
       };
-      final path =
-          '${user.id}/post_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+      String publicUrl;
+      try {
+        publicUrl = await CloudflareR2MediaService.uploadPostImage(
+          bytes: finalBytes,
+          fileName: imageFileName,
+          contentType: contentType,
+        );
+      } on CloudflareR2TransientException {
+        // Secours automatique Supabase Storage si Cloudflare R2 est indisponible.
+        final path =
+            '${user.id}/post_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
 
-      await _client.storage.from('post-media').uploadBinary(
-            path,
-            finalBytes,
-            fileOptions: FileOptions(contentType: contentType, upsert: false),
-          );
-      final publicUrl = _client.storage.from('post-media').getPublicUrl(path);
+        await _client.storage.from('post-media').uploadBinary(
+              path,
+              finalBytes,
+              fileOptions: FileOptions(contentType: contentType, upsert: false),
+            );
+        publicUrl = _client.storage.from('post-media').getPublicUrl(path);
+      }
       mediaUrls.add(publicUrl);
       await MediaOfflineCacheService.instance.saveBytes(
         publicUrl,

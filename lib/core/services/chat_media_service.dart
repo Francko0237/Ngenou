@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../localization/app_l10n.dart';
 import '../utils/image_compression_helper.dart';
 import 'auth_service.dart';
+import 'cloudflare_r2_media_service.dart';
 import 'media_offline_cache_service.dart';
 
 class PickedChatMedia {
@@ -110,6 +111,39 @@ class ChatMediaService {
     return 'audio/mp4';
   }
 
+  static String _inferContentType(String name, String? explicit) {
+    if (explicit != null && explicit.trim().isNotEmpty) {
+      return explicit.trim();
+    }
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.wav')) return 'audio/wav';
+    if (lower.endsWith('.ogg')) return 'audio/ogg';
+    if (lower.endsWith('.aac')) return 'audio/aac';
+    if (lower.endsWith('.webm')) return 'audio/webm';
+    if (lower.endsWith('.m4a')) return 'audio/mp4';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.doc')) return 'application/msword';
+    if (lower.endsWith('.docx')) {
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+    if (lower.endsWith('.ppt')) return 'application/vnd.ms-powerpoint';
+    if (lower.endsWith('.pptx')) {
+      return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    }
+    if (lower.endsWith('.xls')) return 'application/vnd.ms-excel';
+    if (lower.endsWith('.xlsx')) {
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
+    if (lower.endsWith('.txt')) return 'text/plain';
+    if (lower.endsWith('.zip')) return 'application/zip';
+    return 'application/octet-stream';
+  }
+
   static Future<String> uploadMedia({
     required Uint8List bytes,
     required String fileName,
@@ -121,22 +155,36 @@ class ChatMediaService {
       throw Exception(AppL10n.tr('services.err_login_send_file'));
     }
 
-    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-    final path =
-        '$folder/$uid/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+    final resolvedMime = _inferContentType(fileName, contentType);
+    String publicUrl;
 
-    await _client.storage
-        .from(bucket)
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(
-            upsert: false,
-            contentType: contentType ?? 'application/octet-stream',
-          ),
-        );
+    try {
+      publicUrl = await CloudflareR2MediaService.uploadChatMedia(
+        bytes: bytes,
+        fileName: fileName,
+        folder: folder,
+        contentType: resolvedMime,
+      );
+    } on CloudflareR2TransientException {
+      // Secours automatique Supabase Storage si Cloudflare R2 est indisponible.
+      final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final path =
+          '$folder/$uid/${DateTime.now().millisecondsSinceEpoch}_$safeName';
 
-    final publicUrl = _client.storage.from(bucket).getPublicUrl(path);
+      await _client.storage
+          .from(bucket)
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(
+              upsert: false,
+              contentType: resolvedMime,
+            ),
+          );
+
+      publicUrl = _client.storage.from(bucket).getPublicUrl(path);
+    }
+
     await MediaOfflineCacheService.instance.saveBytes(
       publicUrl,
       bytes,
