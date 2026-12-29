@@ -102,15 +102,15 @@ void main(List<String> args) async {
       'Cette mise à jour apporte des améliorations de performance, des corrections de bugs et de nouvelles fonctionnalités.';
   final apkFileName = 'Ngenou-$versionName.apk';
   final apkUrl = argMap['apk-url'] ??
-      'https://github.com/Francko0237/Ngenou_Web/releases/download/android/$apkFileName';
+      'https://dl.ngenou.top/android/$apkFileName';
 
   final windowsFileName = 'Ngenou-$versionName-setup.exe';
   final windowsUrl = argMap['windows-url'] ??
-      'https://github.com/Francko0237/Ngenou_Web/releases/download/windows/$windowsFileName';
+      'https://dl.ngenou.top/windows/$windowsFileName';
 
   final linuxFileName = 'Ngenou-$versionName-x86_64.AppImage';
   final linuxUrl = argMap['linux-url'] ??
-      'https://github.com/Francko0237/Ngenou_Web/releases/download/linux/$linuxFileName';
+      'https://dl.ngenou.top/linux/$linuxFileName';
 
   print('📝 Titre : $title');
   print('📄 Notes : $notes');
@@ -263,12 +263,12 @@ void main(List<String> args) async {
 
   print('\n🎉 PUBLICATION SUPABASE RÉUSSIE !');
   print('   Le site web Ngenou_Web et les clients Ngenou (Mobile & PC) sont synchronisés en direct.');
-  print('\n📦 ÉTAPES GITHUB RELEASES (Francko0237/Ngenou_Web) :');
+  print('\n📦 ÉTAPES CLOUDFLARE R2 (https://dl.ngenou.top) :');
   print('   -------------------------------------------------');
-  print('   Utilise GitHub Actions (.github/workflows/build-release.yml) pour compiler et publier :');
-  print('   📱 Android : $apkFileName -> tag "android"');
-  print('   💻 Windows : $windowsFileName -> tag "windows"');
-  print('   🐧 Linux   : $linuxFileName -> tag "linux"');
+  print('   Utilise GitHub Actions (.github/workflows/build-release.yml) pour compiler et publier sur R2 :');
+  print('   📱 Android : https://dl.ngenou.top/android/$apkFileName');
+  print('   💻 Windows : https://dl.ngenou.top/windows/$windowsFileName');
+  print('   🐧 Linux   : https://dl.ngenou.top/linux/$linuxFileName');
   print('');
   print('   🖼️ Pour les captures d\'écran :');
   print('      git add assets/screenshots && git commit -m "feat: captures v$versionName" && git push');

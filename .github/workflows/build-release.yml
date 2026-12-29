@@ -23,6 +23,11 @@ on:
         required: false
         type: boolean
         default: false
+      sync_existing_to_r2:
+        description: "Migrer les 3 binaires 2.0.0 actuels de GitHub vers Cloudflare R2 (dl.ngenou.top)"
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -79,6 +84,31 @@ jobs:
           "version=$ver" >> $env:GITHUB_OUTPUT
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "installer\ngenou_setup.iss"
           Get-ChildItem "installer\output" | Format-Table Name, Length
+
+      - name: Publier le .exe sur Cloudflare R2 (dl.ngenou.top)
+        shell: pwsh
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:R2_ACCOUNT_ID) -or [string]::IsNullOrWhiteSpace($env:AWS_ACCESS_KEY_ID) -or [string]::IsNullOrWhiteSpace($env:AWS_SECRET_ACCESS_KEY)) {
+            Write-Host "::error::Secrets R2 manquants (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)."
+            exit 1
+          }
+          $ver = "${{ steps.build_installer.outputs.version }}"
+          $fileName = "Ngenou-$ver-setup.exe"
+          $localPath = "installer/output/$fileName"
+          $endpoint = "https://$($env:R2_ACCOUNT_ID).r2.cloudflarestorage.com"
+          aws s3 cp $localPath "s3://ngenou-releases/windows/$fileName" `
+            --endpoint-url $endpoint `
+            --content-type "application/octet-stream" `
+            --content-disposition "attachment; filename=$fileName" `
+            --cache-control "public, max-age=3600"
+          Write-Host "Publié sur https://dl.ngenou.top/windows/$fileName"
 
       - name: Ajouter le .exe dans la release existante "Ngenou Windows" (tag windows)
         uses: softprops/action-gh-release@v2
@@ -240,6 +270,28 @@ jobs:
         if: always()
         run: rm -f android/app/ngenou-release.jks
 
+      - name: Publier l'APK sur Cloudflare R2 (dl.ngenou.top)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "::error::Secrets R2 manquants (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)."
+            exit 1
+          fi
+          VER="${{ steps.build_apk.outputs.version }}"
+          FILE_NAME="Ngenou-${VER}.apk"
+          aws s3 cp "out_android/${FILE_NAME}" "s3://ngenou-releases/android/${FILE_NAME}" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
+            --content-type "application/vnd.android.package-archive" \
+            --content-disposition "attachment; filename=${FILE_NAME}" \
+            --cache-control "public, max-age=3600"
+          echo "Publié sur https://dl.ngenou.top/android/${FILE_NAME}"
+
       - name: Ajouter l'APK dans la release existante "Ngenou android" (tag android)
         uses: softprops/action-gh-release@v2
         with:
@@ -330,6 +382,28 @@ jobs:
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "out_linux/Ngenou-${VER}-x86_64.AppImage"
           ls -lh "out_linux/Ngenou-${VER}-x86_64.AppImage"
 
+      - name: Publier l'AppImage sur Cloudflare R2 (dl.ngenou.top)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "::error::Secrets R2 manquants (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)."
+            exit 1
+          fi
+          VER="${{ steps.build_lin.outputs.version }}"
+          FILE_NAME="Ngenou-${VER}-x86_64.AppImage"
+          aws s3 cp "out_linux/${FILE_NAME}" "s3://ngenou-releases/linux/${FILE_NAME}" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
+            --content-type "application/octet-stream" \
+            --content-disposition "attachment; filename=${FILE_NAME}" \
+            --cache-control "public, max-age=3600"
+          echo "Publié sur https://dl.ngenou.top/linux/${FILE_NAME}"
+
       - name: Ajouter l'AppImage dans la release "Ngenou Linux" (tag linux)
         uses: softprops/action-gh-release@v2
         with:
@@ -347,3 +421,64 @@ jobs:
           path: out_linux/*.AppImage
           if-no-files-found: error
           retention-days: 14
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # MIGRATION RAPIDE : copier les 3 binaires actuels GitHub -> Cloudflare R2
+  # ═══════════════════════════════════════════════════════════════════════════
+  sync-github-to-r2:
+    name: Sync GitHub -> R2 (dl.ngenou.top)
+    if: inputs.sync_existing_to_r2 == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v4
+
+      - name: Télécharger depuis GitHub Releases et envoyer sur R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "::error::Secrets R2 manquants (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)."
+            exit 1
+          fi
+
+          VER=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:\s*([^+[:space:]]+).*/\1/')
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          BASE_GH="https://github.com/Francko0237/Ngenou_Web/releases/download"
+          mkdir -p sync_r2
+
+          upload_asset() {
+            local platform="$1"
+            local file="$2"
+            local content_type="$3"
+            echo "=== Téléchargement ${platform}/${file} ==="
+            curl -fsSL -o "sync_r2/${file}" "${BASE_GH}/${platform}/${file}"
+            ls -lh "sync_r2/${file}"
+            echo "=== Upload vers R2 s3://ngenou-releases/${platform}/${file} ==="
+            aws s3 cp "sync_r2/${file}" "s3://ngenou-releases/${platform}/${file}" \
+              --endpoint-url "$ENDPOINT" \
+              --content-type "$content_type" \
+              --content-disposition "attachment; filename=${file}" \
+              --cache-control "public, max-age=3600"
+          }
+
+          upload_asset "android" "Ngenou-${VER}.apk" "application/vnd.android.package-archive"
+          upload_asset "windows" "Ngenou-${VER}-setup.exe" "application/octet-stream"
+          upload_asset "linux" "Ngenou-${VER}-x86_64.AppImage" "application/octet-stream"
+
+          echo "=== Vérification HTTP 200 sur https://dl.ngenou.top ==="
+          for path in \
+            "android/Ngenou-${VER}.apk" \
+            "windows/Ngenou-${VER}-setup.exe" \
+            "linux/Ngenou-${VER}-x86_64.AppImage"; do
+            echo "--- https://dl.ngenou.top/${path} ---"
+            curl -fsSI "https://dl.ngenou.top/${path}" | grep -iE "^HTTP/|^content-length:|^content-type:|^content-disposition:"
+          done
