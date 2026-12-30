@@ -154,7 +154,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
     final matieres = ModulesRegistry.matieres;
     return AppBottomSheet(
       title: isNew ? context.t('tasks.new_task') : context.t('tasks.edit_task'),
-      heightFactor: 0.9,
+      heightFactor: context.isDesktop ? null : 0.9,
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(

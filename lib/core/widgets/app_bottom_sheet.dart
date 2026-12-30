@@ -62,7 +62,10 @@ class AppBottomSheet extends StatelessWidget {
           ),
         ),
         Divider(height: 1, color: c.border),
-        if (heightFactor != null) Expanded(child: child) else child,
+        if (heightFactor != null)
+          Expanded(child: child)
+        else
+          Flexible(child: child),
       ],
     );
 
@@ -73,12 +76,15 @@ class AppBottomSheet extends StatelessWidget {
     return SafeArea(
       top: isDesktop,
       child: Center(
+        widthFactor: isDesktop ? 1 : null,
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: isDesktop
                 ? AppBreakpoints.dialogMaxWidth
                 : AppBreakpoints.feedMaxWidth,
+            maxHeight:
+                MediaQuery.sizeOf(context).height * (isDesktop ? 0.86 : 0.92),
           ),
           child: Container(
             decoration: BoxDecoration(
@@ -122,7 +128,10 @@ Future<T?> showAppModalBottomSheet<T>({
       barrierColor: barrier,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         elevation: 0,
+        shape: const RoundedRectangleBorder(side: BorderSide.none),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: builder(ctx),
       ),
