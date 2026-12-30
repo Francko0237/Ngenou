@@ -14,7 +14,12 @@ import '../course_builder/course_studio_page.dart';
 import '../social/post_composer_page.dart';
 
 class EnseignantDashboardPage extends StatefulWidget {
-  const EnseignantDashboardPage({super.key});
+  final bool embedded;
+
+  const EnseignantDashboardPage({
+    super.key,
+    this.embedded = false,
+  });
 
   @override
   State<EnseignantDashboardPage> createState() => _EnseignantDashboardPageState();
@@ -326,23 +331,9 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     final totalDownloads =
         _myCourses.fold<int>(0, (sum, c) => sum + c.downloadsCount);
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Text(context.t('teacher_ui.space_title'), style: context.text.titleLarge),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: context.t('common.refresh'),
-            onPressed: _loadTeacherData,
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+    final body = _isLoading
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
               color: primary,
               onRefresh: _loadTeacherData,
               child: Center(
@@ -540,7 +531,28 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ),
                 ),
               ),
-            ),
+            );
+
+    if (widget.embedded) return body;
+
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppBar(
+        title: Text(
+          context.t('teacher_ui.space_title'),
+          style: context.text.titleLarge,
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: context.t('common.refresh'),
+            onPressed: _loadTeacherData,
+          ),
+        ],
+      ),
+      body: body,
     );
   }
 

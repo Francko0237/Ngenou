@@ -20,6 +20,9 @@ class AuthService {
   static const String _localPhoneKey = 'local_phone';
   static const String _localRoleKey = 'local_user_role';
   static const String _localLevelKey = 'local_school_level';
+  static const String _localGradeKey = 'local_school_grade';
+  static const String _localStudentCodeKey = 'local_student_code';
+  static const String _localOnboardingKey = 'local_onboarding_completed';
   static const String _localAvatarUrlKey = 'local_avatar_url';
   static const String _appResetNoticeKey = 'ngenou_app_reset_notice';
 
@@ -250,7 +253,17 @@ class AuthService {
     return prefs.getString(_localPhoneKey);
   }
 
-  /// Récupère le rôle de l'utilisateur (student, teacher, admin) depuis
+  /// Classe précise disponible immédiatement (primaire, 6eme..terminale, superieur).
+  static String? get cachedSchoolGrade {
+    final local = _prefs?.getString(_localGradeKey);
+    if (local != null && local.trim().isNotEmpty) return local.trim();
+    final meta = currentUser?.userMetadata;
+    final g = meta?['school_grade'] as String?;
+    if (g != null && g.trim().isNotEmpty) return g.trim();
+    return null;
+  }
+
+  /// Récupère le rôle de l'utilisateur (student, teacher, admin, parent) depuis
   /// `public.profiles` (source de vérité serveur), avec fallback cache local.
   static Future<String> getUserRole() async {
     final prefs = await SharedPreferences.getInstance();
@@ -258,19 +271,205 @@ class AuthService {
       try {
         final row = await _client
             .from('profiles')
-            .select('role')
+            .select('role, school_level, school_grade, student_code, onboarding_completed')
             .eq('id', currentUser!.id)
             .maybeSingle();
-        final serverRole = row?['role'] as String?;
-        if (serverRole != null && serverRole.isNotEmpty) {
-          await prefs.setString(_localRoleKey, serverRole);
-          return serverRole;
+        if (row != null) {
+          final serverRole = row['role'] as String?;
+          if (serverRole != null && serverRole.isNotEmpty) {
+            await prefs.setString(_localRoleKey, serverRole);
+          }
+          final serverLevel = row['school_level'] as String?;
+          if (serverLevel != null && serverLevel.isNotEmpty) {
+            await prefs.setString(_localLevelKey, serverLevel);
+          }
+          final serverGrade = row['school_grade'] as String?;
+          if (serverGrade != null && serverGrade.isNotEmpty) {
+            await prefs.setString(_localGradeKey, serverGrade);
+          }
+          final code = row['student_code'] as String?;
+          if (code != null && code.isNotEmpty) {
+            await prefs.setString(_localStudentCodeKey, code);
+          } else if (serverRole == 'parent') {
+            await prefs.remove(_localStudentCodeKey);
+          }
+          final onboarded = row['onboarding_completed'] as bool?;
+          if (onboarded != null) {
+            await prefs.setBool(_localOnboardingKey, onboarded);
+          }
+          if (serverRole != null && serverRole.isNotEmpty) {
+            return serverRole;
+          }
         }
       } catch (_) {
         // Hors-ligne : on utilise le cache local ci-dessous
       }
     }
     return prefs.getString(_localRoleKey) ?? 'student';
+  }
+
+  /// Vérifie côté serveur si l'utilisateur a complété le choix de profil/classe.
+  static Future<bool> isOnboardingCompleted() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (isAuthenticated && currentUser != null) {
+      try {
+        final row = await _client
+            .from('profiles')
+            .select('onboarding_completed, role, school_level, school_grade, student_code')
+            .eq('id', currentUser!.id)
+            .maybeSingle();
+        if (row != null) {
+          final done = row['onboarding_completed'] == true;
+          await prefs.setBool(_localOnboardingKey, done);
+          final serverRole = row['role'] as String?;
+          if (serverRole != null && serverRole.isNotEmpty) {
+            await prefs.setString(_localRoleKey, serverRole);
+          }
+          final serverLevel = row['school_level'] as String?;
+          if (serverLevel != null && serverLevel.isNotEmpty) {
+            await prefs.setString(_localLevelKey, serverLevel);
+          }
+          final serverGrade = row['school_grade'] as String?;
+          if (serverGrade != null && serverGrade.isNotEmpty) {
+            await prefs.setString(_localGradeKey, serverGrade);
+          }
+          final code = row['student_code'] as String?;
+          if (code != null && code.isNotEmpty) {
+            await prefs.setString(_localStudentCodeKey, code);
+          }
+          return done;
+        }
+      } catch (_) {}
+    }
+    return prefs.getBool(_localOnboardingKey) ?? false;
+  }
+
+  /// Retourne le code élève unique à 10 chiffres (ou null pour parent/teacher/admin).
+  static Future<String?> getStudentCode() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (isAuthenticated && currentUser != null) {
+      try {
+        final row = await _client
+            .from('profiles')
+            .select('student_code')
+            .eq('id', currentUser!.id)
+            .maybeSingle();
+        final code = row?['student_code'] as String?;
+        if (code != null && code.isNotEmpty) {
+          await prefs.setString(_localStudentCodeKey, code);
+          return code;
+        }
+      } catch (_) {}
+    }
+    return prefs.getString(_localStudentCodeKey);
+  }
+
+  /// Finalise la configuration initiale du compte via RPC sécurisée.
+  static Future<Map<String, dynamic>> completeAccountSetup({
+    required String role, // 'student' | 'parent'
+    String? schoolLevel,
+    String? schoolGrade,
+    String? username,
+  }) async {
+    final res = await _client.rpc(
+      'complete_account_setup',
+      params: {
+        'p_role': role,
+        'p_school_level': schoolLevel,
+        'p_school_grade': schoolGrade,
+        'p_username': username,
+      },
+    );
+    final map = Map<String, dynamic>.from(res as Map);
+    final prefs = await SharedPreferences.getInstance();
+    final savedRole = map['role'] as String? ?? role;
+    await prefs.setString(_localRoleKey, savedRole);
+    await prefs.setBool(_localOnboardingKey, true);
+
+    final savedLevel = map['school_level'] as String?;
+    if (savedLevel != null && savedLevel.isNotEmpty) {
+      await prefs.setString(_localLevelKey, savedLevel);
+    } else if (savedRole == 'parent') {
+      await prefs.remove(_localLevelKey);
+    }
+
+    final savedGrade = map['school_grade'] as String?;
+    if (savedGrade != null && savedGrade.isNotEmpty) {
+      await prefs.setString(_localGradeKey, savedGrade);
+    } else if (savedRole == 'parent') {
+      await prefs.remove(_localGradeKey);
+    }
+
+    final code = map['student_code'] as String?;
+    if (code != null && code.isNotEmpty) {
+      await prefs.setString(_localStudentCodeKey, code);
+    } else if (savedRole == 'parent') {
+      await prefs.remove(_localStudentCodeKey);
+    }
+
+    try {
+      await _client.auth.updateUser(
+        UserAttributes(
+          data: {
+            'onboarding_completed': true,
+            if (savedLevel != null) 'school_level': savedLevel,
+            if (savedGrade != null) 'school_grade': savedGrade,
+          },
+        ),
+      );
+    } catch (_) {}
+
+    SmartCache.instance.invalidatePrefix('profiles:');
+    return map;
+  }
+
+  /// Récupère la classe précise de l'élève (primaire, 6eme..terminale, superieur).
+  static Future<String?> getSchoolGrade() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (isAuthenticated && currentUser != null) {
+      try {
+        final row = await _client
+            .from('profiles')
+            .select('school_grade')
+            .eq('id', currentUser!.id)
+            .maybeSingle();
+        final g = row?['school_grade'] as String?;
+        if (g != null && g.isNotEmpty) {
+          await prefs.setString(_localGradeKey, g);
+          return g;
+        }
+      } catch (_) {}
+    }
+    return prefs.getString(_localGradeKey);
+  }
+
+  /// Met à jour la classe précise (et le niveau scolaire dérivé) côté serveur et local.
+  static Future<void> updateSchoolGrade(String schoolGrade) async {
+    final derivedLevel = switch (schoolGrade) {
+      'primaire' => 'primaire',
+      'superieur' => 'superieur',
+      _ => 'secondaire',
+    };
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_localGradeKey, schoolGrade);
+    await prefs.setString(_localLevelKey, derivedLevel);
+    if (isAuthenticated && currentUser != null) {
+      await _client
+          .from('profiles')
+          .update({
+            'school_grade': schoolGrade,
+            'school_level': derivedLevel,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', currentUser!.id);
+      try {
+        await _client.auth.updateUser(
+          UserAttributes(
+            data: {'school_level': derivedLevel, 'school_grade': schoolGrade},
+          ),
+        );
+      } catch (_) {}
+    }
   }
 
   /// Récupère le niveau scolaire de l'élève (primaire, secondaire, superieur).
@@ -325,24 +524,30 @@ class AuthService {
     }
   }
 
-  /// Soumet une demande de statut enseignant (avec justificatif optionnel)
+  /// Soumet une demande de statut enseignant (avec justificatif obligatoire)
   /// pour validation administrateur.
   static Future<void> submitTeacherRequest({
     required String motivation,
     String? subjectAreas,
     Uint8List? documentBytes,
     String? documentName,
+    bool requireDocument = true,
   }) async {
     if (!isAuthenticated || currentUser == null) {
       throw Exception('Vous devez être connecté pour envoyer une demande.');
     }
 
-    String? uploadedPath;
-    String? cleanDocName;
-    if (documentBytes != null &&
+    final hasDoc = documentBytes != null &&
         documentBytes.isNotEmpty &&
         documentName != null &&
-        documentName.trim().isNotEmpty) {
+        documentName.trim().isNotEmpty;
+    if (requireDocument && !hasDoc) {
+      throw Exception(AppL10n.tr('onboarding.err_proof_required'));
+    }
+
+    String? uploadedPath;
+    String? cleanDocName;
+    if (hasDoc) {
       if (documentBytes.lengthInBytes > 5 * 1024 * 1024) {
         throw Exception(AppL10n.tr('errors.doc_max_5mb'));
       }
@@ -378,6 +583,16 @@ class AuthService {
       if (cleanDocName != null) 'document_name': cleanDocName,
       'status': 'pending',
     });
+
+    final email = currentUser!.email?.trim();
+    if (email != null && email.contains('@')) {
+      unawaited(
+        EmailService.sendTeacherRequestReceivedEmail(
+          toEmail: email,
+          username: fullName,
+        ),
+      );
+    }
   }
 
   /// [Admin] Liste les demandes de statut enseignant.
@@ -402,10 +617,24 @@ class AuthService {
     required bool approve,
     String? note,
   }) async {
-    await _client.rpc(
+    final res = await _client.rpc(
       'review_teacher_request',
       params: {'p_request_id': requestId, 'p_approve': approve, 'p_note': note},
     );
+    if (res is Map) {
+      final email = res['email']?.toString().trim();
+      final fullName = res['full_name']?.toString().trim();
+      if (email != null && email.contains('@')) {
+        unawaited(
+          EmailService.sendTeacherDecisionEmail(
+            toEmail: email,
+            approved: approve,
+            username: fullName,
+            note: note,
+          ),
+        );
+      }
+    }
   }
 
   /// Met à jour le niveau scolaire localement et sur Supabase
@@ -549,6 +778,8 @@ class AuthService {
     required String username,
     String role = 'student',
     String? schoolLevel,
+    String? schoolGrade,
+    bool onboardingCompleted = true,
   }) async {
     final virtualEmail = _phoneToVirtualEmail(phone);
     _recentSignUp = true;
@@ -563,8 +794,10 @@ class AuthService {
           data: {
             'username': username,
             'phone': phone,
-            'role': role,
+            'role': 'student',
             if (schoolLevel != null) 'school_level': schoolLevel,
+            if (schoolGrade != null) 'school_grade': schoolGrade,
+            'onboarding_completed': onboardingCompleted,
             'auth_method': 'phone',
             'preferred_language': LocaleProvider.currentLanguageCode,
           },
@@ -572,15 +805,16 @@ class AuthService {
       } on AuthException catch (e) {
         if (schoolLevel == 'secondaire' &&
             e.message.contains('profiles_school_level_check')) {
-          // Fallback si la table Supabase n'a pas encore exécuté la migration 'secondaire'
           response = await _client.auth.signUp(
             email: virtualEmail,
             password: password,
             data: {
               'username': username,
               'phone': phone,
-              'role': role,
+              'role': 'student',
               'school_level': 'college',
+              if (schoolGrade != null) 'school_grade': schoolGrade,
+              'onboarding_completed': onboardingCompleted,
               'auth_method': 'phone',
             },
           );
@@ -599,13 +833,16 @@ class AuthService {
       clearFreshSignUpFlag();
     }
 
-    // Sauvegarder localement
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localUsernameKey, username);
     await prefs.setString(_localPhoneKey, phone);
-    await prefs.setString(_localRoleKey, role);
+    await prefs.setString(_localRoleKey, 'student');
+    await prefs.setBool(_localOnboardingKey, onboardingCompleted);
     if (schoolLevel != null) {
       await prefs.setString(_localLevelKey, schoolLevel);
+    }
+    if (schoolGrade != null) {
+      await prefs.setString(_localGradeKey, schoolGrade);
     }
 
     return response;
@@ -658,6 +895,8 @@ class AuthService {
     required String username,
     String role = 'student',
     String? schoolLevel,
+    String? schoolGrade,
+    bool onboardingCompleted = true,
   }) async {
     _recentSignUp = true;
     _recentSignUpUserId = null;
@@ -670,8 +909,10 @@ class AuthService {
           password: password,
           data: {
             'username': username,
-            'role': role,
+            'role': 'student',
             if (schoolLevel != null) 'school_level': schoolLevel,
+            if (schoolGrade != null) 'school_grade': schoolGrade,
+            'onboarding_completed': onboardingCompleted,
             'auth_method': 'email',
             'preferred_language': LocaleProvider.currentLanguageCode,
           },
@@ -679,14 +920,15 @@ class AuthService {
       } on AuthException catch (e) {
         if (schoolLevel == 'secondaire' &&
             e.message.contains('profiles_school_level_check')) {
-          // Fallback si la table Supabase n'a pas encore exécuté la migration 'secondaire'
           response = await _client.auth.signUp(
             email: email,
             password: password,
             data: {
               'username': username,
-              'role': role,
+              'role': 'student',
               'school_level': 'college',
+              if (schoolGrade != null) 'school_grade': schoolGrade,
+              'onboarding_completed': onboardingCompleted,
               'auth_method': 'email',
             },
           );
@@ -701,15 +943,15 @@ class AuthService {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localUsernameKey, username);
-    await prefs.setString(_localRoleKey, role);
+    await prefs.setString(_localRoleKey, 'student');
+    await prefs.setBool(_localOnboardingKey, onboardingCompleted);
     if (schoolLevel != null) {
       await prefs.setString(_localLevelKey, schoolLevel);
     }
+    if (schoolGrade != null) {
+      await prefs.setString(_localGradeKey, schoolGrade);
+    }
 
-    // ── Auto-connexion immédiate ──────────────────────────────────────────────
-    // Si Supabase demande une confirmation d'email (session == null mais user != null),
-    // on connecte l'utilisateur directement sans bloquer sur la confirmation.
-    // C'est l'approche correcte pour une application mobile.
     if (response.session == null && response.user != null) {
       debugPrint(
         '[AuthService] Pas de session après signup → tentative de connexion directe...',
@@ -726,8 +968,6 @@ class AuthService {
           response = signInResponse;
         }
       } on AuthException catch (signInErr) {
-        // Si email_not_confirmed, l'utilisateur devra confirmer — on retourne quand même
-        // la réponse signup originale pour que l'UI puisse afficher un message adapté.
         debugPrint(
           '[AuthService] Connexion directe échouée : ${signInErr.message}',
         );
@@ -740,12 +980,14 @@ class AuthService {
       clearFreshSignUpFlag();
     }
 
-    // Envoi de l'e-mail de bienvenue personnalisé (direct Gmail SMTP)
-    if (response.user != null) {
-      await prefs.setBool('welcome_email_sent_${response.user!.id}', true);
-    }
+    // Envoi de l'e-mail de bienvenue personnalisé (via Brevo Edge Function)
+    // On ne marque welcome_email_sent = true que lorsque l'envoi a réellement réussi.
+    final signedUpUserId = response.user?.id;
     EmailService.sendWelcomeEmail(toEmail: email, username: username)
-        .then((sent) {
+        .then((sent) async {
+          if (sent && signedUpUserId != null) {
+            await prefs.setBool('welcome_email_sent_$signedUpUserId', true);
+          }
           debugPrint('[AuthService] ✅ E-mail de bienvenue envoyé : $sent');
         })
         .catchError((Object e) {
@@ -1573,10 +1815,12 @@ class AuthService {
       if (!alreadySent &&
           !email.endsWith('@ngenou.internal') &&
           !email.endsWith('@ngenou.app')) {
-        await prefs.setBool(welcomeKey, true);
         final displayName = prefs.getString(_localUsernameKey) ?? 'Ami';
         EmailService.sendWelcomeEmail(toEmail: email, username: displayName)
-            .then((sent) {
+            .then((sent) async {
+              if (sent) {
+                await prefs.setBool(welcomeKey, true);
+              }
               debugPrint(
                 '[AuthService] ✅ E-mail de bienvenue (Google/OAuth) envoyé : $sent',
               );

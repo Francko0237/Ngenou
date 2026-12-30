@@ -8,6 +8,7 @@ import '../../core/localization/app_l10n.dart';
 import '../../core/services/app_flow_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/connectivity_service.dart';
+import '../../core/services/parent_monitoring_service.dart';
 import '../../core/providers/theme_provider.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
@@ -54,8 +55,8 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   bool _showPassword = false;
   String? _errorMessage;
-  String _selectedRole = 'student'; // 'student' ou 'teacher'
-  String _selectedLevel = 'secondaire'; // 'primaire', 'secondaire', 'superieur'
+  String _selectedRole = 'student'; // 'student', 'parent' ou 'teacher'
+  String _selectedGrade = '6eme'; // 'primaire', '6eme'..'terminale', 'superieur'
 
   @override
   void initState() {
@@ -116,6 +117,10 @@ class _LoginPageState extends State<LoginPage> {
       _errorMessage = null;
     });
     try {
+      final isTeacherSignup = _isSignUp && _selectedRole == 'teacher';
+      final isParentSignup = _isSignUp && _selectedRole == 'parent';
+      final derivedLevel = SchoolGrades.levelForGrade(_selectedGrade);
+
       if (_isPhoneMode) {
         final phone = _phoneController.text.trim();
         final password = _passwordController.text;
@@ -124,9 +129,17 @@ class _LoginPageState extends State<LoginPage> {
             phone: phone,
             password: password,
             username: _usernameController.text.trim(),
-            role: _selectedRole,
-            schoolLevel: _selectedRole == 'student' ? _selectedLevel : null,
+            role: 'student',
+            schoolLevel: _selectedRole == 'student' ? derivedLevel : null,
+            schoolGrade: _selectedRole == 'student' ? _selectedGrade : null,
+            onboardingCompleted: _selectedRole == 'student',
           );
+          if (isParentSignup) {
+            await AuthService.completeAccountSetup(
+              role: 'parent',
+              username: _usernameController.text.trim(),
+            );
+          }
         } else {
           await AuthService.signInWithPhone(phone: phone, password: password);
         }
@@ -138,11 +151,11 @@ class _LoginPageState extends State<LoginPage> {
             email: email,
             password: password,
             username: _usernameController.text.trim(),
-            role: _selectedRole,
-            schoolLevel: _selectedRole == 'student' ? _selectedLevel : null,
+            role: 'student',
+            schoolLevel: _selectedRole == 'student' ? derivedLevel : null,
+            schoolGrade: _selectedRole == 'student' ? _selectedGrade : null,
+            onboardingCompleted: _selectedRole == 'student',
           );
-          // Si la connexion directe après inscription a échoué (email_not_confirmed),
-          // on informe l'utilisateur de confirmer son email
           if (res.session == null) {
             if (mounted) {
               setState(() {
@@ -155,11 +168,22 @@ class _LoginPageState extends State<LoginPage> {
             }
             return;
           }
+          if (isParentSignup) {
+            await AuthService.completeAccountSetup(
+              role: 'parent',
+              username: _usernameController.text.trim(),
+            );
+          }
         } else {
           await AuthService.signInWithEmail(email: email, password: password);
         }
       }
       if (mounted) {
+        if (isTeacherSignup) {
+          setState(() => _isLoading = false);
+          context.go('/account-setup?mode=teacher');
+          return;
+        }
         await _performSyncAndRedirect(
           context,
           _isSignUp
@@ -409,6 +433,13 @@ class _LoginPageState extends State<LoginPage> {
       final success = await AuthService.signInWithGoogle();
       if (success) {
         if (mounted) {
+          final done = await AuthService.isOnboardingCompleted();
+          if (!mounted) return;
+          if (!done) {
+            setState(() => _isLoading = false);
+            context.go('/account-setup');
+            return;
+          }
           await _performSyncAndRedirect(
             context,
             context.tRead('auth.signin_success'),
@@ -1176,7 +1207,16 @@ class _LoginPageState extends State<LoginPage> {
                 onTap: () => setState(() => _selectedRole = 'student'),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _roleCard(
+                label: context.t('auth.role_parent'),
+                icon: Icons.family_restroom_rounded,
+                selected: _selectedRole == 'parent',
+                onTap: () => setState(() => _selectedRole = 'parent'),
+              ),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: _roleCard(
                 label: context.t('auth.role_teacher'),
@@ -1187,6 +1227,15 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ],
         ),
+        if (_selectedRole == 'teacher') ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            context.t('onboarding.teacher_signup_hint'),
+            style: context.text.bodySmall?.copyWith(
+              color: context.colors.info,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1234,29 +1283,24 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildSchoolLevelSelector() {
-    final levels = [
-      {'key': 'primaire', 'label': context.t('auth.level_primary')},
-      {'key': 'secondaire', 'label': context.t('auth.level_secondary')},
-      {'key': 'superieur', 'label': context.t('auth.level_higher')},
-    ];
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(context.t('auth.level_label'), style: context.text.bodyMedium),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: levels.map((lvl) {
-              return AppChip(
-                label: lvl['label']!,
-                selected: _selectedLevel == lvl['key'],
-                onTap: () => setState(() => _selectedLevel = lvl['key']!),
-              );
-            }).toList(),
-          ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: SchoolGrades.all.map((grade) {
+            return AppChip(
+              label: SchoolGrades.label(grade, english: isEn),
+              selected: _selectedGrade == grade,
+              onTap: () => setState(() {
+                _selectedGrade = grade;
+              }),
+            );
+          }).toList(),
         ),
       ],
     );

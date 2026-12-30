@@ -22,6 +22,8 @@ import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/widgets/tutorial_overlay.dart';
 import '../admin/admin_command_center_page.dart';
+import '../enseignant/enseignant_dashboard_page.dart';
+import '../parent/parent_dashboard_page.dart';
 import '../social/notifications_page.dart';
 import '../social/public_profile_page.dart';
 import 'tabs/communaute_tab.dart';
@@ -77,6 +79,23 @@ class _AccueilPageState extends State<AccueilPage> {
   final ValueNotifier<int> _composerSignal = ValueNotifier<int>(0);
 
   List<AppBottomNavItem> _buildNavItems(BuildContext context) {
+    final isDesktop = context.isDesktop;
+    if (_userRole == 'parent') {
+      return [
+        AppBottomNavItem(
+          label: context.t('parent.nav_children'),
+          icon: Icons.family_restroom_outlined,
+          activeIcon: Icons.family_restroom_rounded,
+        ),
+        AppBottomNavItem(
+          label: context.t('nav.notifications'),
+          icon: Icons.notifications_outlined,
+          activeIcon: Icons.notifications_rounded,
+          badgeCount: _unreadNotifs,
+        ),
+      ];
+    }
+
     final communityBadge =
         context.watch<SocialUnreadService>().totalCommunityBadge;
     return [
@@ -101,6 +120,12 @@ class _AccueilPageState extends State<AccueilPage> {
         icon: Icons.calendar_today_outlined,
         activeIcon: Icons.calendar_month_rounded,
       ),
+      if (_userRole == 'teacher' || (_userRole == 'admin' && isDesktop))
+        AppBottomNavItem(
+          label: context.t('nav.teacher'),
+          icon: Icons.co_present_outlined,
+          activeIcon: Icons.co_present_rounded,
+        ),
       if (_userRole == 'admin')
         AppBottomNavItem(
           label: context.t('nav.admin'),
@@ -163,6 +188,7 @@ class _AccueilPageState extends State<AccueilPage> {
   }
 
   Future<void> _checkCurrentTabTutorial() async {
+    if (_userRole == 'parent') return;
     if (AppFlowService.overlaysBlockingNotifier.value) return;
     if (_navIndex == 0) {
       final should = await TutorialService.shouldShow('decouvrir_tab');
@@ -257,11 +283,19 @@ class _AccueilPageState extends State<AccueilPage> {
 
     if (mounted &&
         (name != _username || role != _userRole || resolvedAvatar != _avatarUrl)) {
+      final roleChanged = role != _userRole;
       setState(() {
         _username = name;
         _userRole = role;
         _avatarUrl = resolvedAvatar;
+        if (roleChanged) _navIndex = 0;
       });
+    }
+    if (AuthService.isAuthenticated && mounted) {
+      final onboarded = await AuthService.isOnboardingCompleted();
+      if (!onboarded && mounted) {
+        context.go('/account-setup');
+      }
     }
   }
 
@@ -503,11 +537,53 @@ class _AccueilPageState extends State<AccueilPage> {
     final isDesktop = context.isDesktop;
     final isCompactSidebar = _sidebarCompactOverride ?? !context.isLargeDesktop;
     final showRightPanel = context.isLargeDesktop;
+    final isParent = _userRole == 'parent';
+    final isTeacher = _userRole == 'teacher';
     final isAdmin = _userRole == 'admin';
-    final effectiveNavIndex = (!isAdmin && _navIndex >= 4) ? 0 : _navIndex;
+    final showTeacherTab = isTeacher || (isAdmin && isDesktop);
+
+    final tabWidgets = isParent
+        ? <Widget>[
+            const ParentDashboardPage(embedded: true),
+            const NotificationsPage(embedded: true),
+          ]
+        : <Widget>[
+            DecouvrirTab(
+              username: _username,
+              avatarUrl: _avatarUrl,
+              onExploreCourses: () => _onTabChanged(2),
+              onOpenCommunity: () => _onTabChanged(1),
+              onOpenQuotidien: () => _onTabChanged(3),
+              composerSignal: _composerSignal,
+              optionsKey: _keyDecouvrirOptions,
+              publishKey: _keyDecouvrirPublish,
+              aiCardKey: _keyDecouvrirAiCard,
+            ),
+            CommunauteTab(segmentedKey: _keyCommunauteSegment),
+            CoursTab(
+              username: _username,
+              userRole: _userRole,
+              selectedSubTab: _selectedSubTab,
+              onSubTabChanged: (val) => setState(() => _selectedSubTab = val),
+              onRefresh: _refreshAllDataQuietly,
+              toggleKey: _keyCourseToggle,
+              folderSearchKey: _keyCourseFolderSearch,
+            ),
+            QuotidienTab(
+              defiHeroKey: _keyDefiHero,
+              tachesSectionKey: _keyTachesSection,
+              planningSectionKey: _keyPlanningSection,
+            ),
+            if (showTeacherTab) const EnseignantDashboardPage(embedded: true),
+            if (isAdmin) const AdminCommandCenterPage(embedded: true),
+          ];
+
+    final effectiveNavIndex =
+        _navIndex.clamp(0, tabWidgets.length - 1);
     final hideFab =
+        isParent ||
         (isDesktop && effectiveNavIndex == 0 && showRightPanel) ||
-        effectiveNavIndex == 4;
+        effectiveNavIndex >= 4;
 
     final actionButtons = <Widget>[
       IconButton(
@@ -562,35 +638,7 @@ class _AccueilPageState extends State<AccueilPage> {
 
     final tabsBody = IndexedStack(
       index: effectiveNavIndex,
-      children: [
-        DecouvrirTab(
-          username: _username,
-          avatarUrl: _avatarUrl,
-          onExploreCourses: () => _onTabChanged(2),
-          onOpenCommunity: () => _onTabChanged(1),
-          onOpenQuotidien: () => _onTabChanged(3),
-          composerSignal: _composerSignal,
-          optionsKey: _keyDecouvrirOptions,
-          publishKey: _keyDecouvrirPublish,
-          aiCardKey: _keyDecouvrirAiCard,
-        ),
-        CommunauteTab(segmentedKey: _keyCommunauteSegment),
-        CoursTab(
-          username: _username,
-          userRole: _userRole,
-          selectedSubTab: _selectedSubTab,
-          onSubTabChanged: (val) => setState(() => _selectedSubTab = val),
-          onRefresh: _refreshAllDataQuietly,
-          toggleKey: _keyCourseToggle,
-          folderSearchKey: _keyCourseFolderSearch,
-        ),
-        QuotidienTab(
-          defiHeroKey: _keyDefiHero,
-          tachesSectionKey: _keyTachesSection,
-          planningSectionKey: _keyPlanningSection,
-        ),
-        if (isAdmin) const AdminCommandCenterPage(embedded: true),
-      ],
+      children: tabWidgets,
     );
 
     final aiFab = FloatingActionButton.extended(

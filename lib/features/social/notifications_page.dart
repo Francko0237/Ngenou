@@ -26,7 +26,12 @@ enum _NotifFilter {
 }
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key});
+  final bool embedded;
+
+  const NotificationsPage({
+    super.key,
+    this.embedded = false,
+  });
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -153,6 +158,26 @@ class _NotificationsPageState extends State<NotificationsPage> {
         Icons.verified_rounded,
         AppSemanticTone.info,
         context.t('social_chat.notif_type_certification'),
+      ),
+      'teacher_request_pending' => (
+        Icons.hourglass_top_rounded,
+        AppSemanticTone.info,
+        context.t('social_chat.notif_type_teacher_pending'),
+      ),
+      'teacher_rejected' => (
+        Icons.cancel_outlined,
+        AppSemanticTone.warning,
+        context.t('social_chat.notif_type_certification'),
+      ),
+      'parent_linked' => (
+        Icons.family_restroom_rounded,
+        AppSemanticTone.success,
+        context.t('social_chat.notif_type_parent'),
+      ),
+      'parent_unlinked' => (
+        Icons.link_off_rounded,
+        AppSemanticTone.warning,
+        context.t('social_chat.notif_type_parent'),
       ),
       'direct_message' => (
         Icons.mark_chat_unread_rounded,
@@ -352,45 +377,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
     }
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Text(
-              context.t('nav.notifications'),
-              style: context.text.titleLarge?.copyWith(fontSize: 19),
+    final content = Column(
+      children: [
+        if (widget.embedded && unreadCount > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
             ),
-            if (unreadCount > 0) ...[
-              const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: c.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: _markAllRead,
+                  icon: const Icon(Icons.done_all_rounded, size: 18),
+                  label: Text(context.t('social_chat.mark_all_read')),
                 ),
-                child: Text(
-                  '$unreadCount',
-                  style: context.text.labelSmall?.copyWith(color: c.onPrimary),
-                ),
-              ),
-            ],
-          ],
-        ),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        actions: [
-          if (unreadCount > 0)
-            TextButton.icon(
-              onPressed: _markAllRead,
-              icon: const Icon(Icons.done_all_rounded, size: 18),
-              label: Text(context.t('social_chat.mark_all_read')),
+              ],
             ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (_offlineWarning)
+          ),
+        if (_offlineWarning)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(
@@ -470,7 +478,47 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   ),
           ),
         ],
+      );
+
+    if (widget.embedded) return content;
+
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Text(
+              context.t('nav.notifications'),
+              style: context.text.titleLarge?.copyWith(fontSize: 19),
+            ),
+            if (unreadCount > 0) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.primary,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '$unreadCount',
+                  style: context.text.labelSmall?.copyWith(color: c.onPrimary),
+                ),
+              ),
+            ],
+          ],
+        ),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        actions: [
+          if (unreadCount > 0)
+            TextButton.icon(
+              onPressed: _markAllRead,
+              icon: const Icon(Icons.done_all_rounded, size: 18),
+              label: Text(context.t('social_chat.mark_all_read')),
+            ),
+        ],
       ),
+      body: content,
     );
   }
 

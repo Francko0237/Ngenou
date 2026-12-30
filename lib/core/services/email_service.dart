@@ -99,5 +99,72 @@ class EmailService {
       return false;
     }
   }
+
+  /// Notifie par e-mail que la demande de statut Enseignant est en cours de vérification.
+  static Future<bool> sendTeacherRequestReceivedEmail({
+    required String toEmail,
+    String? username,
+  }) async {
+    final cleanEmail = toEmail.trim();
+    if (cleanEmail.isEmpty ||
+        !cleanEmail.contains('@') ||
+        cleanEmail.endsWith('@ngenou.internal') ||
+        cleanEmail.endsWith('@ngenou.app')) {
+      return false;
+    }
+
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'send-welcome-email',
+        body: {
+          'type': 'teacher_request_received',
+          'toEmail': cleanEmail,
+          if (username != null && username.trim().isNotEmpty)
+            'username': username.trim(),
+        },
+      );
+      final data = response.data;
+      return data is Map && (data['sent'] == true);
+    } catch (e) {
+      debugPrint('[EmailService] ⚠️ Erreur e-mail demande enseignant : $e');
+      return false;
+    }
+  }
+
+  /// Notifie par e-mail la décision (approbation ou refus) d'une demande Enseignant.
+  static Future<bool> sendTeacherDecisionEmail({
+    required String toEmail,
+    required bool approved,
+    String? username,
+    String? note,
+  }) async {
+    final cleanEmail = toEmail.trim();
+    if (cleanEmail.isEmpty ||
+        !cleanEmail.contains('@') ||
+        cleanEmail.endsWith('@ngenou.internal') ||
+        cleanEmail.endsWith('@ngenou.app')) {
+      return false;
+    }
+
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'send-welcome-email',
+        body: {
+          'type': approved
+              ? 'teacher_request_approved'
+              : 'teacher_request_rejected',
+          'toEmail': cleanEmail,
+          if (username != null && username.trim().isNotEmpty)
+            'username': username.trim(),
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        },
+      );
+      final data = response.data;
+      return data is Map && (data['sent'] == true);
+    } catch (e) {
+      debugPrint('[EmailService] ⚠️ Erreur e-mail décision enseignant : $e');
+      return false;
+    }
+  }
 }
 

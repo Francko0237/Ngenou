@@ -38,6 +38,8 @@ import 'features/splash/brand_setup_page.dart';
 import 'features/splash/onboarding_page.dart';
 import 'features/splash/initial_sync_overlay.dart';
 import 'features/auth/login_page.dart';
+import 'features/auth/account_setup_page.dart';
+import 'features/parent/parent_child_detail_page.dart';
 import 'features/catalogue/catalogue_courses_page.dart';
 import 'features/admin/admin_command_center_page.dart';
 import 'features/enseignant/enseignant_dashboard_page.dart';
@@ -79,6 +81,27 @@ final GoRouter _router = GoRouter(
   },
   routes: [
     GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
+    GoRoute(
+      path: '/account-setup',
+      builder: (context, state) => AccountSetupPage(
+        initialTeacherMode: state.uri.queryParameters['mode'] == 'teacher',
+      ),
+    ),
+    GoRoute(
+      path: '/parent/child/:studentId',
+      builder: (context, state) {
+        final extra = state.extra is Map<String, dynamic>
+            ? state.extra as Map<String, dynamic>
+            : null;
+        return ParentChildDetailPage(
+          studentId: state.pathParameters['studentId']!,
+          initialName: extra?['username'] as String?,
+          initialAvatarUrl: extra?['avatar_url'] as String?,
+          initialGrade: extra?['school_grade'] as String?,
+          initialLevel: extra?['school_level'] as String?,
+        );
+      },
+    ),
     GoRoute(path: '/', builder: (context, state) => const AccueilPage()),
     GoRoute(
       path: '/ngenou-chat',

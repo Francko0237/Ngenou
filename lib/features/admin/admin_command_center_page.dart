@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -190,6 +191,7 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
   String _roleLabel(BuildContext context, String role) => switch (role) {
     'admin' => context.t('admin.hub_role_admin'),
     'teacher' => context.t('admin.hub_role_teacher'),
+    'parent' => context.t('settings.role_parent'),
     _ => context.t('admin.hub_role_student'),
   };
 
@@ -731,6 +733,30 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
             ),
           ),
           const SizedBox(width: 10),
+          Tooltip(
+            message: context.t('courses.teacher_space'),
+            child: InkWell(
+              onTap: () => context.push('/enseignant'),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: c.primaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(
+                    color: c.primary.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Icon(
+                  Icons.co_present_rounded,
+                  color: c.primary,
+                  size: 19,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           InkWell(
             onTap: _refreshing ? null : () => _loadSnapshot(forceRefresh: true),
             borderRadius: BorderRadius.circular(AppRadius.chip),
@@ -2023,6 +2049,13 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
                     c,
                     'student',
                     '${context.t('admin.hub_role_student')} (${snap.studentsCount})',
+                    _memberFilter,
+                    (v) => setState(() => _memberFilter = v),
+                  ),
+                  _filterChip(
+                    c,
+                    'parent',
+                    context.t('settings.role_parent'),
                     _memberFilter,
                     (v) => setState(() => _memberFilter = v),
                   ),

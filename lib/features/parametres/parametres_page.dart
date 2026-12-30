@@ -17,6 +17,7 @@ import '../../core/services/schedule_notification_service.dart';
 import '../../core/services/adaptive_feed_service.dart';
 import '../../core/services/app_feedback_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/parent_monitoring_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/services/sync_service.dart';
@@ -57,6 +58,10 @@ class _ParametresPageState extends State<ParametresPage>
   bool _notifFriends = true;
   bool _notifInteractions = true;
   String _schoolLevel = 'secondaire';
+  String? _schoolGrade;
+  String? _studentCode;
+  List<LinkedParentItem> _linkedParents = const [];
+  bool _regenCodeLoading = false;
   String? _avatarUrl;
 
   /// Résout le nom, l'avatar, le rôle et le niveau directement depuis le
@@ -76,6 +81,7 @@ class _ParametresPageState extends State<ParametresPage>
     // Rôle, niveau et avatar — getters synchrones alimentés par warmUpCache()
     _userRole = AuthService.cachedRole;
     _schoolLevel = AuthService.cachedSchoolLevel;
+    _schoolGrade = AuthService.cachedSchoolGrade;
     _avatarUrl = AuthService.cachedAvatarUrl;
   }
 
@@ -211,6 +217,10 @@ class _ParametresPageState extends State<ParametresPage>
   }
 
   String get _schoolLevelLabel {
+    if (_schoolGrade != null && _schoolGrade!.isNotEmpty) {
+      final isEn = Localizations.localeOf(context).languageCode == 'en';
+      return SchoolGrades.label(_schoolGrade, fallbackLevel: _schoolLevel, english: isEn);
+    }
     switch (_schoolLevel) {
       case 'primaire':
         return context.tRead('settings.level_primary');
@@ -227,6 +237,15 @@ class _ParametresPageState extends State<ParametresPage>
     final name = await AuthService.getUsername();
     final role = await AuthService.getUserRole();
     final level = await AuthService.getSchoolLevel();
+    final grade = await AuthService.getSchoolGrade();
+    String? studentCode;
+    List<LinkedParentItem> linkedParents = const [];
+    if (role == 'student' && AuthService.isAuthenticated) {
+      studentCode = await AuthService.getStudentCode();
+      try {
+        linkedParents = await ParentMonitoringService.getMyLinkedParents();
+      } catch (_) {}
+    }
     final nf = await SocialNotificationsService.isFriendNotifEnabled();
     final ni = await SocialNotificationsService.isInteractionNotifEnabled();
     // Lire l'avatar depuis profiles Supabase :
@@ -245,11 +264,255 @@ class _ParametresPageState extends State<ParametresPage>
         _username = name;
         _userRole = role;
         _schoolLevel = level ?? 'secondaire';
+        _schoolGrade = grade;
+        _studentCode = studentCode;
+        _linkedParents = linkedParents;
         _notifFriends = nf;
         _notifInteractions = ni;
         _avatarUrl = resolvedUrl;
       });
     }
+  }
+
+  Future<void> _confirmRegenerateStudentCode() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tRead('parent.regen_code_title')),
+        content: Text(ctx.tRead('parent.regen_code_body')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tRead('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tRead('parent.regen_code_action')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _regenCodeLoading = true);
+    try {
+      final newCode = await ParentMonitoringService.regenerateStudentCode();
+      if (mounted) {
+        setState(() {
+          _studentCode = newCode;
+          _regenCodeLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tRead('parent.regen_code_done'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _regenCodeLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmRevokeParent(LinkedParentItem parent) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tRead('parent.revoke_parent_title')),
+        content: Text(
+          ctx.tRead('parent.revoke_parent_body', {'name': parent.username}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tRead('common.cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: ctx.colors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tRead('parent.revoke_parent_action')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ParentMonitoringService.unlinkParentStudent(parent.linkId);
+      await _loadUsername();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tRead('parent.revoke_parent_done', {'name': parent.username}),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
+
+  Widget _buildStudentCodeCard(BuildContext context) {
+    final c = context.colors;
+    final eligible = SchoolGrades.isEligibleForParent(_schoolLevel, _schoolGrade);
+    final formatted = (_studentCode != null && _studentCode!.isNotEmpty)
+        ? ParentMonitoringService.formatStudentCode(_studentCode!)
+        : '— — — —';
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: c.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.qr_code_2_rounded, color: c.primary, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.t('parent.student_code_title'),
+                      style: context.text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      eligible
+                          ? context.t('parent.student_code_eligible')
+                          : context.t('parent.student_code_ineligible'),
+                      style: context.text.bodySmall?.copyWith(
+                        color: eligible ? c.success : c.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.subtleSurface,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    formatted,
+                    style: context.text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2.5,
+                      color: c.primary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: context.t('parent.copy_code'),
+                  icon: const Icon(Icons.copy_rounded, size: 20),
+                  onPressed: (_studentCode == null || _studentCode!.isEmpty)
+                      ? null
+                      : () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: _studentCode!),
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(context.tRead('parent.code_copied')),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                ),
+                IconButton(
+                  tooltip: context.t('parent.regen_code_action'),
+                  icon: _regenCodeLoading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 20),
+                  onPressed: _regenCodeLoading
+                      ? null
+                      : _confirmRegenerateStudentCode,
+                ),
+              ],
+            ),
+          ),
+          if (!eligible) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _openEditProfile,
+              icon: const Icon(Icons.edit_rounded, size: 16),
+              label: Text(context.t('parent.set_grade_cta')),
+            ),
+          ],
+          if (_linkedParents.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, color: c.divider),
+            const SizedBox(height: 10),
+            Text(
+              context.t('parent.linked_parents_title'),
+              style: context.text.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            ..._linkedParents.map(
+              (p) => Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    UserAvatar(
+                      name: p.username,
+                      avatarUrl: p.avatarUrl,
+                      radius: 16,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        p.username,
+                        style: context.text.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _confirmRevokeParent(p),
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.error,
+                      ),
+                      child: Text(context.t('parent.revoke_parent_action')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _openEditProfile() async {
@@ -758,6 +1021,10 @@ class _ParametresPageState extends State<ParametresPage>
                           syncService: syncService,
                           connectivity: connectivity,
                         ),
+                        if (user != null && _userRole == 'student') ...[
+                          const SizedBox(height: 16),
+                          _buildStudentCodeCard(context),
+                        ],
                         if (user != null) ...[
                           const SizedBox(height: 20),
                           AppSectionLabel(
@@ -1046,6 +1313,10 @@ class _ParametresPageState extends State<ParametresPage>
                 connectivity: connectivity,
                 isDesktop: true,
               ),
+              if (user != null && _userRole == 'student') ...[
+                const SizedBox(height: 16),
+                _buildStudentCodeCard(context),
+              ],
               if (user != null) ...[
                 const SizedBox(height: 24),
                 AppSectionLabel(context.t('settings.section_danger_zone')),
@@ -1809,20 +2080,27 @@ class _ParametresPageState extends State<ParametresPage>
   Widget _buildRoleBadge() {
     final isAdmin = _userRole == 'admin';
     final isTeacher = _userRole == 'teacher';
+    final isParent = _userRole == 'parent';
     final tone = isAdmin
         ? AppSemanticTone.warning
         : isTeacher
         ? AppSemanticTone.info
+        : isParent
+        ? AppSemanticTone.success
         : AppSemanticTone.primary;
     final icon = isAdmin
         ? Icons.admin_panel_settings_rounded
         : isTeacher
         ? Icons.cast_for_education_rounded
+        : isParent
+        ? Icons.family_restroom_rounded
         : Icons.school_rounded;
     final label = isAdmin
         ? context.t('settings.role_admin')
         : isTeacher
         ? context.t('settings.role_teacher')
+        : isParent
+        ? context.t('settings.role_parent')
         : context.t('settings.role_student_level', {'level': _schoolLevelLabel});
     return AppBadge(label: label, icon: icon, tone: tone);
   }

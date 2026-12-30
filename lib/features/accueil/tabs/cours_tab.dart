@@ -857,45 +857,6 @@ class _CoursTabState extends State<CoursTab> {
                       ],
                     ),
                     _buildExpandableSearchBar(context),
-                    if (widget.userRole == 'teacher' ||
-                        widget.userRole == 'admin') ...[
-                      const SizedBox(height: 10),
-                      GestureDetector(
-                        onTap: () => context
-                            .push('/enseignant')
-                            .then((_) => widget.onRefresh()),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(AppRadius.chip),
-                            border: Border.all(
-                              color: primary.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.co_present_rounded,
-                                size: 16,
-                                color: primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                context.t('courses.teacher_space'),
-                                style: context.text.labelSmall?.copyWith(
-                                  color: primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 14),
 
                     // Mini-Stats Bar
@@ -1181,19 +1142,6 @@ class _CoursTabState extends State<CoursTab> {
                             color: primary,
                             onTap: () =>
                                 _openToolsSheet(context, hasHiddenBuiltins),
-                          ),
-                        ],
-                        if (widget.userRole == 'teacher' ||
-                            widget.userRole == 'admin') ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          _quickToolChip(
-                            context: context,
-                            icon: Icons.co_present_rounded,
-                            label: context.t('courses.teacher_space'),
-                            color: primary,
-                            onTap: () => context
-                                .push('/enseignant')
-                                .then((_) => widget.onRefresh()),
                           ),
                         ],
                       ],

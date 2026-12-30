@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/parent_monitoring_service.dart';
 import '../../core/services/social_profile_service.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
@@ -31,7 +32,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   ProfileCategory _category = ProfileCategory.eleve;
   String _eleveLevel = 'secondaire'; // 'primaire' ou 'secondaire'
+  String _eleveGrade = '6eme'; // 'primaire', '6eme'..'terminale'
   bool _isVerifiedTeacher = false;
+  bool _isParent = false;
   Map<String, dynamic>? _latestTeacherRequest;
   Uint8List? _docBytes;
   String? _docName;
@@ -62,6 +65,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final name = await AuthService.getUsername();
     final role = await AuthService.getUserRole();
     final level = await AuthService.getSchoolLevel() ?? 'secondaire';
+    final grade = await AuthService.getSchoolGrade();
     final contact = await AuthService.getContactIdentifier();
     final publicFields = await SocialProfileService.getMyPublicFields();
     final latestReq = (role == 'teacher' || role == 'admin')
@@ -82,15 +86,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ? rawInterests.map((e) => e.toString()).toSet()
             : <String>{};
         _isVerifiedTeacher = role == 'teacher' || role == 'admin';
+        _isParent = role == 'parent';
         _latestTeacherRequest = latestReq;
 
         if (_isVerifiedTeacher) {
           _category = ProfileCategory.enseignant;
-        } else if (level == 'superieur') {
+        } else if (level == 'superieur' || grade == 'superieur') {
           _category = ProfileCategory.etudiant;
         } else {
           _category = ProfileCategory.eleve;
-          _eleveLevel = level == 'primaire' ? 'primaire' : 'secondaire';
+          _eleveLevel = (level == 'primaire' || grade == 'primaire')
+              ? 'primaire'
+              : 'secondaire';
+          _eleveGrade = (grade != null && grade != 'superieur')
+              ? grade
+              : (_eleveLevel == 'primaire' ? 'primaire' : '6eme');
         }
 
         _isLoading = false;
@@ -128,29 +138,32 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
       // Sauvegarde du rôle / demande enseignant et niveau scolaire
       String successMessage = context.tRead('profile.updated_success');
-      if (_category == ProfileCategory.enseignant) {
-        if (!_isVerifiedTeacher) {
-          final status = _latestTeacherRequest?['status'] as String?;
-          if (status != 'pending') {
-            await AuthService.submitTeacherRequest(
-              motivation: _motivationController.text,
-              subjectAreas: _subjectsController.text,
-              documentBytes: _docBytes,
-              documentName: _docName,
-            );
-            successMessage = context.tRead('profile.teacher_req_sent');
+      if (!_isParent) {
+        if (_category == ProfileCategory.enseignant) {
+          if (!_isVerifiedTeacher) {
+            final status = _latestTeacherRequest?['status'] as String?;
+            if (status != 'pending') {
+              await AuthService.submitTeacherRequest(
+                motivation: _motivationController.text,
+                subjectAreas: _subjectsController.text,
+                documentBytes: _docBytes,
+                documentName: _docName,
+                requireDocument: true,
+              );
+              successMessage = context.tRead('profile.teacher_req_sent');
+            }
           }
+        } else if (_category == ProfileCategory.etudiant) {
+          if (!_isVerifiedTeacher) {
+            await AuthService.updateUserRole('student');
+          }
+          await AuthService.updateSchoolGrade('superieur');
+        } else {
+          if (!_isVerifiedTeacher) {
+            await AuthService.updateUserRole('student');
+          }
+          await AuthService.updateSchoolGrade(_eleveGrade);
         }
-      } else if (_category == ProfileCategory.etudiant) {
-        if (!_isVerifiedTeacher) {
-          await AuthService.updateUserRole('student');
-        }
-        await AuthService.updateSchoolLevel('superieur');
-      } else {
-        if (!_isVerifiedTeacher) {
-          await AuthService.updateUserRole('student');
-        }
-        await AuthService.updateSchoolLevel(_eleveLevel);
       }
 
       if (mounted) {
@@ -317,7 +330,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         ),
                         const SizedBox(height: 24),
 
-                        // ─── 3. Choix du profil ────────────────────────────────
+                        // ─── 3. Choix du profil (masqué pour les comptes Parent) ───
+                        if (!_isParent) ...[
                         _fieldLabel(context, context.t('profile.status_label')),
                         const SizedBox(height: AppSpacing.xs),
                         _profileOptionTile(
@@ -374,23 +388,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           Wrap(
                             spacing: AppSpacing.sm,
                             runSpacing: AppSpacing.sm,
-                            children: [
-                              AppChip(
-                                label: context.t('auth.level_primary'),
-                                selected: _eleveLevel == 'primaire',
-                                onTap: () => setState(
-                                  () => _eleveLevel = 'primaire',
-                                ),
-                              ),
-                              AppChip(
-                                label: context.t('profile.secondary_sub'),
-                                selected: _eleveLevel == 'secondaire',
-                                onTap: () => setState(
-                                  () => _eleveLevel = 'secondaire',
-                                ),
-                              ),
-                            ],
+                            children: SchoolGrades.all
+                                .where((g) => g != 'superieur')
+                                .map((grade) {
+                                  final isEn =
+                                      Localizations.localeOf(context)
+                                          .languageCode ==
+                                      'en';
+                                  return AppChip(
+                                    label: SchoolGrades.label(
+                                      grade,
+                                      english: isEn,
+                                    ),
+                                    selected: _eleveGrade == grade,
+                                    onTap: () => setState(() {
+                                      _eleveGrade = grade;
+                                      _eleveLevel =
+                                          SchoolGrades.levelForGrade(grade);
+                                    }),
+                                  );
+                                })
+                                .toList(),
                           ),
+                        ],
                         ],
 
                         const SizedBox(height: 36),
