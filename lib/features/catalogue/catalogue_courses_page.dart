@@ -8,6 +8,7 @@ import '../../core/localization/app_l10n.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/providers/custom_courses_provider.dart';
+import '../../core/providers/locale_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/services/catalog_subjects_service.dart';
 import '../../core/services/teacher_courses_service.dart';
@@ -28,6 +29,8 @@ class CatalogueCoursesPage extends StatefulWidget {
 class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   String _selectedLevel = 'all';
   String _selectedClasse = 'all';
+  String _selectedLanguage =
+      LocaleProvider.currentLanguageCode == 'en' ? 'en' : 'fr';
   CatalogSubject? _selectedSubject;
   String? _selectedTeacherId;
 
@@ -120,6 +123,11 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     return CatalogTaxonomy.classesByLevel[_selectedLevel] ?? const [];
   }
 
+  bool _courseMatchesLanguage(TeacherCourseItem course) {
+    if (_selectedLanguage == 'all') return true;
+    return course.language == _selectedLanguage;
+  }
+
   bool _courseMatchesClass(TeacherCourseItem course, String cls) {
     if (cls == 'all') return true;
     return (course.classe ?? '').trim().toLowerCase() ==
@@ -139,6 +147,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
 
   int _countCoursesForSubject(CatalogSubject subj) {
     return _allCourses.where((course) {
+      if (!_courseMatchesLanguage(course)) return false;
       if (!_courseMatchesClass(course, _selectedClasse)) return false;
       return _courseMatchesSubject(course, subj);
     }).length;
@@ -147,6 +156,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   List<TeacherCourseItem> get _filteredCourses {
     final q = _searchController.text.trim().toLowerCase();
     return _allCourses.where((course) {
+      if (!_courseMatchesLanguage(course)) return false;
       if (!_courseMatchesClass(course, _selectedClasse)) return false;
       if (_selectedSubject != null &&
           !_courseMatchesSubject(course, _selectedSubject!)) {
@@ -170,6 +180,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   List<(String, String)> get _teachersInCurrentSelection {
     final seen = <String, String>{};
     for (final c in _allCourses) {
+      if (!_courseMatchesLanguage(c)) continue;
       if (!_courseMatchesClass(c, _selectedClasse)) continue;
       if (_selectedSubject != null &&
           !_courseMatchesSubject(c, _selectedSubject!)) {
@@ -322,6 +333,34 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                         : null,
                   ),
                   const SizedBox(height: 10),
+                  // Langue des cours (par défaut celle de l'app)
+                  SizedBox(
+                    height: 34,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final lang in [
+                          ('fr', context.t('catalog_ui.lang_fr')),
+                          ('en', context.t('catalog_ui.lang_en')),
+                          ('all', context.t('catalog_ui.lang_all')),
+                        ]) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: AppChip(
+                              label: lang.$2,
+                              selected: _selectedLanguage == lang.$1,
+                              showCheck: false,
+                              onTap: () => setState(() {
+                                _selectedLanguage = lang.$1;
+                                _selectedTeacherId = null;
+                              }),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   // Niveau
                   SizedBox(
                     height: 36,
@@ -673,13 +712,30 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                                     title: context.t(
                                       'catalog_ui.no_courses_found',
                                     ),
-                                    subtitle: _selectedSubject != null
+                                    subtitle: _selectedLanguage != 'all' &&
+                                            _allCourses.isNotEmpty
                                         ? context.t(
-                                            'catalog_ui.no_courses_in_subject',
+                                            'catalog_ui.no_courses_in_language',
                                           )
-                                        : context.t(
-                                            'catalog_ui.no_courses_sub',
-                                          ),
+                                        : (_selectedSubject != null
+                                              ? context.t(
+                                                  'catalog_ui.no_courses_in_subject',
+                                                )
+                                              : context.t(
+                                                  'catalog_ui.no_courses_sub',
+                                                )),
+                                    actionLabel: _selectedLanguage != 'all' &&
+                                            _allCourses.isNotEmpty
+                                        ? context.t(
+                                            'catalog_ui.show_all_languages_btn',
+                                          )
+                                        : null,
+                                    onAction: _selectedLanguage != 'all' &&
+                                            _allCourses.isNotEmpty
+                                        ? () => setState(
+                                            () => _selectedLanguage = 'all',
+                                          )
+                                        : null,
                                   ),
                                 )
                               else if (cols == 1)
@@ -944,6 +1000,11 @@ class _CourseCard extends StatelessWidget {
                       left: 10,
                       child: Row(
                         children: [
+                          _Tag(
+                            label: course.language.toUpperCase(),
+                            color: c.primary,
+                          ),
+                          const SizedBox(width: 5),
                           _Tag(
                             label: _localizedLevel(
                               context,

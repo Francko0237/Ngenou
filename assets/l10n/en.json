@@ -2302,7 +2302,12 @@
     "subject_course_count": "{count} course(s)",
     "courses_in_subject": "Courses in this subject ({count})",
     "all_available_courses": "All courses ({count})",
-    "no_courses_in_subject": "No courses published for this subject and class yet."
+    "no_courses_in_subject": "No courses published for this subject and class yet.",
+    "lang_fr": "French",
+    "lang_en": "English",
+    "lang_all": "All languages",
+    "show_all_languages_btn": "Show all languages",
+    "no_courses_in_language": "No courses published in this language yet."
   },
   "projects_ui": {
     "step_new_project": "New project",

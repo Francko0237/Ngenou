@@ -15,6 +15,7 @@ class TeacherCourseItem {
   final String icone;
   final String couleur;
   final int durationMinutes;
+  final String language; // 'fr' | 'en'
   final Map<String, dynamic> jsonData;
   final String? classe;
   final String? coverImageUrl;
@@ -35,6 +36,7 @@ class TeacherCourseItem {
     required this.icone,
     required this.couleur,
     required this.durationMinutes,
+    this.language = 'fr',
     required this.jsonData,
     this.classe,
     this.coverImageUrl,
@@ -59,6 +61,10 @@ class TeacherCourseItem {
       } catch (_) {}
     }
 
+    final metaLang = rawJson['meta'] is Map
+        ? (rawJson['meta'] as Map)['langue']
+        : null;
+
     return TeacherCourseItem(
       id: map['id']?.toString() ?? '',
       teacherId: map['teacher_id']?.toString() ?? '',
@@ -72,6 +78,7 @@ class TeacherCourseItem {
       icone: map['icone'] as String? ?? 'book',
       couleur: map['couleur'] as String? ?? '#3498DB',
       durationMinutes: (map['duration_minutes'] as num?)?.toInt() ?? 120,
+      language: _normalizeLanguage(map['language'] ?? map['langue'] ?? metaLang),
       jsonData: rawJson,
       classe: map['classe'] as String?,
       coverImageUrl: map['cover_image_url'] as String?,
@@ -142,6 +149,12 @@ class TeacherCourseItem {
     );
   }
 
+  static String _normalizeLanguage(dynamic raw) {
+    final s = (raw?.toString() ?? '').trim().toLowerCase();
+    if (s.startsWith('en') || s.startsWith('ang')) return 'en';
+    return 'fr';
+  }
+
   Map<String, dynamic> toMap() => {
     'id': id,
     'teacher_id': teacherId,
@@ -156,6 +169,7 @@ class TeacherCourseItem {
     'icone': icone,
     'couleur': couleur,
     'duration_minutes': durationMinutes,
+    'language': language,
     'json_data': jsonData,
     'is_published': isPublished,
     'downloads_count': downloadsCount,
