@@ -174,8 +174,8 @@ class _CourseStudioPageState extends State<CourseStudioPage>
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppBreakpoints.feedMaxWidth,
+          constraints: BoxConstraints(
+            maxWidth: context.isDesktop ? 1080 : AppBreakpoints.feedMaxWidth,
           ),
           child: TabBarView(
             controller: _tabCtrl,

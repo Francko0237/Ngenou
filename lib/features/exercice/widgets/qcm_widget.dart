@@ -4,15 +4,22 @@ import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/exercice.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_chip.dart';
 
 class QcmWidget extends StatefulWidget {
   final Exercice exercice;
   final Function(bool) onValidate;
+  final int? questionNumber;
+  final int? totalQuestions;
+  final String? courseObjectif;
 
   const QcmWidget({
     super.key,
     required this.exercice,
     required this.onValidate,
+    this.questionNumber,
+    this.totalQuestions,
+    this.courseObjectif,
   });
 
   @override
@@ -47,11 +54,145 @@ class _QcmWidgetState extends State<QcmWidget> {
       setState(() => _hasValidated = true);
       return;
     }
-    // Évite que le relâchement du tap sur « Continuer » touche le QCM suivant.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       widget.onValidate(_selectedIndex == widget.exercice.bonneReponseIndex);
     });
+  }
+
+  Widget _buildFlashcardHeader(BuildContext context) {
+    final c = context.colors;
+    final isCorrect = _selectedIndex == widget.exercice.bonneReponseIndex;
+    final isRevision = widget.courseObjectif == 'revision';
+    final isCulture = widget.courseObjectif == 'culture';
+
+    final (modeLabel, modeIcon, modeTone) = isRevision
+        ? (
+            context.t('exercise_ui.flashcard_revision_badge'),
+            Icons.bolt_rounded,
+            AppSemanticTone.warning,
+          )
+        : isCulture
+        ? (
+            context.t('exercise_ui.flashcard_culture_badge'),
+            Icons.auto_stories_rounded,
+            AppSemanticTone.info,
+          )
+        : (
+            context.t('exercise_ui.flashcard_qcm_badge'),
+            Icons.style_rounded,
+            AppSemanticTone.primary,
+          );
+
+    return Row(
+      children: [
+        AppBadge(label: modeLabel, icon: modeIcon, tone: modeTone),
+        const SizedBox(width: 8),
+        if (widget.questionNumber != null && widget.totalQuestions != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: c.subtleSurface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: c.border),
+            ),
+            child: Text(
+              context.t('exercise_ui.question_of', {
+                'current': '${widget.questionNumber}',
+                'total': '${widget.totalQuestions}',
+              }),
+              style: context.text.labelSmall?.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        const Spacer(),
+        if (_hasValidated)
+          AppBadge(
+            label: isCorrect
+                ? context.t('exercise_ui.status_correct_pill')
+                : context.t('exercise_ui.status_review_pill'),
+            icon: isCorrect
+                ? Icons.check_circle_rounded
+                : Icons.replay_rounded,
+            tone: isCorrect ? AppSemanticTone.success : AppSemanticTone.error,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildQuestionCard(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCorrect = _selectedIndex == widget.exercice.bonneReponseIndex;
+
+    final accentColor = _hasValidated
+        ? (isCorrect ? c.success : c.error)
+        : (widget.courseObjectif == 'revision' ? c.warning : c.primary);
+
+    return Stack(
+      children: [
+        // Carte d'arrière-plan (effet paquet de flashcards)
+        Positioned.fill(
+          top: 8,
+          left: 10,
+          right: 10,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.subtleSurface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: c.border.withValues(alpha: 0.55)),
+            ),
+          ),
+        ),
+        // Carte question principale
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: c.cardSurface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: accentColor.withValues(alpha: _hasValidated ? 0.55 : 0.30),
+              width: 1.6,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: accentColor.withValues(alpha: isDark ? 0.14 : 0.08),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildFlashcardHeader(context),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.only(left: 14),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: accentColor, width: 3.5),
+                  ),
+                ),
+                child: Text(
+                  widget.exercice.question,
+                  style: context.text.titleLarge?.copyWith(
+                    fontSize: context.isDesktop ? 20 : 18.5,
+                    fontWeight: FontWeight.w800,
+                    color: c.textPrimary,
+                    height: 1.38,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildOptionTile(BuildContext context, int index) {
@@ -98,7 +239,7 @@ class _QcmWidgetState extends State<QcmWidget> {
       prefixTextColor = c.primary;
     }
 
-    final prefixLetter = String.fromCharCode(65 + index); // A, B, C, D...
+    final prefixLetter = String.fromCharCode(65 + index);
 
     return MouseRegion(
       cursor: _hasValidated
@@ -110,17 +251,17 @@ class _QcmWidgetState extends State<QcmWidget> {
       },
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: _hasValidated ? null : () => _selectOption(index),
-          borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+          borderRadius: BorderRadius.circular(16),
           child: AnimatedContainer(
             duration: AppDurations.fast,
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               color: cardBgColor,
-              borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: borderColor,
                 width: isSelected || (_hasValidated && isCorrect) ? 2 : 1,
@@ -143,13 +284,13 @@ class _QcmWidgetState extends State<QcmWidget> {
                   height: 34,
                   decoration: BoxDecoration(
                     color: prefixBgColor,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     prefixLetter,
                     style: context.text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       color: prefixTextColor,
                       fontSize: 13.5,
                     ),
@@ -160,7 +301,7 @@ class _QcmWidgetState extends State<QcmWidget> {
                   child: Text(
                     choix,
                     style: context.text.bodyLarge?.copyWith(
-                      fontSize: 15.5,
+                      fontSize: 15,
                       fontWeight: isSelected
                           ? FontWeight.w600
                           : FontWeight.w400,
@@ -184,13 +325,14 @@ class _QcmWidgetState extends State<QcmWidget> {
   Widget _buildExplanationBox(BuildContext context) {
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
+    return AnimatedContainer(
+      duration: AppDurations.normal,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: c.primary.withValues(alpha: isDark ? 0.1 : 0.06),
-        borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+        color: c.primary.withValues(alpha: isDark ? 0.10 : 0.06),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: c.primary.withValues(alpha: 0.22),
+          color: c.primary.withValues(alpha: 0.25),
           width: 1,
         ),
       ),
@@ -228,7 +370,6 @@ class _QcmWidgetState extends State<QcmWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final options = widget.exercice.options;
     final isDesktop = context.isDesktop;
     final hasExplanation =
@@ -279,16 +420,8 @@ class _QcmWidgetState extends State<QcmWidget> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                widget.exercice.question,
-                style: context.text.headlineSmall?.copyWith(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                  color: c.textPrimary,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 24),
+              _buildQuestionCard(context),
+              const SizedBox(height: 18),
               if (useGrid)
                 for (var i = 0; i < options.length; i += 2)
                   Padding(
@@ -312,10 +445,10 @@ class _QcmWidgetState extends State<QcmWidget> {
                     child: _buildOptionTile(context, i),
                   ),
               if (hasExplanation) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 _buildExplanationBox(context),
               ],
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               Align(alignment: Alignment.centerRight, child: actionButton),
             ],
           ),
@@ -332,18 +465,11 @@ class _QcmWidgetState extends State<QcmWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  widget.exercice.question,
-                  style: context.text.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: c.textPrimary,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 24),
+                _buildQuestionCard(context),
+                const SizedBox(height: 16),
                 for (var i = 0; i < options.length; i++)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: 10),
                     child: _buildOptionTile(context, i),
                   ),
                 if (hasExplanation) ...[
@@ -355,7 +481,7 @@ class _QcmWidgetState extends State<QcmWidget> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         actionButton,
       ],
     );

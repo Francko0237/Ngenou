@@ -468,7 +468,14 @@ class _ExercicePageState extends State<ExercicePage> {
           onValidate: _onValidate,
         );
       case TypeExercice.qcm:
-        return QcmWidget(key: key, exercice: exercice, onValidate: _onValidate);
+        return QcmWidget(
+          key: key,
+          exercice: exercice,
+          onValidate: _onValidate,
+          questionNumber: _currentIndex + 1,
+          totalQuestions: _exercices.length,
+          courseObjectif: ModulesRegistry.getCourseObjectif(widget.matiereId),
+        );
     }
   }
 }

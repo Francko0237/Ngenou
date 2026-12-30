@@ -13,6 +13,7 @@ class LessonSectionCard extends StatefulWidget {
   final bool isActive;
   final bool isDesktopLayout;
   final ScrollController? scrollController;
+  final String courseObjectif;
 
   const LessonSectionCard({
     super.key,
@@ -21,6 +22,7 @@ class LessonSectionCard extends StatefulWidget {
     this.isActive = true,
     this.isDesktopLayout = false,
     this.scrollController,
+    this.courseObjectif = 'comprehension',
   });
 
   @override
@@ -67,6 +69,7 @@ class _LessonSectionCardState extends State<LessonSectionCard>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final style = LessonBlockMapper.styleFor(widget.section.title);
+    final isCulture = widget.courseObjectif == 'culture';
     final accent = LessonBlockMapper.colorFor(widget.contexte, widget.section.blockType);
 
     return FadeTransition(
@@ -178,6 +181,42 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                       ),
                     ),
                     const SizedBox(height: 24),
+                    if (isCulture) ...[
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.auto_stories_rounded,
+                                  size: 13,
+                                  color: accent,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  context.t('lesson_ui.mode_culture_badge'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: accent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
@@ -195,16 +234,17 @@ class _LessonSectionCardState extends State<LessonSectionCard>
                         ),
                         borderRadius: BorderRadius.circular(16),
                         border: Border(
-                          left: BorderSide(color: accent, width: 4),
+                          left: BorderSide(color: accent, width: isCulture ? 5 : 4),
                         ),
                       ),
                       child: Text(
                         widget.section.title,
                         style: TextStyle(
-                          fontSize: 24,
+                          fontSize: isCulture ? 25 : 24,
                           fontWeight: FontWeight.w800,
                           color: isDark ? Colors.white : Colors.black87,
                           letterSpacing: -0.4,
+                          height: isCulture ? 1.3 : null,
                         ),
                       ),
                     ),

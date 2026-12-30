@@ -288,117 +288,145 @@ class _DailyDefisPageState extends State<DailyDefisPage>
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final heroCard = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg + 4),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? [c.cardSurfaceEnd, c.cardSurface]
+              : [c.primary, c.info],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.sheet),
+        border: isDark
+            ? Border.all(color: c.primary.withValues(alpha: 0.28))
+            : null,
+        boxShadow: isDark
+            ? AppShadows.cardDarkHover(c.primary)
+            : [
+                BoxShadow(
+                  color: c.primary.withValues(alpha: 0.28),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? c.primaryContainer
+                  : Colors.white.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.emoji_events_rounded,
+              size: 48,
+              color: isDark ? c.primary : Colors.white,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            context.t('defis.hero_title'),
+            style: context.text.headlineMedium?.copyWith(
+              color: isDark ? c.textPrimary : Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            context.t('defis.hero_subtitle'),
+            textAlign: TextAlign.center,
+            style: context.text.bodyMedium?.copyWith(
+              color: isDark
+                  ? c.textSecondary
+                  : Colors.white.withValues(alpha: 0.9),
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final infoRow = Row(
+      children: [
+        _infoCard(
+          context,
+          Icons.quiz_rounded,
+          context.t('defis.info_qcm_title'),
+          context.t('defis.info_qcm_sub'),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        _infoCard(
+          context,
+          Icons.terminal_rounded,
+          context.t('defis.info_algo_title'),
+          context.t('defis.info_algo_sub'),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        _infoCard(
+          context,
+          Icons.touch_app_rounded,
+          context.t('defis.info_free_title'),
+          context.t('defis.info_free_sub'),
+        ),
+      ],
+    );
+
+    final controlsColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        infoRow,
+        const SizedBox(height: AppSpacing.lg),
+        AppSwitchTile(
+          icon: Icons.terminal_rounded,
+          title: context.t('defis.algo_switch'),
+          subtitle: _inclutAlgo
+              ? context.t('defis.algo_switch_sub')
+              : context.t('defis.algo_switch_off'),
+          value: _inclutAlgo,
+          onChanged: (v) => setState(() => _inclutAlgo = v),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AppButton(
+          label: context.t('defis.generate_btn'),
+          icon: Icons.auto_awesome_rounded,
+          fullWidth: true,
+          onPressed: () => provider.generateTodaySession(
+            inclutAlgo: _inclutAlgo,
+            model: _selectedModel,
+          ),
+        ),
+      ],
+    );
+
+    if (context.isDesktop) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(flex: 5, child: heroCard),
+            const SizedBox(width: 28),
+            Expanded(flex: 5, child: controlsColumn),
+          ],
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const SizedBox(height: AppSpacing.sm),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.lg + 4),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [c.cardSurfaceEnd, c.cardSurface]
-                    : [c.primary, c.info],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.sheet),
-              border: isDark
-                  ? Border.all(color: c.primary.withValues(alpha: 0.28))
-                  : null,
-              boxShadow: isDark
-                  ? AppShadows.cardDarkHover(c.primary)
-                  : [
-                      BoxShadow(
-                        color: c.primary.withValues(alpha: 0.28),
-                        blurRadius: 22,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? c.primaryContainer
-                        : Colors.white.withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.emoji_events_rounded,
-                    size: 48,
-                    color: isDark ? c.primary : Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  context.t('defis.hero_title'),
-                  style: context.text.headlineMedium?.copyWith(
-                    color: isDark ? c.textPrimary : Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  context.t('defis.hero_subtitle'),
-                  textAlign: TextAlign.center,
-                  style: context.text.bodyMedium?.copyWith(
-                    color: isDark
-                        ? c.textSecondary
-                        : Colors.white.withValues(alpha: 0.9),
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          heroCard,
           const SizedBox(height: AppSpacing.lg),
-          // Info cards
-          Row(
-            children: [
-              _infoCard(context, Icons.quiz_rounded, context.t('defis.info_qcm_title'), context.t('defis.info_qcm_sub')),
-              const SizedBox(width: AppSpacing.sm),
-              _infoCard(
-                context,
-                Icons.terminal_rounded,
-                context.t('defis.info_algo_title'),
-                context.t('defis.info_algo_sub'),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              _infoCard(
-                context,
-                Icons.touch_app_rounded,
-                context.t('defis.info_free_title'),
-                context.t('defis.info_free_sub'),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          // Toggle algo
-          AppSwitchTile(
-            icon: Icons.terminal_rounded,
-            title: context.t('defis.algo_switch'),
-            subtitle: _inclutAlgo
-                ? context.t('defis.algo_switch_sub')
-                : context.t('defis.algo_switch_off'),
-            value: _inclutAlgo,
-            onChanged: (v) => setState(() => _inclutAlgo = v),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppButton(
-            label: context.t('defis.generate_btn'),
-            icon: Icons.auto_awesome_rounded,
-            fullWidth: true,
-            onPressed: () => provider.generateTodaySession(
-              inclutAlgo: _inclutAlgo,
-              model: _selectedModel,
-            ),
-          ),
+          controlsColumn,
           const SizedBox(height: AppSpacing.xl),
         ],
       ),
@@ -893,6 +921,65 @@ class _DailyDefisPageState extends State<DailyDefisPage>
             onFailed: () => provider.markAlgoFailed(index),
           ),
         ),
+      );
+      return;
+    }
+
+    if (context.isDesktop) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) {
+          final c = ctx.colors;
+          return Dialog(
+            backgroundColor: c.cardSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: BorderSide(color: c.border),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640, maxHeight: 740),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 16, 12, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            ctx.t('defis.challenge_qcm_title', {
+                              'index': '${index + 1}',
+                            }),
+                            style: ctx.text.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: c.divider),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(22),
+                      child: QcmSolveWidget(
+                        key: ValueKey('qcm_desk_$index'),
+                        challenge: challenge,
+                        challengeIndex: index,
+                        onAnswer: (optIdx) => provider.answerQcm(index, optIdx),
+                        onNext: () => Navigator.pop(ctx),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       );
       return;
     }

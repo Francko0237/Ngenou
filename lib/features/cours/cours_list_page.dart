@@ -520,11 +520,37 @@ class _CoursListPageState extends State<CoursListPage> {
     );
   }
 
+  Widget _buildObjectiveBadge(BuildContext context) {
+    if (!ModulesRegistry.isCustomMatiere(widget.matiereId)) {
+      return const SizedBox.shrink();
+    }
+    final obj = ModulesRegistry.getCourseObjectif(widget.matiereId);
+    final (label, icon, tone) = switch (obj) {
+      'revision' => (
+        context.t('lesson_ui.mode_revision_badge'),
+        Icons.bolt_rounded,
+        AppSemanticTone.warning,
+      ),
+      'culture' => (
+        context.t('lesson_ui.mode_culture_badge'),
+        Icons.auto_stories_rounded,
+        AppSemanticTone.info,
+      ),
+      _ => (
+        context.t('lesson_ui.mode_comprehension_badge'),
+        Icons.school_rounded,
+        AppSemanticTone.primary,
+      ),
+    };
+    return AppBadge(label: label, icon: icon, tone: tone);
+  }
+
   Widget _buildMobileBody({
     required BuildContext context,
     required List<Notion> notions,
     required ProgressionProvider progProvider,
   }) {
+    final isCustom = ModulesRegistry.isCustomMatiere(widget.matiereId);
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -537,8 +563,18 @@ class _CoursListPageState extends State<CoursListPage> {
         return ListView.builder(
           padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 14),
           physics: const BouncingScrollPhysics(),
-          itemCount: notions.length,
-          itemBuilder: (context, index) {
+          itemCount: notions.length + (isCustom ? 1 : 0),
+          itemBuilder: (context, rawIndex) {
+            if (isCustom && rawIndex == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _buildObjectiveBadge(context),
+                ),
+              );
+            }
+            final index = isCustom ? rawIndex - 1 : rawIndex;
             final notion = notions[index];
             Widget? sectionHeader;
             if (notion.section != null) {
@@ -676,6 +712,10 @@ class _CoursListPageState extends State<CoursListPage> {
                                       spacing: 8,
                                       runSpacing: 8,
                                       children: [
+                                        if (ModulesRegistry.isCustomMatiere(
+                                          widget.matiereId,
+                                        ))
+                                          _buildObjectiveBadge(context),
                                         AppBadge(
                                           label: context.t(
                                             'lesson_ui.chapters_count',

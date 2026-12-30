@@ -352,7 +352,25 @@
     "nav_categories": "Categories",
     "section_danger_zone": "Session & security",
     "danger_zone_desc": "Sign out of this device or permanently delete your account.",
-    "role_parent": "Parent Account"
+    "role_parent": "Parent Account",
+    "parent_space_section": "Parent Space",
+    "parent_space_card_title": "My linked children",
+    "parent_space_card_sub": "Link a 10-digit student code and view progress.",
+    "teacher_shortcuts_title": "Teacher Shortcuts",
+    "teacher_shortcut_space": "My teacher space",
+    "teacher_shortcut_space_sub": "Manage, edit and publish my courses",
+    "teacher_shortcut_create": "Create a course",
+    "teacher_shortcut_create_sub": "AI wizard calibrated by level and class",
+    "shortcut_catalog": "Public catalog",
+    "shortcut_catalog_sub": "Browse courses organized by subject and class",
+    "admin_shortcuts_title": "Administration & Teaching",
+    "admin_shortcut_center": "Admin center",
+    "admin_shortcut_center_sub": "Moderation, teachers and subject requests",
+    "student_journey_title": "My learning path",
+    "student_shortcut_progress": "My progress",
+    "student_shortcut_progress_sub": "View scores, chapters and badges",
+    "student_shortcut_defis": "Daily challenges",
+    "student_shortcut_defis_sub": "Quick MCQs and exercises every day"
   },
   "profile": {
     "edit_title": "Edit my profile",
@@ -2219,7 +2237,11 @@
     "ai_panel_cta": "Ask Ngenou AI",
     "tools_panel_title": "Resources & practice",
     "detailed_explanation_btn": "Simplified explanation",
-    "exercises_available_count": "{count} exercises available"
+    "exercises_available_count": "{count} exercises available",
+    "mode_revision_badge": "Express revision • Flashcards",
+    "mode_culture_badge": "Culture & Curiosity",
+    "mode_comprehension_badge": "Understand A to Z",
+    "culture_bonus_tooltip": "Story & deep dive"
   },
   "exercise_ui": {
     "no_exercises_title": "No exercises available",
@@ -2245,7 +2267,13 @@
     "expected_answer_prefix": "Expected answer: ",
     "quiz_progress_title": "Quiz progress",
     "current_score": "Current score",
-    "review_lesson_btn": "Review lesson"
+    "review_lesson_btn": "Review lesson",
+    "flashcard_qcm_badge": "MCQ Flashcard",
+    "flashcard_revision_badge": "Revision Drill",
+    "flashcard_culture_badge": "Curiosity Quiz",
+    "question_of": "Q {current}/{total}",
+    "status_correct_pill": "Correct!",
+    "status_review_pill": "Review"
   },
   "catalog_ui": {
     "level_all": "All levels",
@@ -2381,7 +2409,9 @@
     "announce_title": "New course: {title}",
     "announce_body_fallback": "I just published the course \"{title}\" in the NGENOU catalog!",
     "announce_btn": "Announce",
-    "test_btn": "Preview"
+    "test_btn": "Preview",
+    "edit_btn": "Edit",
+    "more_actions": "More actions"
   },
   "builder_ui": {
     "stage_0_title": "Exploring concepts",
@@ -2519,12 +2549,12 @@
     "target_class_hint": "E.g. Grade 9, Grade 5, Grade 12…",
     "objective_heading": "What is your goal?",
     "objective_sub": "The AI will adapt the teaching style accordingly.",
-    "obj_revision_title": "Revision",
-    "obj_revision_desc": "Notes, summaries, quizzes — prepare for a test quickly.",
+    "obj_revision_title": "Express revision",
+    "obj_revision_desc": "Surgical strike & Q/A Flashcards: zero fluff, high-yield exam points and sharp recall MCQs.",
     "obj_comprehension_title": "Understand A to Z",
-    "obj_comprehension_desc": "Step-by-step progression, concrete examples, clear concepts.",
-    "obj_culture_title": "Culture & curiosity",
-    "obj_culture_desc": "Enrichment, connections, engaging narrative tone.",
+    "obj_comprehension_desc": "Complete, structured, step-by-step course with analogies and detailed examples.",
+    "obj_culture_title": "Culture & Curiosity",
+    "obj_culture_desc": "Natural immersion, captivating stories, anecdotes and real-world connections.",
     "obj_revision_short": "Revision",
     "obj_comprehension_short": "Comprehension",
     "obj_culture_short": "Culture",
@@ -3103,5 +3133,24 @@
     "icon_label": "Icon & color",
     "send_request_btn": "Send to admin",
     "sent_success": "Proposal sent to admins! You will be notified once reviewed."
+  },
+  "flashcards": {
+    "badge_mode": "Revision Flashcards",
+    "front_label": "Prompt / Recall",
+    "back_label": "Surgical Answer",
+    "tap_to_flip": "Tap to flip",
+    "tap_to_flip_desktop": "Click or press Space to flip",
+    "flip_tooltip": "Flip card",
+    "review_again": "Review again",
+    "mastered": "Mastered",
+    "deck_progress": "{mastered} / {total} mastered",
+    "remaining": "{count} card(s) left in deck",
+    "keyboard_hint": "Space: flip · ← Review again · → Mastered",
+    "done_title": "Revision complete!",
+    "done_sub": "You mastered all {count} flashcards in this chapter.",
+    "start_quiz": "Start MCQs ({count})",
+    "restart_deck": "Restart deck",
+    "switch_to_sheet": "Switch to sheet view",
+    "switch_to_cards": "Switch to flashcards"
   }
 }

@@ -171,34 +171,36 @@ class _ParametresPageState extends State<ParametresPage>
           }
         },
       ),
-      TutorialStep(
-        targetKey: _keyFocusCard,
-        spotShape: SpotShape.roundedRect,
-        spotRadius: 20,
-        padding: const EdgeInsets.all(8),
-        category: context.tRead('tutorials.set_cat_focus'),
-        icon: Icons.center_focus_strong_rounded,
-        title: context.tRead('tutorials.set_title_focus'),
-        description: context.tRead('tutorials.set_desc_focus'),
-        highlights: context.tRead('tutorials.set_hl_focus').split('|'),
-        onEnter: () {
-          if (mounted && context.isDesktop) _selectDesktopCategory('focus');
-        },
-      ),
-      TutorialStep(
-        targetKey: _keyAlarmsCard,
-        spotShape: SpotShape.roundedRect,
-        spotRadius: 20,
-        padding: const EdgeInsets.all(8),
-        category: context.tRead('tutorials.set_cat_alarm'),
-        icon: Icons.alarm_rounded,
-        title: context.tRead('tutorials.set_title_alarm'),
-        description: context.tRead('tutorials.set_desc_alarm'),
-        highlights: context.tRead('tutorials.set_hl_alarm').split('|'),
-        onEnter: () {
-          if (mounted && context.isDesktop) _selectDesktopCategory('alarms');
-        },
-      ),
+      if (_userRole != 'parent')
+        TutorialStep(
+          targetKey: _keyFocusCard,
+          spotShape: SpotShape.roundedRect,
+          spotRadius: 20,
+          padding: const EdgeInsets.all(8),
+          category: context.tRead('tutorials.set_cat_focus'),
+          icon: Icons.center_focus_strong_rounded,
+          title: context.tRead('tutorials.set_title_focus'),
+          description: context.tRead('tutorials.set_desc_focus'),
+          highlights: context.tRead('tutorials.set_hl_focus').split('|'),
+          onEnter: () {
+            if (mounted && context.isDesktop) _selectDesktopCategory('focus');
+          },
+        ),
+      if (_userRole != 'parent')
+        TutorialStep(
+          targetKey: _keyAlarmsCard,
+          spotShape: SpotShape.roundedRect,
+          spotRadius: 20,
+          padding: const EdgeInsets.all(8),
+          category: context.tRead('tutorials.set_cat_alarm'),
+          icon: Icons.alarm_rounded,
+          title: context.tRead('tutorials.set_title_alarm'),
+          description: context.tRead('tutorials.set_desc_alarm'),
+          highlights: context.tRead('tutorials.set_hl_alarm').split('|'),
+          onEnter: () {
+            if (mounted && context.isDesktop) _selectDesktopCategory('alarms');
+          },
+        ),
       TutorialStep(
         targetKey: _keyHelpCard,
         spotShape: SpotShape.roundedRect,
@@ -1021,11 +1023,15 @@ class _ParametresPageState extends State<ParametresPage>
                           syncService: syncService,
                           connectivity: connectivity,
                         ),
+                        if (user != null) ...[
+                          const SizedBox(height: 16),
+                          _buildRoleShortcutsCard(context),
+                        ],
                         if (user != null && _userRole == 'student') ...[
                           const SizedBox(height: 16),
                           _buildStudentCodeCard(context),
                         ],
-                        if (user != null) ...[
+                        if (user != null && _userRole != 'parent') ...[
                           const SizedBox(height: 20),
                           AppSectionLabel(
                             context.t('settings.section_social_focus'),
@@ -1041,18 +1047,20 @@ class _ParametresPageState extends State<ParametresPage>
                           themeProvider: themeProvider,
                           isDark: isDark,
                         ),
-                        const SizedBox(height: 20),
-                        AppSectionLabel(context.t('settings.section_focus')),
-                        _buildFocusCard(
-                          context: context,
-                          themeProvider: themeProvider,
-                        ),
-                        const SizedBox(height: 20),
-                        AppSectionLabel(context.t('settings.section_alarms')),
-                        _buildAlarmsCard(
-                          context: context,
-                          themeProvider: themeProvider,
-                        ),
+                        if (_userRole != 'parent') ...[
+                          const SizedBox(height: 20),
+                          AppSectionLabel(context.t('settings.section_focus')),
+                          _buildFocusCard(
+                            context: context,
+                            themeProvider: themeProvider,
+                          ),
+                          const SizedBox(height: 20),
+                          AppSectionLabel(context.t('settings.section_alarms')),
+                          _buildAlarmsCard(
+                            context: context,
+                            themeProvider: themeProvider,
+                          ),
+                        ],
                         const SizedBox(height: 20),
                         AppSectionLabel(context.t('settings.section_about')),
                         _buildAboutCard(context),
@@ -1111,6 +1119,7 @@ class _ParametresPageState extends State<ParametresPage>
     final c = context.colors;
     final user = AuthService.currentUser;
 
+    final isParent = _userRole == 'parent';
     final navItems =
         <({String id, IconData icon, IconData activeIcon, String label})>[
           (
@@ -1125,18 +1134,20 @@ class _ParametresPageState extends State<ParametresPage>
             activeIcon: Icons.palette_rounded,
             label: context.t('settings.section_appearance'),
           ),
-          (
-            id: 'focus',
-            icon: Icons.center_focus_strong_outlined,
-            activeIcon: Icons.center_focus_strong_rounded,
-            label: context.t('settings.section_focus'),
-          ),
-          (
-            id: 'alarms',
-            icon: Icons.alarm_outlined,
-            activeIcon: Icons.alarm_rounded,
-            label: context.t('settings.section_alarms'),
-          ),
+          if (!isParent)
+            (
+              id: 'focus',
+              icon: Icons.center_focus_strong_outlined,
+              activeIcon: Icons.center_focus_strong_rounded,
+              label: context.t('settings.section_focus'),
+            ),
+          if (!isParent)
+            (
+              id: 'alarms',
+              icon: Icons.alarm_outlined,
+              activeIcon: Icons.alarm_rounded,
+              label: context.t('settings.section_alarms'),
+            ),
           (
             id: 'help',
             icon: Icons.help_outline_rounded,
@@ -1145,7 +1156,9 @@ class _ParametresPageState extends State<ParametresPage>
           ),
         ];
 
-    final effectiveCategory = _activeDesktopCategory;
+    final effectiveCategory = navItems.any((it) => it.id == _activeDesktopCategory)
+        ? _activeDesktopCategory
+        : 'account';
     final activeItem = navItems.firstWhere(
       (it) => it.id == effectiveCategory,
       orElse: () => navItems.first,
@@ -1313,6 +1326,10 @@ class _ParametresPageState extends State<ParametresPage>
                 connectivity: connectivity,
                 isDesktop: true,
               ),
+              if (user != null) ...[
+                const SizedBox(height: 16),
+                _buildRoleShortcutsCard(context),
+              ],
               if (user != null && _userRole == 'student') ...[
                 const SizedBox(height: 16),
                 _buildStudentCodeCard(context),
@@ -1445,18 +1462,20 @@ class _ParametresPageState extends State<ParametresPage>
                             themeProvider: themeProvider,
                             isDark: isDark,
                           ),
-                          const SizedBox(height: 20),
-                          AppSectionLabel(context.t('settings.section_focus')),
-                          _buildFocusCard(
-                            context: context,
-                            themeProvider: themeProvider,
-                          ),
-                          const SizedBox(height: 20),
-                          AppSectionLabel(context.t('settings.section_alarms')),
-                          _buildAlarmsCard(
-                            context: context,
-                            themeProvider: themeProvider,
-                          ),
+                          if (!isParent) ...[
+                            const SizedBox(height: 20),
+                            AppSectionLabel(context.t('settings.section_focus')),
+                            _buildFocusCard(
+                              context: context,
+                              themeProvider: themeProvider,
+                            ),
+                            const SizedBox(height: 20),
+                            AppSectionLabel(context.t('settings.section_alarms')),
+                            _buildAlarmsCard(
+                              context: context,
+                              themeProvider: themeProvider,
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           AppSectionLabel(context.t('settings.section_help')),
                           _buildHelpCard(context),
@@ -2027,24 +2046,26 @@ class _ParametresPageState extends State<ParametresPage>
               );
             },
           ),
-          Divider(height: 1, color: c.divider),
-          AppSettingsTile(
-            icon: Icons.checklist_rounded,
-            iconColor: c.success,
-            title: context.t('settings.reset_checklist'),
-            subtitle: context.t('settings.reset_checklist_sub'),
-            onTap: () async {
-              await FirstStepsChecklistCard.resetForCurrentUser();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(AppL10n.tr('settings.reset_checklist_done')),
-                    duration: const Duration(seconds: 3),
-                  ),
-                );
-              }
-            },
-          ),
+          if (_userRole != 'parent') ...[
+            Divider(height: 1, color: c.divider),
+            AppSettingsTile(
+              icon: Icons.checklist_rounded,
+              iconColor: c.success,
+              title: context.t('settings.reset_checklist'),
+              subtitle: context.t('settings.reset_checklist_sub'),
+              onTap: () async {
+                await FirstStepsChecklistCard.resetForCurrentUser();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppL10n.tr('settings.reset_checklist_done')),
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
           Divider(height: 1, color: c.divider),
           AppSettingsTile(
             icon: Icons.school_rounded,
@@ -2074,6 +2095,115 @@ class _ParametresPageState extends State<ParametresPage>
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildRoleShortcutsCard(BuildContext context) {
+    final c = context.colors;
+    final List<Widget> tiles = switch (_userRole) {
+      'parent' => [
+        AppSettingsTile(
+          icon: Icons.family_restroom_rounded,
+          iconColor: c.success,
+          title: context.t('settings.parent_space_card_title'),
+          subtitle: context.t('settings.parent_space_card_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.go('/'),
+        ),
+      ],
+      'teacher' => [
+        AppSettingsTile(
+          icon: Icons.co_present_rounded,
+          iconColor: c.info,
+          title: context.t('settings.teacher_shortcut_space'),
+          subtitle: context.t('settings.teacher_shortcut_space_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/enseignant'),
+        ),
+        Divider(height: 1, color: c.divider),
+        AppSettingsTile(
+          icon: Icons.add_circle_outline_rounded,
+          iconColor: c.primary,
+          title: context.t('settings.teacher_shortcut_create'),
+          subtitle: context.t('settings.teacher_shortcut_create_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/course-builder'),
+        ),
+        Divider(height: 1, color: c.divider),
+        AppSettingsTile(
+          icon: Icons.public_rounded,
+          iconColor: c.success,
+          title: context.t('settings.shortcut_catalog'),
+          subtitle: context.t('settings.shortcut_catalog_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/catalogue'),
+        ),
+      ],
+      'admin' => [
+        AppSettingsTile(
+          icon: Icons.admin_panel_settings_rounded,
+          iconColor: c.warning,
+          title: context.t('settings.admin_shortcut_center'),
+          subtitle: context.t('settings.admin_shortcut_center_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/admin'),
+        ),
+        Divider(height: 1, color: c.divider),
+        AppSettingsTile(
+          icon: Icons.co_present_rounded,
+          iconColor: c.info,
+          title: context.t('settings.teacher_shortcut_space'),
+          subtitle: context.t('settings.teacher_shortcut_space_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/enseignant'),
+        ),
+        Divider(height: 1, color: c.divider),
+        AppSettingsTile(
+          icon: Icons.public_rounded,
+          iconColor: c.success,
+          title: context.t('settings.shortcut_catalog'),
+          subtitle: context.t('settings.shortcut_catalog_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/catalogue'),
+        ),
+      ],
+      _ => [
+        AppSettingsTile(
+          icon: Icons.trending_up_rounded,
+          iconColor: c.primary,
+          title: context.t('settings.student_shortcut_progress'),
+          subtitle: context.t('settings.student_shortcut_progress_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/progression'),
+        ),
+        Divider(height: 1, color: c.divider),
+        AppSettingsTile(
+          icon: Icons.emoji_events_rounded,
+          iconColor: c.warning,
+          title: context.t('settings.student_shortcut_defis'),
+          subtitle: context.t('settings.student_shortcut_defis_sub'),
+          trailing: Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          onTap: () => context.push('/defis'),
+        ),
+      ],
+    };
+
+    final headerLabel = switch (_userRole) {
+      'parent' => context.t('settings.parent_space_section'),
+      'teacher' => context.t('settings.teacher_shortcuts_title'),
+      'admin' => context.t('settings.admin_shortcuts_title'),
+      _ => context.t('settings.student_journey_title'),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSectionLabel(headerLabel),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(children: tiles),
+        ),
+      ],
     );
   }
 

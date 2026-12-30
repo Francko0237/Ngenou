@@ -60,6 +60,11 @@ class ModulesRegistry {
     return _customModules[matiereId]?.hasTerminal ?? false;
   }
 
+  /// Retourne l'objectif pédagogique du cours (`revision`, `culture`, ou `comprehension`).
+  static String getCourseObjectif(String matiereId) {
+    return _customModules[matiereId]?.objectif ?? 'comprehension';
+  }
+
   static Matiere? getMatiere(String matiereId) {
     if (_customModules.containsKey(matiereId)) {
       return _customModules[matiereId]!.matiere;

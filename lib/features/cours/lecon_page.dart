@@ -11,6 +11,7 @@ import '../../core/providers/custom_courses_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/services/ai_tutor_service.dart';
 import '../../core/services/tutorial_service.dart';
+import '../../core/utils/lesson_block_mapper.dart';
 import '../../core/utils/lesson_content_parser.dart';
 import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/widgets/app_button.dart';
@@ -21,6 +22,7 @@ import '../../core/widgets/extension_download_dialog.dart';
 import '../course_builder/course_studio_page.dart';
 import 'widgets/ai_tutor_chat_sheet.dart';
 import 'widgets/lesson_section_card.dart';
+import 'widgets/revision_flashcards_view.dart';
 
 class LeconPage extends StatefulWidget {
   final String matiereId;
@@ -42,6 +44,8 @@ class _LeconPageState extends State<LeconPage> {
   late List<Lecon> lecons;
   late List<List<LessonSection>> sectionsPerLesson;
   late String? notionContexte;
+  late String _courseObjectif;
+  bool _flashcardsMode = false;
 
   int _lessonIndex = 0;
   int _sectionIndex = 0;
@@ -77,6 +81,8 @@ class _LeconPageState extends State<LeconPage> {
           (l) => LessonContentParser.parse(l.contenu, fallbackTitle: l.titre),
         )
         .toList();
+    _courseObjectif = ModulesRegistry.getCourseObjectif(widget.matiereId);
+    _flashcardsMode = _courseObjectif == 'revision';
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -362,7 +368,11 @@ class _LeconPageState extends State<LeconPage> {
     }
 
     if (_isLastSection) {
-      _showExplicationDialog(_currentLecon, () => advance());
+      if (_courseObjectif == 'culture' || _courseObjectif == 'revision') {
+        advance();
+      } else {
+        _showExplicationDialog(_currentLecon, () => advance());
+      }
     } else {
       advance();
     }
@@ -782,6 +792,32 @@ class _LeconPageState extends State<LeconPage> {
                     ],
                   ),
             actions: [
+              // ── Bascule Flashcards / Fiche (mode Révision) ────────────────
+              if (_courseObjectif == 'revision')
+                IconButton(
+                  icon: Icon(
+                    _flashcardsMode
+                        ? Icons.article_outlined
+                        : Icons.style_rounded,
+                  ),
+                  tooltip: _flashcardsMode
+                      ? context.t('flashcards.switch_to_sheet')
+                      : context.t('flashcards.switch_to_cards'),
+                  onPressed: () =>
+                      setState(() => _flashcardsMode = !_flashcardsMode),
+                ),
+              // ── Lecture bonus / explication (mode Culture) ────────────────
+              if (_courseObjectif == 'culture' &&
+                  _currentLecon.explicationDetaillee != null &&
+                  _currentLecon.explicationDetaillee!.trim().isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.auto_stories_rounded),
+                  tooltip: context.t('lesson_ui.culture_bonus_tooltip'),
+                  onPressed: () => _showDetailleeContent(
+                    _currentLecon.explicationDetaillee!,
+                    () {},
+                  ),
+                ),
               // ── Studio crayon (cours personnalisé uniquement) ─────────────
               if (context.read<CustomCoursesProvider>().isCustomMatiere(
                 widget.matiereId,
@@ -838,7 +874,38 @@ class _LeconPageState extends State<LeconPage> {
               if (isDesktop) const SizedBox(width: 8),
             ],
           ),
-          body: isDesktop
+          body: _flashcardsMode
+              ? RevisionFlashcardsView(
+                  cards: [
+                    for (var l = 0; l < lecons.length; l++)
+                      for (final sec in (sectionsPerLesson[l].isNotEmpty
+                          ? sectionsPerLesson[l]
+                          : [
+                              LessonSection(
+                                title: lecons[l].titre,
+                                blockType: LessonBlockType.definition,
+                                bodyLines: lecons[l].contenu.split('\n'),
+                              ),
+                            ]))
+                        RevisionFlashcardItem(
+                          lessonTitle: lecons[l].titre,
+                          section: sec,
+                        ),
+                  ],
+                  exercicesCount: exercices.length,
+                  onDeckCompleted: () {
+                    context.read<ProgressionProvider>().markNotionCompleted(
+                      widget.matiereId,
+                      widget.notionId,
+                    );
+                  },
+                  onStartExercises: exercices.isNotEmpty
+                      ? () => context.push(
+                          '/exercice/${widget.matiereId}/${widget.notionId}/0',
+                        )
+                      : null,
+                )
+              : isDesktop
               ? _buildDesktopReaderBody(
                   context: context,
                   combinedProgress: combinedProgress,
@@ -1079,6 +1146,7 @@ class _LeconPageState extends State<LeconPage> {
                             section: _currentSections[index],
                             contexte: notionContexte,
                             isActive: index == _sectionIndex,
+                            courseObjectif: _courseObjectif,
                           );
                         },
                       ),
@@ -1097,7 +1165,7 @@ class _LeconPageState extends State<LeconPage> {
                       ),
                   ],
                 ),
-          bottomNavigationBar: isDesktop
+          bottomNavigationBar: (isDesktop || _flashcardsMode)
               ? null
               : SafeArea(
                   minimum: EdgeInsets.only(
@@ -1447,6 +1515,7 @@ class _LeconPageState extends State<LeconPage> {
                                                 isDesktopLayout: true,
                                                 scrollController:
                                                     _desktopCardScrollCtrl,
+                                                courseObjectif: _courseObjectif,
                                               ),
                                             ),
                                     ),

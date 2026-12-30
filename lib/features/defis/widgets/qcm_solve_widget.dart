@@ -74,23 +74,77 @@ class _QcmSolveWidgetState extends State<QcmSolveWidget>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Matière tag ──────────────────────────────────────────────────────
-        AppBadge(
-          label: challenge.matiereNom,
-          tone: AppSemanticTone.primary,
+        // ── Question (Flashcard QCM) ────────────────────────────────────────
+        Stack(
+          children: [
+            Positioned.fill(
+              top: 6,
+              left: 8,
+              right: 8,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.subtleSurface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: c.border.withValues(alpha: 0.6)),
+                ),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: c.cardSurface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: _revealed
+                      ? ((_selectedIndex == challenge.bonneReponseIndex)
+                            ? c.success.withValues(alpha: 0.5)
+                            : c.error.withValues(alpha: 0.5))
+                      : c.primary.withValues(alpha: 0.3),
+                  width: 1.5,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      AppBadge(
+                        label: challenge.matiereNom,
+                        tone: AppSemanticTone.primary,
+                      ),
+                      const Spacer(),
+                      AppBadge(
+                        label: context.t('exercise_ui.flashcard_qcm_badge'),
+                        icon: Icons.style_rounded,
+                        tone: AppSemanticTone.info,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.only(left: 12),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: c.primary, width: 3),
+                      ),
+                    ),
+                    child: Text(
+                      challenge.question,
+                      style: context.text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
-
-        // ── Question ────────────────────────────────────────────────────────
-        Text(
-          challenge.question,
-          style: context.text.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: c.textPrimary,
-            height: 1.45,
-          ),
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
 
         // ── Options ─────────────────────────────────────────────────────────
         ...List.generate(challenge.options.length, (i) {

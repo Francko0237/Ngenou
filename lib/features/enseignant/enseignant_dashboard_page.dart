@@ -341,219 +341,275 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     final body = _isLoading
         ? const Center(child: CircularProgressIndicator())
         : RefreshIndicator(
-              color: primary,
-              onRefresh: _loadTeacherData,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppBreakpoints.feedMaxWidth,
-                  ),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.md,
+            color: primary,
+            onRefresh: _loadTeacherData,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final isWide = w >= 860;
+                final gridCols = w >= 1220 ? 3 : (w >= 860 ? 2 : 1);
+
+                final welcomeCard = Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [primary, primary.withValues(alpha: 0.8)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    children: [
-                  // En-tête de bienvenue
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [primary, primary.withValues(alpha: 0.8)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: primary.withValues(alpha: 0.3),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
                       ),
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: primary.withValues(alpha: 0.3),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.person_pin_rounded,
+                              color: Colors.white,
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.t('teacher_ui.greeting', {
+                                    'name': _teacherName.isNotEmpty
+                                        ? _teacherName
+                                        : context.t('teacher_ui.default_name'),
+                                  }),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  context.t('teacher_ui.greeting_sub'),
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _statPill(
+                              label: context.t('teacher_ui.courses_created'),
+                              value: '${_myCourses.length}',
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _statPill(
+                              label: context.t('teacher_ui.downloads'),
+                              value: '$totalDownloads',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+
+                final createBtn = _actionButton(
+                  label: context.t('teacher_ui.create_course'),
+                  icon: Icons.add_circle_outline_rounded,
+                  color: c.primary,
+                  isDark: isDark,
+                  onTap: () => context
+                      .push('/course-builder')
+                      .then((_) => _loadTeacherData()),
+                );
+                final catalogBtn = _actionButton(
+                  label: context.t('teacher_ui.view_catalog'),
+                  icon: Icons.public_rounded,
+                  color: c.info,
+                  isDark: isDark,
+                  onTap: () => context.push('/catalogue'),
+                );
+                final inboxBtn = _actionButton(
+                  label: _pendingSharedCount > 0
+                      ? '${context.t('share_course.teacher_inbox_btn')} ($_pendingSharedCount)'
+                      : context.t('share_course.teacher_inbox_btn'),
+                  icon: Icons.move_to_inbox_rounded,
+                  color: primary,
+                  isDark: isDark,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SharedCoursesInboxPage(),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  ).then((_) => _loadTeacherData()),
+                );
+
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: isWide ? 1160 : AppBreakpoints.feedMaxWidth,
+                    ),
+                    child: ListView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isWide ? AppSpacing.lg : AppSpacing.md,
+                        vertical: AppSpacing.md,
+                      ),
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                shape: BoxShape.circle,
+                        if (isWide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 5, child: welcomeCard),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                flex: 4,
+                                child: Column(
+                                  children: [
+                                    createBtn,
+                                    const SizedBox(height: 10),
+                                    catalogBtn,
+                                    const SizedBox(height: 10),
+                                    inboxBtn,
+                                  ],
+                                ),
                               ),
-                              child: const Icon(
-                                Icons.person_pin_rounded,
-                                color: Colors.white,
-                                size: 28,
+                            ],
+                          )
+                        else ...[
+                          welcomeCard,
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(child: createBtn),
+                              const SizedBox(width: 12),
+                              Expanded(child: catalogBtn),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          inboxBtn,
+                        ],
+                        const SizedBox(height: 24),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              context.t('teacher_ui.my_created_courses'),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const SizedBox(width: 14),
-                            Expanded(
+                            Text(
+                              context.t('teacher_ui.courses_count', {
+                                'count': '${_myCourses.length}',
+                              }),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (_myCourses.isEmpty)
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 40),
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    context.t(
-                                      'teacher_ui.greeting',
-                                      {
-                                        'name': _teacherName.isNotEmpty
-                                            ? _teacherName
-                                            : context.t('teacher_ui.default_name'),
-                                      },
+                                  Icon(
+                                    Icons.menu_book_rounded,
+                                    size: 56,
+                                    color: c.textSecondary.withValues(
+                                      alpha: 0.45,
                                     ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    context.t('teacher_ui.empty_title'),
                                     style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 6),
                                   Text(
-                                    context.t('teacher_ui.greeting_sub'),
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.8),
-                                      fontSize: 12.5,
+                                    context.t('teacher_ui.empty_sub'),
+                                    style: const TextStyle(fontSize: 12.5),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton.icon(
+                                    onPressed: () => context
+                                        .push('/course-builder')
+                                        .then((_) => _loadTeacherData()),
+                                    icon: const Icon(Icons.add),
+                                    label: Text(
+                                      context.t('teacher_ui.create_first_course'),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        // Mini stats
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _statPill(
-                                label: context.t('teacher_ui.courses_created'),
-                                value: '${_myCourses.length}',
-                              ),
+                          )
+                        else if (gridCols == 1)
+                          ..._myCourses.map(
+                            (course) => _buildCourseItemCard(
+                              course: course,
+                              isDark: isDark,
+                              primary: primary,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _statPill(
-                                label: context.t('teacher_ui.downloads'),
-                                value: '$totalDownloads',
-                              ),
-                            ),
-                          ],
-                        ),
+                          )
+                        else
+                          Column(
+                            children: [
+                              for (var i = 0; i < _myCourses.length; i += gridCols)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    for (var j = 0; j < gridCols; j++) ...[
+                                      if (j > 0) const SizedBox(width: 14),
+                                      Expanded(
+                                        child: i + j < _myCourses.length
+                                            ? _buildCourseItemCard(
+                                                course: _myCourses[i + j],
+                                                isDark: isDark,
+                                                primary: primary,
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                            ],
+                          ),
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 20),
-
-                  // Actions rapides
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _actionButton(
-                          label: context.t('teacher_ui.create_course'),
-                          icon: Icons.add_circle_outline_rounded,
-                          color: c.primary,
-                          isDark: isDark,
-                          onTap: () => context.push('/course-builder'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _actionButton(
-                          label: context.t('teacher_ui.view_catalog'),
-                          icon: Icons.public_rounded,
-                          color: c.info,
-                          isDark: isDark,
-                          onTap: () => context.push('/catalogue'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _actionButton(
-                    label: _pendingSharedCount > 0
-                        ? '${context.t('share_course.teacher_inbox_btn')} ($_pendingSharedCount)'
-                        : context.t('share_course.teacher_inbox_btn'),
-                    icon: Icons.move_to_inbox_rounded,
-                    color: primary,
-                    isDark: isDark,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SharedCoursesInboxPage(),
-                      ),
-                    ).then((_) => _loadTeacherData()),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Titre de section "Mes cours créés"
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        context.t('teacher_ui.my_created_courses'),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        context.t('teacher_ui.courses_count', {'count': '${_myCourses.length}'}),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: c.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  if (_myCourses.isEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.menu_book_rounded,
-                              size: 56,
-                              color: c.textSecondary.withValues(alpha: 0.45),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              context.t('teacher_ui.empty_title'),
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              context.t('teacher_ui.empty_sub'),
-                              style: const TextStyle(fontSize: 12.5),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: () => context.push('/course-builder'),
-                              icon: const Icon(Icons.add),
-                              label: Text(context.t('teacher_ui.create_first_course')),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    ..._myCourses.map((c) => _buildCourseItemCard(
-                          course: c,
-                          isDark: isDark,
-                          primary: primary,
-                        )),
-                ],
-                  ),
-                ),
-              ),
-            );
+                );
+              },
+            ),
+          );
 
     if (widget.embedded) return body;
 
@@ -737,16 +793,29 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ],
                 ),
               ),
+              IconButton(
+                tooltip: context.t('teacher_ui.more_actions'),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  size: 20,
+                  color: c.textSecondary,
+                ),
+                onPressed: () => _showCourseActionsSheet(course),
+              ),
             ],
           ),
           const SizedBox(height: 12),
           const Divider(height: 1),
           const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
             children: [
               // Switch Publié / Brouillon
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Switch(
                     value: course.isPublished,
@@ -767,9 +836,23 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                   ),
                 ],
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
                 children: [
+                  // Bouton Modifier (Studio)
+                  FilledButton.tonalIcon(
+                    onPressed: () => _openStudioForCourse(course),
+                    icon: const Icon(Icons.edit_note_rounded, size: 16),
+                    label: Text(context.t('teacher_ui.edit_btn')),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    ),
+                  ),
                   if (course.isPublished)
                     TextButton.icon(
                       onPressed: () => Navigator.push(

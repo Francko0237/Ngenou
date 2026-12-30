@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'widgets/course_generation_waiting_view.dart';
 import '../../core/design/design_system.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/models/deep_seek_model.dart';
+import '../../core/models/teacher_course_item.dart';
 import '../../core/services/course_prompt_builder.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/deep_seek_service.dart';
@@ -651,13 +653,12 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
           child: LayoutBuilder(
             builder: (context, constraints) {
               final w = constraints.maxWidth;
-              final hPad = w > 1200
-                  ? w * 0.12
-                  : w > 800
-                  ? w * 0.07
-                  : 16.0;
+              final hPad = w > 900 ? 28.0 : 16.0;
 
-              return Column(
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 880),
+                  child: Column(
                 children: [
                   // ── Header + stepper ──────────────────────────────────────
                   _WizardHeader(
@@ -788,6 +789,8 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                       onNext: _next,
                     ),
                 ],
+                  ),
+                ),
               );
             },
           ),
@@ -1224,9 +1227,10 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       final role = await AuthService.getUserRole();
       if (currentGenId != _activeGenerationId || !mounted) return;
 
+      TeacherCourseItem? publishedCourse;
       if (role == 'teacher' || role == 'admin') {
         try {
-          await TeacherCoursesService.publishCourse(
+          publishedCourse = await TeacherCoursesService.publishCourse(
             package: pkg,
             schoolLevel: _schoolLevel,
             classe: _classeCtrl.text.trim().isNotEmpty
@@ -1250,21 +1254,23 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
           barrierDismissible: false,
           builder: (_) => _CourseCreatedDialog(
             courseName: pkg.matiere.nom,
-            isTeacher: role == 'teacher',
+            isTeacher: role == 'teacher' || role == 'admin',
           ),
         );
         if (!mounted || currentGenId != _activeGenerationId) return;
         if (goStudio == true) {
-          await Navigator.push(
+          Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (_) => CourseStudioPage(matiereId: pkg.matiere.id),
+              builder: (_) => CourseStudioPage(
+                matiereId: pkg.matiere.id,
+                teacherCourseId: publishedCourse?.id,
+              ),
               fullscreenDialog: true,
             ),
           );
-          if (mounted) Navigator.pop(context, pkg.matiere.id);
         } else {
-          Navigator.pop(context, pkg.matiere.id);
+          context.go('/');
         }
       }
     } on QuotaExceededException catch (e) {
@@ -2304,95 +2310,180 @@ class _StepObjectif extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        ..._opts.map((o) {
-          final sel = objectif == o.$1;
-          return GestureDetector(
-            onTap: () => onChanged(o.$1),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: sel
-                    ? primary.withValues(alpha: isDark ? 0.18 : 0.08)
-                    : context.colors.cardSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: sel
-                      ? primary.withValues(alpha: 0.6)
-                      : context.colors.border,
-                  width: sel ? 1.5 : 1,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final useGrid = constraints.maxWidth >= 680;
+            Widget buildCard((String, IconData, String, String) o) {
+              final sel = objectif == o.$1;
+              return GestureDetector(
+                onTap: () => onChanged(o.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: EdgeInsets.only(bottom: useGrid ? 0 : 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: sel
+                        ? primary.withValues(alpha: isDark ? 0.18 : 0.08)
+                        : context.colors.cardSurface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: sel
+                          ? primary.withValues(alpha: 0.6)
+                          : context.colors.border,
+                      width: sel ? 1.5 : 1,
+                    ),
+                  ),
+                  child: useGrid
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: sel
+                                        ? primary.withValues(alpha: 0.15)
+                                        : context.colors.subtleSurface,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    o.$2,
+                                    size: 20,
+                                    color: sel
+                                        ? primary
+                                        : context.colors.textSecondary,
+                                  ),
+                                ),
+                                const Spacer(),
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  width: 22,
+                                  height: 22,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: sel ? primary : Colors.transparent,
+                                    border: Border.all(
+                                      color: sel
+                                          ? primary
+                                          : context.colors.border,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: sel
+                                      ? Icon(
+                                          Icons.check_rounded,
+                                          size: 13,
+                                          color: context.colors.onPrimary,
+                                        )
+                                      : null,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              context.t(o.$3),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
+                                color: context.colors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              context.t(o.$4),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.4,
+                                color: context.colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: sel
+                                    ? primary.withValues(alpha: 0.15)
+                                    : context.colors.subtleSurface,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                o.$2,
+                                size: 20,
+                                color: sel
+                                    ? primary
+                                    : context.colors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    context.t(o.$3),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                      color: context.colors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    context.t(o.$4),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: context.colors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: sel ? primary : Colors.transparent,
+                                border: Border.all(
+                                  color: sel ? primary : context.colors.border,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: sel
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      size: 13,
+                                      color: context.colors.onPrimary,
+                                    )
+                                  : null,
+                            ),
+                          ],
+                        ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: sel
-                          ? primary.withValues(alpha: 0.15)
-                          : context.colors.subtleSurface,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      o.$2,
-                      size: 20,
-                      color: sel
-                          ? primary
-                          : context.colors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.t(o.$3),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: context.colors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          context.t(o.$4),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: context.colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: sel ? primary : Colors.transparent,
-                      border: Border.all(
-                        color: sel
-                            ? primary
-                            : context.colors.border,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: sel
-                        ? const Icon(
-                            Icons.check_rounded,
-                            size: 13,
-                            color: Colors.white,
-                          )
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
+              );
+            }
+
+            if (useGrid) {
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < _opts.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(child: buildCard(_opts[i])),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(children: _opts.map(buildCard).toList());
+          },
+        ),
       ],
     );
   }
@@ -2437,26 +2528,45 @@ class _StepLangue extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        _LangTile(
-          value: 'fr',
-          label: 'Français',
-          subtitle: context.t('builder_ui.lang_fr_sub'),
-          code: 'FR',
-          current: langue,
-          primary: primary,
-          isDark: isDark,
-          onTap: onChanged,
-        ),
-        const SizedBox(height: 12),
-        _LangTile(
-          value: 'en',
-          label: 'English',
-          subtitle: context.t('builder_ui.lang_en_sub'),
-          code: 'EN',
-          current: langue,
-          primary: primary,
-          isDark: isDark,
-          onTap: onChanged,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final frTile = _LangTile(
+              value: 'fr',
+              label: 'Français',
+              subtitle: context.t('builder_ui.lang_fr_sub'),
+              code: 'FR',
+              current: langue,
+              primary: primary,
+              isDark: isDark,
+              onTap: onChanged,
+            );
+            final enTile = _LangTile(
+              value: 'en',
+              label: 'English',
+              subtitle: context.t('builder_ui.lang_en_sub'),
+              code: 'EN',
+              current: langue,
+              primary: primary,
+              isDark: isDark,
+              onTap: onChanged,
+            );
+            if (constraints.maxWidth >= 600) {
+              return Row(
+                children: [
+                  Expanded(child: frTile),
+                  const SizedBox(width: 12),
+                  Expanded(child: enTile),
+                ],
+              );
+            }
+            return Column(
+              children: [
+                frTile,
+                const SizedBox(height: 12),
+                enTile,
+              ],
+            );
+          },
         ),
       ],
     );

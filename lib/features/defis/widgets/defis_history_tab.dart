@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/providers/defis_provider.dart';
 import '../../../core/models/daily_challenge.dart';
@@ -40,16 +41,31 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
           return _buildEmptyState(isDark);
         }
 
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            // Bloc statistiques globales
-            _buildStatsCard(provider.statsSummary, isDark, primary),
-            const SizedBox(height: 20),
+        final c = context.colors;
+        final isDesktop = context.isDesktop;
+        final statsCard = _buildStatsCard(provider.statsSummary, isDark, primary);
+        final evoCard = _buildEvolutionCard(history, isDark, primary);
 
-            // Bloc évolution (graphique barre)
-            _buildEvolutionCard(history, isDark, primary),
-            const SizedBox(height: 20),
+        return ListView(
+          padding: EdgeInsets.all(isDesktop ? 24 : 20),
+          children: [
+            if (isDesktop)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 5, child: statsCard),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 6, child: evoCard),
+                  ],
+                ),
+              )
+            else ...[
+              statsCard,
+              const SizedBox(height: 20),
+              evoCard,
+            ],
+            const SizedBox(height: 22),
 
             // Liste des sessions
             Text(
@@ -57,11 +73,36 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : Colors.black87,
+                color: c.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
-            ...history.map((session) => _buildSessionCard(session, isDark, primary)),
+            if (isDesktop)
+              Column(
+                children: [
+                  for (var i = 0; i < history.length; i += 2)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _buildSessionCard(history[i], isDark, primary),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: i + 1 < history.length
+                              ? _buildSessionCard(
+                                  history[i + 1],
+                                  isDark,
+                                  primary,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                ],
+              )
+            else
+              ...history.map((session) => _buildSessionCard(session, isDark, primary)),
             const SizedBox(height: 40),
           ],
         );
@@ -242,9 +283,9 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: isDark ? Colors.grey[800]! : Colors.grey[200]!),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,7 +299,7 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : Colors.black87,
+                  color: context.colors.textPrimary,
                 ),
               ),
             ],
@@ -360,12 +401,12 @@ class _DefisHistoryTabState extends State<DefisHistoryTab> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: session.completed
               ? resultColor.withValues(alpha: 0.3)
-              : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
+              : context.colors.border,
         ),
       ),
       child: InkWell(

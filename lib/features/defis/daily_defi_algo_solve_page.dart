@@ -515,7 +515,232 @@ class _DailyDefiAlgoSolvePageState extends State<DailyDefiAlgoSolvePage> {
         ),
       ),
       body: SafeArea(
-        child: Center(
+        child: context.isDesktop
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1240),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Colonne gauche : Énoncé + Terminal
+                        Expanded(
+                          flex: 4,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: c.cardSurface,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: SingleChildScrollView(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        spacing: AppSpacing.sm,
+                                        runSpacing: 6,
+                                        children: [
+                                          AppBadge(
+                                            label: widget.challenge.matiereNom,
+                                            tone: AppSemanticTone.warning,
+                                          ),
+                                          if (_isSolved)
+                                            AppBadge(
+                                              label: context.t(
+                                                'defis.solved_badge',
+                                              ),
+                                              icon: Icons.check_circle_rounded,
+                                              tone: AppSemanticTone.success,
+                                            ),
+                                          if (_hasSubmitted && !_isSolved)
+                                            AppBadge(
+                                              label: context.t(
+                                                'defis.status_incorrect',
+                                              ),
+                                              icon: Icons.cancel_rounded,
+                                              tone: AppSemanticTone.error,
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        widget.challenge.question,
+                                        style: context.text.titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              color: c.textPrimary,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: c.warning.withValues(
+                                            alpha: 0.08,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.chip,
+                                          ),
+                                          border: Border.all(
+                                            color: c.warning.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          widget.challenge.explication,
+                                          style: context.text.bodySmall
+                                              ?.copyWith(
+                                                fontSize: 13,
+                                                height: 1.45,
+                                                color: c.textSecondary,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Expanded(
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: c.cardSurface,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: c.border),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.terminal_rounded,
+                                            size: 14,
+                                            color: c.success,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Terminal',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: c.success,
+                                              fontFamily: 'monospace',
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          if (_isRunning)
+                                            const SizedBox(
+                                              width: 12,
+                                              height: 12,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 1.5,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Expanded(
+                                        child: SingleChildScrollView(
+                                          child: ValueListenableBuilder<
+                                            TextEditingValue
+                                          >(
+                                            valueListenable: _outputController,
+                                            builder: (context, value, _) {
+                                              final text =
+                                                  value.text.isEmpty &&
+                                                      _errors.isEmpty
+                                                  ? '…'
+                                                  : '${value.text}${_errors.isNotEmpty ? '\n${context.tRead('defis.errors_header')}\n${_errors.map((e) => e.toString()).join('\n')}' : ''}';
+                                              return SelectableText(
+                                                text,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontFamily: 'monospace',
+                                                  color: _errors.isNotEmpty
+                                                      ? c.error
+                                                      : c.textPrimary,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        // Colonne droite : Éditeur + Boutons
+                        Expanded(
+                          flex: 6,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(18),
+                                  child: AlgoCodeEditor(
+                                    controller: _controller,
+                                    hintText: context.t('defis.code_hint'),
+                                    onRun: _isRunning ? null : _tester,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: AppButton(
+                                      label: context.t('defis.test_btn'),
+                                      icon: Icons.play_arrow_rounded,
+                                      variant: AppButtonVariant.outlined,
+                                      loading: _isRunning,
+                                      fullWidth: true,
+                                      onPressed: _isRunning ? null : _tester,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: AppButton(
+                                      label: _hasSubmitted
+                                          ? context.t('defis.submitted_btn')
+                                          : context.t('defis.submit_btn'),
+                                      icon: _hasSubmitted
+                                          ? Icons.lock_rounded
+                                          : Icons.check_circle_rounded,
+                                      loading: _isRunning,
+                                      fullWidth: true,
+                                      onPressed: (_isRunning || _hasSubmitted)
+                                          ? null
+                                          : _soumettre,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               maxWidth: AppBreakpoints.feedMaxWidth,

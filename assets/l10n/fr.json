@@ -352,7 +352,25 @@
     "nav_categories": "Catégories",
     "section_danger_zone": "Session et sécurité",
     "danger_zone_desc": "Déconnectez-vous de cet appareil ou supprimez définitivement votre compte.",
-    "role_parent": "Compte Parent"
+    "role_parent": "Compte Parent",
+    "parent_space_section": "Espace Parent",
+    "parent_space_card_title": "Mes enfants suivis",
+    "parent_space_card_sub": "Ajouter un code élève à 10 chiffres et consulter la progression.",
+    "teacher_shortcuts_title": "Raccourcis Enseignant",
+    "teacher_shortcut_space": "Mon espace enseignant",
+    "teacher_shortcut_space_sub": "Gérer, modifier et publier mes cours",
+    "teacher_shortcut_create": "Créer un cours",
+    "teacher_shortcut_create_sub": "Assistant IA calibré par niveau et classe",
+    "shortcut_catalog": "Catalogue public",
+    "shortcut_catalog_sub": "Explorer les cours classés par matière et classe",
+    "admin_shortcuts_title": "Administration & Enseignement",
+    "admin_shortcut_center": "Centre d’administration",
+    "admin_shortcut_center_sub": "Modération, enseignants et demandes de matières",
+    "student_journey_title": "Mon parcours",
+    "student_shortcut_progress": "Ma progression",
+    "student_shortcut_progress_sub": "Consulter mes scores, chapitres et badges",
+    "student_shortcut_defis": "Défis quotidiens",
+    "student_shortcut_defis_sub": "QCM et exercices rapides chaque jour"
   },
   "profile": {
     "edit_title": "Éditer mon profil",
@@ -2219,7 +2237,11 @@
     "ai_panel_cta": "Demander à Ngenou IA",
     "tools_panel_title": "Ressources & pratique",
     "detailed_explanation_btn": "Explication simplifiée",
-    "exercises_available_count": "{count} exercices disponibles"
+    "exercises_available_count": "{count} exercices disponibles",
+    "mode_revision_badge": "Révision express • Flashcards",
+    "mode_culture_badge": "Culture & Curiosité",
+    "mode_comprehension_badge": "Comprendre de A à Z",
+    "culture_bonus_tooltip": "Anecdote & prolongement"
   },
   "exercise_ui": {
     "no_exercises_title": "Aucun exercice disponible",
@@ -2245,7 +2267,13 @@
     "expected_answer_prefix": "Réponse attendue : ",
     "quiz_progress_title": "Progression du quiz",
     "current_score": "Score actuel",
-    "review_lesson_btn": "Relire la leçon"
+    "review_lesson_btn": "Relire la leçon",
+    "flashcard_qcm_badge": "Flashcard QCM",
+    "flashcard_revision_badge": "Défi Révision",
+    "flashcard_culture_badge": "Quiz Curiosité",
+    "question_of": "Q {current}/{total}",
+    "status_correct_pill": "Exact !",
+    "status_review_pill": "À revoir"
   },
   "catalog_ui": {
     "level_all": "Tous les niveaux",
@@ -2381,7 +2409,9 @@
     "announce_title": "Nouveau cours : {title}",
     "announce_body_fallback": "Je viens de publier le cours « {title} » dans le catalogue NGENOU !",
     "announce_btn": "Annoncer",
-    "test_btn": "Tester"
+    "test_btn": "Tester",
+    "edit_btn": "Modifier",
+    "more_actions": "Plus d’actions"
   },
   "builder_ui": {
     "stage_0_title": "Exploration des concepts",
@@ -2519,12 +2549,12 @@
     "target_class_hint": "Ex : 3ème, CM2, Terminale…",
     "objective_heading": "Quel est votre objectif ?",
     "objective_sub": "L'IA adaptera le style pédagogique en conséquence.",
-    "obj_revision_title": "Révision",
-    "obj_revision_desc": "Fiches, rappels, QCM — préparer un contrôle rapidement.",
+    "obj_revision_title": "Révision express",
+    "obj_revision_desc": "Frappe chirurgicale & Flashcards Q/R : zéro verbiage, l’essentiel qui tombe et des QCM pièges.",
     "obj_comprehension_title": "Comprendre de A à Z",
-    "obj_comprehension_desc": "Progression terrain, exemples concrets, notions claires.",
-    "obj_culture_title": "Culture & curiosité",
-    "obj_culture_desc": "Enrichissement, liens, ton narratif et stimulant.",
+    "obj_comprehension_desc": "Cours complet, structuré et progressif avec analogies et exemples détaillés.",
+    "obj_culture_title": "Culture & Curiosité",
+    "obj_culture_desc": "Immersion naturelle, récits captivants, anecdotes et ponts avec le quotidien.",
     "obj_revision_short": "Révision",
     "obj_comprehension_short": "Compréhension",
     "obj_culture_short": "Culture",
@@ -3103,5 +3133,24 @@
     "icon_label": "Icône & couleur",
     "send_request_btn": "Envoyer à l’admin",
     "sent_success": "Proposition envoyée aux administrateurs ! Vous serez notifié dès validation."
+  },
+  "flashcards": {
+    "badge_mode": "Flashcards Révision",
+    "front_label": "Question / Rappel",
+    "back_label": "Réponse chirurgicale",
+    "tap_to_flip": "Appuyer pour retourner",
+    "tap_to_flip_desktop": "Cliquer ou Espace pour retourner",
+    "flip_tooltip": "Retourner la carte",
+    "review_again": "À revoir",
+    "mastered": "Maîtrisé",
+    "deck_progress": "{mastered} / {total} maîtrisées",
+    "remaining": "{count} carte(s) restante(s) dans la pile",
+    "keyboard_hint": "Espace : retourner · ← À revoir · → Maîtrisé",
+    "done_title": "Révision bouclée !",
+    "done_sub": "Tu as validé les {count} flashcards de ce chapitre.",
+    "start_quiz": "Passer aux QCM ({count})",
+    "restart_deck": "Revoir tout le paquet",
+    "switch_to_sheet": "Afficher en fiche classique",
+    "switch_to_cards": "Afficher en flashcards"
   }
 }

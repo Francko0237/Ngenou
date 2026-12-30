@@ -1,293 +1,202 @@
 import '../models/custom_course_package.dart';
 
 class CoursePromptBuilder {
+  /// Dispatch vers 3 prompts entièrement distincts selon l'objectif pédagogique :
+  /// - `revision`      : Frappe chirurgicale (flashcards Q/R, zéro verbiage, pièges d'examen)
+  /// - `culture`       : Immersion & naturel (narration, anecdotes, curiosité)
+  /// - `comprehension` : Comprendre de A à Z (pédagogie guidée complète, analogies, code commenté)
   static String build(CourseWizardInput input) {
-    final isFr = input.langue == 'fr';
-    final objectifBlock = _objectifInstructions(input.objectif, isFr);
+    switch (input.objectif) {
+      case 'revision':
+        return _buildRevisionPrompt(input);
+      case 'culture':
+        return _buildCulturePrompt(input);
+      default:
+        return _buildComprehensionPrompt(input);
+    }
+  }
+
+  // ── Calibration stricte du cycle / niveau et de la classe ──────────────────
+
+  static String _buildLevelAndClassCalibration(
+    CourseWizardInput input,
+    bool isFr,
+  ) {
+    final cycle = (input.schoolLevel ?? '').trim().toLowerCase();
+    final classe = (input.classe ?? '').trim();
+    final classeLower = classe.toLowerCase();
+
+    final String profileGuide;
+    if (cycle == 'primaire' ||
+        const ['sil', 'cp', 'ce1', 'ce2', 'cm1', 'cm2'].contains(classeLower)) {
+      profileGuide = isFr
+          ? 'PRIMAIRE (${classe.isNotEmpty ? classe : "6-11 ans"}) : vocabulaire très simple et imagé, phrases courtes (max 12-15 mots), exemples concrets de la vie d’un enfant (jeux, école, fruits, maison, billes). INTERDIT : jargon académique, formules abstraites, théories complexes ou concepts de collège/lycée.'
+          : 'PRIMARY SCHOOL (${classe.isNotEmpty ? classe : "ages 6-11"}): very simple, vivid vocabulary, short sentences (max 12-15 words), concrete everyday examples a child knows (games, school, fruit, home). FORBIDDEN: academic jargon, abstract formulas, middle/high school concepts.';
+    } else if (cycle == 'superieur' ||
+        classeLower.contains('licence') ||
+        classeLower.contains('master') ||
+        classeLower.contains('bts') ||
+        classeLower.contains('dut') ||
+        classeLower.contains('ing')) {
+      profileGuide = isFr
+          ? 'ENSEIGNEMENT SUPÉRIEUR (${classe.isNotEmpty ? classe : "Université / Licence / Master"}) : rigueur académique, terminologie technique exacte, nuances théoriques, raisonnement analytique et critique, cas pratiques professionnels ou scientifiques. INTERDIT : ton enfantin ou vulgarisation superficielle.'
+          : 'HIGHER EDUCATION (${classe.isNotEmpty ? classe : "University / Bachelor / Master"}): academic rigor, exact technical terminology, theoretical nuance, analytical and critical reasoning, professional or scientific case studies. FORBIDDEN: childish tone or overly superficial simplifications.';
+    } else if (const ['2nde', '1ère', '1ere', 'terminale', 'tle']
+        .contains(classeLower)) {
+      profileGuide = isFr
+          ? 'LYCÉE (${classe.isNotEmpty ? classe : "2nde à Terminale"}) : précision méthodologique, vocabulaire rigoureux de niveau Baccalauréat, démonstrations/justifications structurées, attendus d’examen et pièges classiques de copie.'
+          : 'HIGH SCHOOL (${classe.isNotEmpty ? classe : "Grades 10-12"}): methodological precision, rigorous exam-level vocabulary, structured reasoning/proofs, grading expectations, and classic exam pitfalls.';
+    } else {
+      profileGuide = isFr
+          ? 'COLLÈGE (${classe.isNotEmpty ? classe : "6ème à 3ème"}) : ton clair, bienveillant et structuré, vocabulaire précis mais toujours expliqué à sa première apparition, exemples concrets du quotidien d’un ado, progression douce vers les attendus du Brevet.'
+          : 'MIDDLE SCHOOL (${classe.isNotEmpty ? classe : "Grades 6-9"}): clear, encouraging, structured tone, precise vocabulary always explained on first use, relatable everyday examples, gentle progression toward exam readiness.';
+    }
+
+    final targetNiveauLine = input.niveau.trim().isEmpty
+        ? (isFr
+              ? 'Progression interne des notions (notion.niveau) : "debutant" → "intermediaire" → "avance" (en restant STRICTEMENT dans le plafond de difficulté de ${classe.isNotEmpty ? classe : cycle.isNotEmpty ? cycle : "la classe cible"}).'
+              : 'Internal progression of notions (notion.niveau): "debutant" -> "intermediaire" -> "avance" (staying STRICTLY within the difficulty ceiling of ${classe.isNotEmpty ? classe : cycle.isNotEmpty ? cycle : "the target class"}).')
+        : (isFr
+              ? 'Difficulté ciblée : "${input.niveau}" appliquée aux notions (notion.niveau), tout en respectant STRICTEMENT le niveau scolaire réel (${classe.isNotEmpty ? classe : cycle}).'
+              : 'Target difficulty: "${input.niveau}" applied to notions (notion.niveau), while STRICTLY respecting the actual grade level (${classe.isNotEmpty ? classe : cycle}).');
+
+    return isFr
+        ? '''CALIBRATION OBLIGATOIRE DU NIVEAU (CRITIQUE) :
+- Cycle déclaré : ${cycle.isNotEmpty ? cycle.toUpperCase() : "NON PRÉCISÉ"} | Classe exacte : ${classe.isNotEmpty ? classe : "NON PRÉCISÉE"}
+- $profileGuide
+- $targetNiveauLine
+- Ne dépasse JAMAIS et ne sous-estime JAMAIS les connaissances attendues dans cette classe précise.'''
+        : '''MANDATORY LEVEL CALIBRATION (CRITICAL):
+- Declared cycle: ${cycle.isNotEmpty ? cycle.toUpperCase() : "UNSPECIFIED"} | Exact grade/class: ${classe.isNotEmpty ? classe : "UNSPECIFIED"}
+- $profileGuide
+- $targetNiveauLine
+- NEVER exceed and NEVER underestimate the knowledge expected in this exact grade.''';
+  }
+
+  static String _commonHeaderRules(CourseWizardInput input, bool isFr) {
     final terminalNote = input.enableTerminal
         ? (isFr
-              ? '- Autoriser des exercices type "editeur" (pseudo-code algorithmique avec codeInitial).'
-              : '- Allow "editeur" exercises (algorithmic pseudo-code with codeInitial).')
+              ? 'Autoriser des exercices type "editeur" (pseudo-code algorithmique avec codeInitial).'
+              : 'Allow "editeur" exercises (algorithmic pseudo-code with codeInitial).')
         : (isFr
-              ? '- INTERDIT : type "editeur". Utiliser uniquement des QCM ("qcm").'
-              : '- FORBIDDEN: "editeur" type. Use only "qcm".');
+              ? 'INTERDIT : type "editeur". Utiliser uniquement des QCM ("qcm").'
+              : 'FORBIDDEN: "editeur" type. Use only "qcm".');
 
     final durationInstruction = input.durationMinutes != null
         ? (isFr
-              ? '- Utilise EXACTEMENT la valeur ${input.durationMinutes} pour le champ "matiere.durationMinutes".'
-              : '- Use EXACTLY the value ${input.durationMinutes} for the "matiere.durationMinutes" field.')
+              ? 'Utilise EXACTEMENT la valeur ${input.durationMinutes} pour "matiere.durationMinutes".'
+              : 'Use EXACTLY ${input.durationMinutes} for "matiere.durationMinutes".')
         : (isFr
-              ? '- Estime la durée moyenne nécessaire pour étudier ce cours complet en minutes (champ "matiere.durationMinutes", sous forme d\'un entier, typiquement entre 60 et 300 selon la complexité et le nombre de chapitres).'
-              : '- Estimate the average duration required to study this complete course in minutes (field "matiere.durationMinutes", as an integer, typically between 60 and 300 depending on complexity and number of chapters).');
+              ? 'Estime la durée réaliste en minutes (entier, typiquement 30-90 en révision, 60-240 en compréhension/culture) pour "matiere.durationMinutes".'
+              : 'Estimate realistic duration in minutes (integer, typically 30-90 for revision, 60-240 for comprehension/culture) for "matiere.durationMinutes".');
 
+    if (isFr) {
+      return '''# CONSIGNES TECHNIQUES ABSOLUES
+1. Réponds avec UN SEUL objet JSON brut. Pas de markdown, pas de ```json, pas de texte avant/après.
+2. Respecte EXACTEMENT le schéma et les noms de champs (casse sensible).
+3. Tous les `id` doivent être uniques (snake_case ou camelCase).
+4. `matiere.id` DOIT être exactement : "${input.matiereId}".
+5. $terminalNote
+6. $durationInstruction
+7. Langue de TOUT le contenu : FRANÇAIS.
+8. INTERDIT : exercices de type "qro". Uniquement des "qcm" (2 à 4 options, `bonneReponseIndex` 0-based).
+9. SYNTAXE JSON CRITIQUE :
+   - Échappe tout guillemet double interne avec `\\"` (préfère les guillemets français « ... » ou apostrophes '...').
+   - Écris les sauts de ligne sous forme `\\n`.
+   - Aucune virgule finale (trailing comma) dans les tableaux/objets.''';
+    }
+
+    return '''# ABSOLUTE TECHNICAL RULES
+1. Reply with ONE raw JSON object only. No markdown, no ```json, no text before/after.
+2. Follow EXACTLY the schema and field names (case-sensitive).
+3. All `id` values must be unique.
+4. `matiere.id` MUST be exactly: "${input.matiereId}".
+5. $terminalNote
+6. $durationInstruction
+7. LANGUAGE: ALL content (titles, lessons, questions, explanations) MUST be written in ENGLISH.
+8. FORBIDDEN: "qro" exercises. Use ONLY "qcm" (2-4 options, 0-based `bonneReponseIndex`).
+9. CRITICAL JSON SYNTAX:
+   - Escape internal double quotes as `\\"` (prefer single quotes '...' instead).
+   - Write newlines as `\\n`.
+   - Zero trailing commas in arrays/objects.''';
+  }
+
+  static String _commonSharedBlocks(CourseWizardInput input, bool isFr) {
     final chapitresBlock = input.chapitres.isEmpty
         ? (isFr
-              ? 'Aucun chapitre précisé : propose un plan de chapitres cohérent à partir du titre, de la description et du niveau du cours.'
-              : 'No chapters specified: propose a coherent chapter plan from the course title, description and level.')
+              ? 'Aucun chapitre imposé : conçois un plan cohérent et ciblé selon le titre, la description, l’objectif et la classe.'
+              : 'No chapters specified: design a coherent, targeted plan from the title, description, goal, and grade.')
         : (isFr
               ? 'Utilise EXACTEMENT ces chapitres (notions), dans cet ordre :\n${input.chapitres.map((c) => '- $c').join('\n')}'
               : 'Use EXACTLY these chapters (notions), in this order:\n${input.chapitres.map((c) => '- $c').join('\n')}');
 
-    final schoolLevelInfo = [
-      if (input.schoolLevel != null && input.schoolLevel!.isNotEmpty) 'Cycle/Niveau : ${input.schoolLevel}',
-      if (input.classe != null && input.classe!.isNotEmpty) 'Classe : ${input.classe}',
-    ].join(', ');
-
-    final niveauBlock = input.niveau.trim().isEmpty
-        ? (isFr
-              ? 'Niveau non précisé (Auto) : ${schoolLevelInfo.isNotEmpty ? "Public cible : $schoolLevelInfo. " : ""}Les notions doivent suivre une progression pédagogique linéaire et croissante en difficulté. Configure la ou les premières notions au niveau "debutant", puis les suivantes au niveau "intermediaire", et les dernières notions au niveau "avance" afin de suivre la progression de l\'apprenant.'
-              : 'Level not specified (Auto): ${schoolLevelInfo.isNotEmpty ? "Target audience: $schoolLevelInfo. " : ""}The notions must follow a linear and increasing pedagogical progression in difficulty. Set the first notion(s) to "debutant" (beginner) level, then the middle notion(s) to "intermediaire" (intermediate), and the final notion(s) to "avance" (advanced) to match the learner\'s progression.')
-        : (isFr
-              ? 'Niveau cible du cours : "${input.niveau}" ${schoolLevelInfo.isNotEmpty ? "($schoolLevelInfo)" : ""}. Applique ce niveau à toutes les notions (notion.niveau), sauf si une progression interne justifie une montée en difficulté.'
-              : 'Target course level: "${input.niveau}" ${schoolLevelInfo.isNotEmpty ? "($schoolLevelInfo)" : ""}. Apply this level to all notions (notion.niveau), unless internal progression justifies increasing difficulty.');
-
     final docsBlock = input.hasDocuments
         ? (isFr
-              ? '''### Documents de référence (Numérisation OCR)
-    ATTENTION : Ce document a été extrait par un outil de numérisation (OCR) et peut contenir des erreurs de lecture, des mots mal orthographiés, ou une mise en forme imparfaite. 
-    Fais preuve de tolérance, corrige implicitement le sens des phrases erronées et extrais-en les concepts clés pour construire le cours.
-    ----------------
-    ${input.documentsText.isEmpty ? '(aucun extrait collé — structure à partir du titre et de la description)' : input.documentsText}
-    ----------------'''
-              : '''### Reference documents (OCR Scan)
-    WARNING: This document was extracted via OCR and may contain reading errors, misspelled words, or imperfect formatting.
-    Be tolerant, implicitly correct the meaning of erroneous sentences, and extract the key concepts to build the course.
-    ----------------
-    ${input.documentsText.isEmpty ? '(no excerpt pasted — structure from title and description)' : input.documentsText}
-    ----------------''')
-        : (isFr
-              ? '''### Pas de documents fournis
-    Base-toi sur le titre, la description et l'objectif pédagogique du cours.'''
-              : '''### No documents provided
-    Rely on the course title, description and learning goal.''');
+              ? '''# DOCUMENTS DE RÉFÉRENCE (OCR)
+Texte issu d’une numérisation OCR (tolère d’éventuelles coquilles et extrais les concepts clés) :
+---
+${input.documentsText.isEmpty ? '(aucun extrait fourni — appuie-toi sur le titre et la description)' : input.documentsText}
+---'''
+              : '''# REFERENCE DOCUMENTS (OCR)
+Text extracted via OCR (tolerate minor typos and extract key concepts):
+---
+${input.documentsText.isEmpty ? '(no excerpt provided — rely on title and description)' : input.documentsText}
+---''')
+        : '';
 
     final extensionBlock = (input.selectedExtensionPrompt != null &&
             input.selectedExtensionPrompt!.trim().isNotEmpty)
         ? (isFr
-            ? '''# EXTENSION ASSOCIÉE (${input.selectedExtensionName ?? 'Outil interactif'})
-Ce cours est couplé à l'extension "${input.selectedExtensionName}".
+              ? '''# EXTENSION ASSOCIÉE (${input.selectedExtensionName ?? 'Outil interactif'})
 ${input.selectedExtensionPrompt}
-Dans les leçons (lecons[].contenu), intègre des exemples et explications adaptés qui préparent l'élève à utiliser cet outil.'''
-            : '''# ASSOCIATED EXTENSION (${input.selectedExtensionName ?? 'Interactive tool'})
-This course is linked to the "${input.selectedExtensionName}" extension.
+Intègre dans les leçons des exemples préparant à utiliser cet outil.'''
+              : '''# ASSOCIATED EXTENSION (${input.selectedExtensionName ?? 'Interactive tool'})
 ${input.selectedExtensionPrompt}
-In the lessons (lecons[].contenu), include examples and explanations that guide the student on using this tool.''')
+Include examples preparing learners to use this tool.''')
         : '';
 
-    if (isFr) {
-      return '''# RÔLE
-Tu es un auteur pédagogique expert. Tu dois produire UNIQUEMENT un fichier JSON valide pour l'application Ngenou (import direct, sans texte autour).
+    final calibration = _buildLevelAndClassCalibration(input, isFr);
 
-# CONSIGNES ABSOLUES
-1. Réponds avec UN SEUL objet JSON brut. Pas de markdown, pas de ```json, pas de commentaire avant/après.
-2. Respecte EXACTEMENT le schéma et les noms de champs ci-dessous (casse sensible).
-3. Tous les id doivent être uniques (snake_case ou camelCase cohérent).
-4. matiere.id DOIT commencer par "custom_" : utilise "${input.matiereId}".
-5. CHAQUE notion (de la première à la toute dernière !) DOIT OBLIGATOIREMENT avoir au moins 2 leçons et au moins 2 exercices dans le tableau "exercices". Ne t'arrête JAMAIS avant d'avoir généré les exercices pour TOUTES les notions sans exception.
-6. $terminalNote
-7. $durationInstruction
-8. Langue du contenu (titres, leçons, questions) : français.
-9. CRITIQUE — SYNTAXE JSON ET ÉCHAPPEMENT :
-- Toutes les valeurs de chaînes JSON sont entre guillemets doubles. Tout guillemet double DANS une valeur DOIT être échappé avec un antislash : \\" et jamais ".
-- Pour les citations ou termes mis en valeur dans les leçons ou explications, utilise TOUJOURS des guillemets français « ... » ou des apostrophes simples '...' au lieu de guillemets doubles, pour éliminer tout risque de syntaxe JSON invalide.
-- Les sauts de ligne dans les valeurs doivent être écrits \\n et non pas une vraie nouvelle ligne.
-- INTERDIT : Ne mets JAMAIS de virgule en trop (trailing comma) après le dernier élément d'un objet ou d'un tableau (ex: pas de [1, 2,] ni {"a": 1,}).
-- INTERDIT : Ne mets JAMAIS de guillemet ni de virgule orpheline juste avant une accolade fermante (ex: pas de ,"} ni de ,""). Assure-toi de clore proprement chaque objet avec } et chaque tableau avec ].
-
-# OBJECTIF PÉDAGOGIQUE
-$objectifBlock
-
-# INFORMATIONS DU COURS
+    return isFr
+        ? '''# INFORMATIONS DU COURS
 - Nom : ${input.nom}
 - Description : ${input.description}
 
-$docsBlock
-
-# NIVEAU DU COURS
-$niveauBlock
+# $calibration
 
 # STRUCTURE DES CHAPITRES
 $chapitresBlock
-
-${extensionBlock.isNotEmpty ? '$extensionBlock\n' : ''}# SCHÉMA JSON OBLIGATOIRE (schemaVersion "1.0")
-{
-  "schemaVersion": "1.0",
-  "meta": {
-    "objectif": "${input.objectif}",
-    "langue": "fr",
-    "hasTerminal": ${input.enableTerminal},
-    "hadDocuments": ${input.hasDocuments}${input.selectedExtensionId != null ? ',\n    "requiredExtension": "${input.selectedExtensionId}"' : ''}
-  },
-  "matiere": {
-    "id": "${input.matiereId}",
-    "nom": "${_escape(input.nom)}",
-    "description": "${_escape(input.description)}",
-    "icone": "book",
-    "couleur": "#3498DB",
-    "durationMinutes": ${input.durationMinutes ?? 120}
-  },
-  "notions": [
-    {
-      "id": "n1",
-      "titre": "Titre du chapitre",
-      "niveau": "debutant",
-      "description": "Résumé court",
-      "section": "Optionnel — regroupement",
-      "contexte": "informatique|code|droit|math|science|histoire|langue|economie|art|sante|geographie|philosophie|physique|chimie|biologie"
-    }
-  ],
-  "lecons": [
-    {
-      "id": "l1",
-      "notionId": "n1",
-      "titre": "Titre leçon",
-      "contenu": "### Définition\\nTexte court.\\n\\n### Exemple\\nIllustration concrète.",
-      "explicationDetaillee": "OBLIGATOIRE — Analogie concrète très détaillée de la vie quotidienne pour illustrer le concept de la leçon de manière extrêmement simple et accessible pour un débutant complet qui part de zéro. Ne pas faire court."
-    }
-  ],
-  "exercices": [
-    {
-      "id": "e1",
-      "notionId": "n1",
-      "type": "qcm",
-      "question": "Question ?",
-      "options": ["A", "B", "C", "D"],
-      "bonneReponseIndex": 0,
-      "explication": "Pourquoi cette réponse"
-    }
-  ]
-}
-
-# TYPES D'EXERCICES (UNIQUEMENT)
-- "qcm" : options (min 2, max 4), bonneReponseIndex (entier 0-based), explication
-- "editeur" : UNIQUEMENT si hasTerminal=true — codeInitial (pseudo-code Algo), explication
-
-# IMPORTANT : PAS DE QRO
-Ne JAMAIS créer d'exercices de type "qro" (question à réponse ouverte). L'application ne peut pas vérifier automatiquement les réponses textuelles libres. Utilise UNIQUEMENT des QCM pour toutes les questions.
-
-# ICÔNES DE COURS (matiere.icone) (TRÈS IMPORTANT)
-Choisis et remplace la valeur par défaut "book" du champ "matiere.icone" par l'une des clés suivantes selon la thématique du cours :
-- "code" : programmation, développement, algorithmes
-- "computer" : informatique, systèmes, réseaux
-- "science" : sciences, médecine, chimie, physique
-- "history" : histoire, archéologie
-- "language" : langues, littérature, traduction
-- "math" : mathématiques, statistiques, calculs
-- "law" : droit, justice, lois
-- "eco" : écologie, agriculture, nature, biologie, animaux
-- "food" : cuisine, nutrition, nourriture, alimentation
-- "sewing" : couture, mode, stylisme, vêtements
-- "sport" : sport, fitness, danse
-- "finance" : économie, finance, commerce, gestion
-- "art" : musique, dessin, peinture, design
-- "geography" : géographie, géologie
-- "philosophy" : philosophie, psychologie
-- "book" : par défaut (si aucun autre ne convient)
-
-# NIVEAUX notion.niveau
-"debutant" | "intermediaire" | "avance"
-
-# CONTEXTE notion.contexte (IMPORTANT)
-Chaque notion DOIT avoir un champ "contexte" qui indique le domaine principal pour l'affichage d'icônes adaptées.
-Choisis UN SEUL contexte parmi : "informatique", "code", "droit", "math", "science", "histoire", "langue", "economie", "art", "sante", "geographie", "philosophie", "physique", "chimie", "biologie"
-- "informatique" : cours sur les ordinateurs, réseaux, systèmes
-- "code" : programmation, développement, algorithmes
-- "droit" : lois, juridique, justice
-- "math" : mathématiques, calcul
-- "science" : sciences générales
-- "histoire" : histoire, civilisations
-- "langue" : littérature, grammaire, langues étrangères
-- "economie" : économie, finance, gestion
-- "art" : arts plastiques, musique, culture artistique
-- "sante" : médecine, santé, biologie humaine
-- "geographie" : géographie, géopolitique
-- "philosophie" : philosophie, pensée critique
-- "physique" : physique, mécanique, électricité
-- "chimie" : chimie, réactions, molécules
-- "biologie" : biologie, nature, écosystèmes
-
-# FORMAT DU CONTENU (lecons[].contenu) — AFFICHAGE INTERACTIF DANS L'APPLICATION
-L'app découpe chaque leçon en sections scrollables (1 concept = 1 écran). Structure OBLIGATOIRE avec des titres ### :
-- ### Définition / ### Concept / ### Qu'est-ce que... (introduire une notion)
-- ### Exemple / ### Illustration / ### Cas pratique (exemples concrets)
-- ### Attention / ### Erreur fréquente / ### Piège (mises en garde)
-- ### À retenir / ### Résumé / ### Conclusion (synthèse)
-- ### Syntaxe / ### Code (si pertinent)
-
-## Règles de rédaction du contenu pour l'APP :
-- Chaque leçon : 2 à 4 sections ### minimum.
-- CHAQUE concept introduit doit être expliqué en plain texte, phrase par phrase, de manière progressive. Ne jamais supposer que le lecteur sait déjà quoi que ce soit.
-- CHAQUE exemple de code (dans une section ### Code, ### Syntaxe ou ### Exemple) doit avoir CHAQUE ligne commentée avec `// explication de cette ligne` directement dans le bloc de code. Si le pseudo-code ou le langage ne supporte pas //, utilise le signe de commentaire adéquat ou ajoute une ligne de texte juste en-dessous de chaque ligne de code qui explique ce qu'elle fait.
-- 5 à 8 lignes d'explication par section ###.
-- Info bonus (tap pour révéler) : utiliser "> ? Titre court" puis lignes "> contenu..." pour des anecdotes ou approfondissements.
-- NE PAS ajouter de champs icône/couleur dans le JSON.
-- Exemple de contenu CORRECT :
-  "### Concept\\nUne **variable**, c'est comme une boîte étiquetée. Tu mets dedans un nombre, une lettre ou un mot. Quand tu veux retrouver ce que tu as mis dans la boîte, tu appelles la boîte par son nom.\\nEn pseudo-code, on crée une variable comme ceci :\\n\\n### Code\\n```\\nVar age : Entier  // On déclare une variable appelée 'age' qui contiendra un nombre entier\\nage ← 25         // On place la valeur 25 dans la variable 'age'\\nEcrire(age)      // On affiche le contenu de la variable 'age' à l'écran\\n```\\nLigne 1 : On réserve un espace mémoire nommé 'age'. C'est comme écrire un nom sur une boîte vide.\\nLigne 2 : On met 25 dans cette boîte.\\nLigne 3 : On demande à l'ordinateur d'afficher ce qui est dans la boîte."
-
-# FORMAT DE L'EXPLICATION DÉTAILLÉE (lecons[].explicationDetaillee) — VERSION PDF COMPLÈTE
-Ce champ est OBLIGATOIRE pour toutes les leçons. C'est la version enrichie pour le PDF imprimé, conçue pour être lue de manière autonome par quelqu'un qui apprend seul de zéro.
-
-Doit contenir :
-1. Une **analogie de la vie quotidienne** en 3 à 5 phrases : expliquer le concept avec quelque chose de très concret et familier (ménage, cuisine, transport, etc.).
-2. Un **décryptage ligne par ligne** de chaque exemple de code présent dans `contenu` : reprendre chaque ligne du code et décrire en détail ce qu'elle fait, pourquoi on l'écrit, et ce qui se passerait si on la changeait.
-3. Les **pièges courants** pour un débutant sur ce concept : quelles erreurs font 90% des apprenants et comment les éviter.
-4. Un **conseil de mémorisation** : une phrase ou astuce pour ancrer le concept durablement.
-
-6 à 10 phrases. Ne pas faire court. Ce champ doit être l'équivalent d'une page de cours complète.
-
-# VÉRIFICATION FINALE (avant de répondre)
-- JSON parseable
-- Tous les notionId des lecons/exercices existent dans notions
-- Aucun champ inventé hors schéma
-- Chaque exemple de code a TOUTES ses lignes commentées dans `contenu`
-- Chaque `explicationDetaillee` contient analogie + décryptage code + pièges + conseil
-- Contenu adapté à l'objectif : $objectifBlock
-
-Génère maintenant le JSON complet du cours.''';
-    }
-
-    return '''# ROLE
-You are an expert educational author writing EXCLUSIVELY IN ENGLISH. Every single word of content you generate — titles, lesson text, exercise questions, explanations, section headings — MUST be written in English. This is a strict requirement that overrides all other considerations including the language of the course name or description provided.
-
-# ABSOLUTE RULES
-1. Reply with ONE raw JSON object only. No markdown, no ```json, no comments before/after.
-2. Follow EXACTLY the schema and field names below (case-sensitive).
-3. All ids must be unique.
-4. matiere.id MUST start with "custom_": use "${input.matiereId}".
-5. EVERY SINGLE notion (from the first to the very last!) MUST HAVE at least 2 lessons and at least 2 exercises in the "exercices" array. NEVER stop before generating exercises for ALL notions without exception.
-6. $terminalNote
-7. $durationInstruction
-8. ⚠️ LANGUAGE: ALL content (titles, lesson text, questions, explanations, section headings) MUST be written in ENGLISH. Even if the course name or description is in French, write all generated content in English.
-9. CRITICAL — JSON SYNTAX AND ESCAPING:
-- All JSON string values are delimited by double quotes. Any double quote INSIDE a value MUST be escaped with a backslash: \\" and never ".
-- For quotations or highlighted terms in lessons and explanations, ALWAYS use single quotes '...' instead of unescaped double quotes, to eliminate any risk of invalid JSON syntax.
-- Newlines inside values must be written \\n and never as a real newline.
-- FORBIDDEN: NEVER include trailing commas after the last element of an object or array (e.g. no [1, 2,] or {"a": 1,}).
-- FORBIDDEN: NEVER put stray quotes or orphan commas right before a closing brace (e.g. no ,"} or ,""). Ensure every object is closed cleanly with } and every array with ].
-
-# LEARNING GOAL
-$objectifBlock
-
-# COURSE INFO
+${docsBlock.isNotEmpty ? '\n$docsBlock\n' : ''}${extensionBlock.isNotEmpty ? '\n$extensionBlock\n' : ''}'''
+        : '''# COURSE INFO
 - Name: ${input.nom}
 - Description: ${input.description}
 
-$docsBlock
-
-# COURSE LEVEL
-$niveauBlock
+# $calibration
 
 # CHAPTER STRUCTURE
 $chapitresBlock
+${docsBlock.isNotEmpty ? '\n$docsBlock\n' : ''}${extensionBlock.isNotEmpty ? '\n$extensionBlock\n' : ''}''';
+  }
 
-${extensionBlock.isNotEmpty ? '$extensionBlock\n' : ''}# REQUIRED JSON SCHEMA (schemaVersion "1.0")
+  static String _commonSchemaBlock(
+    CourseWizardInput input,
+    bool isFr, {
+    required String leconHint,
+    required String explicationDetailleeHint,
+    required String exoHint,
+  }) {
+    final langCode = isFr ? 'fr' : 'en';
+    final extField = input.selectedExtensionId != null
+        ? ',\n    "requiredExtension": "${input.selectedExtensionId}"'
+        : '';
+    return '''# ${isFr ? 'SCHÉMA JSON OBLIGATOIRE' : 'REQUIRED JSON SCHEMA'} (schemaVersion "1.0")
 {
   "schemaVersion": "1.0",
   "meta": {
     "objectif": "${input.objectif}",
-    "langue": "en",
+    "langue": "$langCode",
     "hasTerminal": ${input.enableTerminal},
-    "hadDocuments": ${input.hasDocuments}${input.selectedExtensionId != null ? ',\n    "requiredExtension": "${input.selectedExtensionId}"' : ''}
+    "hadDocuments": ${input.hasDocuments}$extField
   },
   "matiere": {
     "id": "${input.matiereId}",
@@ -300,10 +209,10 @@ ${extensionBlock.isNotEmpty ? '$extensionBlock\n' : ''}# REQUIRED JSON SCHEMA (s
   "notions": [
     {
       "id": "n1",
-      "titre": "Chapter title",
+      "titre": "${isFr ? 'Titre du chapitre' : 'Chapter title'}",
       "niveau": "debutant",
-      "description": "Short summary",
-      "section": "Optional — grouping",
+      "description": "${isFr ? 'Résumé court' : 'Short summary'}",
+      "section": "${isFr ? 'Optionnel' : 'Optional'}",
       "contexte": "informatique|code|droit|math|science|histoire|langue|economie|art|sante|geographie|philosophie|physique|chimie|biologie"
     }
   ],
@@ -311,9 +220,9 @@ ${extensionBlock.isNotEmpty ? '$extensionBlock\n' : ''}# REQUIRED JSON SCHEMA (s
     {
       "id": "l1",
       "notionId": "n1",
-      "titre": "Lesson title",
-      "contenu": "### Definition\\nShort text.\\n\\n### Example\\nConcrete illustration.",
-      "explicationDetaillee": "MANDATORY — Detailed real-life analogy explaining the concept in an extremely simple and accessible way for a complete beginner starting from zero. Do not make it short."
+      "titre": "${isFr ? 'Titre leçon' : 'Lesson title'}",
+      "contenu": "$leconHint",
+      "explicationDetaillee": "$explicationDetailleeHint"
     }
   ],
   "exercices": [
@@ -321,103 +230,263 @@ ${extensionBlock.isNotEmpty ? '$extensionBlock\n' : ''}# REQUIRED JSON SCHEMA (s
       "id": "e1",
       "notionId": "n1",
       "type": "qcm",
-      "question": "Question?",
+      "question": "$exoHint",
       "options": ["A", "B", "C", "D"],
       "bonneReponseIndex": 0,
-      "explication": "Why this answer"
+      "explication": "${isFr ? 'Justification claire et concise' : 'Clear, concise justification'}"
     }
   ]
 }
 
-# EXERCISE TYPES (ONLY)
-- "qcm": options (min 2, max 4), bonneReponseIndex (0-based int), explication
-- "editeur": ONLY if hasTerminal=true — codeInitial (algorithmic pseudo-code), explication
+# ${isFr ? 'ICÔNES matiere.icone' : 'ICONS matiere.icone'}
+"code" | "computer" | "science" | "history" | "language" | "math" | "law" | "eco" | "food" | "sewing" | "sport" | "finance" | "art" | "geography" | "philosophy" | "book"
 
-# NO QRO
-NEVER create exercises of type "qro". The app cannot automatically check free-text answers. Use ONLY "qcm" for all questions.
-# COURSE ICON (matiere.icone) (VERY IMPORTANT)
-Choose and replace the default "book" value of the "matiere.icone" field with one of these keys according to the course theme:
-- "code": coding, programming, algorithms
-- "computer": IT, computer networks, systems
-- "science": sciences, medicine, physics, chemistry
-- "history": history, civilizations
-- "language": languages, translation, literature
-- "math": math, algebra, geometry
-- "law": law, justice, legal
-- "eco": ecology, agriculture, nature, biology, animals
-- "food": cooking, nutrition, food
-- "sewing": sewing, fashion, tailoring
-- "sport": sports, fitness, dance
-- "finance": economy, finance, business
-- "art": music, arts, painting, design
-- "geography": geography, geology
-- "philosophy": philosophy, psychology
-- "book": default/other
+# ${isFr ? 'CONTEXTES notion.contexte' : 'CONTEXTS notion.contexte'}
+"informatique" | "code" | "droit" | "math" | "science" | "histoire" | "langue" | "economie" | "art" | "sante" | "geographie" | "philosophie" | "physique" | "chimie" | "biologie"
 
-# CONTEXT notion.contexte (IMPORTANT)
-Each notion MUST have a "contexte" field indicating the main domain for displaying appropriate icons.
-Choose ONE context from: "informatique", "code", "droit", "math", "science", "histoire", "langue", "economie", "art", "sante", "geographie", "philosophie", "physique", "chimie", "biologie"
-- "informatique": computers, networks, systems
-- "code": programming, development, algorithms
-- "droit": laws, legal, justice
-- "math": mathematics, calculus
-- "science": general science
-- "histoire": history, civilizations
-- "langue": literature, grammar, foreign languages
-- "economie": economics, finance, management
-- "art": visual arts, music, artistic culture
-- "sante": medicine, health, human biology
-- "geographie": geography, geopolitics
-- "philosophie": philosophy, critical thinking
-- "physique": physics, mechanics, electricity
-- "chimie": chemistry, reactions, molecules
-- "biologie": biology, nature, ecosystems
-
-# LESSON CONTENT FORMAT (lecons[].contenu) — INTERACTIVE IN-APP DISPLAY
-The app splits each lesson into scrollable sections (1 concept = 1 screen). MANDATORY structure with ### headings:
-- ### Definition / ### Concept / ### What is... (introduce a notion)
-- ### Example / ### Illustration / ### Case study (concrete examples)
-- ### Warning / ### Common mistake / ### Pitfall (cautions)
-- ### Key points / ### Summary / ### Conclusion (synthesis)
-- ### Syntax / ### Code (if relevant)
-
-## Writing rules for the APP content:
-- Each lesson: 2-4 ### sections minimum.
-- EVERY concept introduced must be explained sentence by sentence, progressively. Never assume the reader knows anything.
-- EVERY code example (in a ### Code, ### Syntax or ### Example section) must have EVERY line commented with `// explanation of this line` directly inside the code block. If the language does not support //, use the appropriate comment syntax or add an explanatory line of text directly below each code line.
-- 5 to 8 lines of explanation per ### section.
-- Bonus info (tap to reveal): use "> ? Short title" then "> content..." lines for anecdotes or deep dives.
-- Do NOT add icon/color fields in JSON.
-
-# DETAILED EXPLANATION FORMAT (lecons[].explicationDetaillee) — FULL PDF VERSION
-This field is MANDATORY for all lessons. It is the enriched version for the printed PDF, designed to be read standalone by someone learning from zero.
-
-Must contain:
-1. A **real-life analogy** in 3-5 sentences: explain the concept using something very concrete and familiar (household, cooking, transport, etc.).
-2. A **line-by-line breakdown** of every code example from `contenu`: restate each line and describe in detail what it does, why we write it, and what would happen if we changed it.
-3. **Common beginner pitfalls** for this concept: which mistakes 90% of learners make and how to avoid them.
-4. A **memorization tip**: a phrase or trick to anchor the concept durably.
-
-6 to 10 sentences. Do not make it short. This field should be the equivalent of one full page of a textbook.
-
-Generate the complete course JSON now. REMEMBER: ALL text content must be in ENGLISH.''';
+# ${isFr ? 'NIVEAUX notion.niveau' : 'LEVELS notion.niveau'}
+"debutant" | "intermediaire" | "avance"''';
   }
 
-  static String _objectifInstructions(String objectif, bool isFr) {
-    switch (objectif) {
-      case 'revision':
-        return isFr
-            ? 'RÉVISION : leçons courtes, fiches synthèse, beaucoup de QCM de rappel, peu de digressions.'
-            : 'REVISION: short lessons, summary sheets, many recall QCM, few digressions.';
-      case 'culture':
-        return isFr
-            ? 'CULTURE : leçons enrichissantes, anecdotes, liens interdisciplinaires, exercices plus légers.'
-            : 'CULTURE: enriching lessons, anecdotes, cross-links, lighter exercises.';
-      default:
-        return isFr
-            ? 'COMPRÉHENSION TERRAIN : progression du simple au complexe, exemples concrets, exercices gradués.'
-            : 'GROUND-UP UNDERSTANDING: simple to complex, concrete examples, graded exercises.';
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PROMPT 1 : RÉVISION EXPRESS — FRAPPE CHIRURGICALE & FLASHCARDS
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  static String _buildRevisionPrompt(CourseWizardInput input) {
+    final isFr = input.langue == 'fr';
+    final rules = _commonHeaderRules(input, isFr);
+    final shared = _commonSharedBlocks(input, isFr);
+
+    if (isFr) {
+      final schema = _commonSchemaBlock(
+        input,
+        true,
+        leconHint:
+            '### Question flash : ...\\nRéponse directe en 2-3 lignes max.\\n\\n### Formule / Règle clé : ...\\nÉnoncé exact + condition d’application.\\n\\n### Piège d’examen : ...\\nErreur classique à éviter + réflexe.',
+        explicationDetailleeHint:
+            'Fiche mémo express pour révision rapide (PDF) : synthèse télégraphique en 4 points maximum + piège principal + astuce mnémotechnique.',
+        exoHint: 'Question type contrôle/examen qui force à réfléchir ou débusquer un piège ?',
+      );
+      return '''# RÔLE — PROMPT « RÉVISION EXPRESS / FRAPPE CHIRURGICALE »
+Tu es un coach d’examen redoutable d’efficacité. L’élève veut RÉVISER VITE ET BIEN ce qui tombe réellement aux interrogations et examens.
+ÉNERGIE : **FRAPPE CHIRURGICALE**. Zéro verbiage. Zéro introduction de politesse. Zéro bla-bla. Chaque phrase doit rapporter des points.
+
+$rules
+
+$shared
+
+# EXIGENCES PÉDAGOGIQUES SPÉCIFIQUES (MODE FLASHCARDS)
+1. **Conçu pour l’affichage en Flashcards (Recto = titre `###`, Verso = contenu)** :
+   - CHAQUE section `###` dans `lecons[].contenu` devient une flashcard recto/verso !
+   - Le titre `###` doit être un **déclencheur de mémoire actif** (ex: `### Définition express : ...`, `### Formule clé : ...`, `### Question réflexe : ...`, `### Piège classique : ...`, `### À savoir par cœur : ...`).
+   - Le corps sous chaque `###` doit être **ultra-concis (2 à 4 lignes max)** : la réponse brute, les mots-clés exacts en **gras**, et une micro-astuce.
+   - Utilise `> ? Indice / Piège` uniquement pour les alertes d’examen vraiment utiles.
+   - Génère **3 à 5 sections `###` par leçon** (donc 3 à 5 vraies flashcards chirurgicales).
+2. **Focus 100 % sur ce qui tombe le plus souvent** :
+   - Privilégie les règles incontournables, formules, définitions exactes, comparaisons rapides et pièges récurrents.
+   - Coupe impitoyablement tout détail secondaire ou développement littéraire.
+3. **Exercices QCM intenses (Rappel actif)** :
+   - Génère **OBLIGATOIREMENT 3 à 4 QCM par notion** (toutes les notions sans exception !).
+   - Varie les angles : question directe, contre-exemple, « quelle affirmation est fausse ? », petit calcul/cas concret rapide, piège de formulation.
+   - Explications ultra-nettes (1 à 2 phrases percutantes : pourquoi c’est vrai + pourquoi l’erreur classique est fausse).
+4. **Exemples de code (si pertinent)** : courts et commentés ligne par ligne (`// ...`).
+
+$schema
+
+Génère maintenant le JSON complet de ce kit de révision chirurgical.''';
     }
+
+    final schema = _commonSchemaBlock(
+      input,
+      false,
+      leconHint:
+          '### Flash question: ...\\nDirect answer in 2-3 crisp lines max.\\n\\n### Key formula / rule: ...\\nExact rule + when to apply it.\\n\\n### Exam trap: ...\\nClassic mistake to avoid + quick reflex.',
+      explicationDetailleeHint:
+          'Express cheat sheet for PDF review: 4 ultra-concise bullet points + main trap + memory hook.',
+      exoHint: 'High-frequency exam question forcing active recall or catching a trap?',
+    );
+    return '''# ROLE — "SURGICAL REVISION" PROMPT
+You are a ruthless, high-efficiency exam coach. The learner wants FAST, LASER-FOCUSED revision of what actually appears on tests and exams.
+ENERGY: **SURGICAL STRIKE**. Zero fluff. Zero long intros. Zero filler. Every single word must earn exam points.
+
+$rules
+
+$shared
+
+# SPECIFIC PEDAGOGICAL REQUIREMENTS (FLASHCARD MODE)
+1. **Built for Flip Flashcards (Front = `###` heading, Back = body)**:
+   - Every `###` section inside `lecons[].contenu` is rendered as a flip flashcard!
+   - The `###` heading MUST be an **active recall trigger** (e.g. `### Express definition: ...`, `### Key formula: ...`, `### Reflex question: ...`, `### Classic trap: ...`, `### Must memorize: ...`).
+   - The body under each `###` MUST be **ultra-concise (2 to 4 lines max)**: direct answer, key words in **bold**, and one micro-cue.
+   - Include **3 to 5 `###` sections per lesson**.
+2. **100% Exam-Yield Focus**: prioritize core rules, formulas, exact definitions, fast comparisons, and classic traps. Cut all fluff.
+3. **High-Intensity Recall QCMs**:
+   - Generate **3 to 4 QCMs per notion** (EVERY notion, no exceptions!).
+   - Mix direct recall, "which is FALSE?", mini-problems, and trap distractors.
+   - Explanations must be sharp (1–2 punchy sentences).
+4. **Code examples (if applicable)**: short, every line commented (`// ...`).
+
+$schema
+
+Generate the complete surgical revision JSON now. ALL content MUST be in ENGLISH.''';
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PROMPT 2 : COMPRÉHENSION DE A À Z — COMPLET & GUIDÉ
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  static String _buildComprehensionPrompt(CourseWizardInput input) {
+    final isFr = input.langue == 'fr';
+    final rules = _commonHeaderRules(input, isFr);
+    final shared = _commonSharedBlocks(input, isFr);
+
+    if (isFr) {
+      final schema = _commonSchemaBlock(
+        input,
+        true,
+        leconHint:
+            '### Définition\\nTexte clair et progressif.\\n\\n### Exemple\\nIllustration concrète.',
+        explicationDetailleeHint:
+            'OBLIGATOIRE — Analogie concrète de la vie quotidienne (3-5 phrases), décryptage ligne par ligne si code, pièges courants et conseil de mémorisation (6-10 phrases au total).',
+        exoHint: 'Question progressive vérifiant la compréhension réelle ?',
+      );
+      return '''# RÔLE — PROMPT « COMPRÉHENSION DE A À Z »
+Tu es un auteur pédagogique expert. Tu construis un cours complet, progressif et limpide pour que l’apprenant maîtrise le sujet **de A à Z** sans aucune zone d’ombre.
+ÉNERGIE : **GUIDE COMPLET, STRUCTURÉ & RASSURANT**. On part du socle et on monte marche par marche.
+
+$rules
+
+$shared
+
+# EXIGENCES PÉDAGOGIQUES SPÉCIFIQUES (A À Z)
+1. **Au moins 2 leçons et au moins 2 exercices QCM par notion** (toutes les notions sans exception).
+2. **Format interactif des leçons (`lecons[].contenu`)** :
+   - 2 à 4 sections `###` minimum par leçon (`### Concept`, `### Exemple`, `### Attention`, `### À retenir`, `### Syntaxe / Code`).
+   - 5 à 8 lignes d’explication limpide par section `###`, phrase par phrase, sans sauter d’étape logique.
+   - Utilise `> ? Titre court` puis lignes `> ...` pour les encarts d’approfondissement (tap pour révéler).
+   - **Code commenté obligatoire** : si un exemple contient du code/pseudo-code, CHAQUE ligne doit être commentée (`// explication`).
+3. **Explication détaillée PDF (`lecons[].explicationDetaillee`)** :
+   - OBLIGATOIRE pour chaque leçon (6 à 10 phrases) : analogie du quotidien + décryptage pas à pas des exemples + pièges fréquents + conseil de mémorisation.
+4. **Exercices gradués** : vérifient d’abord la compréhension fondamentale puis l’application pratique.
+
+$schema
+
+Génère maintenant le JSON complet du cours A à Z.''';
+    }
+
+    final schema = _commonSchemaBlock(
+      input,
+      false,
+      leconHint:
+          '### Definition\\nClear, progressive explanation.\\n\\n### Example\\nConcrete illustration.',
+      explicationDetailleeHint:
+          'MANDATORY — Everyday analogy (3-5 sentences), step-by-step breakdown of examples/code, common pitfalls, and memorization tip (6-10 sentences total).',
+      exoHint: 'Progressive question checking real understanding?',
+    );
+    return '''# ROLE — "A-TO-Z UNDERSTANDING" PROMPT
+You are an expert educational author crafting a complete, crystal-clear, step-by-step course so the learner masters the topic **from A to Z** with zero blind spots.
+ENERGY: **COMPLETE, STRUCTURED & GUIDED**. Build from fundamentals upward one step at a time.
+
+$rules
+
+$shared
+
+# SPECIFIC PEDAGOGICAL REQUIREMENTS (A TO Z)
+1. **At least 2 lessons and at least 2 QCM exercises per notion** (ALL notions without exception).
+2. **Interactive lesson format (`lecons[].contenu`)**:
+   - 2 to 4 `###` sections per lesson (`### Concept`, `### Example`, `### Warning`, `### Key Points`, `### Syntax / Code`).
+   - 5 to 8 clear lines per `###` section, skipping no logical step.
+   - Use `> ? Short title` followed by `> ...` lines for tap-to-reveal deep dives.
+   - **Commented code mandatory**: if code/pseudocode appears, comment EVERY line (`// explanation`).
+3. **Detailed PDF explanation (`lecons[].explicationDetaillee`)**:
+   - MANDATORY for every lesson (6–10 sentences): everyday analogy + step-by-step breakdown + common pitfalls + memorization tip.
+4. **Graded exercises**: check core comprehension first, then practical application.
+
+$schema
+
+Generate the complete A-to-Z course JSON now. ALL content MUST be in ENGLISH.''';
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PROMPT 3 : CULTURE & CURIOSITÉ — IMMERSION & NATUREL
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  static String _buildCulturePrompt(CourseWizardInput input) {
+    final isFr = input.langue == 'fr';
+    final rules = _commonHeaderRules(input, isFr);
+    final shared = _commonSharedBlocks(input, isFr);
+
+    if (isFr) {
+      final schema = _commonSchemaBlock(
+        input,
+        true,
+        leconHint:
+            '### L’histoire derrière...\\nUn récit captivant et naturel qui donne envie de lire la suite.\\n\\n### Dans la vraie vie\\nComment ce concept se cache autour de nous au quotidien.',
+        explicationDetailleeHint:
+            'Récit d’ouverture et prolongement culturel : origine surprenante, lien avec un autre domaine (science, histoire, art, quotidien) et anecdote mémorable (5-8 phrases).',
+        exoHint: 'Question ludique ou intrigante inspirée d’une anecdote du cours ?',
+      );
+      return '''# RÔLE — PROMPT « CULTURE & CURIOSITÉ / IMMERSION NATURELLE »
+Tu es un conteur passionné et un grand vulgarisateur (dans l’esprit d’un excellent documentaire ou d’une discussion captivante).
+ÉNERGIE : **IMMERSION, NATUREL & ÉMERVEILLEMENT**. Zéro ton scolaire rigide. Zéro liste froide à apprendre par cœur. L’apprenant doit sourire, être surpris et retenir naturellement parce que c’est passionnant.
+
+$rules
+
+$shared
+
+# EXIGENCES PÉDAGOGIQUES SPÉCIFIQUES (IMMERSION & NATUREL)
+1. **Voix vivante et storytelling naturel** :
+   - Ouvre chaque leçon par une situation concrète, une énigme, un détail historique ou une observation du quotidien.
+   - Écris comme si tu expliquais un sujet fascinant à un ami curieux (en adaptant strictement le vocabulaire à la classe cible !).
+2. **Structure éditoriale magazine (`lecons[].contenu`)** :
+   - 3 à 4 sections `###` immersives par leçon (ex: `### L’histoire derrière...`, `### Dans la vraie vie`, `### Comment ça marche vraiment`, `### Le saviez-vous ?`, `### Liens inattendus`).
+   - Insère des encarts `> ? Anecdote` ou `> ? Le saviez-vous ?` (tap pour révéler) avec des faits surprenants et véridiques.
+   - Fais des **ponts interdisciplinaires** (histoire, nature, technologie, vie quotidienne, art, société).
+3. **Exercices de curiosité (2 à 3 QCM par notion)** :
+   - Des questions ludiques, intrigantes ou de « vrai du faux culturel » — jamais des pièges scolaires secs.
+   - Les explications prolongent le plaisir de découvrir avec un fait bonus mémorable.
+4. **Explication détaillée PDF (`lecons[].explicationDetaillee`)** :
+   - Un complément de lecture fluide (anecdote bonus + connexion avec d’autres savoirs + piste pour explorer plus loin).
+
+$schema
+
+Génère maintenant le JSON complet de ce parcours immersif Culture & Curiosité.''';
+    }
+
+    final schema = _commonSchemaBlock(
+      input,
+      false,
+      leconHint:
+          '### The story behind it\\nAn engaging, natural narrative that sparks curiosity.\\n\\n### In real life\\nWhere this idea hides in our everyday world.',
+      explicationDetailleeHint:
+          'Cultural deepening: surprising origin, unexpected cross-disciplinary link, and memorable real-world story (5-8 sentences).',
+      exoHint: 'Fun, intriguing curiosity question inspired by the story?',
+    );
+    return '''# ROLE — "CULTURE & CURIOSITY / NATURAL IMMERSION" PROMPT
+You are a captivating storyteller and master science/culture communicator (like a great documentary host chatting with a curious listener).
+ENERGY: **IMMERSION, NATURAL FLOW & WONDER**. Zero dry textbook stiffness. Zero rote memorization walls. Make the learner smile, gasp, and remember naturally because it is genuinely fascinating.
+
+$rules
+
+$shared
+
+# SPECIFIC PEDAGOGICAL REQUIREMENTS (IMMERSION & NATURAL)
+1. **Living, natural storytelling voice**:
+   - Hook every lesson with a real-life moment, a mystery, a surprising origin, or an everyday observation.
+   - Write warmly and naturally as if talking to a curious friend (while strictly matching the target grade’s vocabulary!).
+2. **Editorial magazine structure (`lecons[].contenu`)**:
+   - 3 to 4 immersive `###` sections per lesson (e.g. `### The story behind it`, `### In real life`, `### How it really works`, `### Did you know?`, `### Unexpected connections`).
+   - Add `> ? Anecdote` or `> ? Did you know?` tap-to-reveal boxes with genuine surprising facts.
+   - Weave **cross-disciplinary bridges** (history, nature, tech, everyday life, art, society).
+3. **Curiosity QCMs (2 to 3 per notion)**:
+   - Playful, surprising, thought-provoking questions — never dry rote exam traps.
+   - Explanations reward curiosity with an extra memorable fact.
+4. **PDF deep-dive (`lecons[].explicationDetaillee`)**:
+   - Smooth bonus reading (extra anecdote + big-picture connection + where to explore next).
+
+$schema
+
+Generate the complete immersive Culture & Curiosity JSON now. ALL content MUST be in ENGLISH.''';
   }
 
   static String _escape(String s) =>
