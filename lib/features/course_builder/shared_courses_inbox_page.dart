@@ -1,21 +1,26 @@
+import 'dart:async';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/providers/custom_courses_provider.dart';
+import '../../core/providers/progression_provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/course_share_service.dart';
+import '../../core/services/sync_service.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
-import '../parent/parent_course_reader_page.dart';
 import 'course_studio_page.dart';
 
 /// Boîte de réception & historique des cours partagés en interne
 /// (Élève ↔ Élève et Élève → Enseignant).
+/// Un cours reçu doit être téléchargé avant d'être ouvert dans l'interface
+/// de cours habituelle (avec ses statistiques initialisées immédiatement à 0 %).
 class SharedCoursesInboxPage extends StatefulWidget {
   const SharedCoursesInboxPage({super.key});
 
@@ -60,33 +65,11 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
     }
   }
 
-  void _previewCourse(SharedCourseRecord record) {
-    try {
-      final pkg = CourseShareService.prepareImportablePackage(
-        record,
-        existingMatiereIds: const {},
-      );
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ParentCourseReaderPage(
-            title: record.courseTitle,
-            description: record.courseDescription,
-            isPrivate: true,
-            teacherName: record.otherName,
-            customPackage: pkg,
-          ),
-        ),
-      );
-    } catch (e) {
-      showUserErrorSnackBar(context, e);
-    }
-  }
-
   Future<String?> _importCourse(SharedCourseRecord record) async {
     setState(() => _busyId = record.id);
     try {
       final customProvider = context.read<CustomCoursesProvider>();
+      final progressionProvider = context.read<ProgressionProvider>();
       final existingIds =
           customProvider.modules.map((m) => m.matiere.id).toSet();
       final pkg = CourseShareService.prepareImportablePackage(
@@ -98,7 +81,11 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
         if (mounted) showUserErrorSnackBar(context, Exception(err));
         return null;
       }
+      // Initialise immédiatement les stats à 0 % (sans attendre le cycle de sync).
+      await progressionProvider.resetProgression(pkg.matiere.id);
       await CourseShareService.updateStatus(record.id, 'imported');
+      unawaited(SyncService.instance.syncAll());
+
       if (mounted) {
         setState(() {
           _received = _received
@@ -108,11 +95,30 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
               .toList();
           _busyId = null;
         });
-        showUserSuccessSnackBar(
-          context,
-          context.tRead('share_course.imported_toast', {
-            'title': record.courseTitle,
-          }),
+        final c = context.colors;
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.clearSnackBars();
+        messenger.showSnackBar(
+          SnackBar(
+            backgroundColor: c.success,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+            ),
+            content: Text(
+              context.tRead('share_course.imported_toast', {
+                'title': record.courseTitle,
+              }),
+            ),
+            action: SnackBarAction(
+              label: context.tRead('share_course.open_course_btn'),
+              textColor: c.onPrimary,
+              onPressed: () {
+                if (mounted) context.push('/cours/${pkg.matiere.id}');
+              },
+            ),
+          ),
         );
       }
       return pkg.matiere.id;
@@ -126,12 +132,21 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
   }
 
   Future<void> _openInStudio(SharedCourseRecord record) async {
-    final importedId = await _importCourse(record);
-    if (importedId == null || !mounted) return;
+    final existingIds = context
+        .read<CustomCoursesProvider>()
+        .modules
+        .map((m) => m.matiere.id)
+        .toSet();
+    final alreadyInstalledId = CourseShareService.resolveInstalledMatiereId(
+      record,
+      existingIds,
+    );
+    final targetId = alreadyInstalledId ?? await _importCourse(record);
+    if (targetId == null || !mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => CourseStudioPage(matiereId: importedId),
+        builder: (_) => CourseStudioPage(matiereId: targetId),
         fullscreenDialog: true,
       ),
     );
@@ -159,7 +174,10 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
     }
   }
 
-  Future<void> _deleteRecord(SharedCourseRecord record, {required bool isSent}) async {
+  Future<void> _deleteRecord(
+    SharedCourseRecord record, {
+    required bool isSent,
+  }) async {
     setState(() => _busyId = record.id);
     try {
       await CourseShareService.deleteShare(record.id);
@@ -206,8 +224,8 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppBreakpoints.feedMaxWidth,
+          constraints: BoxConstraints(
+            maxWidth: context.isDesktop ? 920 : AppBreakpoints.feedMaxWidth,
           ),
           child: Column(
             children: [
@@ -322,6 +340,17 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
     required bool canOpenStudio,
   }) {
     final c = context.colors;
+    final installedIds = context
+        .watch<CustomCoursesProvider>()
+        .modules
+        .map((m) => m.matiere.id)
+        .toSet();
+    final installedId = isSent
+        ? (installedIds.contains(r.sourceMatiereId)
+              ? r.sourceMatiereId
+              : null)
+        : CourseShareService.resolveInstalledMatiereId(r, installedIds);
+
     final statusColor = switch (r.status) {
       'imported' => c.success,
       'declined' => c.error,
@@ -429,17 +458,43 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
               ),
             ),
           ],
+          if (!isSent && installedId == null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.download_for_offline_outlined,
+                  size: 14,
+                  color: c.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    context.t('share_course.download_required_hint'),
+                    style: context.text.bodySmall?.copyWith(
+                      color: c.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 6,
             children: [
-              OutlinedButton.icon(
-                onPressed: isBusy ? null : () => _previewCourse(r),
-                icon: const Icon(Icons.visibility_outlined, size: 16),
-                label: Text(context.t('share_course.preview_btn')),
-              ),
-              if (!isSent && r.status != 'imported') ...[
+              if (isSent) ...[
+                if (installedId != null)
+                  OutlinedButton.icon(
+                    onPressed: isBusy
+                        ? null
+                        : () => context.push('/cours/$installedId'),
+                    icon: const Icon(Icons.menu_book_rounded, size: 16),
+                    label: Text(context.t('share_course.open_course_btn')),
+                  ),
+              ] else if (installedId == null) ...[
                 FilledButton.icon(
                   onPressed: isBusy ? null : () => _importCourse(r),
                   icon: isBusy
@@ -462,6 +517,20 @@ class _SharedCoursesInboxPageState extends State<SharedCoursesInboxPage> {
                     onPressed: isBusy ? null : () => _decline(r),
                     style: TextButton.styleFrom(foregroundColor: c.error),
                     child: Text(context.t('share_course.decline_btn')),
+                  ),
+              ] else ...[
+                FilledButton.icon(
+                  onPressed: isBusy
+                      ? null
+                      : () => context.push('/cours/$installedId'),
+                  icon: const Icon(Icons.menu_book_rounded, size: 16),
+                  label: Text(context.t('share_course.open_course_btn')),
+                ),
+                if (canOpenStudio)
+                  FilledButton.tonalIcon(
+                    onPressed: isBusy ? null : () => _openInStudio(r),
+                    icon: const Icon(Icons.edit_note_rounded, size: 16),
+                    label: Text(context.t('share_course.open_studio_btn')),
                   ),
               ],
               if (isSent || r.status != 'pending')

@@ -43,6 +43,9 @@ class _CoursListPageState extends State<CoursListPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) {
+        context.read<ProgressionProvider>().loadProgression(widget.matiereId);
+      }
       final should = await TutorialService.shouldShow('course_chapters');
       if (should && mounted) {
         setState(() => _showTutorial = true);

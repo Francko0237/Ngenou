@@ -3081,13 +3081,15 @@
     "from_person": "From {name}",
     "to_person": "To {name}",
     "status_pending": "Pending",
-    "status_imported": "Imported",
+    "status_imported": "Downloaded",
     "status_declined": "Declined",
     "preview_btn": "Preview",
-    "import_btn": "Import",
+    "import_btn": "Download",
     "open_studio_btn": "Open in Studio",
     "decline_btn": "Decline",
-    "imported_toast": "\"{title}\" has been imported into My courses!"
+    "imported_toast": "\"{title}\" has been downloaded into My courses!",
+    "open_course_btn": "Open course",
+    "download_required_hint": "Download this course to open it in My courses."
   },
   "subject_req": {
     "page_title": "Subject requests",

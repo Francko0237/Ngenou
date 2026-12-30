@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/providers/locale_provider.dart';
+import '../../core/providers/progression_provider.dart';
 import '../../core/providers/theme_provider.dart';
 import '../../core/providers/schedule_provider.dart';
 import '../../core/widgets/language_switcher.dart';
@@ -553,6 +554,9 @@ class _ParametresPageState extends State<ParametresPage>
     );
     if (confirm == true) {
       await AuthService.signOut();
+      if (mounted) {
+        context.read<ProgressionProvider>().clearInMemoryCache();
+      }
       await _loadUsername();
       if (mounted) context.go('/login');
     }
@@ -622,6 +626,9 @@ class _ParametresPageState extends State<ParametresPage>
 
       try {
         await AuthService.deleteAccount();
+        if (mounted) {
+          context.read<ProgressionProvider>().clearInMemoryCache();
+        }
         await _loadUsername();
         if (mounted) {
           Navigator.of(context, rootNavigator: true).pop(); // dismiss loading

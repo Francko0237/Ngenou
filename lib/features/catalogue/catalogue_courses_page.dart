@@ -8,6 +8,7 @@ import '../../core/localization/app_l10n.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/providers/custom_courses_provider.dart';
+import '../../core/providers/progression_provider.dart';
 import '../../core/services/catalog_subjects_service.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/widgets/app_button.dart';
@@ -197,6 +198,11 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
       final err = await customProvider.importCourse(package);
       if (err != null) {
         throw Exception(err);
+      }
+      if (mounted) {
+        await context.read<ProgressionProvider>().resetProgression(
+          package.matiere.id,
+        );
       }
       await TeacherCoursesService.incrementDownloads(course.id);
       if (mounted) {

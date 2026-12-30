@@ -262,13 +262,30 @@ class ProgressionProvider with ChangeNotifier {
   }
 
   Future<void> resetProgression(String matiereId) async {
+    _progressionGlobaleParMatiere[matiereId] = 0.0;
+    _progressionsParMatiere[matiereId] = [];
+    _scoresParMatiere[matiereId] = [];
+    notifyListeners();
     final db = await _dbHelper.database;
     await db.delete(
       'progression',
       where: 'matiere_id = ?',
       whereArgs: [matiereId],
     );
+    await db.delete(
+      'scores',
+      where: 'matiere_id = ?',
+      whereArgs: [matiereId],
+    );
     await loadProgression(matiereId);
+  }
+
+  /// Vide immédiatement le cache mémoire de progression (déconnexion / suppression compte).
+  void clearInMemoryCache() {
+    _progressionGlobaleParMatiere.clear();
+    _progressionsParMatiere.clear();
+    _scoresParMatiere.clear();
+    notifyListeners();
   }
 
   /// Retourne la dernière notion marquée 'en_cours' pour proposer une reprise immédiate

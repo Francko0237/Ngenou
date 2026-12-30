@@ -3081,13 +3081,15 @@
     "from_person": "De {name}",
     "to_person": "À {name}",
     "status_pending": "En attente",
-    "status_imported": "Importé",
+    "status_imported": "Téléchargé",
     "status_declined": "Refusé",
     "preview_btn": "Aperçu",
-    "import_btn": "Importer",
+    "import_btn": "Télécharger",
     "open_studio_btn": "Ouvrir dans Studio",
     "decline_btn": "Refuser",
-    "imported_toast": "« {title} » a été importé dans Mes cours !"
+    "imported_toast": "« {title} » a été téléchargé dans Mes cours !",
+    "open_course_btn": "Ouvrir le cours",
+    "download_required_hint": "Télécharge ce cours pour le consulter dans Mes cours."
   },
   "subject_req": {
     "page_title": "Demandes de matières",

@@ -248,6 +248,32 @@ class CourseShareService {
     await _client.from('shared_courses').delete().eq('id', shareId);
   }
 
+  /// Identifiant local déterministe pour isoler un cours reçu en partage
+  /// des statistiques/progression de l'expéditeur ou d'anciens imports.
+  static String localMatiereIdForShare(SharedCourseRecord record) {
+    final cleanShareId = record.id.trim().replaceAll('-', '');
+    if (cleanShareId.isNotEmpty) {
+      return 'custom_shared_$cleanShareId';
+    }
+    return 'custom_shared_${record.sourceMatiereId.trim()}';
+  }
+
+  /// Retourne l'identifiant local installé si ce cours partagé est déjà téléchargé.
+  static String? resolveInstalledMatiereId(
+    SharedCourseRecord record,
+    Set<String> installedIds,
+  ) {
+    final deterministicId = localMatiereIdForShare(record);
+    if (installedIds.contains(deterministicId)) {
+      return deterministicId;
+    }
+    if (record.status == 'imported' &&
+        installedIds.contains(record.sourceMatiereId)) {
+      return record.sourceMatiereId;
+    }
+    return null;
+  }
+
   /// Désérialise le cours partagé et garantit un identifiant unique sans collision
   /// ni exposition publique involontaire avant import dans `Mes cours`.
   static CustomCoursePackage prepareImportablePackage(
@@ -262,11 +288,12 @@ class CourseShareService {
     map['meta'] = meta;
 
     final matiere = Map<String, dynamic>.from(map['matiere'] as Map? ?? {});
-    final oldId = matiere['id']?.toString() ?? record.sourceMatiereId;
-    if (existingMatiereIds.contains(oldId)) {
+    var targetId = localMatiereIdForShare(record);
+    if (existingMatiereIds.contains(targetId)) {
       final ts = DateTime.now().millisecondsSinceEpoch;
-      matiere['id'] = '${oldId}_s_$ts';
+      targetId = '${targetId}_$ts';
     }
+    matiere['id'] = targetId;
     map['matiere'] = matiere;
 
     return CustomCoursePackage.fromJson(map);
