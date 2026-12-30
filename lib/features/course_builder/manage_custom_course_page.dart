@@ -6,6 +6,7 @@ import '../../core/providers/custom_courses_provider.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../modules/modules_registry.dart';
+import 'share_course_sheet.dart';
 
 class ManageCustomCoursePage extends StatelessWidget {
   final String matiereId;
@@ -77,6 +78,15 @@ class ManageCustomCoursePage extends StatelessWidget {
                 },
               ),
               const SizedBox(height: AppSpacing.xl),
+              AppButton(
+                label: context.t('share_course.menu_action'),
+                icon: Icons.send_rounded,
+                variant: AppButtonVariant.outlined,
+                fullWidth: true,
+                onPressed: () =>
+                    showShareCourseSheet(context, matiereId: matiereId),
+              ),
+              const SizedBox(height: AppSpacing.md),
               AppButton(
                 label: context.t('builder_ui.delete_course_btn'),
                 icon: Icons.delete_outline,

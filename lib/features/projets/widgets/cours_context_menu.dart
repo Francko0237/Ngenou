@@ -7,6 +7,7 @@ import '../../../core/providers/projets_provider.dart';
 import '../../../core/providers/custom_courses_provider.dart';
 import '../../../modules/modules_registry.dart';
 import '../../course_builder/course_studio_page.dart';
+import '../../course_builder/share_course_sheet.dart';
 
 /// Affiche un menu contextuel (bottom sheet) au long-press sur un cours dans un projet.
 Future<void> showCoursContextMenu(
@@ -152,6 +153,15 @@ class _CoursContextMenuContent extends StatelessWidget {
                 onTap: () {
                   Navigator.pop(context);
                   _showEditDescriptionDialog(context, matiere, customProvider);
+                },
+              ),
+              _MenuItem(
+                icon: Icons.send_rounded,
+                label: context.t('share_course.menu_action'),
+                color: Theme.of(context).colorScheme.primary,
+                onTap: () {
+                  Navigator.pop(context);
+                  showShareCourseSheet(context, matiereId: matiereId);
                 },
               ),
             ],

@@ -12,6 +12,7 @@ import '../../../core/providers/custom_courses_provider.dart';
 import '../../../core/providers/defis_provider.dart';
 import '../../../core/providers/progression_provider.dart';
 import '../../../core/providers/projets_provider.dart';
+import '../../../core/services/course_share_service.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -20,6 +21,8 @@ import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_popup_menu.dart';
 import '../../../modules/modules_registry.dart';
 import '../../course_builder/manage_custom_course_page.dart';
+import '../../course_builder/share_course_sheet.dart';
+import '../../course_builder/shared_courses_inbox_page.dart';
 import '../../projets/create_project_wizard_page.dart';
 import '../../projets/projet_detail_page.dart';
 import '../../projets/widgets/projet_card.dart';
@@ -59,6 +62,7 @@ class _CoursTabState extends State<CoursTab> {
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   String? _activeFolderId;
+  int _pendingSharedCount = 0;
   String? _draggingCourseId;
   String? _hoveredDropTargetId;
   final Map<String, GlobalKey> _folderDropKeys = {};
@@ -174,6 +178,24 @@ class _CoursTabState extends State<CoursTab> {
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: widget.selectedSubTab);
+    _loadPendingSharedCount();
+  }
+
+  Future<void> _loadPendingSharedCount() async {
+    final count = await CourseShareService.fetchPendingReceivedCount();
+    if (mounted && count != _pendingSharedCount) {
+      setState(() => _pendingSharedCount = count);
+    }
+  }
+
+  void _openSharedInbox() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SharedCoursesInboxPage()),
+    ).then((_) {
+      _loadPendingSharedCount();
+      widget.onRefresh();
+    });
   }
 
   @override
@@ -852,6 +874,17 @@ class _CoursTabState extends State<CoursTab> {
                               tooltip: context.t('courses.new_folder_tooltip'),
                               onPressed: () => _showFolderFormDialog(),
                             ),
+                            const SizedBox(width: 8),
+                            Badge(
+                              isLabelVisible: _pendingSharedCount > 0,
+                              label: Text('$_pendingSharedCount'),
+                              child: _iconActionButton(
+                                context: context,
+                                icon: Icons.move_to_inbox_rounded,
+                                tooltip: context.t('share_course.inbox_title'),
+                                onPressed: _openSharedInbox,
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -1133,6 +1166,16 @@ class _CoursTabState extends State<CoursTab> {
                             label: context.t('courses.catalog_short'),
                             color: c.info,
                             onTap: () => context.push('/catalogue'),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _quickToolChip(
+                            context: context,
+                            icon: Icons.move_to_inbox_rounded,
+                            label: _pendingSharedCount > 0
+                                ? '${context.t('share_course.short_label')} ($_pendingSharedCount)'
+                                : context.t('share_course.short_label'),
+                            color: primary,
+                            onTap: _openSharedInbox,
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           _quickToolChip(
@@ -1693,6 +1736,9 @@ class _CoursTabState extends State<CoursTab> {
                 builder: (_) => ManageCustomCoursePage(matiereId: matiere.id),
               ),
             )
+          : null,
+      onShareCourse: isCustom
+          ? () => showShareCourseSheet(context, matiereId: matiere.id)
           : null,
       onDeleteCourse: () => _confirmDeleteCourse(matiere),
     );

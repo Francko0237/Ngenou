@@ -9,8 +9,10 @@ import '../../core/models/custom_course_package.dart';
 import '../../core/models/social_post.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/course_share_service.dart';
 import '../../core/providers/custom_courses_provider.dart';
 import '../course_builder/course_studio_page.dart';
+import '../course_builder/shared_courses_inbox_page.dart';
 import '../social/post_composer_page.dart';
 
 class EnseignantDashboardPage extends StatefulWidget {
@@ -29,6 +31,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
   List<TeacherCourseItem> _myCourses = [];
   bool _isLoading = true;
   String _teacherName = '';
+  int _pendingSharedCount = 0;
 
   @override
   void initState() {
@@ -40,10 +43,12 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     setState(() => _isLoading = true);
     final name = await AuthService.getUsername();
     final courses = await TeacherCoursesService.fetchMyCourses();
+    final pendingShared = await CourseShareService.fetchPendingReceivedCount();
     if (mounted) {
       setState(() {
         _teacherName = name;
         _myCourses = courses;
+        _pendingSharedCount = pendingShared;
         _isLoading = false;
       });
     }
@@ -463,6 +468,21 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  _actionButton(
+                    label: _pendingSharedCount > 0
+                        ? '${context.t('share_course.teacher_inbox_btn')} ($_pendingSharedCount)'
+                        : context.t('share_course.teacher_inbox_btn'),
+                    icon: Icons.move_to_inbox_rounded,
+                    color: primary,
+                    isDark: isDark,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SharedCoursesInboxPage(),
+                      ),
+                    ).then((_) => _loadTeacherData()),
                   ),
 
                   const SizedBox(height: 24),

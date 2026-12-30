@@ -1279,9 +1279,26 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration>? _durSub;
 
+  static final AudioContext _voiceAudioContext = AudioContext(
+    android: const AudioContextAndroid(
+      isSpeakerphoneOn: false,
+      stayAwake: false,
+      contentType: AndroidContentType.speech,
+      usageType: AndroidUsageType.media,
+      audioFocus: AndroidAudioFocus.gainTransient,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const {},
+    ),
+  );
+
   @override
   void initState() {
     super.initState();
+    if (!kIsWeb) {
+      unawaited(_player.setAudioContext(_voiceAudioContext));
+    }
     if (widget.durationMs != null && widget.durationMs! > 0) {
       _duration = Duration(milliseconds: widget.durationMs!);
     }
@@ -1876,6 +1893,11 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     if (_playingPreview) {
       await _previewPlayer.pause();
     } else {
+      if (!kIsWeb) {
+        await _previewPlayer.setAudioContext(
+          _ChatAudioPlayerTileState._voiceAudioContext,
+        );
+      }
       await _previewPlayer.play(BytesSource(_pendingVoiceBytes!));
     }
   }

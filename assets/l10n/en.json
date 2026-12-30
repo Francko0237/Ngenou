@@ -1794,7 +1794,8 @@
     "voice_resume": "Resume",
     "reply_short": "Reply",
     "notif_type_teacher_pending": "Pending request",
-    "notif_type_parent": "Parental monitoring"
+    "notif_type_parent": "Parental monitoring",
+    "notif_type_course_shared": "Shared course"
   },
   "social_posts": {
     "type_discovery": "Discovery",
@@ -3014,5 +3015,39 @@
     "revoke_parent_body": "{name} will no longer be able to view your progress.",
     "revoke_parent_action": "Remove",
     "revoke_parent_done": "{name} has been removed from your parental monitoring."
+  },
+  "share_course": {
+    "menu_action": "Share internally",
+    "short_label": "Shared",
+    "inbox_title": "Shared courses",
+    "teacher_inbox_btn": "Received shared courses",
+    "sheet_title": "Share this course",
+    "course_not_found": "Course not found.",
+    "filter_all": "All",
+    "filter_students": "Students",
+    "filter_teachers": "Teachers",
+    "search_hint": "Search a student or teacher...",
+    "no_recipients_title": "No recipients found",
+    "no_recipients_sub": "Try another name or role filter.",
+    "friend_badge": "Friend",
+    "note_hint": "Add a short note (optional)...",
+    "send_btn": "Send course",
+    "sent_toast": "Course shared with {name}!",
+    "tab_received": "Received",
+    "tab_sent": "Sent",
+    "empty_received_title": "No received courses",
+    "empty_received_sub": "Courses shared by classmates or students will appear here.",
+    "empty_sent_title": "No sent courses",
+    "empty_sent_sub": "Share one of your custom courses from its menu.",
+    "from_person": "From {name}",
+    "to_person": "To {name}",
+    "status_pending": "Pending",
+    "status_imported": "Imported",
+    "status_declined": "Declined",
+    "preview_btn": "Preview",
+    "import_btn": "Import",
+    "open_studio_btn": "Open in Studio",
+    "decline_btn": "Decline",
+    "imported_toast": "\"{title}\" has been imported into My courses!"
   }
 }

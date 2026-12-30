@@ -24,6 +24,7 @@ class MatiereCard extends StatelessWidget {
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onRemoveFromFolder;
   final VoidCallback? onManageCourse;
+  final VoidCallback? onShareCourse;
   final VoidCallback? onDeleteCourse;
   final bool disableLongPress;
 
@@ -42,6 +43,7 @@ class MatiereCard extends StatelessWidget {
     this.onMoveToFolder,
     this.onRemoveFromFolder,
     this.onManageCourse,
+    this.onShareCourse,
     this.onDeleteCourse,
     this.disableLongPress = false,
   });
@@ -50,6 +52,7 @@ class MatiereCard extends StatelessWidget {
       onMoveToFolder != null ||
       onRemoveFromFolder != null ||
       onManageCourse != null ||
+      onShareCourse != null ||
       onDeleteCourse != null;
 
   @override
@@ -249,6 +252,7 @@ class MatiereCard extends StatelessWidget {
                       if (value == 'move') onMoveToFolder?.call();
                       if (value == 'remove_folder') onRemoveFromFolder?.call();
                       if (value == 'manage') onManageCourse?.call();
+                      if (value == 'share') onShareCourse?.call();
                       if (value == 'delete') onDeleteCourse?.call();
                     },
                     itemBuilder: (menuCtx) {
@@ -280,6 +284,16 @@ class MatiereCard extends StatelessWidget {
                             value: 'manage',
                             icon: Icons.tune_rounded,
                             label: menuCtx.tRead('courses.manage_course'),
+                          ),
+                        );
+                      }
+                      if (onShareCourse != null) {
+                        items.add(
+                          appPopupMenuItem(
+                            context: menuCtx,
+                            value: 'share',
+                            icon: Icons.send_rounded,
+                            label: menuCtx.tRead('share_course.menu_action'),
                           ),
                         );
                       }

@@ -1794,7 +1794,8 @@
     "voice_resume": "Reprendre",
     "reply_short": "Répondre",
     "notif_type_teacher_pending": "Demande en cours",
-    "notif_type_parent": "Suivi parental"
+    "notif_type_parent": "Suivi parental",
+    "notif_type_course_shared": "Cours partagé"
   },
   "social_posts": {
     "type_discovery": "Découverte",
@@ -3014,5 +3015,39 @@
     "revoke_parent_body": "{name} n’aura plus accès à votre suivi scolaire.",
     "revoke_parent_action": "Retirer",
     "revoke_parent_done": "{name} a été retiré de votre suivi parental."
+  },
+  "share_course": {
+    "menu_action": "Partager en interne",
+    "short_label": "Partagés",
+    "inbox_title": "Cours partagés",
+    "teacher_inbox_btn": "Cours partagés reçus",
+    "sheet_title": "Partager ce cours",
+    "course_not_found": "Cours introuvable.",
+    "filter_all": "Tous",
+    "filter_students": "Élèves",
+    "filter_teachers": "Enseignants",
+    "search_hint": "Rechercher un élève ou un enseignant...",
+    "no_recipients_title": "Aucun destinataire trouvé",
+    "no_recipients_sub": "Essayez un autre nom ou filtre de rôle.",
+    "friend_badge": "Ami",
+    "note_hint": "Ajouter un petit mot (optionnel)...",
+    "send_btn": "Envoyer le cours",
+    "sent_toast": "Cours partagé avec {name} !",
+    "tab_received": "Reçus",
+    "tab_sent": "Envoyés",
+    "empty_received_title": "Aucun cours reçu",
+    "empty_received_sub": "Les cours partagés par vos camarades ou élèves apparaîtront ici.",
+    "empty_sent_title": "Aucun cours envoyé",
+    "empty_sent_sub": "Partagez un de vos cours personnalisés depuis son menu.",
+    "from_person": "De {name}",
+    "to_person": "À {name}",
+    "status_pending": "En attente",
+    "status_imported": "Importé",
+    "status_declined": "Refusé",
+    "preview_btn": "Aperçu",
+    "import_btn": "Importer",
+    "open_studio_btn": "Ouvrir dans Studio",
+    "decline_btn": "Refuser",
+    "imported_toast": "« {title} » a été importé dans Mes cours !"
   }
 }
