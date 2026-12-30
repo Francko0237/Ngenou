@@ -89,8 +89,7 @@ class _CourseStudioPageState extends State<CourseStudioPage>
         SnackBar(
           content:
               Text(err == null ? context.tRead('builder_ui.studio_saved') : '❌ $err'),
-          backgroundColor:
-              err == null ? const Color(0xFF2ECC71) : Colors.redAccent,
+          backgroundColor: err == null ? context.colors.success : context.colors.error,
         ),
       );
     }
@@ -884,7 +883,7 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
     return Container(
       height: sheetHeight,
       decoration: BoxDecoration(
-        color: widget.isDark ? const Color(0xFF1C1C28) : Colors.white,
+        color: context.colors.cardSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -980,9 +979,7 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
 
           // Quick-insert toolbar
           Container(
-            color: widget.isDark
-                ? const Color(0xFF1A1A28)
-                : Colors.blueGrey.shade50,
+            color: context.colors.subtleSurface,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding:
@@ -1055,14 +1052,10 @@ class _SectionEditorSheetState extends State<_SectionEditorSheet> {
               ),
               child: Container(
                 decoration: BoxDecoration(
-                  color: widget.isDark
-                      ? const Color(0xFF16161E)
-                      : const Color(0xFFF9FAFB),
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: widget.isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.black.withValues(alpha: 0.06),
+                    color: context.colors.border,
                   ),
                 ),
                 child: ClipRRect(
@@ -1384,9 +1377,7 @@ class _RevealsEditor extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                     horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E1E2A)
-                      : Colors.white,
+                  color: context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: _kRevealColor.withValues(alpha: 0.3),

@@ -11,6 +11,7 @@ class TeacherCourseItem {
   final String description;
   final String schoolLevel; // primaire, college, lycee, superieur
   final String matiereNom;
+  final String? subjectId;
   final String icone;
   final String couleur;
   final int durationMinutes;
@@ -30,6 +31,7 @@ class TeacherCourseItem {
     required this.description,
     required this.schoolLevel,
     required this.matiereNom,
+    this.subjectId,
     required this.icone,
     required this.couleur,
     required this.durationMinutes,
@@ -66,6 +68,7 @@ class TeacherCourseItem {
       description: map['description'] as String? ?? '',
       schoolLevel: map['school_level'] as String? ?? 'college',
       matiereNom: map['matiere_nom'] as String? ?? '',
+      subjectId: map['subject_id']?.toString(),
       icone: map['icone'] as String? ?? 'book',
       couleur: map['couleur'] as String? ?? '#3498DB',
       durationMinutes: (map['duration_minutes'] as num?)?.toInt() ?? 120,

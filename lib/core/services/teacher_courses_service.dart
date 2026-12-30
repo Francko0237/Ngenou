@@ -186,6 +186,8 @@ class TeacherCoursesService {
     required CustomCoursePackage package,
     required String schoolLevel,
     String? classe,
+    String? subjectId,
+    String? matiereNomOverride,
     String? coverImageUrl,
     bool isPublished = true,
   }) async {
@@ -217,9 +219,13 @@ class TeacherCoursesService {
       'description': package.matiere.description,
       'school_level': sanitizedLevel,
       if (classe != null && classe.trim().isNotEmpty) 'classe': classe.trim(),
+      if (subjectId != null && subjectId.trim().isNotEmpty)
+        'subject_id': subjectId.trim(),
       if (coverImageUrl != null && coverImageUrl.trim().isNotEmpty)
         'cover_image_url': coverImageUrl.trim(),
-      'matiere_nom': package.matiere.nom,
+      'matiere_nom': (matiereNomOverride != null && matiereNomOverride.trim().isNotEmpty)
+          ? matiereNomOverride.trim()
+          : package.matiere.nom,
       'icone': CustomCoursePackage.iconToKey(package.matiere.icone),
       'couleur': CustomCoursePackage.colorToHex(package.matiere.couleur),
       'duration_minutes': package.matiere.durationMinutes,

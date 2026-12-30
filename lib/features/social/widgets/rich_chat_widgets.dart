@@ -608,6 +608,11 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
             ? Color.lerp(c.cardSurface, c.primary, 0.42)!
             : c.primary;
         final isTextOnly = message.messageType == 'text';
+        final isImageMessage = message.messageType == 'image';
+        final hasImageCaption =
+            isImageMessage &&
+            message.body.trim().isNotEmpty &&
+            message.body.trim() != '📷 Image';
 
         final bubble = GestureDetector(
           onLongPress: () => _showActionsSheet(context),
@@ -615,12 +620,14 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
           child: Container(
             key: _bubbleKey,
             constraints: BoxConstraints(maxWidth: maxBubbleWidth),
-            padding: EdgeInsets.fromLTRB(
-              isTextOnly ? 12 : 8,
-              isTextOnly ? 8 : 8,
-              isTextOnly ? 10 : 8,
-              isTextOnly ? 7 : 6,
-            ),
+            padding: isImageMessage
+                ? const EdgeInsets.all(3)
+                : EdgeInsets.fromLTRB(
+                    isTextOnly ? 12 : 8,
+                    isTextOnly ? 8 : 8,
+                    isTextOnly ? 10 : 8,
+                    isTextOnly ? 7 : 6,
+                  ),
             decoration: BoxDecoration(
               color: _isMine ? myBubbleBg : c.cardSurface,
               borderRadius: BorderRadius.only(
@@ -638,9 +645,13 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                   : Border.all(color: c.border),
               boxShadow: (_isMine || isDark) ? null : AppShadows.cardLight(),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            child: IntrinsicWidth(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: isImageMessage
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.start,
+                children: [
                 if (widget.showSenderName && !_isMine) ...[
                   GestureDetector(
                     onTap: widget.onTapSender,
@@ -782,7 +793,21 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                       ),
                     ],
                   )
-                else ...[
+                else if (isImageMessage) ...[
+                  _buildContent(
+                    context,
+                    timeStr: timeStr,
+                    maxImageWidth: maxBubbleWidth - 6,
+                  ),
+                  if (hasImageCaption)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(7, 2, 7, 4),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: _buildMetaRow(context, timeStr),
+                      ),
+                    ),
+                ] else ...[
                   _buildContent(context),
                   const SizedBox(height: 3),
                   Align(
@@ -794,6 +819,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                   ),
                 ],
               ],
+            ),
             ),
           ),
         );
@@ -941,29 +967,31 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
     );
   }
 
-  Widget _buildMetaRow(BuildContext context, String timeStr) {
+  Widget _buildMetaRow(
+    BuildContext context,
+    String timeStr, {
+    bool overlayOnImage = false,
+  }) {
     final c = context.colors;
     final message = widget.message;
+    final textColor = overlayOnImage
+        ? Colors.white.withValues(alpha: 0.96)
+        : (_isMine ? c.onPrimary.withValues(alpha: 0.72) : c.textSecondary);
+    final checkColor = overlayOnImage
+        ? Colors.white.withValues(alpha: 0.92)
+        : c.onPrimary.withValues(alpha: 0.72);
     if (message.isQueuedOffline) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.schedule_rounded,
-            size: 12,
-            color: _isMine
-                ? c.onPrimary.withValues(alpha: 0.78)
-                : c.textSecondary,
-          ),
+          Icon(Icons.schedule_rounded, size: 12, color: textColor),
           const SizedBox(width: 3),
           Text(
             context.t('social_chat.pending_offline_short'),
             style: context.text.labelSmall?.copyWith(
               fontSize: 10,
               height: 1.0,
-              color: _isMine
-                  ? c.onPrimary.withValues(alpha: 0.78)
-                  : c.textSecondary,
+              color: textColor,
             ),
           ),
         ],
@@ -977,19 +1005,13 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
           style: context.text.labelSmall?.copyWith(
             fontSize: 10.5,
             height: 1.0,
-            color: _isMine
-                ? c.onPrimary.withValues(alpha: 0.72)
-                : c.textSecondary,
+            color: textColor,
           ),
         ),
         if (_isMine) ...[
           const SizedBox(width: 4),
           if (message.isSending)
-            Icon(
-              Icons.schedule_rounded,
-              size: 13,
-              color: c.onPrimary.withValues(alpha: 0.70),
-            )
+            Icon(Icons.schedule_rounded, size: 13, color: checkColor)
           else if (message.isRead)
             const Icon(
               Icons.done_all_rounded,
@@ -997,30 +1019,30 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
               color: Color(0xFF53BDEB),
             )
           else if (message.isDelivered)
-            Icon(
-              Icons.done_all_rounded,
-              size: 15.5,
-              color: c.onPrimary.withValues(alpha: 0.72),
-            )
+            Icon(Icons.done_all_rounded, size: 15.5, color: checkColor)
           else
-            Icon(
-              Icons.done_rounded,
-              size: 15.5,
-              color: c.onPrimary.withValues(alpha: 0.72),
-            ),
+            Icon(Icons.done_rounded, size: 15.5, color: checkColor),
         ],
       ],
     );
   }
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(
+    BuildContext context, {
+    String? timeStr,
+    double? maxImageWidth,
+  }) {
     final c = context.colors;
     final message = widget.message;
     final textColor = _isMine ? c.onPrimary : c.textPrimary;
 
     switch (message.messageType) {
       case 'image':
+        final hasCaption =
+            message.body.trim().isNotEmpty &&
+            message.body.trim() != '📷 Image';
         return Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (message.mediaUrl != null)
@@ -1031,6 +1053,40 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                       !kIsWeb &&
                       !rawUrl.startsWith('http://') &&
                       !rawUrl.startsWith('https://');
+                  final imgWidget = ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: maxImageWidth ?? 260,
+                      maxHeight: 300,
+                    ),
+                    child: isLocalFile
+                        ? Image.file(
+                            File(rawUrl),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color: _isMine
+                                    ? c.onPrimary.withValues(alpha: 0.78)
+                                    : c.textSecondary,
+                              ),
+                            ),
+                          )
+                        : AppNetworkImage(
+                            url: rawUrl,
+                            fit: BoxFit.contain,
+                            showErrorLabel: false,
+                            errorWidget: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color: _isMine
+                                    ? c.onPrimary.withValues(alpha: 0.78)
+                                    : c.textSecondary,
+                              ),
+                            ),
+                          ),
+                  );
                   return GestureDetector(
                     onTap: () async {
                       final ImageProvider provider = isLocalFile
@@ -1043,54 +1099,56 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                       );
                     },
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 280),
-                        child: isLocalFile
-                            ? Image.file(
-                                File(rawUrl),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Icon(
-                                    Icons.broken_image_outlined,
-                                    color: _isMine
-                                        ? c.onPrimary.withValues(alpha: 0.78)
-                                        : c.textSecondary,
-                                  ),
-                                ),
-                              )
-                            : AppNetworkImage(
-                                url: rawUrl,
-                                fit: BoxFit.cover,
-                                showErrorLabel: false,
-                                errorWidget: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Icon(
-                                    Icons.broken_image_outlined,
-                                    color: _isMine
-                                        ? c.onPrimary.withValues(alpha: 0.78)
-                                        : c.textSecondary,
-                                  ),
-                                ),
-                              ),
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(_isMine ? 13 : 2),
+                        topRight: Radius.circular(_isMine ? 2 : 13),
+                        bottomLeft: const Radius.circular(13),
+                        bottomRight: const Radius.circular(13),
                       ),
+                      child: (!hasCaption && timeStr != null)
+                          ? Stack(
+                              children: [
+                                imgWidget,
+                                Positioned(
+                                  right: 7,
+                                  bottom: 7,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.56,
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: _buildMetaRow(
+                                      context,
+                                      timeStr,
+                                      overlayOnImage: true,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : imgWidget,
                     ),
                   );
                 },
               ),
-            if (message.body.trim().isNotEmpty &&
-                message.body.trim() != '📷 Image') ...[
-              const SizedBox(height: 6),
-              Text(
-                message.body,
-                style: context.text.bodyMedium?.copyWith(
-                  fontSize: 14.5,
-                  color: textColor,
-                  height: 1.38,
+            if (hasCaption)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(7, 6, 7, 2),
+                child: Text(
+                  message.body,
+                  style: context.text.bodyMedium?.copyWith(
+                    fontSize: 14.5,
+                    color: textColor,
+                    height: 1.38,
+                  ),
                 ),
               ),
-            ],
           ],
         );
 

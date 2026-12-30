@@ -8,6 +8,7 @@ import '../../core/localization/app_l10n.dart';
 import '../../core/models/teacher_course_item.dart';
 import '../../core/models/custom_course_package.dart';
 import '../../core/providers/custom_courses_provider.dart';
+import '../../core/services/catalog_subjects_service.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
@@ -25,8 +26,13 @@ class CatalogueCoursesPage extends StatefulWidget {
 
 class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   String _selectedLevel = 'all';
+  String _selectedClasse = 'all';
+  CatalogSubject? _selectedSubject;
+  String? _selectedTeacherId;
+
   final TextEditingController _searchController = TextEditingController();
-  List<TeacherCourseItem> _courses = [];
+  List<TeacherCourseItem> _allCourses = [];
+  List<CatalogSubject> _subjects = [];
   bool _isLoading = true;
   String? _errorMessage;
   final Set<String> _downloadingCourseIds = {};
@@ -41,7 +47,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   @override
   void initState() {
     super.initState();
-    _loadCatalog();
+    _loadData();
   }
 
   @override
@@ -50,29 +56,41 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     super.dispose();
   }
 
-  Future<void> _loadCatalog({bool forceRefresh = false}) async {
+  Future<void> _loadData({bool forceRefresh = false}) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
     try {
-      final results = await TeacherCoursesService.fetchCatalog(
-        schoolLevel: _selectedLevel == 'all' ? null : _selectedLevel,
-        searchQuery: _searchController.text.trim().isEmpty
-            ? null
-            : _searchController.text.trim(),
-        forceRefresh: forceRefresh,
-      );
+      final results = await Future.wait([
+        TeacherCoursesService.fetchCatalog(
+          schoolLevel: _selectedLevel == 'all' ? null : _selectedLevel,
+          searchQuery: null,
+          forceRefresh: forceRefresh,
+        ),
+        CatalogSubjectsService.fetchSubjects(
+          schoolLevel: _selectedLevel == 'all' ? null : _selectedLevel,
+          classe: _selectedClasse == 'all' ? null : _selectedClasse,
+          forceRefresh: forceRefresh,
+        ),
+      ]);
+      if (!mounted) return;
+      final courses = results[0] as List<TeacherCourseItem>;
+      final subjects = results[1] as List<CatalogSubject>;
+      setState(() {
+        _allCourses = courses;
+        _subjects = subjects;
+        if (_selectedSubject != null &&
+            !subjects.any((s) => s.id == _selectedSubject!.id)) {
+          _selectedSubject = null;
+          _selectedTeacherId = null;
+        }
+        _isLoading = false;
+      });
+    } catch (_) {
       if (mounted) {
         setState(() {
-          _courses = results;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _courses = [];
+          _allCourses = [];
           _isLoading = false;
           _errorMessage = context.tRead('catalog_ui.network_error_body');
         });
@@ -80,14 +98,95 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     }
   }
 
+  Future<void> _refreshSubjectsOnly() async {
+    final subjects = await CatalogSubjectsService.fetchSubjects(
+      schoolLevel: _selectedLevel == 'all' ? null : _selectedLevel,
+      classe: _selectedClasse == 'all' ? null : _selectedClasse,
+    );
+    if (!mounted) return;
+    setState(() {
+      _subjects = subjects;
+      if (_selectedSubject != null &&
+          !subjects.any((s) => s.id == _selectedSubject!.id)) {
+        _selectedSubject = null;
+        _selectedTeacherId = null;
+      }
+    });
+  }
+
+  List<String> get _availableClasses {
+    if (_selectedLevel == 'all') return const [];
+    return CatalogTaxonomy.classesByLevel[_selectedLevel] ?? const [];
+  }
+
+  bool _courseMatchesClass(TeacherCourseItem course, String cls) {
+    if (cls == 'all') return true;
+    return (course.classe ?? '').trim().toLowerCase() ==
+        cls.trim().toLowerCase();
+  }
+
+  bool _courseMatchesSubject(TeacherCourseItem course, CatalogSubject subj) {
+    if (course.subjectId != null && course.subjectId!.isNotEmpty) {
+      return course.subjectId == subj.id;
+    }
+    final subjName = subj.name.trim().toLowerCase();
+    final matName = course.matiereNom.trim().toLowerCase();
+    return matName == subjName ||
+        matName.contains(subjName) ||
+        subjName.contains(matName);
+  }
+
+  int _countCoursesForSubject(CatalogSubject subj) {
+    return _allCourses.where((course) {
+      if (!_courseMatchesClass(course, _selectedClasse)) return false;
+      return _courseMatchesSubject(course, subj);
+    }).length;
+  }
+
+  List<TeacherCourseItem> get _filteredCourses {
+    final q = _searchController.text.trim().toLowerCase();
+    return _allCourses.where((course) {
+      if (!_courseMatchesClass(course, _selectedClasse)) return false;
+      if (_selectedSubject != null &&
+          !_courseMatchesSubject(course, _selectedSubject!)) {
+        return false;
+      }
+      if (_selectedTeacherId != null &&
+          course.teacherId != _selectedTeacherId) {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final inTitle = course.titre.toLowerCase().contains(q);
+        final inMat = course.matiereNom.toLowerCase().contains(q);
+        final inTeacher = course.teacherName.toLowerCase().contains(q);
+        final inDesc = course.description.toLowerCase().contains(q);
+        if (!inTitle && !inMat && !inTeacher && !inDesc) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  List<(String, String)> get _teachersInCurrentSelection {
+    final seen = <String, String>{};
+    for (final c in _allCourses) {
+      if (!_courseMatchesClass(c, _selectedClasse)) continue;
+      if (_selectedSubject != null &&
+          !_courseMatchesSubject(c, _selectedSubject!)) {
+        continue;
+      }
+      if (c.teacherId.isNotEmpty) {
+        seen[c.teacherId] = c.teacherName;
+      }
+    }
+    return seen.entries.map((e) => (e.key, e.value)).toList();
+  }
+
   Future<void> _downloadCourse(TeacherCourseItem course) async {
     final c = context.colors;
     final customProvider = context.read<CustomCoursesProvider>();
     if (customProvider.modules.any((m) => m.matiere.id == course.matiereId)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.tRead('catalog_ui.already_installed')),
-        ),
+        SnackBar(content: Text(context.tRead('catalog_ui.already_installed'))),
       );
       return;
     }
@@ -113,10 +212,9 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             content: Text(
-              context.tRead(
-                'catalog_ui.downloaded_success',
-                {'title': course.titre},
-              ),
+              context.tRead('catalog_ui.downloaded_success', {
+                'title': course.titre,
+              }),
             ),
             action: SnackBarAction(
               label: context.tRead('catalog_ui.open'),
@@ -143,20 +241,38 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
     }
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final provider = context.watch<CustomCoursesProvider>();
+    final courses = _filteredCourses;
+    final teachers = _teachersInCurrentSelection;
+    final showSubjectsGrid =
+        _selectedSubject == null &&
+        _searchController.text.trim().isEmpty &&
+        _subjects.isNotEmpty;
 
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: Text(context.t('catalog_ui.public_courses_title'), style: context.text.titleLarge),
+        title: Text(
+          _selectedSubject != null
+              ? _selectedSubject!.name
+              : context.t('catalog_ui.public_courses_title'),
+          style: context.text.titleLarge,
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () {
+            if (_selectedSubject != null) {
+              setState(() {
+                _selectedSubject = null;
+                _selectedTeacherId = null;
+              });
+            } else {
+              Navigator.of(context).maybePop();
+            }
+          },
         ),
         elevation: 0,
         backgroundColor: c.background,
@@ -164,7 +280,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: context.t('common.refresh'),
-            onPressed: () => _loadCatalog(forceRefresh: true),
+            onPressed: () => _loadData(forceRefresh: true),
           ),
           const SizedBox(width: 4),
         ],
@@ -173,17 +289,17 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
         top: false,
         child: Column(
           children: [
-            // ── Barre de recherche + Filtres ────────────────────────────────
+            // ── Barre de recherche + Filtres Niveau / Classe ──────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Champ de recherche
                   AppTextField(
                     controller: _searchController,
                     hintText: context.t('catalog_ui.search_hint'),
                     prefixIcon: Icons.search_rounded,
-                    onSubmitted: (_) => _loadCatalog(),
+                    onSubmitted: (_) => setState(() {}),
                     onChanged: (_) => setState(() {}),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
@@ -194,16 +310,15 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                             ),
                             onPressed: () {
                               _searchController.clear();
-                              _loadCatalog();
+                              setState(() {});
                             },
                           )
                         : null,
                   ),
                   const SizedBox(height: 10),
-
-                  // Filtres de niveau
+                  // Niveau
                   SizedBox(
-                    height: 38,
+                    height: 36,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: _levels(context).length,
@@ -215,18 +330,109 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                           selected: _selectedLevel == lvl.key,
                           showCheck: false,
                           onTap: () {
-                            setState(() => _selectedLevel = lvl.key);
-                            _loadCatalog();
+                            setState(() {
+                              _selectedLevel = lvl.key;
+                              _selectedClasse = 'all';
+                              _selectedSubject = null;
+                              _selectedTeacherId = null;
+                            });
+                            _loadData();
                           },
                         );
                       },
                     ),
                   ),
+                  // Classes (si niveau sélectionné)
+                  if (_availableClasses.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 34,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _availableClasses.length + 1,
+                        separatorBuilder: (_, __) => const SizedBox(width: 6),
+                        itemBuilder: (_, i) {
+                          final cls = i == 0 ? 'all' : _availableClasses[i - 1];
+                          final label = i == 0
+                              ? context.t('catalog_ui.all_classes')
+                              : cls;
+                          return AppChip(
+                            label: label,
+                            selected: _selectedClasse == cls,
+                            showCheck: false,
+                            onTap: () {
+                              setState(() {
+                                _selectedClasse = cls;
+                                _selectedTeacherId = null;
+                              });
+                              _refreshSubjectsOnly();
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  // Filtre matière active / enseignants
+                  if (_selectedSubject != null || teachers.length > 1) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 34,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          if (_selectedSubject != null) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: InputChip(
+                                label: Text(_selectedSubject!.name),
+                                avatar: Icon(
+                                  CustomCoursePackage.iconFromKey(
+                                    _selectedSubject!.iconKey,
+                                  ),
+                                  size: 16,
+                                  color: c.primary,
+                                ),
+                                onDeleted: () => setState(() {
+                                  _selectedSubject = null;
+                                  _selectedTeacherId = null;
+                                }),
+                              ),
+                            ),
+                          ],
+                          if (_selectedSubject != null &&
+                              teachers.length > 1) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: AppChip(
+                                label: context.t('catalog_ui.all_teachers'),
+                                selected: _selectedTeacherId == null,
+                                showCheck: false,
+                                onTap: () =>
+                                    setState(() => _selectedTeacherId = null),
+                              ),
+                            ),
+                            ...teachers.map(
+                              (t) => Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: AppChip(
+                                  label: t.$2,
+                                  selected: _selectedTeacherId == t.$1,
+                                  showCheck: false,
+                                  onTap: () =>
+                                      setState(() => _selectedTeacherId = t.$1),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
 
-            // ── Contenu ─────────────────────────────────────────────────────
+            // ── Contenu ───────────────────────────────────────────────────
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
@@ -236,92 +442,326 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                       title: context.t('catalog_ui.connection_failed'),
                       subtitle: _errorMessage!,
                       actionLabel: context.t('common.retry'),
-                      onAction: () => _loadCatalog(forceRefresh: true),
+                      onAction: () => _loadData(forceRefresh: true),
                     )
-                  : _courses.isEmpty
-                  ? AppEmptyState(
-                      icon: Icons.menu_book_rounded,
-                      title: context.t('catalog_ui.no_courses_found'),
-                      subtitle: context.t('catalog_ui.no_courses_sub'),
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final w = constraints.maxWidth;
-                        final cols = w > 1400
-                            ? 4
-                            : w > 1050
-                            ? 3
-                            : w > 650
-                            ? 2
-                            : 1;
-                        final hPad = w > AppBreakpoints.largeDesktop
-                            ? w * 0.08
-                            : w > 800
-                            ? w * 0.05
-                            : 16.0;
+                  : RefreshIndicator(
+                      onRefresh: () => _loadData(forceRefresh: true),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final w = constraints.maxWidth;
+                          final cols = w > 1400
+                              ? 4
+                              : w > 1050
+                              ? 3
+                              : w > 650
+                              ? 2
+                              : 1;
+                          final hPad = w > AppBreakpoints.largeDesktop
+                              ? w * 0.08
+                              : w > 800
+                              ? w * 0.05
+                              : 16.0;
 
-                        if (cols == 1) {
-                          return ListView.builder(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: hPad,
-                              vertical: 6,
-                            ),
-                            itemCount: _courses.length,
-                            itemBuilder: (context, i) {
-                              final course = _courses[i];
-                              final isInstalled = provider.modules.any(
-                                (m) => m.matiere.id == course.matiereId,
-                              );
-                              final isDownloading = _downloadingCourseIds
-                                  .contains(course.id);
-                              return _CourseCard(
-                                course: course,
-                                isInstalled: isInstalled,
-                                isDownloading: isDownloading,
-                                isGrid: false,
-                                onDownload: () => _downloadCourse(course),
-                                onOpen: () =>
-                                    context.push('/cours/${course.matiereId}'),
-                              );
-                            },
-                          );
-                        }
+                          return CustomScrollView(
+                            slivers: [
+                              // Grille des matières du catalogue
+                              if (showSubjectsGrid) ...[
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      hPad,
+                                      8,
+                                      hPad,
+                                      10,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.category_rounded,
+                                          size: 18,
+                                          color: c.primary,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          _selectedClasse != 'all'
+                                              ? context.t(
+                                                  'catalog_ui.subjects_for_class',
+                                                  {'classe': _selectedClasse},
+                                                )
+                                              : context.t(
+                                                  'catalog_ui.subjects_heading',
+                                                ),
+                                          style: context.text.titleSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                color: c.textPrimary,
+                                              ),
+                                        ),
+                                        const Spacer(),
+                                        Text(
+                                          '${_subjects.length}',
+                                          style: context.text.labelSmall
+                                              ?.copyWith(
+                                                color: c.textSecondary,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                SliverPadding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: hPad,
+                                  ),
+                                  sliver: SliverGrid(
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: w > 1100
+                                              ? 4
+                                              : w > 700
+                                              ? 3
+                                              : 2,
+                                          mainAxisSpacing: 10,
+                                          crossAxisSpacing: 10,
+                                          mainAxisExtent: 86,
+                                        ),
+                                    delegate: SliverChildBuilderDelegate((
+                                      context,
+                                      i,
+                                    ) {
+                                      final subj = _subjects[i];
+                                      final count = _countCoursesForSubject(
+                                        subj,
+                                      );
+                                      final accent =
+                                          CustomCoursePackage.colorFromHex(
+                                            subj.colorHex,
+                                          );
+                                      final icon =
+                                          CustomCoursePackage.iconFromKey(
+                                            subj.iconKey,
+                                          );
+                                      return AppCard(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                        onTap: () => setState(() {
+                                          _selectedSubject = subj;
+                                          _selectedTeacherId = null;
+                                        }),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 40,
+                                              height: 40,
+                                              decoration: BoxDecoration(
+                                                color: accent.withValues(
+                                                  alpha: 0.14,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(11),
+                                              ),
+                                              child: Icon(
+                                                icon,
+                                                color: accent,
+                                                size: 20,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    subj.name,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: context
+                                                        .text
+                                                        .labelLarge
+                                                        ?.copyWith(
+                                                          fontSize: 12.5,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: c.textPrimary,
+                                                        ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    context.t(
+                                                      'catalog_ui.subject_course_count',
+                                                      {'count': '$count'},
+                                                    ),
+                                                    style: context
+                                                        .text
+                                                        .bodySmall
+                                                        ?.copyWith(
+                                                          fontSize: 11,
+                                                          color:
+                                                              c.textSecondary,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }, childCount: _subjects.length),
+                                  ),
+                                ),
+                              ],
 
-                        final colW = (w - 2 * hPad - (cols - 1) * 14.0) / cols;
-                        final ratio = (colW / 365.0).clamp(0.60, 2.0);
-
-                        return GridView.builder(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: hPad,
-                            vertical: 6,
-                          ),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: cols,
-                                mainAxisSpacing: 14,
-                                crossAxisSpacing: 14,
-                                childAspectRatio: ratio,
+                              // En-tête liste des cours
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    hPad,
+                                    showSubjectsGrid ? 18 : 8,
+                                    hPad,
+                                    10,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.menu_book_rounded,
+                                        size: 18,
+                                        color: c.primary,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        _selectedSubject != null
+                                            ? context.t(
+                                                'catalog_ui.courses_in_subject',
+                                                {
+                                                  'count': '${courses.length}',
+                                                },
+                                              )
+                                            : context.t(
+                                                'catalog_ui.all_available_courses',
+                                                {
+                                                  'count': '${courses.length}',
+                                                },
+                                              ),
+                                        style: context.text.titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              color: c.textPrimary,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                          itemCount: _courses.length,
-                          itemBuilder: (context, i) {
-                            final course = _courses[i];
-                            final isInstalled = provider.modules.any(
-                              (m) => m.matiere.id == course.matiereId,
-                            );
-                            final isDownloading = _downloadingCourseIds
-                                .contains(course.id);
-                            return _CourseCard(
-                              course: course,
-                              isInstalled: isInstalled,
-                              isDownloading: isDownloading,
-                              isGrid: true,
-                              onDownload: () => _downloadCourse(course),
-                              onOpen: () =>
-                                  context.push('/cours/${course.matiereId}'),
-                            );
-                          },
-                        );
-                      },
+
+                              if (courses.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: AppEmptyState(
+                                    icon: Icons.menu_book_rounded,
+                                    title: context.t(
+                                      'catalog_ui.no_courses_found',
+                                    ),
+                                    subtitle: _selectedSubject != null
+                                        ? context.t(
+                                            'catalog_ui.no_courses_in_subject',
+                                          )
+                                        : context.t(
+                                            'catalog_ui.no_courses_sub',
+                                          ),
+                                  ),
+                                )
+                              else if (cols == 1)
+                                SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    hPad,
+                                    0,
+                                    hPad,
+                                    24,
+                                  ),
+                                  sliver: SliverList.builder(
+                                    itemCount: courses.length,
+                                    itemBuilder: (context, i) {
+                                      final course = courses[i];
+                                      final isInstalled = provider.modules.any(
+                                        (m) => m.matiere.id == course.matiereId,
+                                      );
+                                      final isDownloading =
+                                          _downloadingCourseIds.contains(
+                                            course.id,
+                                          );
+                                      return _CourseCard(
+                                        course: course,
+                                        isInstalled: isInstalled,
+                                        isDownloading: isDownloading,
+                                        isGrid: false,
+                                        onDownload: () =>
+                                            _downloadCourse(course),
+                                        onOpen: () => context.push(
+                                          '/cours/${course.matiereId}',
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                )
+                              else
+                                SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    hPad,
+                                    0,
+                                    hPad,
+                                    24,
+                                  ),
+                                  sliver: SliverGrid(
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: cols,
+                                          mainAxisSpacing: 14,
+                                          crossAxisSpacing: 14,
+                                          childAspectRatio:
+                                              (((w -
+                                                              2 * hPad -
+                                                              (cols - 1) *
+                                                                  14.0) /
+                                                          cols) /
+                                                      365.0)
+                                                  .clamp(0.60, 2.0),
+                                        ),
+                                    delegate: SliverChildBuilderDelegate((
+                                      context,
+                                      i,
+                                    ) {
+                                      final course = courses[i];
+                                      final isInstalled = provider.modules.any(
+                                        (m) => m.matiere.id == course.matiereId,
+                                      );
+                                      final isDownloading =
+                                          _downloadingCourseIds.contains(
+                                            course.id,
+                                          );
+                                      return _CourseCard(
+                                        course: course,
+                                        isInstalled: isInstalled,
+                                        isDownloading: isDownloading,
+                                        isGrid: true,
+                                        onDownload: () =>
+                                            _downloadCourse(course),
+                                        onOpen: () => context.push(
+                                          '/cours/${course.matiereId}',
+                                        ),
+                                      );
+                                    }, childCount: courses.length),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
                     ),
             ),
           ],
@@ -356,7 +796,6 @@ class _CourseCard extends StatelessWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Titre
         Text(
           course.titre,
           maxLines: 1,
@@ -369,7 +808,6 @@ class _CourseCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        // Enseignant (cliquable → profil public)
         InkWell(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: () {
@@ -395,7 +833,9 @@ class _CourseCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    context.t('catalog_ui.by_teacher', {'name': course.teacherName}),
+                    context.t('catalog_ui.by_teacher', {
+                      'name': course.teacherName,
+                    }),
                     overflow: TextOverflow.ellipsis,
                     style: context.text.bodySmall?.copyWith(
                       fontSize: 11.5,
@@ -411,7 +851,6 @@ class _CourseCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 5),
-        // Description
         if (course.description.isNotEmpty) ...[
           Text(
             course.description,
@@ -426,7 +865,6 @@ class _CourseCard extends StatelessWidget {
           const SizedBox(height: 5),
         ],
         if (isGrid) const Spacer() else const SizedBox(height: 8),
-        // Stats
         Row(
           children: [
             _Pill(
@@ -441,7 +879,6 @@ class _CourseCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        // Bouton
         if (isInstalled)
           AppButton(
             label: context.t('catalog_ui.installed_open'),
@@ -474,7 +911,6 @@ class _CourseCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Cover 120px
               SizedBox(
                 height: 120,
                 width: double.infinity,
@@ -482,7 +918,6 @@ class _CourseCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     _Cover(course: course, couleur: couleur, icone: icone),
-                    // Gradient overlay
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -498,14 +933,16 @@ class _CourseCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    // Badges niveau + classe
                     Positioned(
                       top: 10,
                       left: 10,
                       child: Row(
                         children: [
                           _Tag(
-                            label: _localizedLevel(context, course.schoolLevel).toUpperCase(),
+                            label: _localizedLevel(
+                              context,
+                              course.schoolLevel,
+                            ).toUpperCase(),
                             color: c.warning,
                           ),
                           if (course.classe != null &&
@@ -516,7 +953,6 @@ class _CourseCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    // Badge Public
                     Positioned(
                       top: 10,
                       right: 10,
@@ -549,7 +985,6 @@ class _CourseCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    // Matière en bas
                     Positioned(
                       bottom: 8,
                       left: 10,
@@ -599,7 +1034,6 @@ class _CourseCard extends StatelessWidget {
                   ],
                 ),
               ),
-              // Corps
               if (isGrid)
                 Expanded(
                   child: Padding(
@@ -619,8 +1053,6 @@ class _CourseCard extends StatelessWidget {
     );
   }
 }
-
-// ── Cover image ───────────────────────────────────────────────────────────────
 
 class _Cover extends StatelessWidget {
   final TeacherCourseItem course;
@@ -685,8 +1117,6 @@ class _Cover extends StatelessWidget {
     ),
   );
 }
-
-// ── Widgets utilitaires ───────────────────────────────────────────────────────
 
 String _localizedLevel(BuildContext context, String level) {
   switch (level.toLowerCase()) {

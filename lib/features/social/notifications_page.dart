@@ -11,6 +11,7 @@ import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../admin/admin_reports_page.dart';
+import '../admin/subject_requests_admin_page.dart';
 import '../course_builder/shared_courses_inbox_page.dart';
 import 'friends_page.dart';
 import 'post_detail_page.dart';
@@ -185,6 +186,21 @@ class _NotificationsPageState extends State<NotificationsPage> {
         AppSemanticTone.primary,
         context.t('social_chat.notif_type_course_shared'),
       ),
+      'subject_request' => (
+        Icons.category_rounded,
+        AppSemanticTone.info,
+        context.t('social_chat.notif_type_subject_request'),
+      ),
+      'subject_request_approved' => (
+        Icons.check_circle_rounded,
+        AppSemanticTone.success,
+        context.t('social_chat.notif_type_subject_request'),
+      ),
+      'subject_request_rejected' => (
+        Icons.cancel_rounded,
+        AppSemanticTone.warning,
+        context.t('social_chat.notif_type_subject_request'),
+      ),
       'direct_message' => (
         Icons.mark_chat_unread_rounded,
         AppSemanticTone.success,
@@ -336,6 +352,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const AdminReportsPage()),
+      );
+      _load(forceRefresh: true);
+      return;
+    }
+
+    if (n.type == 'subject_request') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SubjectRequestsAdminPage(
+            focusRequestId: n.targetId,
+          ),
+        ),
       );
       _load(forceRefresh: true);
       return;
@@ -564,7 +593,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
         n.type == 'friend_request' ||
         n.type == 'friend_accepted' ||
         n.type == 'direct_message' ||
-        n.type == 'course_shared';
+        n.type == 'course_shared' ||
+        n.type == 'subject_request' ||
+        n.type == 'content_report';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm + 2),

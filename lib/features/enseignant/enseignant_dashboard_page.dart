@@ -111,7 +111,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: context.colors.error),
             child: Text(AppL10n.tr('common.delete')),
           ),
         ],
@@ -200,7 +200,6 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
   }
 
   void _showCourseActionsSheet(TeacherCourseItem course) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final couleur = CustomCoursePackage.colorFromHex(course.couleur);
     final icone = CustomCoursePackage.iconFromKey(course.icone);
 
@@ -209,7 +208,9 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) {
+        final sc = ctx.colors;
+        return SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Column(
@@ -220,7 +221,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.grey[700] : Colors.grey[300],
+                  color: sc.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -237,7 +238,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: sc.textPrimary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -250,10 +251,10 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.12),
+                    color: sc.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.edit_note_rounded, color: Color(0xFF6C63FF)),
+                  child: Icon(Icons.edit_note_rounded, color: sc.primary),
                 ),
                 title: Text(
                   AppL10n.tr('teacher_ui.edit_in_studio'),
@@ -269,10 +270,10 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.12),
+                    color: sc.info.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.drive_file_rename_outline, color: Colors.blue),
+                  child: Icon(Icons.drive_file_rename_outline, color: sc.info),
                 ),
                 title: Text(
                   AppL10n.tr('teacher_ui.rename_course'),
@@ -287,10 +288,10 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.12),
+                    color: sc.success.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.visibility_outlined, color: Colors.green),
+                  child: Icon(Icons.visibility_outlined, color: sc.success),
                 ),
                 title: Text(
                   AppL10n.tr('teacher_ui.test_course'),
@@ -305,14 +306,14 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.12),
+                    color: sc.error.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                  child: Icon(Icons.delete_outline_rounded, color: sc.error),
                 ),
                 title: Text(
                   AppL10n.tr('teacher_ui.delete_course'),
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.red),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: sc.error),
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -323,7 +324,8 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 
@@ -452,7 +454,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                         child: _actionButton(
                           label: context.t('teacher_ui.create_course'),
                           icon: Icons.add_circle_outline_rounded,
-                          color: const Color(0xFF6C63FF),
+                          color: c.primary,
                           isDark: isDark,
                           onTap: () => context.push('/course-builder'),
                         ),
@@ -462,7 +464,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                         child: _actionButton(
                           label: context.t('teacher_ui.view_catalog'),
                           icon: Icons.public_rounded,
-                          color: const Color(0xFF00B4D8),
+                          color: c.info,
                           isDark: isDark,
                           onTap: () => context.push('/catalogue'),
                         ),
@@ -502,7 +504,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                         context.t('teacher_ui.courses_count', {'count': '${_myCourses.length}'}),
                         style: TextStyle(
                           fontSize: 13,
-                          color: isDark ? Colors.white54 : Colors.black54,
+                          color: c.textSecondary,
                         ),
                       ),
                     ],
@@ -519,7 +521,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                             Icon(
                               Icons.menu_book_rounded,
                               size: 56,
-                              color: isDark ? Colors.white24 : Colors.black26,
+                              color: c.textSecondary.withValues(alpha: 0.45),
                             ),
                             const SizedBox(height: 12),
                             Text(
@@ -614,18 +616,15 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     required bool isDark,
     required VoidCallback onTap,
   }) {
+    final c = context.colors;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          color: c.cardSurface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.06),
-          ),
+          border: Border.all(color: c.border),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
@@ -665,6 +664,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
     required bool isDark,
     required Color primary,
   }) {
+    final c = context.colors;
     final couleur = CustomCoursePackage.colorFromHex(course.couleur);
     final icone = CustomCoursePackage.iconFromKey(course.icone);
 
@@ -674,13 +674,9 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: c.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.05),
-        ),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -735,7 +731,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                       ),
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark ? Colors.white60 : Colors.black54,
+                        color: c.textSecondary,
                       ),
                     ),
                   ],
@@ -754,7 +750,7 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                 children: [
                   Switch(
                     value: course.isPublished,
-                    activeThumbColor: const Color(0xFF2ECC71),
+                    activeThumbColor: c.success,
                     onChanged: (_) => _togglePublish(course),
                   ),
                   Text(
@@ -765,8 +761,8 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: course.isPublished
-                          ? const Color(0xFF2ECC71)
-                          : (isDark ? Colors.white54 : Colors.black54),
+                          ? c.success
+                          : c.textSecondary,
                     ),
                   ),
                 ],

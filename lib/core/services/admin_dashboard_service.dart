@@ -153,6 +153,7 @@ class AdminDashboardSnapshot {
   final int pendingReportsCount;
   final int totalReportsCount;
   final int pendingTeacherRequestsCount;
+  final int pendingSubjectRequestsCount;
   final int publicCoursesCount;
   final int groupsCount;
   final int feedbackCount;
@@ -179,6 +180,7 @@ class AdminDashboardSnapshot {
     required this.pendingReportsCount,
     required this.totalReportsCount,
     required this.pendingTeacherRequestsCount,
+    this.pendingSubjectRequestsCount = 0,
     required this.publicCoursesCount,
     required this.groupsCount,
     required this.feedbackCount,
@@ -194,7 +196,10 @@ class AdminDashboardSnapshot {
   });
 
   int get totalUrgentAlerts =>
-      pendingReportsCount + pendingTeacherRequestsCount + newFeedbackCount;
+      pendingReportsCount +
+      pendingTeacherRequestsCount +
+      pendingSubjectRequestsCount +
+      newFeedbackCount;
 }
 
 /// Service central d'administration Ngenou (Cockpit, visiteurs, membres,
@@ -296,6 +301,14 @@ class AdminDashboardService {
                 .order('version_code', ascending: false)
                 .limit(30),
           ),
+          // 10: catalog_subject_requests
+          _safeSelect(
+            _client
+                .from('catalog_subject_requests')
+                .select('id, status')
+                .eq('status', 'pending')
+                .limit(200),
+          ),
         ]);
 
         final profileRows = results[0];
@@ -308,6 +321,7 @@ class AdminDashboardService {
         final groupRows = results[7];
         final feedbackRows = results[8];
         final releaseRows = results[9];
+        final pendingSubjectReqRows = results[10];
 
         // Membres & répartitions
         var members = profileRows.map(AdminMemberRecord.fromRow).toList();
@@ -487,6 +501,7 @@ class AdminDashboardService {
           pendingReportsCount: pendingReportsCount,
           totalReportsCount: reportRows.length,
           pendingTeacherRequestsCount: pendingTeachers,
+          pendingSubjectRequestsCount: pendingSubjectReqRows.length,
           publicCoursesCount: courseRows.length,
           groupsCount: groupRows.length,
           feedbackCount: feedbackRows.length,
@@ -535,8 +550,18 @@ class AdminDashboardService {
                   .eq('status', 'new')
                   .limit(100),
             ),
+            _safeSelect(
+              _client
+                  .from('catalog_subject_requests')
+                  .select('id')
+                  .eq('status', 'pending')
+                  .limit(100),
+            ),
           ]);
-          return results[0].length + results[1].length + results[2].length;
+          return results[0].length +
+              results[1].length +
+              results[2].length +
+              results[3].length;
         },
       );
     } catch (_) {

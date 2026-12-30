@@ -20,17 +20,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../core/services/ocr_service.dart';
 import '../../core/services/permission_rationale_service.dart';
+import '../../core/services/catalog_subjects_service.dart';
 import '../../core/services/teacher_courses_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/utils/image_compression_helper.dart';
 import '../../core/models/ngenou_extension.dart';
 import '../../core/services/extensions_service.dart';
 import 'course_studio_page.dart';
-
-// ── Constantes visuelles ──────────────────────────────────────────────────────
-const _kSurface = Color(0xFF1E1E26);
-const _kBg = Color(0xFF121216);
-const _kBgLight = Color(0xFFF7F8FA);
 
 class CourseBuilderWizardPage extends StatefulWidget {
   final String? projetId;
@@ -59,6 +55,9 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
   String? _coverImageUrl;
   String? _userRole;
   bool _hasDocuments = false;
+  List<CatalogSubject> _availableSubjects = const [];
+  CatalogSubject? _selectedCatalogSubject;
+  bool _loadingSubjects = false;
   final List<String> _chapitres = [];
   DeepSeekModel _selectedModel = DeepSeekModel.flash;
   NgenouExtension? _selectedExtension;
@@ -100,6 +99,312 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
           _classeCtrl.text = '6ème';
         }
       });
+      await _loadSubjectsForCurrentClass();
+    }
+  }
+
+  Future<void> _loadSubjectsForCurrentClass({bool forceRefresh = false}) async {
+    if (!mounted) return;
+    setState(() => _loadingSubjects = true);
+    try {
+      final cls = _classeCtrl.text.trim();
+      final list = await CatalogSubjectsService.fetchSubjects(
+        schoolLevel: _schoolLevel,
+        classe: cls.isEmpty ? null : cls,
+        forceRefresh: forceRefresh,
+      );
+      if (!mounted) return;
+      setState(() {
+        _availableSubjects = list;
+        if (_selectedCatalogSubject != null &&
+            !list.any((s) => s.id == _selectedCatalogSubject!.id)) {
+          _selectedCatalogSubject = null;
+        }
+        _loadingSubjects = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingSubjects = false);
+    }
+  }
+
+  Future<void> _openProposeSubjectDialog() async {
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    String selectedIcon = 'book';
+    String selectedColor = '#3B82F6';
+    bool isMultiClass = false;
+    final currentClass = _classeCtrl.text.trim();
+    final selectedClasses = <String>{
+      if (currentClass.isNotEmpty) currentClass,
+    };
+    bool submitting = false;
+
+    const iconChoices = [
+      ('book', Icons.menu_book_rounded),
+      ('calculate', Icons.calculate_rounded),
+      ('science', Icons.science_rounded),
+      ('computer', Icons.computer_rounded),
+      ('language', Icons.translate_rounded),
+      ('public', Icons.public_rounded),
+      ('history_edu', Icons.history_edu_rounded),
+      ('psychology', Icons.psychology_rounded),
+      ('palette', Icons.palette_rounded),
+      ('music_note', Icons.music_note_rounded),
+    ];
+    const colorChoices = [
+      '#3B82F6',
+      '#10B981',
+      '#F59E0B',
+      '#EF4444',
+      '#8B5CF6',
+      '#06B6D4',
+      '#EC4899',
+    ];
+
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final c = ctx.colors;
+        return StatefulBuilder(
+          builder: (ctx, setDlg) => AlertDialog(
+            title: Text(ctx.tRead('subject_req.propose_title')),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: 440,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ctx.tRead('subject_req.propose_sub'),
+                      style: ctx.text.bodySmall?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: InputDecoration(
+                        labelText: ctx.tRead('subject_req.name_label'),
+                        hintText: ctx.tRead('subject_req.name_hint'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: descCtrl,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        labelText: ctx.tRead('subject_req.desc_label'),
+                        hintText: ctx.tRead('subject_req.desc_hint'),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      ctx.tRead('subject_req.scope_label'),
+                      style: ctx.text.labelMedium?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: Text(
+                              ctx.tRead('subject_req.scope_single', {
+                                'classe': currentClass.isEmpty
+                                    ? '-'
+                                    : currentClass,
+                              }),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            selected: !isMultiClass,
+                            onSelected: (_) => setDlg(() {
+                              isMultiClass = false;
+                              selectedClasses
+                                ..clear()
+                                ..addAll(
+                                  currentClass.isNotEmpty
+                                      ? [currentClass]
+                                      : const [],
+                                );
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: Text(
+                              ctx.tRead('subject_req.scope_multi'),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            selected: isMultiClass,
+                            onSelected: (_) =>
+                                setDlg(() => isMultiClass = true),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (isMultiClass) ...[
+                      const SizedBox(height: 10),
+                      for (final entry
+                          in CatalogTaxonomy.classesByLevel.entries) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 4),
+                          child: Text(
+                            entry.key == 'primaire'
+                                ? ctx.tRead('catalog_ui.level_primary')
+                                : entry.key == 'superieur'
+                                ? ctx.tRead('catalog_ui.level_higher')
+                                : ctx.tRead('catalog_ui.level_secondary'),
+                            style: ctx.text.labelSmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: entry.value.map((cls) {
+                            final sel = selectedClasses.contains(cls);
+                            return FilterChip(
+                              label: Text(cls),
+                              selected: sel,
+                              onSelected: (v) {
+                                setDlg(() {
+                                  if (v) {
+                                    selectedClasses.add(cls);
+                                  } else {
+                                    selectedClasses.remove(cls);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ],
+                    const SizedBox(height: 14),
+                    Text(
+                      ctx.tRead('subject_req.icon_label'),
+                      style: ctx.text.labelMedium?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: iconChoices.map((ic) {
+                        final sel = selectedIcon == ic.$1;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => setDlg(() => selectedIcon = ic.$1),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: sel ? c.primaryContainer : c.subtleSurface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: sel ? c.primary : c.border,
+                              ),
+                            ),
+                            child: Icon(
+                              ic.$2,
+                              size: 19,
+                              color: sel ? c.primary : c.textSecondary,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      children: colorChoices.map((hex) {
+                        final col = CustomCoursePackage.colorFromHex(hex);
+                        final sel = selectedColor == hex;
+                        return GestureDetector(
+                          onTap: () => setDlg(() => selectedColor = hex),
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: col,
+                              shape: BoxShape.circle,
+                              border: sel
+                                  ? Border.all(color: c.textPrimary, width: 2.5)
+                                  : null,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: submitting ? null : () => Navigator.pop(ctx, false),
+                child: Text(ctx.tRead('common.cancel')),
+              ),
+              FilledButton(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        if (nameCtrl.text.trim().isEmpty ||
+                            selectedClasses.isEmpty) {
+                          return;
+                        }
+                        setDlg(() => submitting = true);
+                        try {
+                          await CatalogSubjectsService.submitSubjectRequest(
+                            subjectName: nameCtrl.text.trim(),
+                            description: descCtrl.text.trim(),
+                            iconKey: selectedIcon,
+                            colorHex: selectedColor,
+                            requestedClasses: selectedClasses.toList(),
+                            isMultiClass: isMultiClass,
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } catch (e) {
+                          setDlg(() => submitting = false);
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(formatUserError(e)),
+                                backgroundColor: c.error,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                child: submitting
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.onPrimary,
+                        ),
+                      )
+                    : Text(ctx.tRead('subject_req.send_request_btn')),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    nameCtrl.dispose();
+    descCtrl.dispose();
+
+    if (submitted == true && mounted) {
+      _snack(context.tRead('subject_req.sent_success'));
     }
   }
 
@@ -277,9 +582,10 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).primaryColor;
-    final bgColor = isDark ? _kBg : _kBgLight;
+    final primary = c.primary;
+    final bgColor = c.background;
 
     if (_isGenerating) {
       return PopScope(
@@ -333,7 +639,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white38 : Colors.black38,
+                    color: context.colors.textSecondary,
                   ),
                 ),
               ),
@@ -375,6 +681,9 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                           schoolLevel: _schoolLevel,
                           userRole: _userRole,
                           coverImageUrl: _coverImageUrl,
+                          availableSubjects: _availableSubjects,
+                          selectedCatalogSubject: _selectedCatalogSubject,
+                          loadingSubjects: _loadingSubjects,
                           isDark: isDark,
                           primary: primary,
                           hPad: hPad,
@@ -382,9 +691,18 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                             setState(() {
                               _schoolLevel = v;
                               _classeCtrl.text = _suggestedClasses(v).last;
+                              _selectedCatalogSubject = null;
                             });
+                            _loadSubjectsForCurrentClass();
                           },
-                          onClasseChanged: () => setState(() {}),
+                          onClasseChanged: () {
+                            setState(() {});
+                            _loadSubjectsForCurrentClass();
+                          },
+                          onSubjectSelected: (subj) {
+                            setState(() => _selectedCatalogSubject = subj);
+                          },
+                          onProposeSubject: _openProposeSubjectDialog,
                           suggestedClasses: _suggestedClasses(_schoolLevel),
                           onCoverPick: _pickCoverImage,
                           onCoverDelete: () =>
@@ -495,7 +813,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
             return Container(
               height: MediaQuery.of(context).size.height * 0.82,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF181820) : Colors.white,
+                color: context.colors.cardSurface,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(24),
                 ),
@@ -531,18 +849,14 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF1A1A2E),
+                                  color: context.colors.textPrimary,
                                 ),
                               ),
                               Text(
                                 mCtx.t('builder_ui.ext_available_sub'),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark
-                                      ? Colors.white38
-                                      : Colors.black38,
+                                  color: context.colors.textSecondary,
                                 ),
                               ),
                             ],
@@ -605,16 +919,12 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                                         ? ext.color.withValues(
                                             alpha: isDark ? 0.18 : 0.08,
                                           )
-                                        : (isDark
-                                              ? const Color(0xFF22222E)
-                                              : Colors.grey[50]),
+                                        : context.colors.subtleSurface,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                       color: isSelected
                                           ? ext.color
-                                          : (isDark
-                                                ? Colors.grey[800]!
-                                                : Colors.grey[200]!),
+                                          : context.colors.border,
                                       width: isSelected ? 2 : 1,
                                     ),
                                   ),
@@ -654,9 +964,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                color: isDark
-                                                    ? Colors.white38
-                                                    : Colors.black38,
+                                                color: context.colors.textSecondary,
                                               ),
                                             ),
                                           ],
@@ -768,9 +1076,9 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.pause_circle_outline_rounded,
-              color: Colors.orange,
+              color: context.colors.warning,
               size: 26,
             ),
             const SizedBox(width: 10),
@@ -791,8 +1099,8 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
+              backgroundColor: context.colors.error,
+              foregroundColor: context.colors.onPrimary,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.close_rounded, size: 18),
@@ -916,7 +1224,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       final role = await AuthService.getUserRole();
       if (currentGenId != _activeGenerationId || !mounted) return;
 
-      if (role == 'teacher') {
+      if (role == 'teacher' || role == 'admin') {
         try {
           await TeacherCoursesService.publishCourse(
             package: pkg,
@@ -924,6 +1232,8 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
             classe: _classeCtrl.text.trim().isNotEmpty
                 ? _classeCtrl.text.trim()
                 : null,
+            subjectId: _selectedCatalogSubject?.id,
+            matiereNomOverride: _selectedCatalogSubject?.name,
             coverImageUrl: _coverImageUrl,
             isPublished: true,
           );
@@ -984,7 +1294,6 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       if (currentGenId != _activeGenerationId) return;
       debugPrint('Erreur génération : $e\n$stack');
       if (mounted) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -993,7 +1302,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
             ),
             title: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                Icon(Icons.warning_amber_rounded, color: context.colors.warning),
                 const SizedBox(width: 8),
                 Text(
                   ctx.t('builder_ui.gen_interrupted_title'),
@@ -1023,9 +1332,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                           width: double.infinity,
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF2C2C2C)
-                                : Colors.grey[200],
+                            color: context.colors.subtleSurface,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: SelectableText(
@@ -1097,9 +1404,7 @@ class _WizardHeader extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: done
                       ? primary
-                      : (isDark
-                            ? Colors.white.withValues(alpha: 0.1)
-                            : Colors.black.withValues(alpha: 0.08)),
+                      : context.colors.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1150,9 +1455,7 @@ class _StepDot extends StatelessWidget {
             shape: BoxShape.circle,
             color: done || active
                 ? primary
-                : (isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.06)),
+                : context.colors.subtleSurface,
             boxShadow: active
                 ? [
                     BoxShadow(
@@ -1172,7 +1475,7 @@ class _StepDot extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       color: active || done
                           ? Colors.white
-                          : (isDark ? Colors.white38 : Colors.black38),
+                          : context.colors.textSecondary,
                     ),
                   ),
           ),
@@ -1185,7 +1488,7 @@ class _StepDot extends StatelessWidget {
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active
                 ? primary
-                : (isDark ? Colors.white38 : Colors.black38),
+                : context.colors.textSecondary,
           ),
         ),
       ],
@@ -1228,11 +1531,9 @@ class _WizardFooter extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   side: BorderSide(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.15)
-                        : Colors.black.withValues(alpha: 0.12),
+                    color: context.colors.border,
                   ),
-                  foregroundColor: isDark ? Colors.white70 : Colors.black54,
+                  foregroundColor: context.colors.textPrimary,
                 ),
                 child: Text(
                   context.t('common.back'),
@@ -1283,26 +1584,25 @@ class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.child, required this.isDark});
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: isDark ? _kSurface : Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.05),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c.cardSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-          blurRadius: 10,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    ),
-    child: child,
-  );
+      child: child,
+    );
+  }
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -1317,7 +1617,7 @@ class _SectionLabel extends StatelessWidget {
       fontSize: 11,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.8,
-      color: isDark ? Colors.white38 : Colors.black38,
+      color: context.colors.textSecondary,
     ),
   );
 }
@@ -1328,11 +1628,16 @@ class _StepInfos extends StatelessWidget {
   final TextEditingController nomCtrl, descCtrl, classeCtrl;
   final String schoolLevel;
   final String? userRole, coverImageUrl;
+  final List<CatalogSubject> availableSubjects;
+  final CatalogSubject? selectedCatalogSubject;
+  final bool loadingSubjects;
   final bool isDark;
   final Color primary;
   final double hPad;
   final void Function(String) onSchoolLevelChanged;
   final VoidCallback onClasseChanged;
+  final void Function(CatalogSubject?) onSubjectSelected;
+  final VoidCallback onProposeSubject;
   final List<String> suggestedClasses;
   final Future<void> Function(ImageSource) onCoverPick;
   final VoidCallback onCoverDelete;
@@ -1344,11 +1649,16 @@ class _StepInfos extends StatelessWidget {
     required this.schoolLevel,
     required this.userRole,
     required this.coverImageUrl,
+    required this.availableSubjects,
+    required this.selectedCatalogSubject,
+    required this.loadingSubjects,
     required this.isDark,
     required this.primary,
     required this.hPad,
     required this.onSchoolLevelChanged,
     required this.onClasseChanged,
+    required this.onSubjectSelected,
+    required this.onProposeSubject,
     required this.suggestedClasses,
     required this.onCoverPick,
     required this.onCoverDelete,
@@ -1356,51 +1666,47 @@ class _StepInfos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.1),
-      ),
+      borderSide: BorderSide(color: c.border),
     );
     final focusBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(color: primary, width: 1.8),
     );
-    final fillColor = isDark
-        ? Colors.white.withValues(alpha: 0.05)
-        : Colors.black.withValues(alpha: 0.03);
+    final fillColor = c.subtleSurface;
+    final isEducator = userRole == 'teacher' || userRole == 'admin';
 
     return ListView(
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
       children: [
         // Badge enseignant
-        if (userRole == 'teacher') ...[
+        if (isEducator) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF6C63FF).withValues(alpha: 0.12),
+              color: c.primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.3),
+                color: c.primary.withValues(alpha: 0.3),
               ),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.verified_user_rounded,
-                  color: Color(0xFF6C63FF),
+                  color: c.primary,
                   size: 18,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     context.t('builder_ui.teacher_badge_info'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF6C63FF),
+                      color: c.primary,
                     ),
                   ),
                 ),
@@ -1415,14 +1721,14 @@ class _StepInfos extends StatelessWidget {
         TextFormField(
           controller: nomCtrl,
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: c.textPrimary,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
           decoration: InputDecoration(
             hintText: context.t('builder_ui.course_name_hint'),
             hintStyle: TextStyle(
-              color: isDark ? Colors.white30 : Colors.black26,
+              color: c.textSecondary.withValues(alpha: 0.7),
               fontWeight: FontWeight.w400,
             ),
             prefixIcon: Icon(Icons.title_rounded, color: primary, size: 20),
@@ -1444,13 +1750,13 @@ class _StepInfos extends StatelessWidget {
           controller: descCtrl,
           maxLines: 3,
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: c.textPrimary,
             fontSize: 15,
           ),
           decoration: InputDecoration(
             hintText: context.t('builder_ui.short_desc_hint'),
             hintStyle: TextStyle(
-              color: isDark ? Colors.white30 : Colors.black26,
+              color: c.textSecondary.withValues(alpha: 0.7),
             ),
             filled: true,
             fillColor: fillColor,
@@ -1477,7 +1783,7 @@ class _StepInfos extends StatelessWidget {
                   context.t('common.delete'),
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.red.shade400,
+                    color: c.error,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1538,14 +1844,14 @@ class _StepInfos extends StatelessWidget {
           controller: classeCtrl,
           onChanged: (_) => onClasseChanged(),
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: c.textPrimary,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
           decoration: InputDecoration(
             hintText: context.t('builder_ui.target_class_hint'),
             hintStyle: TextStyle(
-              color: isDark ? Colors.white30 : Colors.black26,
+              color: c.textSecondary.withValues(alpha: 0.7),
             ),
             prefixIcon: Icon(Icons.class_rounded, color: primary, size: 20),
             filled: true,
@@ -1563,11 +1869,11 @@ class _StepInfos extends StatelessWidget {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: suggestedClasses.map((c) {
-            final sel = classeCtrl.text.trim().toLowerCase() == c.toLowerCase();
+          children: suggestedClasses.map((cls) {
+            final sel = classeCtrl.text.trim().toLowerCase() == cls.toLowerCase();
             return GestureDetector(
               onTap: () {
-                classeCtrl.text = c;
+                classeCtrl.text = cls;
                 onClasseChanged();
               },
               child: AnimatedContainer(
@@ -1577,32 +1883,106 @@ class _StepInfos extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: sel
-                      ? primary
-                      : (isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.black.withValues(alpha: 0.04)),
+                  color: sel ? primary : c.subtleSurface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: sel
-                        ? primary
-                        : (isDark ? Colors.white12 : Colors.black12),
+                    color: sel ? primary : c.border,
                   ),
                 ),
                 child: Text(
-                  c,
+                  cls,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                    color: sel
-                        ? Colors.white
-                        : (isDark ? Colors.white70 : Colors.black87),
+                    color: sel ? c.onPrimary : c.textPrimary,
                   ),
                 ),
               ),
             );
           }).toList(),
         ),
+
+        // Matière du catalogue public (Enseignant / Admin)
+        if (isEducator) ...[
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _SectionLabel(
+                  label: context.t('subject_req.picker_label'),
+                  isDark: isDark,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onProposeSubject,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+                label: Text(
+                  context.t('subject_req.add_new_subject_btn'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (loadingSubjects)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: LinearProgressIndicator(minHeight: 2),
+            )
+          else if (availableSubjects.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: c.subtleSurface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.border),
+              ),
+              child: Text(
+                context.t('subject_req.picker_empty'),
+                style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: availableSubjects.map((subj) {
+                final sel = selectedCatalogSubject?.id == subj.id;
+                final accent = CustomCoursePackage.colorFromHex(subj.colorHex);
+                return ChoiceChip(
+                  avatar: Icon(
+                    CustomCoursePackage.iconFromKey(subj.iconKey),
+                    size: 15,
+                    color: sel ? c.onPrimary : accent,
+                  ),
+                  label: Text(subj.name),
+                  selected: sel,
+                  selectedColor: c.primary,
+                  labelStyle: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                    color: sel ? c.onPrimary : c.textPrimary,
+                  ),
+                  onSelected: (v) => onSubjectSelected(v ? subj : null),
+                );
+              }).toList(),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            context.t('subject_req.picker_hint'),
+            style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+          ),
+        ],
       ],
     );
   }
@@ -1638,10 +2018,10 @@ class _LevelChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: sel
                 ? primary.withValues(alpha: isDark ? 0.2 : 0.1)
-                : (isDark ? _kSurface : Colors.white),
+                : context.colors.cardSurface,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: sel ? primary : (isDark ? Colors.white12 : Colors.black12),
+              color: sel ? primary : context.colors.border,
               width: sel ? 1.5 : 1,
             ),
           ),
@@ -1652,7 +2032,7 @@ class _LevelChip extends StatelessWidget {
                 size: 18,
                 color: sel
                     ? primary
-                    : (isDark ? Colors.white38 : Colors.black38),
+                    : context.colors.textSecondary,
               ),
               const SizedBox(height: 4),
               Text(
@@ -1662,7 +2042,7 @@ class _LevelChip extends StatelessWidget {
                   fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                   color: sel
                       ? (isDark ? Colors.white : primary)
-                      : (isDark ? Colors.white54 : Colors.black54),
+                      : context.colors.textSecondary,
                 ),
               ),
             ],
@@ -1694,7 +2074,7 @@ class _CoverPicker extends StatelessWidget {
         width: double.infinity,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+          border: Border.all(color: context.colors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -1736,7 +2116,7 @@ class _CoverPicker extends StatelessWidget {
         height: 110,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: isDark ? _kSurface : Colors.white,
+          color: context.colors.cardSurface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: primary.withValues(alpha: 0.35),
@@ -1764,7 +2144,7 @@ class _CoverPicker extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
-                color: isDark ? Colors.white70 : Colors.black87,
+                color: context.colors.textPrimary,
               ),
             ),
             const SizedBox(height: 2),
@@ -1772,7 +2152,7 @@ class _CoverPicker extends StatelessWidget {
               context.t('builder_ui.cover_source_hint'),
               style: TextStyle(
                 fontSize: 11.5,
-                color: isDark ? Colors.white38 : Colors.black38,
+                color: context.colors.textSecondary,
               ),
             ),
           ],
@@ -1787,7 +2167,7 @@ class _CoverPicker extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
         decoration: BoxDecoration(
-          color: isDark ? _kSurface : Colors.white,
+          color: context.colors.cardSurface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -1798,9 +2178,7 @@ class _CoverPicker extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.2)
-                    : Colors.black.withValues(alpha: 0.15),
+                color: context.colors.border,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -1914,7 +2292,7 @@ class _StepObjectif extends StatelessWidget {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: context.colors.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
@@ -1922,7 +2300,7 @@ class _StepObjectif extends StatelessWidget {
           context.t('builder_ui.objective_sub'),
           style: TextStyle(
             fontSize: 13,
-            color: isDark ? Colors.white38 : Colors.black38,
+            color: context.colors.textSecondary,
           ),
         ),
         const SizedBox(height: 20),
@@ -1937,14 +2315,12 @@ class _StepObjectif extends StatelessWidget {
               decoration: BoxDecoration(
                 color: sel
                     ? primary.withValues(alpha: isDark ? 0.18 : 0.08)
-                    : (isDark ? _kSurface : Colors.white),
+                    : context.colors.cardSurface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: sel
                       ? primary.withValues(alpha: 0.6)
-                      : (isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.black.withValues(alpha: 0.06)),
+                      : context.colors.border,
                   width: sel ? 1.5 : 1,
                 ),
               ),
@@ -1955,9 +2331,7 @@ class _StepObjectif extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: sel
                           ? primary.withValues(alpha: 0.15)
-                          : (isDark
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : Colors.black.withValues(alpha: 0.04)),
+                          : context.colors.subtleSurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -1965,7 +2339,7 @@ class _StepObjectif extends StatelessWidget {
                       size: 20,
                       color: sel
                           ? primary
-                          : (isDark ? Colors.white38 : Colors.black38),
+                          : context.colors.textSecondary,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -1978,9 +2352,7 @@ class _StepObjectif extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF1A1A2E),
+                            color: context.colors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -1988,7 +2360,7 @@ class _StepObjectif extends StatelessWidget {
                           context.t(o.$4),
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: isDark ? Colors.white54 : Colors.black45,
+                            color: context.colors.textSecondary,
                           ),
                         ),
                       ],
@@ -2004,7 +2376,7 @@ class _StepObjectif extends StatelessWidget {
                       border: Border.all(
                         color: sel
                             ? primary
-                            : (isDark ? Colors.white24 : Colors.black26),
+                            : context.colors.border,
                         width: 1.5,
                       ),
                     ),
@@ -2053,7 +2425,7 @@ class _StepLangue extends StatelessWidget {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: context.colors.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
@@ -2061,7 +2433,7 @@ class _StepLangue extends StatelessWidget {
           context.t('builder_ui.language_sub'),
           style: TextStyle(
             fontSize: 13,
-            color: isDark ? Colors.white38 : Colors.black38,
+            color: context.colors.textSecondary,
           ),
         ),
         const SizedBox(height: 20),
@@ -2230,7 +2602,7 @@ class _StepDocuments extends StatelessWidget {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: context.colors.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
@@ -2238,7 +2610,7 @@ class _StepDocuments extends StatelessWidget {
           context.t('builder_ui.documents_sub'),
           style: TextStyle(
             fontSize: 13,
-            color: isDark ? Colors.white38 : Colors.black38,
+            color: context.colors.textSecondary,
           ),
         ),
         const SizedBox(height: 18),
@@ -2282,7 +2654,7 @@ class _StepDocuments extends StatelessWidget {
           Center(
             child: Text(
               context.t('builder_ui.extracting_text'),
-              style: TextStyle(color: isDark ? Colors.white54 : Colors.black45),
+              style: TextStyle(color: context.colors.textSecondary),
             ),
           ),
         ],
@@ -2294,33 +2666,27 @@ class _StepDocuments extends StatelessWidget {
           maxLines: 14,
           onChanged: onTextChanged,
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: context.colors.textPrimary,
             fontSize: 14,
           ),
           decoration: InputDecoration(
             hintText: context.t('builder_ui.extracted_text_hint'),
             hintStyle: TextStyle(
-              color: isDark ? Colors.white30 : Colors.black26,
+              color: context.colors.textSecondary,
               fontSize: 13,
             ),
             filled: true,
-            fillColor: isDark
-                ? Colors.white.withValues(alpha: 0.04)
-                : Colors.black.withValues(alpha: 0.03),
+            fillColor: context.colors.subtleSurface,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.1)
-                    : Colors.black.withValues(alpha: 0.1),
+                color: context.colors.border,
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.1)
-                    : Colors.black.withValues(alpha: 0.1),
+                color: context.colors.border,
               ),
             ),
             focusedBorder: OutlineInputBorder(
@@ -2358,12 +2724,10 @@ class _DocButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: isDark ? _kSurface : Colors.white,
+          color: context.colors.cardSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.black.withValues(alpha: 0.06),
+            color: context.colors.border,
           ),
         ),
         child: Column(
@@ -2377,7 +2741,7 @@ class _DocButton extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: onTap == null
                     ? Colors.grey
-                    : (isDark ? Colors.white70 : Colors.black87),
+                    : context.colors.textPrimary,
               ),
             ),
           ],
@@ -2438,9 +2802,7 @@ class _StepStructure extends StatelessWidget {
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.1),
+        color: context.colors.border,
       ),
     );
 
@@ -2452,7 +2814,7 @@ class _StepStructure extends StatelessWidget {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: context.colors.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
@@ -2460,7 +2822,7 @@ class _StepStructure extends StatelessWidget {
           context.t('builder_ui.structure_sub'),
           style: TextStyle(
             fontSize: 13,
-            color: isDark ? Colors.white38 : Colors.black38,
+            color: context.colors.textSecondary,
           ),
         ),
         const SizedBox(height: 18),
@@ -2474,18 +2836,16 @@ class _StepStructure extends StatelessWidget {
               child: TextField(
                 controller: chapitreCtrl,
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+                  color: context.colors.textPrimary,
                   fontSize: 14,
                 ),
                 decoration: InputDecoration(
                   hintText: context.t('builder_ui.chapter_hint'),
                   hintStyle: TextStyle(
-                    color: isDark ? Colors.white30 : Colors.black26,
+                    color: context.colors.textSecondary,
                   ),
                   filled: true,
-                  fillColor: isDark
-                      ? Colors.white.withValues(alpha: 0.04)
-                      : Colors.black.withValues(alpha: 0.03),
+                  fillColor: context.colors.subtleSurface,
                   border: inputBorder,
                   enabledBorder: inputBorder,
                   focusedBorder: OutlineInputBorder(
@@ -2524,12 +2884,10 @@ class _StepStructure extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: isDark ? _kSurface : Colors.white,
+                color: context.colors.cardSurface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : Colors.black.withValues(alpha: 0.05),
+                  color: context.colors.border,
                 ),
               ),
               child: Row(
@@ -2537,7 +2895,7 @@ class _StepStructure extends StatelessWidget {
                   Icon(
                     Icons.drag_indicator_rounded,
                     size: 16,
-                    color: isDark ? Colors.white24 : Colors.black26,
+                    color: context.colors.border,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -2546,7 +2904,7 @@ class _StepStructure extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+                        color: context.colors.textPrimary,
                       ),
                     ),
                   ),
@@ -2555,7 +2913,7 @@ class _StepStructure extends StatelessWidget {
                     child: Icon(
                       Icons.close_rounded,
                       size: 16,
-                      color: isDark ? Colors.white38 : Colors.black38,
+                      color: context.colors.textSecondary,
                     ),
                   ),
                 ],
@@ -2582,12 +2940,12 @@ class _StepStructure extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: sel ? primary : (isDark ? _kSurface : Colors.white),
+                  color: sel ? primary : context.colors.cardSurface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: sel
                         ? primary
-                        : (isDark ? Colors.white12 : Colors.black12),
+                        : context.colors.border,
                   ),
                 ),
                 child: Text(
@@ -2597,7 +2955,7 @@ class _StepStructure extends StatelessWidget {
                     fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                     color: sel
                         ? Colors.white
-                        : (isDark ? Colors.white70 : Colors.black87),
+                        : context.colors.textPrimary,
                   ),
                 ),
               ),
@@ -2624,12 +2982,12 @@ class _StepStructure extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: sel
                         ? m.$3.withValues(alpha: isDark ? 0.15 : 0.08)
-                        : (isDark ? _kSurface : Colors.white),
+                        : context.colors.cardSurface,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: sel
                           ? m.$3
-                          : (isDark ? Colors.white12 : Colors.black12),
+                          : context.colors.border,
                       width: sel ? 1.5 : 1,
                     ),
                   ),
@@ -2640,7 +2998,7 @@ class _StepStructure extends StatelessWidget {
                         size: 20,
                         color: sel
                             ? m.$3
-                            : (isDark ? Colors.white38 : Colors.black38),
+                            : context.colors.textSecondary,
                       ),
                       const SizedBox(height: 5),
                       Text(
@@ -2650,7 +3008,7 @@ class _StepStructure extends StatelessWidget {
                           fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                           color: sel
                               ? m.$3
-                              : (isDark ? Colors.white54 : Colors.black54),
+                              : context.colors.textSecondary,
                         ),
                       ),
                     ],
@@ -2692,9 +3050,7 @@ class _StepStructure extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF1A1A2E),
+                            color: context.colors.textPrimary,
                           ),
                         ),
                         Text(
@@ -2703,7 +3059,7 @@ class _StepStructure extends StatelessWidget {
                               : context.t('builder_ui.ext_optional_sub'),
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? Colors.white38 : Colors.black38,
+                            color: context.colors.textSecondary,
                           ),
                         ),
                       ],
@@ -2715,7 +3071,7 @@ class _StepStructure extends StatelessWidget {
                       child: Icon(
                         Icons.close_rounded,
                         size: 18,
-                        color: isDark ? Colors.white38 : Colors.black38,
+                        color: context.colors.textSecondary,
                       ),
                     ),
                 ],
@@ -2810,7 +3166,7 @@ class _StepGeneration extends StatelessWidget {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+            color: context.colors.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
@@ -2818,7 +3174,7 @@ class _StepGeneration extends StatelessWidget {
           context.t('builder_ui.ready_sub'),
           style: TextStyle(
             fontSize: 13,
-            color: isDark ? Colors.white38 : Colors.black38,
+            color: context.colors.textSecondary,
           ),
         ),
         const SizedBox(height: 20),
@@ -2914,7 +3270,7 @@ class _StepGeneration extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
-                    color: isDark ? Colors.white54 : Colors.black54,
+                    color: context.colors.textSecondary,
                   ),
                 ),
               ),
@@ -2952,7 +3308,7 @@ class _RecapRow extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white54 : Colors.black45,
+            color: context.colors.textSecondary,
           ),
         ),
         const Spacer(),
@@ -2963,7 +3319,7 @@ class _RecapRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+              color: context.colors.textPrimary,
             ),
           ),
         ),
@@ -2978,9 +3334,7 @@ class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Divider(
     height: 1,
-    color: isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.06),
+    color: context.colors.border,
   );
 }
 

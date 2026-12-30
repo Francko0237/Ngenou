@@ -19,6 +19,7 @@ import '../social/public_profile_page.dart';
 import 'admin_reports_page.dart';
 import 'app_feedback_admin_page.dart';
 import 'media_sources_admin_page.dart';
+import 'subject_requests_admin_page.dart';
 import 'teacher_requests_admin_page.dart';
 
 /// Console d'administration Ngenou — palette sobre & cohérente avec le thème actif.
@@ -43,7 +44,7 @@ class AdminCommandCenterPage extends StatefulWidget {
 class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
     with SingleTickerProviderStateMixin {
   int _section = 0; // 0=Cockpit, 1=Members, 2=Posts, 3=Moderation, 4=Ecosystem
-  int _modSubTab = 0; // 0=Reports, 1=Teachers
+  int _modSubTab = 0; // 0=Reports, 1=Teachers, 2=Subjects
   int _ecoSubTab = 0; // 0=Feedback, 1=Media, 2=Releases
 
   bool _loading = true;
@@ -838,6 +839,21 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
         ),
       );
     }
+    if (snap.pendingSubjectRequestsCount > 0) {
+      alerts.add(
+        _alertChip(
+          color: c.info,
+          icon: Icons.category_outlined,
+          label: context.t('subject_req.alert_pending', {
+            'count': '${snap.pendingSubjectRequestsCount}',
+          }),
+          onTap: () => setState(() {
+            _section = 3;
+            _modSubTab = 2;
+          }),
+        ),
+      );
+    }
     if (snap.newFeedbackCount > 0) {
       alerts.add(
         _alertChip(
@@ -1268,6 +1284,17 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
         onTap: () => setState(() {
           _section = 3;
           _modSubTab = 0;
+        }),
+      ),
+      (
+        icon: Icons.category_outlined,
+        title: context.t('subject_req.admin_tab_label'),
+        subtitle: context.t('subject_req.admin_module_sub'),
+        badge: snap.pendingSubjectRequestsCount,
+        urgent: false,
+        onTap: () => setState(() {
+          _section = 3;
+          _modSubTab = 2;
         }),
       ),
       (
@@ -2596,34 +2623,48 @@ class _AdminCommandCenterPageState extends State<AdminCommandCenterPage>
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
-              child: Row(
-                children: [
-                  _subTogglePill(
-                    c: c,
-                    label:
-                        '${context.t('admin.hub_mod_reports')} (${snap?.pendingReportsCount ?? 0})',
-                    icon: Icons.flag_outlined,
-                    selected: _modSubTab == 0,
-                    onTap: () => setState(() => _modSubTab = 0),
-                  ),
-                  const SizedBox(width: 8),
-                  _subTogglePill(
-                    c: c,
-                    label:
-                        '${context.t('admin.hub_mod_teachers')} (${snap?.pendingTeacherRequestsCount ?? 0})',
-                    icon: Icons.verified_user_outlined,
-                    selected: _modSubTab == 1,
-                    onTap: () => setState(() => _modSubTab = 1),
-                  ),
-                ],
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _subTogglePill(
+                      c: c,
+                      label:
+                          '${context.t('admin.hub_mod_reports')} (${snap?.pendingReportsCount ?? 0})',
+                      icon: Icons.flag_outlined,
+                      selected: _modSubTab == 0,
+                      onTap: () => setState(() => _modSubTab = 0),
+                    ),
+                    const SizedBox(width: 8),
+                    _subTogglePill(
+                      c: c,
+                      label:
+                          '${context.t('admin.hub_mod_teachers')} (${snap?.pendingTeacherRequestsCount ?? 0})',
+                      icon: Icons.verified_user_outlined,
+                      selected: _modSubTab == 1,
+                      onTap: () => setState(() => _modSubTab = 1),
+                    ),
+                    const SizedBox(width: 8),
+                    _subTogglePill(
+                      c: c,
+                      label:
+                          '${context.t('subject_req.admin_tab_label')} (${snap?.pendingSubjectRequestsCount ?? 0})',
+                      icon: Icons.category_outlined,
+                      selected: _modSubTab == 2,
+                      onTap: () => setState(() => _modSubTab = 2),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
         Expanded(
-          child: _modSubTab == 0
-              ? const AdminReportsPage(embedded: true)
-              : const TeacherRequestsAdminPage(embedded: true),
+          child: switch (_modSubTab) {
+            0 => const AdminReportsPage(embedded: true),
+            1 => const TeacherRequestsAdminPage(embedded: true),
+            _ => const SubjectRequestsAdminPage(embedded: true),
+          },
         ),
       ],
     );
