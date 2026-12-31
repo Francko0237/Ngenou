@@ -118,12 +118,14 @@ class LessonContext {
   String toStaticSystemPrompt() {
     const languageRule =
         'LANGUAGE RULE (ABSOLUTE PRIORITY — NEVER IGNORE THIS):\n'
-        "Always detect the language of the user's LAST message and reply in "
-        'that EXACT same language — no exceptions, no override.\n'
-        '• User writes in English → you reply in English.\n'
-        '• User writes in French  → you reply in French.\n'
-        '• User switches language mid-conversation → you switch immediately.\n'
-        'Do NOT reply in any language other than the one the user just used.\n\n';
+        "Always reply in the exact language of the user's LAST message "
+        '(supported languages include French, English, Spanish, German, Arabic, '
+        'Hindi, Portuguese, and Simplified Chinese). If the message is short or '
+        'ambiguous, use the REQUIRED REPLY LANGUAGE specified in the snapshot.\n'
+        'IMPORTANT: Tool names, schemas, and JSON keys are in English for '
+        'technical reasons ONLY. NEVER let English tool outputs make you switch '
+        'to English. Write 100% of your reply (and any proposed schedule '
+        'plan_title/task titles) strictly in the user\'s language.\n\n';
 
     final isGlobal = sectionTitre == 'Assistant Global Ngenou' ||
         sectionTitre == 'Ngenou Global Assistant';
@@ -209,6 +211,121 @@ class LessonContext {
 ///  Bloc 4 — Message utilisateur (+ boucle d'outils max 2 tours)
 /// ============================================================
 class AiTutorService {
+  static final RegExp _arabicScriptRe = RegExp(r'[\u0600-\u06FF]');
+  static final RegExp _devanagariScriptRe = RegExp(r'[\u0900-\u097F]');
+  static final RegExp _cjkScriptRe = RegExp(r'[\u4E00-\u9FFF]');
+  static final RegExp _letterRe = RegExp(r'[a-zA-Z\u00C0-\u024F\u0600-\u06FF\u0900-\u097F\u4E00-\u9FFF]');
+  static final RegExp _frContractionRe = RegExp(r"\b(j'|l'|d'|c'|qu'|n'|s'|m'|t')");
+
+  static const Map<String, List<String>> _latinStopwords = {
+    'fr': [
+      'le', 'la', 'les', 'un', 'une', 'des', 'est', 'sont', 'suis', 'dans',
+      'pour', 'avec', 'sur', 'pas', 'plus', 'que', 'qui', 'quoi', 'quel',
+      'quelle', 'quels', 'quelles', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes',
+      'son', 'sa', 'ses', 'nous', 'vous', 'bonjour', 'salut', 'merci',
+      'demain', 'aujourd', 'emploi', 'temps', 'cours', 'comment', 'pourquoi',
+      'pouvez', 'peux', 'veux', 'aide', 'aider', 'explique', 'reviser',
+    ],
+    'en': [
+      'the', 'is', 'are', 'was', 'were', 'have', 'has', 'this', 'that',
+      'with', 'for', 'from', 'what', 'when', 'where', 'which', 'how', 'why',
+      'your', 'you', 'my', 'me', 'can', 'could', 'would', 'should', 'please',
+      'hello', 'thanks', 'thank', 'tomorrow', 'today', 'schedule', 'explain',
+      'help', 'study', 'show', 'give', 'need', 'want',
+    ],
+    'es': [
+      'el', 'la', 'los', 'las', 'una', 'es', 'son', 'para', 'con', 'por',
+      'como', 'cual', 'que', 'donde', 'cuando', 'hola', 'gracias', 'manana',
+      'hoy', 'horario', 'mi', 'mis', 'tu', 'tus', 'puedes', 'ayuda', 'explica',
+      'quiero', 'estoy', 'esta', 'tengo', 'sobre', 'porque',
+    ],
+    'de': [
+      'der', 'die', 'das', 'ein', 'eine', 'und', 'ist', 'sind', 'wie', 'was',
+      'wo', 'wann', 'warum', 'ich', 'du', 'mein', 'meine', 'dein', 'nicht',
+      'mit', 'fur', 'auf', 'hallo', 'danke', 'morgen', 'heute', 'zeitplan',
+      'kannst', 'bitte', 'hilfe', 'erklare', 'lernen', 'habe', 'steht', 'meinem',
+    ],
+    'pt': [
+      'o', 'os', 'as', 'uma', 'um', 'nao', 'para', 'com', 'por', 'como',
+      'qual', 'que', 'onde', 'quando', 'ola', 'obrigado', 'obrigada', 'amanha',
+      'hoje', 'horario', 'meu', 'minha', 'seu', 'sua', 'voce', 'pode', 'ajuda',
+      'explique', 'quero', 'estou', 'tenho', 'sobre', 'porque',
+    ],
+  };
+
+  /// Détermine de façon fiable la langue cible de réponse parmi les 8 langues
+  /// supportées par Ngenou. En cas de doute (message court ou ambigu), on
+  /// conserve strictement la langue courante de l'application ([appLanguage]).
+  static AppLanguageOption resolveReplyLanguage(
+    String? userMessage, {
+    AppLanguageOption? appLanguage,
+  }) {
+    final fallback = appLanguage ?? LocaleProvider.currentOption;
+    final raw = (userMessage ?? '').trim();
+    if (raw.isEmpty || _letterRe.allMatches(raw).length < 2) {
+      return fallback;
+    }
+
+    // 1. Détection script (déterministe)
+    if (_arabicScriptRe.hasMatch(raw)) {
+      return LocaleProvider.optionFor('ar');
+    }
+    if (_devanagariScriptRe.hasMatch(raw)) {
+      return LocaleProvider.optionFor('hi');
+    }
+    if (_cjkScriptRe.hasMatch(raw)) {
+      return LocaleProvider.optionFor('zh');
+    }
+
+    // 2. Score lexical & caractères spécifiques pour les langues latines
+    final lower = raw.toLowerCase();
+    final scores = <String, int>{
+      'fr': 0,
+      'en': 0,
+      'es': 0,
+      'de': 0,
+      'pt': 0,
+    };
+
+    if (RegExp(r'[¿¡ñ]').hasMatch(lower)) scores['es'] = scores['es']! + 3;
+    if (RegExp(r'[ßäöü]').hasMatch(lower)) scores['de'] = scores['de']! + 3;
+    if (RegExp(r'[ãõ]').hasMatch(lower)) scores['pt'] = scores['pt']! + 3;
+    if (RegExp(r'[œàùûîôèê]').hasMatch(lower) || _frContractionRe.hasMatch(lower)) {
+      scores['fr'] = scores['fr']! + 2;
+    }
+    if (lower.contains('é') || lower.contains('ç')) {
+      scores['fr'] = scores['fr']! + 1;
+      scores['pt'] = scores['pt']! + 1;
+    }
+
+    final words = lower
+        .replaceAll(RegExp(r"[^a-z\u00C0-\u024F']"), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toSet();
+
+    for (final entry in _latinStopwords.entries) {
+      for (final stop in entry.value) {
+        if (words.contains(stop)) {
+          scores[entry.key] = scores[entry.key]! + 1;
+        }
+      }
+    }
+
+    final sorted = scores.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final best = sorted.first;
+    final second = sorted[1];
+
+    if (best.value >= 2 && best.value > second.value) {
+      return LocaleProvider.optionFor(best.key);
+    }
+    if (scores.containsKey(fallback.code) && scores[fallback.code]! >= 1) {
+      return fallback;
+    }
+    return fallback;
+  }
+
   /// Envoie une question à l'IA via la Edge Function Supabase `ia-proxy`.
   static Future<TutorResponse> ask({
     required LessonContext context,
@@ -239,22 +356,6 @@ class AiTutorService {
         ? AiConfig.maxOutputTokensChatPro
         : AiConfig.maxOutputTokensChatFlash;
 
-    // ── Username + snapshot dynamique ultra-compact (Bloc 3) ─────────────
-    final username = await AuthService.getUsername();
-    final dynamicSnapshot = await AiAppToolsRegistry.buildCompactDynamicContext(
-      username: username,
-      toolContext: toolContext,
-    );
-
-    // ── BLOC 1 : System prompt statique ──────────────────────────────────
-    final baseStaticPrompt = effectiveModel == DeepSeekModel.pro
-        ? context.toStaticSystemPromptWithPro()
-        : context.toStaticSystemPrompt();
-    final langOpt = LocaleProvider.currentOption;
-    final staticPrompt = langOpt.code != 'fr'
-        ? '$baseStaticPrompt\n\nLANGUAGE: The user\'s app language is ${langOpt.englishName} (${langOpt.nativeName}). Respond clearly in ${langOpt.englishName} unless the user writes in another language or asks for another language.'
-        : baseStaticPrompt;
-
     // ── BLOC 2 : Sliding window ───────────────────────────────────────────
     final lastIsUser = history.isNotEmpty && history.last.role == 'user';
     final historyWithoutLast = lastIsUser
@@ -265,6 +366,22 @@ class AiTutorService {
     final windowedHistory = historyWithoutLast.length > windowSize
         ? historyWithoutLast.sublist(historyWithoutLast.length - windowSize)
         : historyWithoutLast;
+
+    // ── Langue de réponse verrouillée sur les 8 langues ──────────────────
+    final replyLang = resolveReplyLanguage(lastUserMessage?.content);
+
+    // ── Username + snapshot dynamique ultra-compact (Bloc 3) ─────────────
+    final username = await AuthService.getUsername();
+    final dynamicSnapshot = await AiAppToolsRegistry.buildCompactDynamicContext(
+      username: username,
+      replyLanguage: replyLang,
+      toolContext: toolContext,
+    );
+
+    // ── BLOC 1 : System prompt 100 % statique (cache de préfixe DeepSeek) ─
+    final staticPrompt = effectiveModel == DeepSeekModel.pro
+        ? context.toStaticSystemPromptWithPro()
+        : context.toStaticSystemPrompt();
 
     // ── Construction initiale des messages ───────────────────────────────
     final loopMessages = <Map<String, dynamic>>[
@@ -412,7 +529,10 @@ class AiTutorService {
         loopMessages.add({
           'role': 'tool',
           'tool_call_id': entry.callId,
-          'content': entry.result.toolOutputJson,
+          'content': AiAppToolsRegistry.attachReplyLanguage(
+            entry.result.toolOutputJson,
+            replyLang,
+          ),
         });
       }
     }

@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ngenou/core/models/study_task.dart';
 import 'package:ngenou/core/models/task_priority.dart';
+import 'package:ngenou/core/providers/locale_provider.dart';
 import 'package:ngenou/core/services/ai_app_tools_registry.dart';
+import 'package:ngenou/core/services/ai_tutor_service.dart';
 
 void main() {
   group('AiAppToolsRegistry declarations & status keys', () {
@@ -163,6 +167,106 @@ void main() {
         }),
         isNull,
       );
+    });
+  });
+
+  group('AiTutorService.resolveReplyLanguage (all 8 languages)', () {
+    test('keeps French for French, short, and ambiguous messages when app is FR', () {
+      final fr = LocaleProvider.optionFor('fr');
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          'Quel est mon emploi du temps demain ?',
+          appLanguage: fr,
+        ).code,
+        'fr',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage('salut', appLanguage: fr).code,
+        'fr',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage('ok', appLanguage: fr).code,
+        'fr',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage('Maths', appLanguage: fr).code,
+        'fr',
+      );
+    });
+
+    test('detects explicit switch to English and all other 6 languages', () {
+      final fr = LocaleProvider.optionFor('fr');
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          'What is my schedule for tomorrow please?',
+          appLanguage: fr,
+        ).code,
+        'en',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          '¿Cuál es mi horario mañana?',
+          appLanguage: fr,
+        ).code,
+        'es',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          'Was steht morgen in meinem Zeitplan?',
+          appLanguage: fr,
+        ).code,
+        'de',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          'ما هو جدولي غداً؟',
+          appLanguage: fr,
+        ).code,
+        'ar',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          'कल मेरा शेड्यूल क्या है?',
+          appLanguage: fr,
+        ).code,
+        'hi',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          'Qual é o meu horário amanhã?',
+          appLanguage: fr,
+        ).code,
+        'pt',
+      );
+      expect(
+        AiTutorService.resolveReplyLanguage(
+          '我明天的日程表是什么？',
+          appLanguage: fr,
+        ).code,
+        'zh',
+      );
+    });
+
+    test('preserves non-FR/EN app language on ambiguous short messages', () {
+      for (final code in ['es', 'de', 'ar', 'hi', 'pt', 'zh']) {
+        final opt = LocaleProvider.optionFor(code);
+        expect(
+          AiTutorService.resolveReplyLanguage('ok', appLanguage: opt).code,
+          code,
+          reason: 'Expected ambiguous message to keep app language $code',
+        );
+      }
+    });
+  });
+
+  group('AiAppToolsRegistry.attachReplyLanguage', () {
+    test('injects _reply_language inside valid JSON object tool output', () {
+      final fr = LocaleProvider.optionFor('fr');
+      final raw = jsonEncode({'range': 'today', 'count': 2});
+      final tagged = AiAppToolsRegistry.attachReplyLanguage(raw, fr);
+      final decoded = jsonDecode(tagged) as Map<String, dynamic>;
+      expect(decoded['count'], 2);
+      expect(decoded['_reply_language'].toString(), contains('Français'));
     });
   });
 }

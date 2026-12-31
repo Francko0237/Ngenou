@@ -177,13 +177,14 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     _input.clear();
     FocusScope.of(context).unfocus();
 
-    final effectiveContext = LocaleProvider.isEnglishGlobal
+    final langOpt = LocaleProvider.currentOption;
+    final effectiveContext = langOpt.code != 'fr'
         ? LessonContext(
             matiereNom: widget.lessonContext.matiereNom,
             notionNom: widget.lessonContext.notionNom,
             sectionTitre: widget.lessonContext.sectionTitre,
             sectionContenu:
-                '${widget.lessonContext.sectionContenu}\n\n[Language instruction: Respond in English. Keep French algorithm pseudocode keywords (Algorithme, Var, Début, Fin, Si, Alors, Sinon, Pour, TantQue, Répéter, Ecrire, Lire, etc.) intact.]',
+                '${widget.lessonContext.sectionContenu}\n\n[App language: ${langOpt.englishName} (${langOpt.nativeName}). Respond strictly in the learner\'s language (default: ${langOpt.nativeName}). Keep French algorithm pseudocode keywords (Algorithme, Var, Début, Fin, Si, Alors, Sinon, Pour, TantQue, Répéter, Ecrire, Lire, etc.) intact.]',
           )
         : widget.lessonContext;
 

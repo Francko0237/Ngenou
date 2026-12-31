@@ -15,7 +15,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/ai_config.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
-import '../../core/providers/locale_provider.dart';
 import '../../core/services/ai_app_tools_registry.dart';
 import '../../core/services/ai_tutor_history_service.dart';
 import '../../core/services/ai_tutor_service.dart';
@@ -227,28 +226,19 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       await customProvider.loadCustomCourses();
     }
 
-    final isEn = LocaleProvider.isEnglishGlobal;
-    return LessonContext(
-      matiereNom: isEn ? 'All projects and courses' : 'Tous les projets et cours',
-      notionNom: isEn ? 'General' : 'Général',
-      sectionTitre: isEn ? 'Ngenou Global Assistant' : 'Assistant Global Ngenou',
-      sectionContenu: isEn
-          ? 'You are Ngenou, a friendly educational assistant built into the Ngenou learning app.\n'
-              'You are speaking to a learner from the home screen.\n\n'
-              'YOUR ROLE:\n'
-              '- Be a warm, encouraging learning companion across any educational topic.\n'
-              '- Use the local app tools to check the learner\'s real timetable, free slots, course progress, outlines, specific lesson content, projects, or daily challenges whenever relevant.\n'
-              '- Never invent personal schedule or progress data: verify it with tools first.\n'
-              '- When suggesting to add study sessions to the timetable, call `propose_schedule_tasks` so the learner gets an interactive confirmation card.\n'
-              '- Stay within an educational and supportive scope.'
-          : 'Tu es Ngenou, un assistant pédagogique bienveillant intégré dans l\'application d\'apprentissage Ngenou.\n'
-              'Tu parles à un apprenant depuis l\'écran d\'accueil.\n\n'
-              'TON RÔLE :\n'
-              '- Sois un compagnon d\'apprentissage chaleureux, encourageant et pédagogique sur tout sujet éducatif.\n'
-              '- Utilise les outils locaux pour vérifier le vrai emploi du temps, les créneaux libres, la progression, les plans ou contenus de leçons, les projets et les défis quotidiens dès que la question l\'exige.\n'
-              '- N\'invente jamais des données personnelles de planning ou de progression : vérifie-les d\'abord avec les outils.\n'
-              '- Quand tu proposes d\'ajouter des séances de révision au planning, appelle `propose_schedule_tasks` pour afficher une carte de confirmation interactive.\n'
-              '- Reste dans le cadre éducatif, bienveillant et lié à l\'apprentissage.',
+    return const LessonContext(
+      matiereNom: 'Tous les projets et cours',
+      notionNom: 'Général',
+      sectionTitre: 'Assistant Global Ngenou',
+      sectionContenu:
+          'Tu es Ngenou, un assistant pédagogique bienveillant intégré dans l\'application d\'apprentissage Ngenou.\n'
+          'Tu parles à un apprenant depuis l\'écran d\'accueil.\n\n'
+          'TON RÔLE :\n'
+          '- Sois un compagnon d\'apprentissage chaleureux, encourageant et pédagogique sur tout sujet éducatif.\n'
+          '- Utilise les outils locaux pour vérifier le vrai emploi du temps, les créneaux libres, la progression, les plans ou contenus de leçons, les projets et les défis quotidiens dès que la question l\'exige.\n'
+          '- N\'invente jamais des données personnelles de planning ou de progression : vérifie-les d\'abord avec les outils.\n'
+          '- Quand tu proposes d\'ajouter des séances de révision au planning, appelle `propose_schedule_tasks` pour afficher une carte de confirmation interactive.\n'
+          '- Reste dans le cadre éducatif, bienveillant et lié à l\'apprentissage.',
     );
   }
 

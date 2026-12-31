@@ -6,6 +6,7 @@ import '../models/study_task.dart';
 import '../models/task_priority.dart';
 import '../providers/custom_courses_provider.dart';
 import '../providers/defis_provider.dart';
+import '../providers/locale_provider.dart';
 import '../providers/progression_provider.dart';
 import '../providers/projets_provider.dart';
 import '../providers/schedule_provider.dart';
@@ -214,7 +215,7 @@ class AiAppToolsRegistry {
       'function': {
         'name': 'propose_schedule_tasks',
         'description':
-            'Propose 1 to 5 study sessions as an interactive card so the learner can add them to their timetable in one tap. Never claim they are already added.',
+            'Propose 1 to 5 study sessions as an interactive card so the learner can add them to their timetable in one tap. Write plan_title and every task title strictly in the learner reply language (never default to English). Never claim they are already added.',
         'parameters': {
           'type': 'object',
           'properties': {
@@ -431,12 +432,12 @@ class AiAppToolsRegistry {
   /// Construit le snapshot dynamique ultra-compact (~60–90 tokens) pour le Bloc 3.
   static Future<String> buildCompactDynamicContext({
     required String username,
+    required AppLanguageOption replyLanguage,
     AiToolContext? toolContext,
   }) async {
     final now = DateTime.now();
     final dateStr = _formatDate(now);
     final timeStr = _formatMinutes(now.hour * 60 + now.minute);
-    final weekday = _weekdayName(now.weekday);
 
     final grade = AuthService.cachedSchoolGrade;
     final progProvider = toolContext?.progression;
@@ -454,7 +455,7 @@ class AiAppToolsRegistry {
       }
     }
     final coursesSummary =
-        courseParts.isEmpty ? 'none' : courseParts.join(', ');
+        courseParts.isEmpty ? '—' : courseParts.join(', ');
 
     int pendingToday = 0;
     try {
@@ -467,17 +468,38 @@ class AiAppToolsRegistry {
     } catch (_) {}
 
     final gradePart =
-        (grade != null && grade.isNotEmpty) ? ', Niveau: $grade' : '';
-    return 'CONTEXTE FRAIS — Apprenant: "$username"$gradePart | '
-        'Date/Heure locale: $dateStr ($weekday) $timeStr | '
-        'Tâches restantes aujourd\'hui: $pendingToday | '
-        'Cours: $coursesSummary.\n'
-        'OUTILS DISPONIBLES: appelle les outils (get_schedule, get_free_slots, '
-        'get_progression, get_course_outline, get_lesson_content, get_projects, '
-        'get_daily_challenges) quand la question porte sur les données de l\'apprenant. '
-        'Pour proposer d\'ajouter 1 à 5 séances au planning, appelle '
-        'propose_schedule_tasks (l\'apprenant validera via la carte interactive). '
-        'RAPPEL LANGUE: réponds dans la même langue que le dernier message utilisateur.';
+        (grade != null && grade.isNotEmpty) ? ', level: $grade' : '';
+    return 'REQUIRED REPLY LANGUAGE: ${replyLanguage.englishName} (${replyLanguage.nativeName}). '
+        'Write 100% of your reply and any proposed schedule titles in ${replyLanguage.nativeName}. '
+        'NEVER switch to English because of English tool names or JSON keys.\n'
+        'LEARNER SNAPSHOT — "$username"$gradePart | '
+        'Local time: $dateStr $timeStr | '
+        'Pending tasks today: $pendingToday | '
+        'Courses: $coursesSummary.\n'
+        'TOOLS: Call local read tools only when the question needs personal app data. '
+        'Call propose_schedule_tasks when proposing 1-5 study sessions (learner confirms via card).';
+  }
+
+  /// Injecte un rappel de langue directement dans le résultat JSON d'un outil
+  /// pour empêcher le modèle de basculer vers l'anglais après un tool_call.
+  static String attachReplyLanguage(
+    String toolJson,
+    AppLanguageOption replyLanguage,
+  ) {
+    final tag =
+        '${replyLanguage.nativeName} (${replyLanguage.englishName}) — reply strictly in ${replyLanguage.nativeName}';
+    try {
+      final decoded = jsonDecode(toolJson);
+      if (decoded is Map) {
+        final map = Map<String, dynamic>.from(decoded);
+        map['_reply_language'] = tag;
+        return jsonEncode(map);
+      }
+    } catch (_) {}
+    const maxBase = _maxToolOutputChars;
+    final clipped =
+        toolJson.length > maxBase ? '${toolJson.substring(0, maxBase)}...' : toolJson;
+    return '$clipped\n[REQUIRED REPLY LANGUAGE: $tag]';
   }
 
   /// Exécute localement un outil demandé par DeepSeek et retourne un JSON compact.
@@ -943,18 +965,5 @@ class AiAppToolsRegistry {
     final h = (totalMinutes ~/ 60).clamp(0, 23);
     final m = (totalMinutes % 60).clamp(0, 59);
     return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-  }
-
-  static String _weekdayName(int weekday) {
-    const names = [
-      'Mon',
-      'Tue',
-      'Wed',
-      'Thu',
-      'Fri',
-      'Sat',
-      'Sun',
-    ];
-    return names[(weekday - 1).clamp(0, 6)];
   }
 }
