@@ -371,7 +371,8 @@
     "student_shortcut_progress_sub": "Consulta puntuaciones, capítulos e insignias",
     "student_shortcut_defis": "Desafíos diarios",
     "student_shortcut_defis_sub": "Cuestionarios rápidos y ejercicios cada día",
-    "choose_language": "Elegir idioma"
+    "choose_language": "Elegir idioma",
+    "language_auto": "Automático (Sistema)"
   },
   "profile": {
     "edit_title": "Editar mi perfil",

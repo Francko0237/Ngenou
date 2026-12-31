@@ -371,7 +371,8 @@
     "student_shortcut_progress_sub": "Ergebnisse, Kapitel und Abzeichen ansehen",
     "student_shortcut_defis": "Tägliche Challenges",
     "student_shortcut_defis_sub": "Jeden Tag schnelle MCQs und Übungen",
-    "choose_language": "Sprache wählen"
+    "choose_language": "Sprache wählen",
+    "language_auto": "Automatisch (System)"
   },
   "profile": {
     "edit_title": "Mein Profil bearbeiten",

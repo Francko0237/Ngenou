@@ -371,7 +371,8 @@
     "student_shortcut_progress_sub": "View scores, chapters and badges",
     "student_shortcut_defis": "Daily challenges",
     "student_shortcut_defis_sub": "Quick MCQs and exercises every day",
-    "choose_language": "Choose language"
+    "choose_language": "Choose language",
+    "language_auto": "Automatic (System)"
   },
   "profile": {
     "edit_title": "Edit my profile",

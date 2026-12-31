@@ -371,7 +371,8 @@
     "student_shortcut_progress_sub": "स्कोर, अध्याय और बैज देखें",
     "student_shortcut_defis": "दैनिक चुनौतियाँ",
     "student_shortcut_defis_sub": "हर दिन त्वरित MCQ और अभ्यास",
-    "choose_language": "भाषा चुनें"
+    "choose_language": "भाषा चुनें",
+    "language_auto": "स्वचालित (सिस्टम)"
   },
   "profile": {
     "edit_title": "मेरी प्रोफ़ाइल संपादित करें",

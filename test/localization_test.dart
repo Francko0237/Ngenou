@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -188,8 +189,44 @@ void main() {
       await provider.setLanguage('en', syncToDb: false);
       expect(provider.languageCode, 'en');
       expect(provider.isEnglish, isTrue);
+      expect(provider.followSystem, isFalse);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(LocaleProvider.prefKey), 'en');
+      expect(prefs.getBool(LocaleProvider.followSystemPrefKey), isFalse);
+    });
+
+    test('multi-locale detection picks first supported OS locale and tracks changes in auto mode', () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = await LocaleProvider.create(
+        deviceLocalesOverride: const [
+          Locale('nl', 'NL'),
+          Locale('de', 'DE'),
+          Locale('en', 'US'),
+        ],
+      );
+      expect(provider.languageCode, 'de');
+      expect(provider.followSystem, isTrue);
+
+      // System locale changes while following system -> auto-updates
+      await provider.handleSystemLocalesChanged(const [Locale('es', 'ES')]);
+      expect(provider.languageCode, 'es');
+
+      // Explicit manual override disables following system
+      await provider.setLanguage('pt', syncToDb: false);
+      expect(provider.followSystem, isFalse);
+      expect(provider.languageCode, 'pt');
+
+      await provider.handleSystemLocalesChanged(const [Locale('fr', 'FR')]);
+      expect(provider.languageCode, 'pt');
+
+      // Re-enabling followSystem immediately syncs with OS locale
+      await provider.setFollowSystem(
+        syncToDb: false,
+        localesOverride: const [Locale('ar', 'SA')],
+      );
+      expect(provider.followSystem, isTrue);
+      expect(provider.languageCode, 'ar');
+      expect(provider.isRtl, isTrue);
     });
 
     test('applyRemoteLanguage overwrites local for supported codes and ignores invalid', () async {

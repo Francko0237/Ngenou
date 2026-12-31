@@ -31,16 +31,19 @@ class AppLanguageOption {
 /// Gère la langue de l'application parmi les 8 langues mondiales supportées.
 ///
 /// Règles :
-/// 1. Premier lancement (aucune valeur locale) : détecte la langue de l'appareil
-///    si elle correspond à une langue supportée, sinon 'en'.
-/// 2. Lancements suivants : plus de détection automatique de l'appareil.
+/// 1. Premier lancement (ou mode `followSystem` actif) : détecte la langue
+///    système via la liste ordonnée des locales de l'appareil (`locales`),
+///    avec fallback `'en'` si aucune langue supportée n'est trouvée.
+/// 2. Tant que `followSystem == true`, tout changement de langue système
+///    (`didChangeLocales`) met automatiquement l'app à jour.
 /// 3. Connexion / récupération de compte : si le compte Supabase possède une
 ///    `preferred_language` supportée, elle écrase la préférence locale.
 ///    Sinon, la préférence locale courante est enregistrée dans le compte.
-/// 4. Changement explicite (page d'authentification ou paramètres) : met à jour
-///    le cache local et synchronise vers Supabase si l'utilisateur est connecté.
+/// 4. Changement manuel explicite : désactive `followSystem`, persiste le
+///    choix localement et synchronise vers Supabase si connecté.
 class LocaleProvider extends ChangeNotifier {
   static const String prefKey = 'app_language_code';
+  static const String followSystemPrefKey = 'app_language_follow_system';
 
   static const List<AppLanguageOption> supportedLanguages = [
     AppLanguageOption(
@@ -152,6 +155,30 @@ class LocaleProvider extends ChangeNotifier {
     return 'en';
   }
 
+  /// Détecte la meilleure langue supportée à partir des locales système ordonnées.
+  static String detectSystemLanguage({
+    List<Locale>? localesOverride,
+    String? deviceLanguageOverride,
+  }) {
+    if (deviceLanguageOverride != null) {
+      final rawLang = deviceLanguageOverride.toLowerCase().trim();
+      final base = rawLang.split(RegExp(r'[-_]')).first;
+      return isSupported(base) ? base : 'en';
+    }
+    try {
+      final candidates = localesOverride ??
+          (PlatformDispatcher.instance.locales.isNotEmpty
+              ? PlatformDispatcher.instance.locales
+              : [PlatformDispatcher.instance.locale]);
+      for (final loc in candidates) {
+        final base =
+            loc.languageCode.toLowerCase().trim().split(RegExp(r'[-_]')).first;
+        if (isSupported(base)) return base;
+      }
+    } catch (_) {}
+    return 'en';
+  }
+
   static AppLanguageOption optionFor(String? code) {
     final normalized = normalizeCode(code);
     return supportedLanguages.firstWhere(
@@ -181,14 +208,17 @@ class LocaleProvider extends ChangeNotifier {
   }
 
   Locale _locale;
+  bool _followSystem;
 
-  LocaleProvider._(this._locale) {
+  LocaleProvider._(this._locale, {bool followSystem = false})
+      : _followSystem = followSystem {
     _currentCode = _locale.languageCode;
     _instance = this;
   }
 
   Locale get locale => _locale;
   String get languageCode => _locale.languageCode;
+  bool get followSystem => _followSystem;
   AppLanguageOption get option => optionFor(_locale.languageCode);
   bool get isFrench => _locale.languageCode == 'fr';
   /// Rétrocompatible : vrai pour toute langue non française (fallback anglais pour `tr(fr, en)`).
@@ -199,42 +229,54 @@ class LocaleProvider extends ChangeNotifier {
       isRtl ? TextDirection.rtl : TextDirection.ltr;
 
   /// Initialise les dictionnaires JSON puis le provider depuis SharedPreferences,
-  /// avec détection unique au 1er lancement.
-  static Future<LocaleProvider> create({String? deviceLanguageOverride}) async {
+  /// avec détection multi-locales au 1er lancement et suivi système tant que
+  /// l'utilisateur n'a pas imposé de langue manuellement.
+  static Future<LocaleProvider> create({
+    String? deviceLanguageOverride,
+    List<Locale>? deviceLocalesOverride,
+  }) async {
     if (!AppL10n.isLoaded) {
       await AppL10n.load();
     }
 
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(prefKey);
+    final savedFollow = prefs.getBool(followSystemPrefKey);
 
-    if (saved != null && isSupported(saved)) {
-      return LocaleProvider._(Locale(saved.toLowerCase().trim()));
+    if (saved == null || savedFollow == true) {
+      final detected = detectSystemLanguage(
+        localesOverride: deviceLocalesOverride,
+        deviceLanguageOverride: deviceLanguageOverride,
+      );
+      await prefs.setBool(followSystemPrefKey, true);
+      await prefs.setString(prefKey, detected);
+      return LocaleProvider._(Locale(detected), followSystem: true);
     }
 
-    // Premier lancement uniquement : détection de la langue de l'appareil
-    String detected = 'en';
-    try {
-      final rawLang = (deviceLanguageOverride ??
-              PlatformDispatcher.instance.locale.languageCode)
-          .toLowerCase()
-          .trim();
-      final base = rawLang.split(RegExp(r'[-_]')).first;
-      detected = isSupported(base) ? base : 'en';
-    } catch (_) {
-      detected = 'en';
+    if (isSupported(saved)) {
+      return LocaleProvider._(
+        Locale(saved.toLowerCase().trim()),
+        followSystem: false,
+      );
     }
 
+    final detected = detectSystemLanguage(
+      localesOverride: deviceLocalesOverride,
+      deviceLanguageOverride: deviceLanguageOverride,
+    );
+    await prefs.setBool(followSystemPrefKey, true);
     await prefs.setString(prefKey, detected);
-    return LocaleProvider._(Locale(detected));
+    return LocaleProvider._(Locale(detected), followSystem: true);
   }
 
   /// Change explicitement la langue vers l'un des 8 codes supportés,
-  /// la persiste localement et l'enregistre dans Supabase si connecté et [syncToDb] == true.
+  /// désactive le suivi automatique système, persiste localement et synchronise
+  /// vers Supabase si l'utilisateur est connecté et [syncToDb] == true.
   Future<void> setLanguage(String code, {bool syncToDb = true}) async {
     final normalized = normalizeCode(code);
-    final changed = _locale.languageCode != normalized;
+    final changed = _locale.languageCode != normalized || _followSystem;
 
+    _followSystem = false;
     _locale = Locale(normalized);
     _currentCode = normalized;
     if (changed) {
@@ -242,11 +284,63 @@ class LocaleProvider extends ChangeNotifier {
     }
 
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(followSystemPrefKey, false);
     await prefs.setString(prefKey, normalized);
 
     if (syncToDb && AuthService.isAuthenticated) {
       // Sauvegarde distante non bloquante (mode hors-ligne toléré)
       AuthService.updatePreferredLanguage(normalized).catchError((_) {});
+    }
+  }
+
+  /// Active le suivi automatique de la langue système et applique immédiatement
+  /// la langue détectée.
+  Future<void> setFollowSystem({
+    bool syncToDb = true,
+    List<Locale>? localesOverride,
+  }) async {
+    final detected = detectSystemLanguage(localesOverride: localesOverride);
+    final changed = !_followSystem || _locale.languageCode != detected;
+
+    _followSystem = true;
+    _locale = Locale(detected);
+    _currentCode = detected;
+    if (changed) {
+      notifyListeners();
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(followSystemPrefKey, true);
+    await prefs.setString(prefKey, detected);
+
+    if (syncToDb && AuthService.isAuthenticated) {
+      AuthService.updatePreferredLanguage(detected).catchError((_) {});
+    }
+  }
+
+  /// Réagit en temps réel aux changements de langue système (`didChangeLocales`)
+  /// uniquement si le mode automatique système est actif.
+  Future<void> handleSystemLocalesChanged(
+    List<Locale>? locales, {
+    bool syncToDb = true,
+  }) async {
+    if (!_followSystem) return;
+    final detected = detectSystemLanguage(localesOverride: locales);
+    if (detected == _locale.languageCode) return;
+
+    _locale = Locale(detected);
+    _currentCode = detected;
+    notifyListeners();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(prefKey, detected);
+
+    if (syncToDb) {
+      try {
+        if (AuthService.isAuthenticated) {
+          AuthService.updatePreferredLanguage(detected).catchError((_) {});
+        }
+      } catch (_) {}
     }
   }
 
@@ -256,12 +350,18 @@ class LocaleProvider extends ChangeNotifier {
     if (!isSupported(clean)) return;
     _currentCode = clean;
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(followSystemPrefKey, false);
     await prefs.setString(prefKey, clean);
 
     final inst = _instance;
-    if (inst != null && inst._locale.languageCode != clean) {
+    if (inst != null) {
+      final changed =
+          inst._followSystem || inst._locale.languageCode != clean;
+      inst._followSystem = false;
       inst._locale = Locale(clean);
-      inst.notifyListeners();
+      if (changed) {
+        inst.notifyListeners();
+      }
     }
   }
 }

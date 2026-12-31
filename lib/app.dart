@@ -456,6 +456,14 @@ class _NgenouAppState extends State<NgenouApp> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeLocales(List<Locale>? locales) {
+    super.didChangeLocales(locales);
+    if (mounted) {
+      context.read<LocaleProvider>().handleSystemLocalesChanged(locales);
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       context.read<ScheduleProvider>().checkDueTasks();

@@ -371,7 +371,8 @@
     "student_shortcut_progress_sub": "查看成绩、章节完成度与徽章",
     "student_shortcut_defis": "每日挑战",
     "student_shortcut_defis_sub": "每天快速练习选择题与编程题",
-    "choose_language": "选择语言"
+    "choose_language": "选择语言",
+    "language_auto": "自动（跟随系统）"
   },
   "profile": {
     "edit_title": "编辑个人资料",

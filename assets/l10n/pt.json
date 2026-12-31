@@ -371,7 +371,8 @@
     "student_shortcut_progress_sub": "Ver notas, capítulos e conquistas",
     "student_shortcut_defis": "Desafios diários",
     "student_shortcut_defis_sub": "Testes rápidos e exercícios todos os dias",
-    "choose_language": "Escolher idioma"
+    "choose_language": "Escolher idioma",
+    "language_auto": "Automático (Sistema)"
   },
   "profile": {
     "edit_title": "Editar meu perfil",

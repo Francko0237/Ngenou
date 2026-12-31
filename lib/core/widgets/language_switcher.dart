@@ -4,8 +4,8 @@ import '../design/design_system.dart';
 import '../localization/app_l10n.dart';
 import '../providers/locale_provider.dart';
 
-/// Sélecteur compact de langue (8 langues) utilisable sur la page d'authentification,
-/// dans les paramètres ou en barre d'action.
+/// Sélecteur compact de langue (Auto Système + 8 langues) utilisable sur la page
+/// d'authentification, dans les paramètres ou en barre d'action.
 class LanguagePillSwitcher extends StatelessWidget {
   const LanguagePillSwitcher({super.key});
 
@@ -106,6 +106,9 @@ class _LanguagePickerContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final localeProvider = context.watch<LocaleProvider>();
     final currentCode = localeProvider.languageCode;
+    final followSystem = localeProvider.followSystem;
+    final detectedOption =
+        LocaleProvider.optionFor(LocaleProvider.detectSystemLanguage());
     final colors = context.colors;
 
     return Padding(
@@ -155,88 +158,138 @@ class _LanguagePickerContent extends StatelessWidget {
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,
-              itemCount: LocaleProvider.supportedLanguages.length,
+              itemCount: LocaleProvider.supportedLanguages.length + 1,
               separatorBuilder: (_, __) => const SizedBox(height: 6),
               itemBuilder: (ctx, idx) {
-                final lang = LocaleProvider.supportedLanguages[idx];
-                final isSelected = lang.code == currentCode;
-                return Material(
-                  color: isSelected
-                      ? colors.primary.withValues(alpha: 0.12)
-                      : colors.subtleSurface,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
+                if (idx == 0) {
+                  final isSelected = followSystem;
+                  return _LanguageTile(
+                    badge: 'AUTO',
+                    title: context.t('settings.language_auto'),
+                    subtitle: detectedOption.nativeName,
+                    isSelected: isSelected,
                     onTap: () {
-                      localeProvider.setLanguage(lang.code);
+                      localeProvider.setFollowSystem();
                       Navigator.of(ctx).pop();
                     },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isSelected ? colors.primary : colors.border,
-                          width: isSelected ? 1.4 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 26,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? colors.primary
-                                  : colors.cardSurface,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: isSelected
-                                    ? colors.primary
-                                    : colors.border,
-                              ),
-                            ),
-                            child: Text(
-                              lang.shortLabel,
-                              style: context.text.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: isSelected
-                                    ? colors.onPrimary
-                                    : colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              lang.nativeName,
-                              style: context.text.bodyMedium?.copyWith(
-                                fontWeight: isSelected
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle_rounded,
-                              size: 20,
-                              color: colors.primary,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  );
+                }
+
+                final lang = LocaleProvider.supportedLanguages[idx - 1];
+                final isSelected = !followSystem && lang.code == currentCode;
+                return _LanguageTile(
+                  badge: lang.shortLabel,
+                  title: lang.nativeName,
+                  isSelected: isSelected,
+                  onTap: () {
+                    localeProvider.setLanguage(lang.code);
+                    Navigator.of(ctx).pop();
+                  },
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LanguageTile extends StatelessWidget {
+  final String badge;
+  final String title;
+  final String? subtitle;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _LanguageTile({
+    required this.badge,
+    required this.title,
+    this.subtitle,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Material(
+      color: isSelected
+          ? colors.primary.withValues(alpha: 0.12)
+          : colors.subtleSurface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? colors.primary : colors.border,
+              width: isSelected ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                constraints: const BoxConstraints(minWidth: 42),
+                height: 26,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected ? colors.primary : colors.cardSurface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isSelected ? colors.primary : colors.border,
+                  ),
+                ),
+                child: Text(
+                  badge,
+                  style: context.text.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: isSelected
+                        ? colors.onPrimary
+                        : colors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: context.text.bodyMedium?.copyWith(
+                        fontWeight:
+                            isSelected ? FontWeight.w800 : FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: context.text.labelSmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (isSelected)
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 20,
+                  color: colors.primary,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -371,7 +371,8 @@
     "student_shortcut_progress_sub": "عرض الدرجات والفصول والشارات",
     "student_shortcut_defis": "التحديات اليومية",
     "student_shortcut_defis_sub": "اختبارات سريعة وتمارين يومية",
-    "choose_language": "اختر اللغة"
+    "choose_language": "اختر اللغة",
+    "language_auto": "تلقائي (لغة النظام)"
   },
   "profile": {
     "edit_title": "تعديل ملفي الشخصي",
