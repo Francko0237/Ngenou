@@ -372,7 +372,9 @@
     "student_shortcut_defis": "التحديات اليومية",
     "student_shortcut_defis_sub": "اختبارات سريعة وتمارين يومية",
     "choose_language": "اختر اللغة",
-    "language_auto": "تلقائي (لغة النظام)"
+    "language_auto": "تلقائي (لغة النظام)",
+    "app_sounds": "أصوات التطبيق",
+    "app_sounds_sub": "مؤثرات صوتية هادئة (الرسائل، الاختبارات، البطاقات)"
   },
   "profile": {
     "edit_title": "تعديل ملفي الشخصي",

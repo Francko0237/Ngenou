@@ -372,7 +372,9 @@
     "student_shortcut_defis": "Desafios diários",
     "student_shortcut_defis_sub": "Testes rápidos e exercícios todos os dias",
     "choose_language": "Escolher idioma",
-    "language_auto": "Automático (Sistema)"
+    "language_auto": "Automático (Sistema)",
+    "app_sounds": "Sons do aplicativo",
+    "app_sounds_sub": "Efeitos sonoros sutis (mensagens, quizzes, flashcards)"
   },
   "profile": {
     "edit_title": "Editar meu perfil",

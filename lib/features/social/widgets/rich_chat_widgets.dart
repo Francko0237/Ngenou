@@ -1838,6 +1838,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
         const RecordConfig(encoder: AudioEncoder.aacLc),
         path: path,
       );
+      ChatSoundService.instance.playRecordStart();
 
       _recordTimer?.cancel();
       _ampSub?.cancel();
@@ -1908,6 +1909,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     final durationMs = (_recordSeconds.clamp(1, 600)) * 1000;
     try {
       final path = await _recorder.stop();
+      ChatSoundService.instance.playRecordStop();
       if (mounted) {
         setState(() {
           _recording = false;

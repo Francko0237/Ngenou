@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/daily_challenge.dart';
+import '../../../core/services/chat_sound_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_chip.dart';
 
@@ -61,6 +62,11 @@ class _QcmSolveWidgetState extends State<QcmSolveWidget>
       _selectedIndex = index;
       _revealed = true;
     });
+    if (index == widget.challenge.bonneReponseIndex) {
+      ChatSoundService.instance.playCorrect();
+    } else {
+      ChatSoundService.instance.playWrong();
+    }
     _revealCtrl.forward();
     widget.onAnswer(index);
   }

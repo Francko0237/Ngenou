@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/design_system.dart';
 import '../localization/app_l10n.dart';
 import '../services/app_update_service.dart';
+import '../services/chat_sound_service.dart';
 import '../services/in_app_updater_service.dart';
 
 /// Boîte de dialogue de mise à jour Ngenou (Android, Windows & Linux).
@@ -116,6 +117,13 @@ class _UpdateDialogState extends State<UpdateDialog> {
       expectedSha256: _expectedSha256,
       onProgress: (p) {
         if (!mounted) return;
+        final prevPhase = _progress.phase;
+        if (prevPhase == InAppUpdatePhase.verifying &&
+            (p.phase == InAppUpdatePhase.installing ||
+                p.phase == InAppUpdatePhase.permissionRequired ||
+                p.phase == InAppUpdatePhase.completed)) {
+          ChatSoundService.instance.playUpdateDone();
+        }
         setState(() => _progress = p);
       },
     );

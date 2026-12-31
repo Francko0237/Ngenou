@@ -372,7 +372,9 @@
     "student_shortcut_defis": "Défis quotidiens",
     "student_shortcut_defis_sub": "QCM et exercices rapides chaque jour",
     "choose_language": "Choisir la langue",
-    "language_auto": "Automatique (Système)"
+    "language_auto": "Automatique (Système)",
+    "app_sounds": "Sons de l'application",
+    "app_sounds_sub": "Effets sonores discrets (messages, quiz, flashcards)"
   },
   "profile": {
     "edit_title": "Éditer mon profil",

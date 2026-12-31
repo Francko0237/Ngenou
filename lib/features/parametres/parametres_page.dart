@@ -18,6 +18,7 @@ import '../../core/services/schedule_notification_service.dart';
 import '../../core/services/adaptive_feed_service.dart';
 import '../../core/services/app_feedback_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/chat_sound_service.dart';
 import '../../core/services/parent_monitoring_service.dart';
 import '../../core/services/social_notifications_service.dart';
 import '../../core/services/social_profile_service.dart';
@@ -58,6 +59,7 @@ class _ParametresPageState extends State<ParametresPage>
   String _userRole = 'student';
   bool _notifFriends = true;
   bool _notifInteractions = true;
+  bool _appSoundsEnabled = true;
   String _schoolLevel = 'secondaire';
   String? _schoolGrade;
   String? _studentCode;
@@ -251,6 +253,7 @@ class _ParametresPageState extends State<ParametresPage>
     }
     final nf = await SocialNotificationsService.isFriendNotifEnabled();
     final ni = await SocialNotificationsService.isInteractionNotifEnabled();
+    final appSounds = await ChatSoundService.instance.loadPreferences();
     // Lire l'avatar depuis profiles Supabase :
     // Priorité : photo choisie par l'utilisateur → photo Google → initiale colorée
     final publicFields = await SocialProfileService.getMyPublicFields();
@@ -272,6 +275,7 @@ class _ParametresPageState extends State<ParametresPage>
         _linkedParents = linkedParents;
         _notifFriends = nf;
         _notifInteractions = ni;
+        _appSoundsEnabled = appSounds;
         _avatarUrl = resolvedUrl;
       });
     }
@@ -1895,6 +1899,23 @@ class _ParametresPageState extends State<ParametresPage>
       padding: EdgeInsets.zero,
       child: Column(
         children: [
+          AppSettingsTile(
+            icon: _appSoundsEnabled
+                ? Icons.volume_up_rounded
+                : Icons.volume_off_rounded,
+            iconColor: _appSoundsEnabled ? c.primary : c.textSecondary,
+            title: context.t('settings.app_sounds'),
+            subtitle: context.t('settings.app_sounds_sub'),
+            trailing: Switch.adaptive(
+              value: _appSoundsEnabled,
+              activeTrackColor: c.primary,
+              onChanged: (v) async {
+                setState(() => _appSoundsEnabled = v);
+                await ChatSoundService.instance.setAppSoundsEnabled(v);
+              },
+            ),
+          ),
+          Divider(height: 1, color: c.divider),
           AppSettingsTile(
             icon: Icons.alarm_rounded,
             iconColor: c.info,

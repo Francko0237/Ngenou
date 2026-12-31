@@ -33,7 +33,21 @@ class ScheduleNotificationService {
   // avec un nouvel ID, ce qui contourne son cache de paramètres.
   static const int _channelVersion = 3;
   static const String _channelBase = 'ngenou_alarm_v$_channelVersion';
-  static const String _updatesChannelId = 'ngenou_updates_v1';
+  static const String _updatesChannelId = 'ngenou_updates_v2';
+  static const String _notifMessageChannelId = 'ngenou_notif_message_v1';
+  static const String _notifReactionChannelId = 'ngenou_notif_reaction_v1';
+  static const String _notifCommentChannelId = 'ngenou_notif_comment_v1';
+  static const String _notifFriendChannelId = 'ngenou_notif_friend_v1';
+  static const String _notifDefaultChannelId = 'ngenou_notif_default_v1';
+
+  static const Set<String> _preservedNotifChannels = {
+    _updatesChannelId,
+    _notifMessageChannelId,
+    _notifReactionChannelId,
+    _notifCommentChannelId,
+    _notifFriendChannelId,
+    _notifDefaultChannelId,
+  };
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -79,21 +93,168 @@ class ScheduleNotificationService {
     final existing = await androidPlugin.getNotificationChannels() ?? [];
 
     // Supprimer tous les canaux Ngenou d'alarme qui ne correspondent PAS au canal actuel
-    // (en préservant le canal dédié aux mises à jour de l'application).
+    // (en préservant les canaux dédiés aux notifications et mises à jour).
     for (final ch in existing) {
       if (ch.id.startsWith('ngenou') &&
           ch.id != channelId &&
-          ch.id != _updatesChannelId) {
+          !_preservedNotifChannels.contains(ch.id)) {
         await androidPlugin.deleteNotificationChannel(ch.id);
         debugPrint('Deleted old channel: ${ch.id}');
       }
     }
+
+    await _ensureSocialNotificationChannels(androidPlugin);
 
     // Créer le canal actuel s'il n'existe pas encore
     final alreadyExists = existing.any((ch) => ch.id == channelId);
     if (!alreadyExists) {
       await _createChannel(androidPlugin, channelId, soundName);
       debugPrint('Created channel: $channelId');
+    }
+  }
+
+  /// Crée les canaux Android dédiés avec chacun son propre son `res/raw/notif_*.wav`.
+  static Future<void> _ensureSocialNotificationChannels(
+    AndroidFlutterLocalNotificationsPlugin plugin,
+  ) async {
+    final specs = <({String id, String name, String desc, String rawSound})>[
+      (
+        id: _updatesChannelId,
+        name: AppL10n.tr('update.channel_name'),
+        desc: AppL10n.tr('update.channel_desc'),
+        rawSound: 'notif_update',
+      ),
+      (
+        id: _notifMessageChannelId,
+        name: 'Messages',
+        desc: 'Nouveaux messages privés et de groupe',
+        rawSound: 'notif_message',
+      ),
+      (
+        id: _notifReactionChannelId,
+        name: 'Réactions',
+        desc: 'Mentions Utile et réactions sur vos publications',
+        rawSound: 'notif_reaction',
+      ),
+      (
+        id: _notifCommentChannelId,
+        name: 'Commentaires',
+        desc: 'Nouveaux commentaires sur vos publications',
+        rawSound: 'notif_comment',
+      ),
+      (
+        id: _notifFriendChannelId,
+        name: 'Amis',
+        desc: 'Demandes et acceptations d\'amis',
+        rawSound: 'notif_friend',
+      ),
+      (
+        id: _notifDefaultChannelId,
+        name: 'Notifications générales',
+        desc: 'Cours partagés, validations et autres alertes Ngenou',
+        rawSound: 'notif_default',
+      ),
+    ];
+
+    for (final s in specs) {
+      await plugin.createNotificationChannel(
+        AndroidNotificationChannel(
+          s.id,
+          s.name,
+          description: s.desc,
+          importance: Importance.high,
+          playSound: true,
+          sound: RawResourceAndroidNotificationSound(s.rawSound),
+          enableVibration: true,
+          audioAttributesUsage: AudioAttributesUsage.notification,
+        ),
+      );
+    }
+  }
+
+  /// Retourne l'identifiant de canal Android et la ressource sonore `res/raw`
+  /// associés à un type de notification Ngenou.
+  static ({String channelId, String rawSound, String channelName})
+      notificationChannelForType(String type) {
+    return switch (type) {
+      'direct_message' => (
+        channelId: _notifMessageChannelId,
+        rawSound: 'notif_message',
+        channelName: 'Messages',
+      ),
+      'post_reaction' => (
+        channelId: _notifReactionChannelId,
+        rawSound: 'notif_reaction',
+        channelName: 'Réactions',
+      ),
+      'post_comment' => (
+        channelId: _notifCommentChannelId,
+        rawSound: 'notif_comment',
+        channelName: 'Commentaires',
+      ),
+      'friend_request' || 'friend_accepted' => (
+        channelId: _notifFriendChannelId,
+        rawSound: 'notif_friend',
+        channelName: 'Amis',
+      ),
+      'app_update' || 'new_release' => (
+        channelId: _updatesChannelId,
+        rawSound: 'notif_update',
+        channelName: AppL10n.tr('update.channel_name'),
+      ),
+      _ => (
+        channelId: _notifDefaultChannelId,
+        rawSound: 'notif_default',
+        channelName: 'Notifications générales',
+      ),
+    };
+  }
+
+  /// Affiche une notification système utilisant le canal et le son propres au [type].
+  static Future<void> showTypedNotification({
+    required String type,
+    required String title,
+    required String body,
+    String? dedupeKey,
+    String? payload,
+  }) async {
+    if (!Platform.isAndroid && !Platform.isLinux) return;
+    try {
+      if (!_initialized) await init();
+      final enabled = await areNotificationsEnabled();
+      if (!enabled) return;
+
+      final spec = notificationChannelForType(type);
+      final notifId = _notifIdForTask(
+        dedupeKey ?? '${type}_${DateTime.now().millisecondsSinceEpoch}',
+      );
+
+      await _plugin.show(
+        notifId,
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            spec.channelId,
+            spec.channelName,
+            importance: Importance.high,
+            priority: Priority.high,
+            sound: RawResourceAndroidNotificationSound(spec.rawSound),
+            icon: '@mipmap/ic_launcher',
+            largeIcon: const DrawableResourceAndroidBitmap(
+              '@mipmap/ic_launcher',
+            ),
+            color: const Color(0xFF101B3A),
+            autoCancel: true,
+          ),
+          linux: const LinuxNotificationDetails(
+            urgency: LinuxNotificationUrgency.normal,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (e) {
+      debugPrint('showTypedNotification error: $e');
     }
   }
 
@@ -678,6 +839,7 @@ class ScheduleNotificationService {
             description: AppL10n.tr('update.channel_desc'),
             importance: Importance.high,
             playSound: true,
+            sound: const RawResourceAndroidNotificationSound('notif_update'),
             enableVibration: true,
             audioAttributesUsage: AudioAttributesUsage.notification,
           ),
@@ -700,6 +862,7 @@ class ScheduleNotificationService {
             channelDescription: AppL10n.tr('update.channel_desc'),
             importance: Importance.high,
             priority: Priority.high,
+            sound: const RawResourceAndroidNotificationSound('notif_update'),
             icon: '@mipmap/ic_launcher',
             largeIcon: const DrawableResourceAndroidBitmap(
               '@mipmap/ic_launcher',

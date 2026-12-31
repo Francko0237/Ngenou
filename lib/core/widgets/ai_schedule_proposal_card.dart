@@ -6,6 +6,7 @@ import '../localization/app_l10n.dart';
 import '../models/task_priority.dart';
 import '../providers/schedule_provider.dart';
 import '../services/ai_app_tools_registry.dart';
+import '../services/chat_sound_service.dart';
 import 'app_button.dart';
 
 /// Carte interactive affichée sous une réponse IA lorsque Ngenou propose
@@ -60,6 +61,7 @@ class _AiScheduleProposalCardState extends State<AiScheduleProposalCard> {
         );
       }
       if (!mounted) return;
+      ChatSoundService.instance.playAdded();
       final count = _tasks.length;
       setState(() {
         _saving = false;

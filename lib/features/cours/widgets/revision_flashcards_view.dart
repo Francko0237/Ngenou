@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
+import '../../../core/services/chat_sound_service.dart';
 import '../../../core/utils/lesson_content_parser.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -79,6 +80,7 @@ class _RevisionFlashcardsViewState extends State<RevisionFlashcardsView>
 
   void _flip() {
     if (_completed || _queue.isEmpty) return;
+    ChatSoundService.instance.playFlip();
     setState(() => _isFlipped = !_isFlipped);
     if (_isFlipped) {
       _flipCtrl.forward();
@@ -93,9 +95,15 @@ class _RevisionFlashcardsViewState extends State<RevisionFlashcardsView>
     final idx = _originalIndex[card];
     if (idx != null) _masteredOriginalIndices.add(idx);
     _flipCtrl.value = 0;
+    final deckDone = _queue.isEmpty;
+    if (deckDone) {
+      ChatSoundService.instance.playSuccess();
+    } else {
+      ChatSoundService.instance.playCorrect();
+    }
     setState(() {
       _isFlipped = false;
-      if (_queue.isEmpty) {
+      if (deckDone) {
         _completed = true;
         widget.onDeckCompleted();
       }

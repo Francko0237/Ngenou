@@ -372,7 +372,9 @@
     "student_shortcut_defis": "दैनिक चुनौतियाँ",
     "student_shortcut_defis_sub": "हर दिन त्वरित MCQ और अभ्यास",
     "choose_language": "भाषा चुनें",
-    "language_auto": "स्वचालित (सिस्टम)"
+    "language_auto": "स्वचालित (सिस्टम)",
+    "app_sounds": "ऐप की ध्वनियाँ",
+    "app_sounds_sub": "हल्के ध्वनि प्रभाव (संदेश, क्विज़, फ़्लैशकार्ड)"
   },
   "profile": {
     "edit_title": "मेरी प्रोफ़ाइल संपादित करें",

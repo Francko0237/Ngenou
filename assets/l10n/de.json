@@ -372,7 +372,9 @@
     "student_shortcut_defis": "Tägliche Challenges",
     "student_shortcut_defis_sub": "Jeden Tag schnelle MCQs und Übungen",
     "choose_language": "Sprache wählen",
-    "language_auto": "Automatisch (System)"
+    "language_auto": "Automatisch (System)",
+    "app_sounds": "App-Sounds",
+    "app_sounds_sub": "Dezente Toneffekte (Nachrichten, Quiz, Karteikarten)"
   },
   "profile": {
     "edit_title": "Mein Profil bearbeiten",
