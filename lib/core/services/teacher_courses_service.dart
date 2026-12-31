@@ -10,6 +10,11 @@ import 'smart_cache.dart';
 class TeacherCoursesService {
   static final SupabaseClient _client = Supabase.instance.client;
 
+  /// Incrémenté à chaque création / modification / suppression / validation
+  /// pour rafraîchir automatiquement l'Espace Enseignant (monté en IndexedStack).
+  static final ValueNotifier<int> teacherCoursesVersion = ValueNotifier<int>(0);
+  static void notifyCoursesChanged() => teacherCoursesVersion.value++;
+
   static List<TeacherCourseItem> _cachedCatalog = [];
   static final Set<String> _publicMatiereIds = {};
   static bool _hasLoadedPersistedPublicIds = false;
@@ -187,6 +192,7 @@ class TeacherCoursesService {
     required String schoolLevel,
     String? classe,
     String? subjectId,
+    String? pendingSubjectRequestId,
     String? matiereNomOverride,
     String? coverImageUrl,
     bool isPublished = true,
@@ -211,6 +217,11 @@ class TeacherCoursesService {
         ? schoolLevel.toLowerCase()
         : 'secondaire';
 
+    final cleanPendingId = pendingSubjectRequestId?.trim();
+    final hasPendingSubject =
+        cleanPendingId != null && cleanPendingId.isNotEmpty;
+    final effectivePublished = hasPendingSubject ? false : isPublished;
+
     final payload = {
       'teacher_id': user.id,
       'teacher_name': teacherName,
@@ -219,8 +230,9 @@ class TeacherCoursesService {
       'description': package.matiere.description,
       'school_level': sanitizedLevel,
       if (classe != null && classe.trim().isNotEmpty) 'classe': classe.trim(),
-      if (subjectId != null && subjectId.trim().isNotEmpty)
+      if (!hasPendingSubject && subjectId != null && subjectId.trim().isNotEmpty)
         'subject_id': subjectId.trim(),
+      if (hasPendingSubject) 'pending_subject_request_id': cleanPendingId,
       if (coverImageUrl != null && coverImageUrl.trim().isNotEmpty)
         'cover_image_url': coverImageUrl.trim(),
       'matiere_nom': (matiereNomOverride != null && matiereNomOverride.trim().isNotEmpty)
@@ -230,7 +242,7 @@ class TeacherCoursesService {
       'couleur': CustomCoursePackage.colorToHex(package.matiere.couleur),
       'duration_minutes': package.matiere.durationMinutes,
       'json_data': package.toJson(),
-      'is_published': isPublished,
+      'is_published': effectivePublished,
     };
 
     final response = await _client
@@ -240,9 +252,12 @@ class TeacherCoursesService {
         .single();
 
     final item = TeacherCourseItem.fromJson(response);
-    markAsPublic(item.matiereId);
+    if (item.isPublished) {
+      markAsPublic(item.matiereId);
+    }
     SmartCache.instance.invalidatePrefix('courses:');
     SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
+    notifyCoursesChanged();
     return item;
   }
 
@@ -254,6 +269,7 @@ class TeacherCoursesService {
         .eq('id', courseId);
     SmartCache.instance.invalidatePrefix('courses:');
     SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
+    notifyCoursesChanged();
   }
 
   /// Met à jour un cours existant (json_data + titre + description)
@@ -272,6 +288,7 @@ class TeacherCoursesService {
     }).eq('id', courseId);
     SmartCache.instance.invalidatePrefix('courses:');
     SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
+    notifyCoursesChanged();
   }
 
   /// Renomme un cours (titre + description) sans toucher au json_data
@@ -287,6 +304,7 @@ class TeacherCoursesService {
     }).eq('id', courseId);
     SmartCache.instance.invalidatePrefix('courses:');
     SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
+    notifyCoursesChanged();
   }
 
   /// Supprime un cours enseignant
@@ -297,6 +315,7 @@ class TeacherCoursesService {
         .eq('id', courseId);
     SmartCache.instance.invalidatePrefix('courses:');
     SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
+    notifyCoursesChanged();
   }
 
   /// Incrémente le compteur de téléchargements d'un cours via RPC

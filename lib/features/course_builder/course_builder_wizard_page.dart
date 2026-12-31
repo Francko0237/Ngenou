@@ -59,6 +59,8 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
   bool _hasDocuments = false;
   List<CatalogSubject> _availableSubjects = const [];
   CatalogSubject? _selectedCatalogSubject;
+  List<CatalogSubjectRequest> _myPendingRequests = const [];
+  CatalogSubjectRequest? _selectedPendingSubjectRequest;
   bool _loadingSubjects = false;
   final List<String> _chapitres = [];
   DeepSeekModel _selectedModel = DeepSeekModel.flash;
@@ -110,17 +112,33 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
     setState(() => _loadingSubjects = true);
     try {
       final cls = _classeCtrl.text.trim();
-      final list = await CatalogSubjectsService.fetchSubjects(
-        schoolLevel: _schoolLevel,
-        classe: cls.isEmpty ? null : cls,
-        forceRefresh: forceRefresh,
-      );
+      final isEducator = _userRole == 'teacher' || _userRole == 'admin';
+      final results = await Future.wait([
+        CatalogSubjectsService.fetchSubjects(
+          schoolLevel: _schoolLevel,
+          classe: cls.isEmpty ? null : cls,
+          forceRefresh: forceRefresh,
+        ),
+        if (isEducator)
+          CatalogSubjectsService.fetchMyPendingRequests(
+            classe: cls.isEmpty ? null : cls,
+          )
+        else
+          Future.value(const <CatalogSubjectRequest>[]),
+      ]);
       if (!mounted) return;
+      final list = results[0] as List<CatalogSubject>;
+      final pending = results[1] as List<CatalogSubjectRequest>;
       setState(() {
         _availableSubjects = list;
+        _myPendingRequests = pending;
         if (_selectedCatalogSubject != null &&
             !list.any((s) => s.id == _selectedCatalogSubject!.id)) {
           _selectedCatalogSubject = null;
+        }
+        if (_selectedPendingSubjectRequest != null &&
+            !pending.any((r) => r.id == _selectedPendingSubjectRequest!.id)) {
+          _selectedPendingSubjectRequest = null;
         }
         _loadingSubjects = false;
       });
@@ -163,7 +181,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       '#EC4899',
     ];
 
-    final submitted = await showDialog<bool>(
+    final submitted = await showDialog<CatalogSubjectRequest?>(
       context: context,
       builder: (ctx) {
         final c = ctx.colors;
@@ -351,7 +369,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
             ),
             actions: [
               TextButton(
-                onPressed: submitting ? null : () => Navigator.pop(ctx, false),
+                onPressed: submitting ? null : () => Navigator.pop(ctx, null),
                 child: Text(ctx.tRead('common.cancel')),
               ),
               FilledButton(
@@ -364,7 +382,8 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                         }
                         setDlg(() => submitting = true);
                         try {
-                          await CatalogSubjectsService.submitSubjectRequest(
+                          final created =
+                              await CatalogSubjectsService.submitSubjectRequest(
                             subjectName: nameCtrl.text.trim(),
                             description: descCtrl.text.trim(),
                             iconKey: selectedIcon,
@@ -372,7 +391,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                             requestedClasses: selectedClasses.toList(),
                             isMultiClass: isMultiClass,
                           );
-                          if (ctx.mounted) Navigator.pop(ctx, true);
+                          if (ctx.mounted) Navigator.pop(ctx, created);
                         } catch (e) {
                           setDlg(() => submitting = false);
                           if (ctx.mounted) {
@@ -405,7 +424,14 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
     nameCtrl.dispose();
     descCtrl.dispose();
 
-    if (submitted == true && mounted) {
+    if (submitted != null && mounted) {
+      setState(() {
+        if (!_myPendingRequests.any((r) => r.id == submitted.id)) {
+          _myPendingRequests = [submitted, ..._myPendingRequests];
+        }
+        _selectedPendingSubjectRequest = submitted;
+        _selectedCatalogSubject = null;
+      });
       _snack(context.tRead('subject_req.sent_success'));
     }
   }
@@ -473,6 +499,12 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
     if (_step == 0) {
       if (_nomCtrl.text.trim().isEmpty) return context.tRead('builder_ui.err_course_name');
       if (_classeCtrl.text.trim().isEmpty) return context.tRead('builder_ui.err_target_class');
+      final isEducator = _userRole == 'teacher' || _userRole == 'admin';
+      if (isEducator &&
+          _selectedCatalogSubject == null &&
+          _selectedPendingSubjectRequest == null) {
+        return context.tRead('subject_req.err_subject_required');
+      }
     }
     return null;
   }
@@ -684,6 +716,9 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                           coverImageUrl: _coverImageUrl,
                           availableSubjects: _availableSubjects,
                           selectedCatalogSubject: _selectedCatalogSubject,
+                          myPendingRequests: _myPendingRequests,
+                          selectedPendingRequest:
+                              _selectedPendingSubjectRequest,
                           loadingSubjects: _loadingSubjects,
                           isDark: isDark,
                           primary: primary,
@@ -693,6 +728,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                               _schoolLevel = v;
                               _classeCtrl.text = _suggestedClasses(v).last;
                               _selectedCatalogSubject = null;
+                              _selectedPendingSubjectRequest = null;
                             });
                             _loadSubjectsForCurrentClass();
                           },
@@ -701,7 +737,20 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                             _loadSubjectsForCurrentClass();
                           },
                           onSubjectSelected: (subj) {
-                            setState(() => _selectedCatalogSubject = subj);
+                            setState(() {
+                              _selectedCatalogSubject = subj;
+                              if (subj != null) {
+                                _selectedPendingSubjectRequest = null;
+                              }
+                            });
+                          },
+                          onPendingRequestSelected: (req) {
+                            setState(() {
+                              _selectedPendingSubjectRequest = req;
+                              if (req != null) {
+                                _selectedCatalogSubject = null;
+                              }
+                            });
                           },
                           onProposeSubject: _openProposeSubjectDialog,
                           suggestedClasses: _suggestedClasses(_schoolLevel),
@@ -1228,6 +1277,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
       if (currentGenId != _activeGenerationId || !mounted) return;
 
       TeacherCourseItem? publishedCourse;
+      final isPendingSubject = _selectedPendingSubjectRequest != null;
       if (role == 'teacher' || role == 'admin') {
         try {
           publishedCourse = await TeacherCoursesService.publishCourse(
@@ -1236,13 +1286,24 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
             classe: _classeCtrl.text.trim().isNotEmpty
                 ? _classeCtrl.text.trim()
                 : null,
-            subjectId: _selectedCatalogSubject?.id,
-            matiereNomOverride: _selectedCatalogSubject?.name,
+            subjectId: isPendingSubject ? null : _selectedCatalogSubject?.id,
+            pendingSubjectRequestId: _selectedPendingSubjectRequest?.id,
+            matiereNomOverride: isPendingSubject
+                ? _selectedPendingSubjectRequest!.subjectName
+                : _selectedCatalogSubject?.name,
             coverImageUrl: _coverImageUrl,
-            isPublished: true,
+            isPublished: !isPendingSubject,
           );
         } catch (e) {
           debugPrint('Erreur publication : $e');
+          if (mounted) {
+            _snack(
+              context.tRead(
+                'subject_req.publish_error_toast',
+                {'error': formatUserError(e)},
+              ),
+            );
+          }
         }
       }
 
@@ -1255,6 +1316,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
           builder: (_) => _CourseCreatedDialog(
             courseName: pkg.matiere.nom,
             isTeacher: role == 'teacher' || role == 'admin',
+            isPendingSubjectApproval: isPendingSubject,
           ),
         );
         if (!mounted || currentGenId != _activeGenerationId) return;
@@ -1636,6 +1698,8 @@ class _StepInfos extends StatelessWidget {
   final String? userRole, coverImageUrl;
   final List<CatalogSubject> availableSubjects;
   final CatalogSubject? selectedCatalogSubject;
+  final List<CatalogSubjectRequest> myPendingRequests;
+  final CatalogSubjectRequest? selectedPendingRequest;
   final bool loadingSubjects;
   final bool isDark;
   final Color primary;
@@ -1643,6 +1707,7 @@ class _StepInfos extends StatelessWidget {
   final void Function(String) onSchoolLevelChanged;
   final VoidCallback onClasseChanged;
   final void Function(CatalogSubject?) onSubjectSelected;
+  final void Function(CatalogSubjectRequest?) onPendingRequestSelected;
   final VoidCallback onProposeSubject;
   final List<String> suggestedClasses;
   final Future<void> Function(ImageSource) onCoverPick;
@@ -1657,6 +1722,8 @@ class _StepInfos extends StatelessWidget {
     required this.coverImageUrl,
     required this.availableSubjects,
     required this.selectedCatalogSubject,
+    required this.myPendingRequests,
+    required this.selectedPendingRequest,
     required this.loadingSubjects,
     required this.isDark,
     required this.primary,
@@ -1664,6 +1731,7 @@ class _StepInfos extends StatelessWidget {
     required this.onSchoolLevelChanged,
     required this.onClasseChanged,
     required this.onSubjectSelected,
+    required this.onPendingRequestSelected,
     required this.onProposeSubject,
     required this.suggestedClasses,
     required this.onCoverPick,
@@ -1687,41 +1755,6 @@ class _StepInfos extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
       children: [
-        // Badge enseignant
-        if (isEducator) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: c.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: c.primary.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.verified_user_rounded,
-                  color: c.primary,
-                  size: 18,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    context.t('builder_ui.teacher_badge_info'),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: c.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-
         _SectionLabel(label: context.t('builder_ui.course_name_label'), isDark: isDark),
         const SizedBox(height: 8),
         TextFormField(
@@ -1896,7 +1929,7 @@ class _StepInfos extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  cls,
+                  CatalogTaxonomy.displayLabel(cls),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
@@ -1945,7 +1978,7 @@ class _StepInfos extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 10),
               child: LinearProgressIndicator(minHeight: 2),
             )
-          else if (availableSubjects.isEmpty)
+          else if (availableSubjects.isEmpty && myPendingRequests.isEmpty)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -1962,26 +1995,53 @@ class _StepInfos extends StatelessWidget {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: availableSubjects.map((subj) {
-                final sel = selectedCatalogSubject?.id == subj.id;
-                final accent = CustomCoursePackage.colorFromHex(subj.colorHex);
-                return ChoiceChip(
-                  avatar: Icon(
-                    CustomCoursePackage.iconFromKey(subj.iconKey),
-                    size: 15,
-                    color: sel ? c.onPrimary : accent,
-                  ),
-                  label: Text(subj.name),
-                  selected: sel,
-                  selectedColor: c.primary,
-                  labelStyle: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                    color: sel ? c.onPrimary : c.textPrimary,
-                  ),
-                  onSelected: (v) => onSubjectSelected(v ? subj : null),
-                );
-              }).toList(),
+              children: [
+                ...availableSubjects.map((subj) {
+                  final sel = selectedCatalogSubject?.id == subj.id;
+                  final accent = CustomCoursePackage.colorFromHex(subj.colorHex);
+                  return ChoiceChip(
+                    avatar: Icon(
+                      CustomCoursePackage.iconFromKey(subj.iconKey),
+                      size: 15,
+                      color: sel ? c.onPrimary : accent,
+                    ),
+                    label: Text(subj.name),
+                    selected: sel,
+                    selectedColor: c.primary,
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                      color: sel ? c.onPrimary : c.textPrimary,
+                    ),
+                    onSelected: (v) => onSubjectSelected(v ? subj : null),
+                  );
+                }),
+                ...myPendingRequests.map((req) {
+                  final sel = selectedPendingRequest?.id == req.id;
+                  return ChoiceChip(
+                    avatar: Icon(
+                      Icons.hourglass_top_rounded,
+                      size: 15,
+                      color: sel ? c.onPrimary : c.warning,
+                    ),
+                    label: Text(
+                      '${req.subjectName} · ${context.t('subject_req.pending_chip_tag')}',
+                    ),
+                    selected: sel,
+                    selectedColor: c.warning,
+                    backgroundColor: c.warning.withValues(alpha: 0.1),
+                    side: BorderSide(
+                      color: c.warning.withValues(alpha: sel ? 0.9 : 0.45),
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: sel ? FontWeight.w700 : FontWeight.w600,
+                      color: sel ? c.onPrimary : c.warning,
+                    ),
+                    onSelected: (v) => onPendingRequestSelected(v ? req : null),
+                  );
+                }),
+              ],
             ),
           const SizedBox(height: 6),
           Text(
@@ -3469,10 +3529,12 @@ class _Divider extends StatelessWidget {
 class _CourseCreatedDialog extends StatelessWidget {
   final String courseName;
   final bool isTeacher;
+  final bool isPendingSubjectApproval;
 
   const _CourseCreatedDialog({
     required this.courseName,
     required this.isTeacher,
+    this.isPendingSubjectApproval = false,
   });
 
   @override
@@ -3556,18 +3618,36 @@ class _CourseCreatedDialog extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: c.success.withValues(alpha: 0.12),
+                  color: (isPendingSubjectApproval ? c.warning : c.success)
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
-                  border: Border.all(color: c.success.withValues(alpha: 0.28)),
+                  border: Border.all(
+                    color: (isPendingSubjectApproval ? c.warning : c.success)
+                        .withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Text(
-                  context.tRead('builder_ui.published_badge'),
+                  isPendingSubjectApproval
+                      ? context.tRead('subject_req.pending_course_badge')
+                      : context.tRead('builder_ui.published_badge'),
+                  textAlign: TextAlign.center,
                   style: context.text.labelSmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: c.success,
+                    color: isPendingSubjectApproval ? c.warning : c.success,
                   ),
                 ),
               ),
+              if (isPendingSubjectApproval) ...[
+                const SizedBox(height: 8),
+                Text(
+                  context.tRead('subject_req.created_pending_subject_note'),
+                  textAlign: TextAlign.center,
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ],
             const SizedBox(height: 24),
             SizedBox(

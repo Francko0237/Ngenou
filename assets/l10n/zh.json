@@ -3166,7 +3166,13 @@
     "scope_multi": "多个年级",
     "icon_label": "图标与颜色",
     "send_request_btn": "提交给管理员",
-    "sent_success": "申请已发送给管理员！审核结果将及时通知您。"
+    "sent_success": "申请已发送给管理员！审核结果将及时通知您。",
+    "err_subject_required": "请从公开课程目录中选择一个科目，或添加新科目。",
+    "pending_chip_tag": "待审核",
+    "pending_course_badge": "等待科目审核",
+    "pending_publish_blocked": "管理员审核通过新科目后，该课程将自动发布。",
+    "created_pending_subject_note": "你的课程已保存在教师空间中。管理员审核通过新科目后，将对所有人可见。",
+    "publish_error_toast": "本地课程已创建，但同步到教师空间失败：{error}"
   },
   "flashcards": {
     "badge_mode": "复习闪卡",

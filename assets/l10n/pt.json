@@ -3166,7 +3166,13 @@
     "scope_multi": "Várias turmas",
     "icon_label": "Ícone e cor",
     "send_request_btn": "Enviar ao admin",
-    "sent_success": "Proposta enviada aos administradores! Você será notificado(a) após a análise."
+    "sent_success": "Proposta enviada aos administradores! Você será notificado(a) após a análise.",
+    "err_subject_required": "Selecione uma matéria do catálogo público ou adicione uma nova.",
+    "pending_chip_tag": "Pendente",
+    "pending_course_badge": "Aguardando aprovação da matéria",
+    "pending_publish_blocked": "Este curso será publicado automaticamente assim que um administrador aprovar a nova matéria.",
+    "created_pending_subject_note": "Seu curso foi salvo no seu Espaço Docente. Ele ficará visível para todos assim que um administrador aprovar a nova matéria.",
+    "publish_error_toast": "Curso local criado, mas a sincronização com o Espaço Docente falhou: {error}"
   },
   "flashcards": {
     "badge_mode": "Flashcards de Revisão",

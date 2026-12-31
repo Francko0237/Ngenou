@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../localization/app_l10n.dart';
 import 'auth_service.dart';
+import 'smart_cache.dart';
+import 'teacher_courses_service.dart';
 
 /// Taxonomie officielle des classes par niveau scolaire.
 class CatalogTaxonomy {
@@ -171,7 +173,7 @@ class CatalogSubjectsService {
     }).toList();
   }
 
-  static Future<void> submitSubjectRequest({
+  static Future<CatalogSubjectRequest> submitSubjectRequest({
     required String subjectName,
     String description = '',
     String iconKey = 'book',
@@ -190,17 +192,60 @@ class CatalogSubjectsService {
       throw Exception('Veuillez sélectionner au moins une classe.');
     }
     final name = await AuthService.getUsername();
-    await _client.from('catalog_subject_requests').insert({
-      'requester_id': user.id,
-      'requester_name': name,
-      'subject_name': subjectName.trim(),
-      'description': description.trim(),
-      'icon_key': iconKey,
-      'color_hex': colorHex,
-      'requested_classes': requestedClasses,
-      'is_multi_class': isMultiClass || requestedClasses.length > 1,
-      'status': 'pending',
-    });
+    final inserted = await _client
+        .from('catalog_subject_requests')
+        .insert({
+          'requester_id': user.id,
+          'requester_name': name,
+          'subject_name': subjectName.trim(),
+          'description': description.trim(),
+          'icon_key': iconKey,
+          'color_hex': colorHex,
+          'requested_classes': requestedClasses,
+          'is_multi_class': isMultiClass || requestedClasses.length > 1,
+          'status': 'pending',
+        })
+        .select()
+        .single();
+    return CatalogSubjectRequest.fromJson(
+      Map<String, dynamic>.from(inserted as Map),
+    );
+  }
+
+  /// Récupère les propositions de matières en attente de l'enseignant connecté.
+  static Future<List<CatalogSubjectRequest>> fetchMyPendingRequests({
+    String? classe,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) return const [];
+    try {
+      final rows = await _client
+          .from('catalog_subject_requests')
+          .select('*')
+          .eq('requester_id', user.id)
+          .eq('status', 'pending')
+          .order('created_at', ascending: false);
+      final list = (rows as List)
+          .map(
+            (e) => CatalogSubjectRequest.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList();
+      if (classe != null && classe.trim().isNotEmpty && classe != 'all') {
+        final target = classe.trim().toLowerCase();
+        return list
+            .where(
+              (r) => r.requestedClasses.any(
+                (cls) => cls.trim().toLowerCase() == target,
+              ),
+            )
+            .toList();
+      }
+      return list;
+    } catch (_) {
+      return const [];
+    }
   }
 
   static Future<List<CatalogSubjectRequest>> fetchRequestsForAdmin({
@@ -250,5 +295,8 @@ class CatalogSubjectsService {
       },
     );
     _cache = const [];
+    SmartCache.instance.invalidatePrefix('courses:');
+    SmartCache.instance.invalidatePrefix('profiles:teacher_courses:');
+    TeacherCoursesService.notifyCoursesChanged();
   }
 }

@@ -13,6 +13,7 @@ class TeacherCourseItem {
   final String schoolLevel; // primaire, college, lycee, superieur
   final String matiereNom;
   final String? subjectId;
+  final String? pendingSubjectRequestId;
   final String icone;
   final String couleur;
   final int durationMinutes;
@@ -34,6 +35,7 @@ class TeacherCourseItem {
     required this.schoolLevel,
     required this.matiereNom,
     this.subjectId,
+    this.pendingSubjectRequestId,
     required this.icone,
     required this.couleur,
     required this.durationMinutes,
@@ -45,6 +47,11 @@ class TeacherCourseItem {
     required this.downloadsCount,
     this.createdAt,
   });
+
+  bool get isPendingSubjectApproval =>
+      !isPublished &&
+      pendingSubjectRequestId != null &&
+      pendingSubjectRequestId!.isNotEmpty;
 
   factory TeacherCourseItem.fromJson(Map<String, dynamic> map) {
     Map<String, dynamic> rawJson = {};
@@ -76,6 +83,7 @@ class TeacherCourseItem {
       schoolLevel: map['school_level'] as String? ?? 'college',
       matiereNom: map['matiere_nom'] as String? ?? '',
       subjectId: map['subject_id']?.toString(),
+      pendingSubjectRequestId: map['pending_subject_request_id']?.toString(),
       icone: map['icone'] as String? ?? 'book',
       couleur: map['couleur'] as String? ?? '#3498DB',
       durationMinutes: (map['duration_minutes'] as num?)?.toInt() ?? 120,
@@ -167,6 +175,9 @@ class TeacherCourseItem {
     'classe': classe,
     'cover_image_url': coverImageUrl,
     'matiere_nom': matiereNom,
+    if (subjectId != null) 'subject_id': subjectId,
+    if (pendingSubjectRequestId != null)
+      'pending_subject_request_id': pendingSubjectRequestId,
     'icone': icone,
     'couleur': couleur,
     'duration_minutes': durationMinutes,

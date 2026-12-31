@@ -36,7 +36,24 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
   @override
   void initState() {
     super.initState();
+    TeacherCoursesService.teacherCoursesVersion.addListener(
+      _onTeacherCoursesChanged,
+    );
     _loadTeacherData();
+  }
+
+  @override
+  void dispose() {
+    TeacherCoursesService.teacherCoursesVersion.removeListener(
+      _onTeacherCoursesChanged,
+    );
+    super.dispose();
+  }
+
+  void _onTeacherCoursesChanged() {
+    if (mounted) {
+      _loadTeacherData();
+    }
   }
 
   Future<void> _loadTeacherData() async {
@@ -55,6 +72,14 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
   }
 
   Future<void> _togglePublish(TeacherCourseItem course) async {
+    if (course.isPendingSubjectApproval) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tRead('subject_req.pending_publish_blocked')),
+        ),
+      );
+      return;
+    }
     final newStatus = !course.isPublished;
     await TeacherCoursesService.togglePublishStatus(course.id, course.isPublished);
     if (mounted) {
@@ -69,10 +94,15 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
             titre: course.titre,
             description: course.description,
             schoolLevel: course.schoolLevel,
+            classe: course.classe,
+            coverImageUrl: course.coverImageUrl,
             matiereNom: course.matiereNom,
+            subjectId: course.subjectId,
+            pendingSubjectRequestId: course.pendingSubjectRequestId,
             icone: course.icone,
             couleur: course.couleur,
             durationMinutes: course.durationMinutes,
+            language: course.language,
             jsonData: course.jsonData,
             isPublished: newStatus,
             downloadsCount: course.downloadsCount,
@@ -813,29 +843,63 @@ class _EnseignantDashboardPageState extends State<EnseignantDashboardPage> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              // Switch Publié / Brouillon
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Switch(
-                    value: course.isPublished,
-                    activeThumbColor: c.success,
-                    onChanged: (_) => _togglePublish(course),
+              // Switch Publié / Brouillon (ou badge attente validation matière)
+              if (course.isPendingSubjectApproval)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
                   ),
-                  Text(
-                    course.isPublished
-                        ? context.t('teacher_ui.status_online')
-                        : context.t('teacher_ui.status_draft'),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: course.isPublished
-                          ? c.success
-                          : c.textSecondary,
+                  decoration: BoxDecoration(
+                    color: c.warning.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: c.warning.withValues(alpha: 0.4),
                     ),
                   ),
-                ],
-              ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.hourglass_top_rounded,
+                        size: 14,
+                        color: c.warning,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        context.t('subject_req.pending_course_badge'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: c.warning,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Switch(
+                      value: course.isPublished,
+                      activeThumbColor: c.success,
+                      onChanged: (_) => _togglePublish(course),
+                    ),
+                    Text(
+                      course.isPublished
+                          ? context.t('teacher_ui.status_online')
+                          : context.t('teacher_ui.status_draft'),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: course.isPublished
+                            ? c.success
+                            : c.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               Wrap(
                 spacing: 4,
                 runSpacing: 4,

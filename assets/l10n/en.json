@@ -3166,7 +3166,13 @@
     "scope_multi": "Multiple classes",
     "icon_label": "Icon & color",
     "send_request_btn": "Send to admin",
-    "sent_success": "Proposal sent to admins! You will be notified once reviewed."
+    "sent_success": "Proposal sent to admins! You will be notified once reviewed.",
+    "err_subject_required": "Please select a public catalog subject or add a new one.",
+    "pending_chip_tag": "Pending",
+    "pending_course_badge": "Pending subject approval",
+    "pending_publish_blocked": "This course will be published automatically as soon as an administrator approves the new subject.",
+    "created_pending_subject_note": "Your course is saved in your Teacher Space. It will become visible to everyone once an administrator approves the new subject.",
+    "publish_error_toast": "Local course created, but syncing to Teacher Space failed: {error}"
   },
   "flashcards": {
     "badge_mode": "Revision Flashcards",

@@ -3166,7 +3166,13 @@
     "scope_multi": "Mehrere Klassen",
     "icon_label": "Symbol & Farbe",
     "send_request_btn": "An Admin senden",
-    "sent_success": "Vorschlag an die Admins gesendet! Du wirst nach der Prüfung benachrichtigt."
+    "sent_success": "Vorschlag an die Admins gesendet! Du wirst nach der Prüfung benachrichtigt.",
+    "err_subject_required": "Bitte wähle ein Fach aus dem öffentlichen Katalog oder füge ein neues hinzu.",
+    "pending_chip_tag": "Ausstehend",
+    "pending_course_badge": "Fachfreigabe ausstehend",
+    "pending_publish_blocked": "Dieser Kurs wird automatisch veröffentlicht, sobald ein Administrator das neue Fach freigibt.",
+    "created_pending_subject_note": "Dein Kurs ist in deinem Lehrerbereich gespeichert. Er wird für alle sichtbar, sobald ein Administrator das neue Fach freigibt.",
+    "publish_error_toast": "Lokaler Kurs erstellt, aber Synchronisierung mit dem Lehrerbereich fehlgeschlagen: {error}"
   },
   "flashcards": {
     "badge_mode": "Lernkarten-Wiederholung",

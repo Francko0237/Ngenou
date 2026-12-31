@@ -3166,7 +3166,13 @@
     "scope_multi": "Plusieurs classes",
     "icon_label": "Icône & couleur",
     "send_request_btn": "Envoyer à l’admin",
-    "sent_success": "Proposition envoyée aux administrateurs ! Vous serez notifié dès validation."
+    "sent_success": "Proposition envoyée aux administrateurs ! Vous serez notifié dès validation.",
+    "err_subject_required": "Veuillez choisir une matière du catalogue public ou en ajouter une nouvelle.",
+    "pending_chip_tag": "En attente",
+    "pending_course_badge": "Validation matière en attente",
+    "pending_publish_blocked": "Ce cours sera publié automatiquement dès que l'administrateur aura validé la nouvelle matière.",
+    "created_pending_subject_note": "Votre cours est enregistré dans votre Espace Enseignant. Il deviendra visible par tous dès que l'administrateur validera la nouvelle matière.",
+    "publish_error_toast": "Le cours local a été créé, mais la synchronisation vers l'Espace Enseignant a échoué : {error}"
   },
   "flashcards": {
     "badge_mode": "Flashcards Révision",
