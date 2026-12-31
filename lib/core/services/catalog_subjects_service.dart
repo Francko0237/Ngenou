@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 import 'auth_service.dart';
 
 /// Taxonomie officielle des classes par niveau scolaire.
@@ -22,6 +23,16 @@ class CatalogTaxonomy {
       if (entry.value.contains(classe)) return entry.key;
     }
     return 'secondaire';
+  }
+
+  /// Libellé localisé d'une classe sans modifier la clé DB sous-jacente.
+  static String displayLabel(String classe, {String? langCode}) {
+    final key = 'catalog_classes.$classe';
+    if (langCode != null && AppL10n.isLoaded) {
+      final res = AppL10n.trForCode(key, langCode);
+      return res == key ? classe : res;
+    }
+    return AppL10n.trOr(key, classe);
   }
 }
 

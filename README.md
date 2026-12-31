@@ -10,7 +10,7 @@
 [![Dart](https://img.shields.io/badge/Dart-3.10+-0175C2?logo=dart)](https://dart.dev)
 [![Version](https://img.shields.io/badge/Version-2.0.0-brightgreen)](https://www.ngenou.top/nouveautes)
 [![Plateformes](https://img.shields.io/badge/Android%20%7C%20Windows%20%7C%20Linux-multiplateforme-3CC8E8)](https://www.ngenou.top)
-[![Langues](https://img.shields.io/badge/Langues-FR%20%7C%20EN-F0B93A)](https://www.ngenou.top)
+[![Langues](https://img.shields.io/badge/Langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20AR%20%7C%20HI%20%7C%20PT%20%7C%20ZH-F0B93A)](https://www.ngenou.top)
 [![Backend](https://img.shields.io/badge/Supabase%20%2B%20Cloudflare%20R2-hybride-3ECF8E)](https://supabase.com)
 [![Licence](https://img.shields.io/badge/Licence-Propri%C3%A9taire-red)](#licence)
 
@@ -22,9 +22,9 @@
 
 ## Présentation
 
-**Ngenou** est une application éducative bilingue (**français & anglais**) conçue pour les élèves et étudiants du **primaire à l'enseignement supérieur**, sur **Android**, **Windows** et **Linux**. Elle réunit dans un seul espace hors-ligne d'abord (*Offline-First*) : cours structurés, dossiers de révision, réseau social d'entraide, groupes d'étude, messagerie enrichie, emploi du temps avec alarmes, défis quotidiens et tuteur pédagogique **Ngenou IA**.
+**Ngenou** est une application éducative multilingue (**8 langues : français, anglais, espagnol, allemand, arabe (RTL), hindi, portugais, chinois simplifié**) conçue pour les élèves et étudiants du **primaire à l'enseignement supérieur**, sur **Android**, **Windows** et **Linux**. Elle réunit dans un seul espace hors-ligne d'abord (*Offline-First*) : cours structurés, dossiers de révision, réseau social d'entraide, groupes d'étude, messagerie enrichie, emploi du temps avec alarmes, défis quotidiens et tuteur pédagogique **Ngenou IA**.
 
-> Le nom « Ngenou » signifie **intelligence** en langue Bamiléké (Cameroun).
+> Le nom « Ngenou » signifie **intelligence**.
 
 ### Modèle économique & Feuille de route
 - **Gratuit aujourd'hui** : accès complet aux fonctionnalités d'étude, à **Ngenou IA Flash illimité** et à un quota quotidien **Pro**. Des formules ou options **premium optionnelles** pourront être proposées ultérieurement en toute transparence, sans frais cachés.
@@ -61,7 +61,7 @@
 - Emploi du temps hebdomadaire avec rappels/alarmes locaux et export PDF
 - Défis quotidiens, séries de jours (*streak*), XP et badges
 - Projets et tâches de révision (avec widget d'accueil Android)
-- Application **100 % bilingue (Français & Anglais)** avec préférence synchronisée au compte
+- Application **multilingue (8 langues : FR, EN, ES, DE, AR avec support RTL, HI, PT, ZH)** avec préférence synchronisée au compte
 - **Mises à jour intégrées** (vérification automatique et redirection vers [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes))
 
 ---
@@ -87,7 +87,7 @@ Ngenou/
 │   ├── features/               # Accueil, auth, social, chat, groupes, cours, IA, planning, défis, enseignant, paramètres
 │   └── modules/                # Matières et registre pédagogique
 ├── assets/
-│   ├── l10n/                   # Traductions FR/EN complètes (fr.json, en.json)
+│   ├── l10n/                   # Traductions complètes en 8 langues (fr, en, es, de, ar, hi, pt, zh)
 │   ├── images/                 # Logos et ressources optimisées
 │   └── icons/                  # Icônes SVG réellement utilisées
 ├── cloudflare/
@@ -152,7 +152,7 @@ Vous rencontrez un bug, une erreur de traduction ou avez une idée d'améliorati
 ## Licence
 
 Ce dépôt et l'application **Ngenou** sont sous **licence propriétaire**.  
-**© 2024–2026 Ngenou — Yamga Mokube Franck Daniel (République du Cameroun). Tous droits réservés.**  
+**© 2024–2026 Ngenou — Yamga Mokube Franck Daniel. Tous droits réservés.**  
 Toute reproduction, redistribution ou utilisation commerciale sans autorisation écrite préalable est interdite.
 
 <div align="center">

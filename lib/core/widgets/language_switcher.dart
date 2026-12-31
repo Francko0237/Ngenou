@@ -1,79 +1,242 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../design/design_system.dart';
+import '../localization/app_l10n.dart';
 import '../providers/locale_provider.dart';
 
-/// Sélecteur compact de langue (FR / EN) utilisable sur la page d'authentification
-/// ou en barre d'action.
+/// Sélecteur compact de langue (8 langues) utilisable sur la page d'authentification,
+/// dans les paramètres ou en barre d'action.
 class LanguagePillSwitcher extends StatelessWidget {
   const LanguagePillSwitcher({super.key});
 
   @override
   Widget build(BuildContext context) {
     final localeProvider = context.watch<LocaleProvider>();
-    final isEn = localeProvider.isEnglish;
+    final current = localeProvider.option;
     final colors = context.colors;
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: colors.subtleSurface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _LangPillOption(
-            label: 'FR',
-            selected: !isEn,
-            onTap: () => localeProvider.setLanguage('fr'),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => showLanguagePickerSheet(context),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: colors.subtleSurface,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: colors.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.language_rounded,
+                  size: 16,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  current.shortLabel,
+                  style: context.text.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: colors.textPrimary,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: colors.textSecondary,
+                ),
+              ],
+            ),
           ),
-          _LangPillOption(
-            label: 'EN',
-            selected: isEn,
-            onTap: () => localeProvider.setLanguage('en'),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _LangPillOption extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+/// Ouvre un sélecteur de langue propre (bottom sheet sur mobile, dialogue compact
+/// centré sur desktop/tablette).
+Future<void> showLanguagePickerSheet(BuildContext context) async {
+  final isWide = MediaQuery.sizeOf(context).width >= 600;
+  if (isWide) {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: ctx.colors.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: ctx.colors.border),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: const _LanguagePickerContent(asDialog: true),
+        ),
+      ),
+    );
+    return;
+  }
 
-  const _LangPillOption({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: context.colors.cardSurface,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => const SafeArea(
+      top: false,
+      child: _LanguagePickerContent(asDialog: false),
+    ),
+  );
+}
+
+class _LanguagePickerContent extends StatelessWidget {
+  final bool asDialog;
+  const _LanguagePickerContent({required this.asDialog});
 
   @override
   Widget build(BuildContext context) {
+    final localeProvider = context.watch<LocaleProvider>();
+    final currentCode = localeProvider.languageCode;
     final colors = context.colors;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppDurations.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? colors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        asDialog ? 16 : 10,
+        16,
+        asDialog ? 16 : 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!asDialog)
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: colors.border,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              Icon(Icons.language_rounded, color: colors.primary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  context.t('settings.choose_language'),
+                  style: context.text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.close_rounded, color: colors.textSecondary),
+                onPressed: () => Navigator.of(context).pop(),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
-          child: Text(
-            label,
-            style: context.text.labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: selected ? colors.onPrimary : colors.textSecondary,
+          const SizedBox(height: 10),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: LocaleProvider.supportedLanguages.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              itemBuilder: (ctx, idx) {
+                final lang = LocaleProvider.supportedLanguages[idx];
+                final isSelected = lang.code == currentCode;
+                return Material(
+                  color: isSelected
+                      ? colors.primary.withValues(alpha: 0.12)
+                      : colors.subtleSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      localeProvider.setLanguage(lang.code);
+                      Navigator.of(ctx).pop();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isSelected ? colors.primary : colors.border,
+                          width: isSelected ? 1.4 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? colors.primary
+                                  : colors.cardSurface,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isSelected
+                                    ? colors.primary
+                                    : colors.border,
+                              ),
+                            ),
+                            child: Text(
+                              lang.shortLabel,
+                              style: context.text.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: isSelected
+                                    ? colors.onPrimary
+                                    : colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              lang.nativeName,
+                              style: context.text.bodyMedium?.copyWith(
+                                fontWeight: isSelected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 20,
+                              color: colors.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
-        ),
+        ],
       ),
     );
   }

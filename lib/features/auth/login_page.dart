@@ -797,7 +797,7 @@ class _LoginPageState extends State<LoginPage> {
         if (_isPhoneMode)
           AppTextFormField(
             controller: _phoneController,
-            hintText: "+237 6XX XX XX XX",
+            hintText: "+1 234 567 8900",
             prefixIcon: Icons.phone_rounded,
             keyboardType: TextInputType.phone,
             inputFormatters: const [_PhoneDigitsFormatter(maxDigits: 17)],

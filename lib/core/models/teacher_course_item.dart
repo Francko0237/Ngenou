@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../providers/locale_provider.dart';
 import 'custom_course_package.dart';
 import 'matiere.dart';
 
@@ -15,7 +16,7 @@ class TeacherCourseItem {
   final String icone;
   final String couleur;
   final int durationMinutes;
-  final String language; // 'fr' | 'en'
+  final String language; // 'fr' | 'en' | 'es' | 'de' | 'ar' | 'hi' | 'pt' | 'zh'
   final Map<String, dynamic> jsonData;
   final String? classe;
   final String? coverImageUrl;
@@ -151,8 +152,8 @@ class TeacherCourseItem {
 
   static String _normalizeLanguage(dynamic raw) {
     final s = (raw?.toString() ?? '').trim().toLowerCase();
-    if (s.startsWith('en') || s.startsWith('ang')) return 'en';
-    return 'fr';
+    if (s.isEmpty) return 'fr';
+    return LocaleProvider.normalizeCode(s);
   }
 
   Map<String, dynamic> toMap() => {

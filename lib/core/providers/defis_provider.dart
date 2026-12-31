@@ -67,7 +67,8 @@ class DefisProvider with ChangeNotifier {
       }
 
       final dateStr = DateTime.now().toIso8601String().substring(0, 10);
-      final isEn = LocaleProvider.isEnglishGlobal;
+      final langOpt = LocaleProvider.currentOption;
+      final isEn = langOpt.code != 'fr';
       final matieresStr = matieres
           .map((m) => isEn ? "- ID: '${m.id}', Name: '${m.nom}'" : "- ID: '${m.id}', Nom: '${m.nom}'")
           .join('\n');
@@ -80,10 +81,10 @@ $matieresStr
 
 GENERATION INSTRUCTIONS:
 1. Generate between 4 and 6 multiple-choice questions (MCQ) evenly distributed across the subjects.
-2. ${inclutAlgo ? 'Generate exactly 1 algorithm exercise using French pseudocode syntax (type: "algo"). Write the problem title and description strictly in ENGLISH, but keep keywords (Algorithme, Var, Debut, Fin, Lire, Ecrire, Si/Alors/Sinon/FinSi, Pour/FinPour, Tant que/FinTantQue) in French pseudocode so the built-in interpreter can execute it.' : 'Do NOT generate any algorithm exercise (MCQs only).'}
+2. ${inclutAlgo ? 'Generate exactly 1 algorithm exercise using French pseudocode syntax (type: "algo"). Write the problem title and description strictly in ${langOpt.englishName} (${langOpt.nativeName}), but keep keywords (Algorithme, Var, Debut, Fin, Lire, Ecrire, Si/Alors/Sinon/FinSi, Pour/FinPour, Tant que/FinTantQue) in French pseudocode so the built-in interpreter can execute it.' : 'Do NOT generate any algorithm exercise (MCQs only).'}
 3. The output format must be a valid JSON object with a "challenges" key.
 4. Return ONLY raw JSON, without markdown fences.
-5. Write ALL questions, options, explanations, and titles strictly in ENGLISH.
+5. Write ALL questions, options, explanations, and titles strictly in ${langOpt.englishName} (${langOpt.nativeName}).
 
 ABSOLUTE RULES FOR THE ALGORITHM EXERCISE:
 - Use ONLY the <- operator (left arrow) for assignment. NEVER := or = to assign.

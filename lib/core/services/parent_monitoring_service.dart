@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../localization/app_l10n.dart';
 
 /// Classes supportées côté serveur (`profiles.school_grade`).
 class SchoolGrades {
@@ -38,38 +39,42 @@ class SchoolGrades {
   }
 
   static String label(String? grade, {String? fallbackLevel, bool english = false}) {
-    switch (grade) {
-      case 'primaire':
-        return english ? 'Primary' : 'Primaire';
-      case '6eme':
-        return english ? '6th grade (6ème)' : '6ème';
-      case '5eme':
-        return english ? '7th grade (5ème)' : '5ème';
-      case '4eme':
-        return english ? '8th grade (4ème)' : '4ème';
-      case '3eme':
-        return english ? '9th grade (3ème)' : '3ème';
-      case '2nde':
-        return english ? '10th grade (2nde)' : '2nde';
-      case '1ere':
-        return english ? '11th grade (1ère)' : '1ère';
-      case 'terminale':
-        return english ? '12th grade (Terminale)' : 'Terminale';
-      case 'superieur':
-        return english ? 'Higher Education' : 'Supérieur';
-    }
-    switch (fallbackLevel) {
-      case 'primaire':
-        return english ? 'Primary' : 'Primaire';
-      case 'secondaire':
-      case 'college':
-      case 'lycee':
-        return english ? 'Secondary' : 'Secondaire';
-      case 'superieur':
-        return english ? 'Higher Education' : 'Supérieur';
-      default:
-        return english ? 'Not set' : 'Non défini';
-    }
+    final key = switch (grade) {
+      'primaire' ||
+      '6eme' ||
+      '5eme' ||
+      '4eme' ||
+      '3eme' ||
+      '2nde' ||
+      '1ere' ||
+      'terminale' ||
+      'superieur' =>
+        'school_grades.$grade',
+      _ => switch (fallbackLevel) {
+        'primaire' => 'school_grades.primaire',
+        'secondaire' || 'college' || 'lycee' => 'school_grades.secondaire',
+        'superieur' => 'school_grades.superieur',
+        _ => 'school_grades.not_set',
+      },
+    };
+    final fallback = switch (grade) {
+      'primaire' => english ? 'Primary' : 'Primaire',
+      '6eme' => english ? 'Grade 6' : '6ème',
+      '5eme' => english ? 'Grade 7' : '5ème',
+      '4eme' => english ? 'Grade 8' : '4ème',
+      '3eme' => english ? 'Grade 9' : '3ème',
+      '2nde' => english ? 'Grade 10' : '2nde',
+      '1ere' => english ? 'Grade 11' : '1ère',
+      'terminale' => english ? 'Grade 12' : 'Terminale',
+      'superieur' => english ? 'Higher Education' : 'Supérieur',
+      _ => switch (fallbackLevel) {
+        'primaire' => english ? 'Primary' : 'Primaire',
+        'secondaire' || 'college' || 'lycee' => english ? 'Secondary' : 'Secondaire',
+        'superieur' => english ? 'Higher Education' : 'Supérieur',
+        _ => english ? 'Not set' : 'Non défini',
+      },
+    };
+    return AppL10n.trOr(key, fallback);
   }
 }
 

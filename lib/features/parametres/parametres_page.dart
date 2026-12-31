@@ -1833,9 +1833,7 @@ class _ParametresPageState extends State<ParametresPage>
             icon: Icons.language_rounded,
             iconColor: c.info,
             title: context.t('settings.language'),
-            subtitle: context.isEn
-                ? context.t('settings.language_subtitle_en')
-                : context.t('settings.language_subtitle_fr'),
+            subtitle: context.watch<LocaleProvider>().option.nativeName,
             trailing: const LanguagePillSwitcher(),
           ),
         ],

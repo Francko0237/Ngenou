@@ -153,7 +153,7 @@ class _SpeechInputBarState extends State<SpeechInputBar>
           });
         }
       },
-      localeId: LocaleProvider.isEnglishGlobal ? 'en_US' : 'fr_FR',
+      localeId: LocaleProvider.currentOption.sttLocale,
       listenFor: const Duration(seconds: 30),
       pauseFor: const Duration(seconds: 4),
       partialResults: true,

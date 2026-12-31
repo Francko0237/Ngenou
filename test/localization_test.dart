@@ -27,52 +27,74 @@ void _flattenMap(
 }
 
 void main() {
-  late String frRaw;
-  late String enRaw;
-  late Map<String, dynamic> frFlat;
-  late Map<String, dynamic> enFlat;
+  final langs = ['fr', 'en', 'es', 'de', 'ar', 'hi', 'pt', 'zh'];
+  final rawByLang = <String, String>{};
+  final flatByLang = <String, Map<String, dynamic>>{};
+  final placeholderRe = RegExp(r'\{[a-zA-Z0-9_]+\}');
 
   setUpAll(() {
-    frRaw = File('assets/l10n/fr.json').readAsStringSync();
-    enRaw = File('assets/l10n/en.json').readAsStringSync();
-    frFlat = {};
-    enFlat = {};
-    _flattenMap(jsonDecode(frRaw) as Map<String, dynamic>, '', frFlat);
-    _flattenMap(jsonDecode(enRaw) as Map<String, dynamic>, '', enFlat);
+    for (final lang in langs) {
+      final raw = File('assets/l10n/$lang.json').readAsStringSync();
+      rawByLang[lang] = raw;
+      final flat = <String, dynamic>{};
+      _flattenMap(jsonDecode(raw) as Map<String, dynamic>, '', flat);
+      flatByLang[lang] = flat;
+    }
   });
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    AppL10n.loadFromJsonStrings(frJson: frRaw, enJson: enRaw);
+    AppL10n.loadFromJsonStrings(
+      frJson: rawByLang['fr']!,
+      enJson: rawByLang['en']!,
+      extraJsons: {
+        for (final lang in langs)
+          if (lang != 'fr' && lang != 'en') lang: rawByLang[lang]!,
+      },
+    );
     LocaleProvider.setCurrentLanguageCodeForTest('fr');
   });
 
-  group('JSON localization files (fr.json & en.json)', () {
-    test('are valid JSON with 100% key parity and no empty values', () {
-      final frKeys = frFlat.keys.toSet();
+  group('JSON localization files (all 8 languages)', () {
+    test('are valid JSON with 100% key parity, placeholder parity, and no empty values', () {
+      final enFlat = flatByLang['en']!;
       final enKeys = enFlat.keys.toSet();
 
-      final onlyInFr = frKeys.difference(enKeys);
-      final onlyInEn = enKeys.difference(frKeys);
+      for (final lang in langs) {
+        final langFlat = flatByLang[lang]!;
+        final langKeys = langFlat.keys.toSet();
+        final onlyInEn = enKeys.difference(langKeys);
+        final onlyInLang = langKeys.difference(enKeys);
 
-      expect(onlyInFr, isEmpty, reason: 'Keys missing from en.json: $onlyInFr');
-      expect(onlyInEn, isEmpty, reason: 'Keys missing from fr.json: $onlyInEn');
+        expect(onlyInEn, isEmpty, reason: 'Keys missing from $lang.json: $onlyInEn');
+        expect(onlyInLang, isEmpty, reason: 'Extra keys in $lang.json: $onlyInLang');
 
-      for (final entry in frFlat.entries) {
-        expect(entry.value, isA<String>(), reason: 'fr key ${entry.key} not String');
-        expect(
-          (entry.value as String).trim().isNotEmpty,
-          isTrue,
-          reason: 'fr key ${entry.key} is empty',
-        );
-      }
-      for (final entry in enFlat.entries) {
-        expect(entry.value, isA<String>(), reason: 'en key ${entry.key} not String');
-        expect(
-          (entry.value as String).trim().isNotEmpty,
-          isTrue,
-          reason: 'en key ${entry.key} is empty',
-        );
+        for (final entry in langFlat.entries) {
+          expect(entry.value, isA<String>(), reason: '$lang key ${entry.key} not String');
+          final val = entry.value as String;
+          expect(
+            val.trim().isNotEmpty,
+            isTrue,
+            reason: '$lang key ${entry.key} is empty',
+          );
+          if (lang != 'en') {
+            final enPh = placeholderRe
+                .allMatches(enFlat[entry.key] as String)
+                .map((m) => m.group(0)!)
+                .toList()
+              ..sort();
+            final trPh = placeholderRe
+                .allMatches(val)
+                .map((m) => m.group(0)!)
+                .toList()
+              ..sort();
+            expect(
+              trPh,
+              equals(enPh),
+              reason: 'Placeholder mismatch in $lang key ${entry.key}',
+            );
+          }
+        }
       }
     });
   });
@@ -119,11 +141,25 @@ void main() {
       expect(prefs.getString(LocaleProvider.prefKey), 'en');
     });
 
-    test('first launch defaults unknown/unsupported language to en', () async {
-      final provider = await LocaleProvider.create(
+    test('first launch detects supported languages (es, ar RTL, zh) and defaults unknown to en', () async {
+      final esProvider = await LocaleProvider.create(
         deviceLanguageOverride: 'es',
       );
-      expect(provider.languageCode, 'en');
+      expect(esProvider.languageCode, 'es');
+      expect(esProvider.isRtl, isFalse);
+
+      SharedPreferences.setMockInitialValues({});
+      final arProvider = await LocaleProvider.create(
+        deviceLanguageOverride: 'ar',
+      );
+      expect(arProvider.languageCode, 'ar');
+      expect(arProvider.isRtl, isTrue);
+
+      SharedPreferences.setMockInitialValues({});
+      final xxProvider = await LocaleProvider.create(
+        deviceLanguageOverride: 'xx',
+      );
+      expect(xxProvider.languageCode, 'en');
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(LocaleProvider.prefKey), 'en');
     });
@@ -156,14 +192,17 @@ void main() {
       expect(prefs.getString(LocaleProvider.prefKey), 'en');
     });
 
-    test('applyRemoteLanguage overwrites local for fr/en and ignores invalid', () async {
+    test('applyRemoteLanguage overwrites local for supported codes and ignores invalid', () async {
       SharedPreferences.setMockInitialValues({LocaleProvider.prefKey: 'fr'});
       final provider = await LocaleProvider.create(
         deviceLanguageOverride: 'fr',
       );
 
-      await LocaleProvider.applyRemoteLanguage('de');
+      await LocaleProvider.applyRemoteLanguage('xx');
       expect(provider.languageCode, 'fr');
+
+      await LocaleProvider.applyRemoteLanguage('de');
+      expect(provider.languageCode, 'de');
 
       await LocaleProvider.applyRemoteLanguage('en');
       expect(provider.languageCode, 'en');

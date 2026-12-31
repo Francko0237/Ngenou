@@ -215,8 +215,9 @@ class AiTutorService {
     final baseStaticPrompt = effectiveModel == DeepSeekModel.pro
         ? context.toStaticSystemPromptWithPro()
         : context.toStaticSystemPrompt();
-    final staticPrompt = LocaleProvider.isEnglishGlobal
-        ? '$baseStaticPrompt\n\nLANGUAGE: The user\'s app language is English. Respond clearly in English unless the user writes in another language or asks for another language.'
+    final langOpt = LocaleProvider.currentOption;
+    final staticPrompt = langOpt.code != 'fr'
+        ? '$baseStaticPrompt\n\nLANGUAGE: The user\'s app language is ${langOpt.englishName} (${langOpt.nativeName}). Respond clearly in ${langOpt.englishName} unless the user writes in another language or asks for another language.'
         : baseStaticPrompt;
 
     // ── BLOC 2 : Sliding window ───────────────────────────────────────────

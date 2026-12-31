@@ -131,7 +131,7 @@
     "desktop_feat3_title": "Planning, défis & Ngenou IA",
     "desktop_feat3_sub": "Organisez vos journées, exportez en PDF et obtenez de l'aide instantanée.",
     "digits_required": "9 chiffres requis.",
-    "phone_digits_range": "Entre 7 et 17 chiffres requis (ex. +237 6XX...).",
+    "phone_digits_range": "Entre 7 et 17 chiffres requis (ex. +1 234 567...).",
     "invalid_email": "E-mail invalide.",
     "password_min": "6 caractères minimum.",
     "sign_in": "Se connecter",
@@ -158,7 +158,7 @@
     "err_network_short": "Connexion impossible. Vérifiez votre connexion Internet.",
     "err_rate_limit": "Trop de tentatives. Attendez quelques minutes et réessayez.",
     "err_user_not_found": "Aucun compte trouvé avec ces identifiants.",
-    "err_phone_invalid": "Numéro invalide. Utilisez le format international (+237...).",
+    "err_phone_invalid": "Numéro invalide. Utilisez le format international (+1 234...).",
     "err_school_level": "Erreur lors de l'enregistrement du niveau scolaire. Réessayez.",
     "forgot_title": "Réinitialiser le mot de passe",
     "forgot_step_email": "Entrez votre adresse e-mail pour recevoir votre code de réinitialisation à 6 chiffres.",
@@ -370,7 +370,8 @@
     "student_shortcut_progress": "Ma progression",
     "student_shortcut_progress_sub": "Consulter mes scores, chapitres et badges",
     "student_shortcut_defis": "Défis quotidiens",
-    "student_shortcut_defis_sub": "QCM et exercices rapides chaque jour"
+    "student_shortcut_defis_sub": "QCM et exercices rapides chaque jour",
+    "choose_language": "Choisir la langue"
   },
   "profile": {
     "edit_title": "Éditer mon profil",
@@ -381,7 +382,7 @@
     "username_hint": "Entrez votre nom ou pseudo",
     "username_required": "Veuillez saisir votre nom",
     "contact_label": "Numéro de téléphone ou E-mail",
-    "contact_hint": "+237 6XX XX XX XX ou email@exemple.com",
+    "contact_hint": "+1 234 567 8900 ou email@exemple.com",
     "bio_label": "Bio publique",
     "bio_hint": "Présente-toi en quelques mots (objectifs, domaines...)",
     "interests_label": "Centres d'intérêt",
@@ -2635,7 +2636,8 @@
     "studio_qcm_edit_title": "Modifier la Flashcard QCM",
     "studio_qcm_all_chapters": "Tous les chapitres",
     "studio_qcm_chapter_label": "Chapitre associé",
-    "studio_qcm_correct_hint": "Sélectionne le bouton rond correspondant à la bonne réponse :"
+    "studio_qcm_correct_hint": "Sélectionne le bouton rond correspondant à la bonne réponse :",
+    "lang_sub_generic": "Tout le cours, les exercices et les explications seront générés dans cette langue."
   },
   "progression_ui": {
     "tab_stats": "Statistiques",
@@ -3183,5 +3185,37 @@
     "restart_deck": "Revoir tout le paquet",
     "switch_to_sheet": "Afficher en fiche classique",
     "switch_to_cards": "Afficher en flashcards"
+  },
+  "school_grades": {
+    "primaire": "Primaire",
+    "6eme": "6ème",
+    "5eme": "5ème",
+    "4eme": "4ème",
+    "3eme": "3ème",
+    "2nde": "2nde",
+    "1ere": "1ère",
+    "terminale": "Terminale",
+    "superieur": "Supérieur",
+    "secondaire": "Secondaire",
+    "not_set": "Non défini"
+  },
+  "catalog_classes": {
+    "SIL": "1re année",
+    "CP": "CP",
+    "CE1": "CE1",
+    "CE2": "CE2",
+    "CM1": "CM1",
+    "CM2": "CM2",
+    "6ème": "6ème",
+    "5ème": "5ème",
+    "4ème": "4ème",
+    "3ème": "3ème",
+    "2nde": "2nde",
+    "1ère": "1ère",
+    "Terminale": "Terminale",
+    "Licence 1": "Licence 1",
+    "Licence 2": "Licence 2",
+    "Licence 3": "Licence 3",
+    "Master": "Master"
   }
 }

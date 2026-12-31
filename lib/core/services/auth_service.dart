@@ -664,7 +664,7 @@ class AuthService {
   /// Met à jour la langue préférée dans Supabase (profiles + userMetadata).
   /// Tolère l'absence de réseau ou de colonne (avant migration SQL).
   static Future<void> updatePreferredLanguage(String lang) async {
-    final normalized = lang == 'fr' ? 'fr' : 'en';
+    final normalized = LocaleProvider.normalizeCode(lang);
     final uid = currentUser?.id;
     if (uid == null) return;
     try {
@@ -699,12 +699,12 @@ class AuthService {
             .eq('id', user.id)
             .maybeSingle();
         final v = row?['preferred_language'] as String?;
-        if (v == 'fr' || v == 'en') remoteLang = v;
+        if (LocaleProvider.isSupported(v)) remoteLang = v;
       } catch (_) {}
 
       if (remoteLang == null) {
         final metaLang = user.userMetadata?['preferred_language'] as String?;
-        if (metaLang == 'fr' || metaLang == 'en') {
+        if (LocaleProvider.isSupported(metaLang)) {
           remoteLang = metaLang;
         }
       }

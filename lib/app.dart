@@ -661,10 +661,9 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
       title: 'Ngenou',
       debugShowCheckedModeBanner: false,
       locale: localeProvider.locale,
-      supportedLocales: const [
-        Locale('fr'),
-        Locale('en'),
-      ],
+      supportedLocales: LocaleProvider.supportedLanguages
+          .map((l) => Locale(l.code))
+          .toList(),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -687,7 +686,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
             // 1. Synchronisation initiale bloquante (séquestration prioritaire)
             if (_overlayReady && _showInitialSync)
               Directionality(
-                textDirection: TextDirection.ltr,
+                textDirection: localeProvider.textDirection,
                 child: InitialSyncOverlay(
                   onDone: () async {
                     if (mounted) {
@@ -701,7 +700,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
             // 2. Onboarding guidé (premier lancement uniquement, après sync)
             if (_overlayReady && !_showInitialSync && _showOnboarding)
               Directionality(
-                textDirection: TextDirection.ltr,
+                textDirection: localeProvider.textDirection,
                 child: OnboardingPage(
                   onDone: () async {
                     if (!mounted) return;
@@ -718,7 +717,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
                 !_showOnboarding &&
                 _showBrandSetup)
               Directionality(
-                textDirection: TextDirection.ltr,
+                textDirection: localeProvider.textDirection,
                 child: BrandSetupPage(
                   onDone: () {
                     setState(() => _showBrandSetup = false);

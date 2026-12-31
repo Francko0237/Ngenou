@@ -81,7 +81,7 @@ $_dayAtmosphereEn
 7. dayOfWeek: 1=Monday … 7=Sunday.
 8. activityType: "study" | "sleep" | "breakTime" | "distraction" | "meal" | "occupied" | "other"
 9. For "study": matiereId and matiereNom are required. For all other types: descriptive label.
-10. LANGUAGE: Write ALL "label" values strictly in ENGLISH.
+10. LANGUAGE: Write ALL "label" values strictly in ${LocaleProvider.currentOption.englishName} (${LocaleProvider.currentOption.nativeName}).
 
 # REQUIRED JSON SCHEMA
 {

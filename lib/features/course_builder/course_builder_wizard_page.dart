@@ -271,7 +271,7 @@ class _CourseBuilderWizardPageState extends State<CourseBuilderWizardPage>
                           children: entry.value.map((cls) {
                             final sel = selectedClasses.contains(cls);
                             return FilterChip(
-                              label: Text(cls),
+                              label: Text(CatalogTaxonomy.displayLabel(cls)),
                               selected: sel,
                               onSelected: (v) {
                                 setDlg(() {
@@ -2530,40 +2530,56 @@ class _StepLangue extends StatelessWidget {
         const SizedBox(height: 20),
         LayoutBuilder(
           builder: (context, constraints) {
-            final frTile = _LangTile(
-              value: 'fr',
-              label: 'Français',
-              subtitle: context.t('builder_ui.lang_fr_sub'),
-              code: 'FR',
-              current: langue,
-              primary: primary,
-              isDark: isDark,
-              onTap: onChanged,
-            );
-            final enTile = _LangTile(
-              value: 'en',
-              label: 'English',
-              subtitle: context.t('builder_ui.lang_en_sub'),
-              code: 'EN',
-              current: langue,
-              primary: primary,
-              isDark: isDark,
-              onTap: onChanged,
-            );
-            if (constraints.maxWidth >= 600) {
-              return Row(
-                children: [
-                  Expanded(child: frTile),
-                  const SizedBox(width: 12),
-                  Expanded(child: enTile),
-                ],
+            const langs = LocaleProvider.supportedLanguages;
+            final tiles = langs.map((opt) {
+              final subtitle = switch (opt.code) {
+                'fr' => context.t('builder_ui.lang_fr_sub'),
+                'en' => context.t('builder_ui.lang_en_sub'),
+                _ => context.t('builder_ui.lang_sub_generic'),
+              };
+              return _LangTile(
+                value: opt.code,
+                label: opt.nativeName,
+                subtitle: subtitle,
+                code: opt.shortLabel,
+                current: langue,
+                primary: primary,
+                isDark: isDark,
+                onTap: onChanged,
               );
+            }).toList();
+
+            if (constraints.maxWidth >= 600) {
+              final rows = <Widget>[];
+              for (var i = 0; i < tiles.length; i += 2) {
+                rows.add(
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: i + 2 < tiles.length ? 12 : 0,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: tiles[i]),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: i + 1 < tiles.length
+                              ? tiles[i + 1]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              return Column(children: rows);
             }
             return Column(
               children: [
-                frTile,
-                const SizedBox(height: 12),
-                enTile,
+                for (var i = 0; i < tiles.length; i++) ...[
+                  tiles[i],
+                  if (i < tiles.length - 1) const SizedBox(height: 10),
+                ],
               ],
             );
           },

@@ -4,37 +4,65 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../providers/locale_provider.dart';
 
-/// Module de traduction centralisé basé sur des fichiers JSON (`assets/l10n/fr.json`
-/// et `assets/l10n/en.json`) avec aplatissement automatique des clés imbriquées
-/// (`section.sous_section.cle`) et substitution de paramètres `{param}`.
+/// Module de traduction centralisé basé sur des fichiers JSON (`assets/l10n/{code}.json`)
+/// avec aplatissement automatique des clés imbriquées (`section.sous_section.cle`)
+/// et substitution de paramètres `{param}`.
 class AppL10n {
   AppL10n._();
 
-  static Map<String, String> _fr = {};
-  static Map<String, String> _en = {};
+  static final Map<String, Map<String, String>> _dictionaries = {};
   static bool _loaded = false;
 
   static bool get isLoaded => _loaded;
-  static Map<String, String> get frKeys => Map.unmodifiable(_fr);
-  static Map<String, String> get enKeys => Map.unmodifiable(_en);
+  static Map<String, String> get frKeys =>
+      Map.unmodifiable(_dictionaries['fr'] ?? const {});
+  static Map<String, String> get enKeys =>
+      Map.unmodifiable(_dictionaries['en'] ?? const {});
+  static Map<String, String> keysFor(String code) =>
+      Map.unmodifiable(_dictionaries[code] ?? const {});
 
-  /// Charge les dictionnaires FR et EN depuis les assets JSON.
+  /// Charge tous les dictionnaires JSON supportés depuis les assets en parallèle.
   static Future<void> load({AssetBundle? bundle}) async {
     final source = bundle ?? rootBundle;
-    final frRaw = await source.loadString('assets/l10n/fr.json');
-    final enRaw = await source.loadString('assets/l10n/en.json');
-    loadFromJsonStrings(frJson: frRaw, enJson: enRaw);
+    final loadedMap = <String, Map<String, String>>{};
+
+    await Future.wait(
+      LocaleProvider.supportedLanguages.map((lang) async {
+        final code = lang.code;
+        try {
+          final raw = await source.loadString('assets/l10n/$code.json');
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          loadedMap[code] = _flatten(decoded);
+        } catch (e) {
+          if (code == 'fr' || code == 'en') {
+            rethrow;
+          }
+          debugPrint('[AppL10n] Failed to load $code.json (fallback to en/fr): $e');
+        }
+      }),
+    );
+
+    _dictionaries
+      ..clear()
+      ..addAll(loadedMap);
+    _loaded = true;
   }
 
   /// Charge directement à partir de chaînes JSON (utile pour les tests unitaires).
   static void loadFromJsonStrings({
     required String frJson,
     required String enJson,
+    Map<String, String>? extraJsons,
   }) {
-    final frDecoded = jsonDecode(frJson) as Map<String, dynamic>;
-    final enDecoded = jsonDecode(enJson) as Map<String, dynamic>;
-    _fr = _flatten(frDecoded);
-    _en = _flatten(enDecoded);
+    _dictionaries.clear();
+    _dictionaries['fr'] = _flatten(jsonDecode(frJson) as Map<String, dynamic>);
+    _dictionaries['en'] = _flatten(jsonDecode(enJson) as Map<String, dynamic>);
+    if (extraJsons != null) {
+      for (final entry in extraJsons.entries) {
+        _dictionaries[entry.key] =
+            _flatten(jsonDecode(entry.value) as Map<String, dynamic>);
+      }
+    }
     _loaded = true;
   }
 
@@ -55,7 +83,7 @@ class AppL10n {
     return out;
   }
 
-  /// Traduit une clé selon la langue active (fallback : en → fr → clé brute).
+  /// Traduit une clé selon la langue active (fallback : lang → en → fr → clé brute).
   static String tr(String key, [Map<String, String>? params]) {
     final code = LocaleProvider.currentLanguageCode;
     return trForCode(key, code, params);
@@ -63,13 +91,13 @@ class AppL10n {
 
   /// Traduit une clé si les dictionnaires JSON sont chargés, sinon retourne
   /// [fallback] avec substitution des paramètres `{param}`.
-  /// Utile dans les modules testés sans chargement des assets (ex: interpréteur).
   static String trOr(
     String key,
     String fallback, [
     Map<String, String>? params,
   ]) {
-    if (_loaded && (_fr.containsKey(key) || _en.containsKey(key))) {
+    final hasKey = _dictionaries.values.any((m) => m.containsKey(key));
+    if (_loaded && hasKey) {
       return tr(key, params);
     }
     var text = fallback;
@@ -81,15 +109,16 @@ class AppL10n {
     return text;
   }
 
-  /// Traduit une clé pour un code de langue explicite ('fr' ou 'en').
+  /// Traduit une clé pour un code de langue explicite (fallback : lang → en → fr → clé brute).
   static String trForCode(
     String key,
     String langCode, [
     Map<String, String>? params,
   ]) {
-    final primary = langCode == 'fr' ? _fr : _en;
-    final secondary = langCode == 'fr' ? _en : _fr;
-    var text = primary[key] ?? secondary[key] ?? _en[key] ?? _fr[key] ?? key;
+    final primary = _dictionaries[langCode];
+    final en = _dictionaries['en'];
+    final fr = _dictionaries['fr'];
+    var text = primary?[key] ?? en?[key] ?? fr?[key] ?? key;
 
     if (params != null && params.isNotEmpty) {
       for (final entry in params.entries) {

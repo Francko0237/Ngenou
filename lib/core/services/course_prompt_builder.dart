@@ -1,4 +1,5 @@
 import '../models/custom_course_package.dart';
+import '../providers/locale_provider.dart';
 
 class CoursePromptBuilder {
   /// Dispatch vers 3 prompts entièrement distincts selon l'objectif pédagogique :
@@ -106,6 +107,7 @@ class CoursePromptBuilder {
    - Aucune virgule finale (trailing comma) dans les tableaux/objets.''';
     }
 
+    final langOpt = LocaleProvider.optionFor(input.langue);
     return '''# ABSOLUTE TECHNICAL RULES
 1. Reply with ONE raw JSON object only. No markdown, no ```json, no text before/after.
 2. Follow EXACTLY the schema and field names (case-sensitive).
@@ -113,7 +115,7 @@ class CoursePromptBuilder {
 4. `matiere.id` MUST be exactly: "${input.matiereId}".
 5. $terminalNote
 6. $durationInstruction
-7. LANGUAGE: ALL content (titles, lessons, questions, explanations) MUST be written in ENGLISH.
+7. LANGUAGE: ALL content (titles, lessons, flashcards, questions, options, explanations) MUST be written in ${langOpt.englishName} (${langOpt.nativeName}).
 8. FORBIDDEN: "qro" exercises. Use ONLY "qcm" (2-4 options, 0-based `bonneReponseIndex`).
 9. CRITICAL JSON SYNTAX:
    - Escape internal double quotes as `\\"` (prefer single quotes '...' instead).
@@ -185,7 +187,7 @@ ${docsBlock.isNotEmpty ? '\n$docsBlock\n' : ''}${extensionBlock.isNotEmpty ? '\n
     required String explicationDetailleeHint,
     required String exoHint,
   }) {
-    final langCode = isFr ? 'fr' : 'en';
+    final langCode = LocaleProvider.normalizeCode(input.langue);
     final extField = input.selectedExtensionId != null
         ? ',\n    "requiredExtension": "${input.selectedExtensionId}"'
         : '';
@@ -253,7 +255,8 @@ ${docsBlock.isNotEmpty ? '\n$docsBlock\n' : ''}${extensionBlock.isNotEmpty ? '\n
   // ═══════════════════════════════════════════════════════════════════════════
 
   static String _buildRevisionPrompt(CourseWizardInput input) {
-    final isFr = input.langue == 'fr';
+    final langOpt = LocaleProvider.optionFor(input.langue);
+    final isFr = langOpt.code == 'fr';
     final rules = _commonHeaderRules(input, isFr);
     final shared = _commonSharedBlocks(input, isFr);
 
@@ -328,7 +331,7 @@ $shared
 
 $schema
 
-Generate the complete surgical revision JSON now. ALL content MUST be in ENGLISH.''';
+Generate the complete surgical revision JSON now. ALL content MUST be in ${langOpt.englishName} (${langOpt.nativeName}).''';
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -336,7 +339,8 @@ Generate the complete surgical revision JSON now. ALL content MUST be in ENGLISH
   // ═══════════════════════════════════════════════════════════════════════════
 
   static String _buildComprehensionPrompt(CourseWizardInput input) {
-    final isFr = input.langue == 'fr';
+    final langOpt = LocaleProvider.optionFor(input.langue);
+    final isFr = langOpt.code == 'fr';
     final rules = _commonHeaderRules(input, isFr);
     final shared = _commonSharedBlocks(input, isFr);
 
@@ -404,7 +408,7 @@ $shared
 
 $schema
 
-Generate the complete A-to-Z course JSON now. ALL content MUST be in ENGLISH.''';
+Generate the complete A-to-Z course JSON now. ALL content MUST be in ${langOpt.englishName} (${langOpt.nativeName}).''';
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -412,7 +416,8 @@ Generate the complete A-to-Z course JSON now. ALL content MUST be in ENGLISH.'''
   // ═══════════════════════════════════════════════════════════════════════════
 
   static String _buildCulturePrompt(CourseWizardInput input) {
-    final isFr = input.langue == 'fr';
+    final langOpt = LocaleProvider.optionFor(input.langue);
+    final isFr = langOpt.code == 'fr';
     final rules = _commonHeaderRules(input, isFr);
     final shared = _commonSharedBlocks(input, isFr);
 
@@ -486,7 +491,7 @@ $shared
 
 $schema
 
-Generate the complete immersive Culture & Curiosity JSON now. ALL content MUST be in ENGLISH.''';
+Generate the complete immersive Culture & Curiosity JSON now. ALL content MUST be in ${langOpt.englishName} (${langOpt.nativeName}).''';
   }
 
   static String _escape(String s) =>

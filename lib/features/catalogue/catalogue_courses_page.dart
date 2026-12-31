@@ -29,8 +29,7 @@ class CatalogueCoursesPage extends StatefulWidget {
 class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
   String _selectedLevel = 'all';
   String _selectedClasse = 'all';
-  String _selectedLanguage =
-      LocaleProvider.currentLanguageCode == 'en' ? 'en' : 'fr';
+  String _selectedLanguage = LocaleProvider.currentLanguageCode;
   CatalogSubject? _selectedSubject;
   String? _selectedTeacherId;
 
@@ -340,9 +339,14 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                       scrollDirection: Axis.horizontal,
                       children: [
                         for (final lang in [
-                          ('fr', context.t('catalog_ui.lang_fr')),
-                          ('en', context.t('catalog_ui.lang_en')),
+                          (
+                            LocaleProvider.currentLanguageCode,
+                            LocaleProvider.currentOption.nativeName,
+                          ),
                           ('all', context.t('catalog_ui.lang_all')),
+                          for (final opt in LocaleProvider.supportedLanguages)
+                            if (opt.code != LocaleProvider.currentLanguageCode)
+                              (opt.code, opt.nativeName),
                         ]) ...[
                           Padding(
                             padding: const EdgeInsets.only(right: 6),
@@ -400,7 +404,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                           final cls = i == 0 ? 'all' : _availableClasses[i - 1];
                           final label = i == 0
                               ? context.t('catalog_ui.all_classes')
-                              : cls;
+                              : CatalogTaxonomy.displayLabel(cls);
                           return AppChip(
                             label: label,
                             selected: _selectedClasse == cls,
@@ -531,7 +535,12 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                                           _selectedClasse != 'all'
                                               ? context.t(
                                                   'catalog_ui.subjects_for_class',
-                                                  {'classe': _selectedClasse},
+                                                  {
+                                                    'classe':
+                                                        CatalogTaxonomy.displayLabel(
+                                                          _selectedClasse,
+                                                        ),
+                                                  },
                                                 )
                                               : context.t(
                                                   'catalog_ui.subjects_heading',
@@ -1015,7 +1024,12 @@ class _CourseCard extends StatelessWidget {
                           if (course.classe != null &&
                               course.classe!.trim().isNotEmpty) ...[
                             const SizedBox(width: 5),
-                            _Tag(label: course.classe!.trim(), color: c.info),
+                            _Tag(
+                              label: CatalogTaxonomy.displayLabel(
+                                course.classe!.trim(),
+                              ),
+                              color: c.info,
+                            ),
                           ],
                         ],
                       ),

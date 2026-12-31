@@ -81,14 +81,12 @@ class TtsService {
       return;
     }
 
-    await _tts.setLanguage(
-      LocaleProvider.isEnglishGlobal ? 'en-US' : 'fr-FR',
-    );
+    await _tts.setLanguage(LocaleProvider.currentOption.ttsLocale);
     await _tts.speak(clean);
   }
 
   Future<void> _speakLinux(String cleanText, String msgId) async {
-    final lang = LocaleProvider.isEnglishGlobal ? 'en' : 'fr';
+    final lang = LocaleProvider.currentOption.espeakCode;
     final candidates = <({String cmd, List<String> args})>[
       (cmd: 'spd-say', args: ['-l', lang, '-r', '-10', '-w', cleanText]),
       (cmd: 'espeak-ng', args: ['-v', lang, '-s', '145', cleanText]),
