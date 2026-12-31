@@ -1178,7 +1178,21 @@
     "notif_body_default": "नया क्या है पृष्ठ पर एक नया Ngenou अपडेट उपलब्ध है।",
     "channel_name": "Ngenou अपडेट्स",
     "channel_desc": "जब Ngenou का नया संस्करण उपलब्ध होता है तो अलर्ट",
-    "mandatory": "जारी रखने के लिए यह अपडेट आवश्यक है।"
+    "mandatory": "जारी रखने के लिए यह अपडेट आवश्यक है।",
+    "downloading_title": "अपडेट डाउनलोड हो रहा है…",
+    "verifying_title": "फ़ाइल की जाँच हो रही है…",
+    "installing_title": "अपडेट इंस्टॉल हो रहा है…",
+    "restarting_hint": "ऐप अपने आप पुनः प्रारंभ हो जाएगा।",
+    "size_badge": "~{size}",
+    "progress_bytes": "{received} / {total}",
+    "cancel_download": "रद्द करें",
+    "permission_needed": "Android सेटिंग्स में Ngenou को ऐप इंस्टॉल करने की अनुमति दें, फिर \"इंस्टॉल करें\" दबाएँ।",
+    "permission_open_settings": "अनुमति दें",
+    "permission_install_now": "इंस्टॉल करें",
+    "retry_download": "फिर से प्रयास करें",
+    "open_website_fallback": "वेबसाइट खोलें",
+    "corrupted_file": "डाउनलोड की गई फ़ाइल अमान्य या अधूरी है। फिर से प्रयास करें या वेबसाइट से डाउनलोड करें।",
+    "install_error": "अपडेट शुरू नहीं हो सका। फिर से प्रयास करें या वेबसाइट से डाउनलोड करें।"
   },
   "feedback": {
     "conn_impossible": "कनेक्ट करने में असमर्थ",

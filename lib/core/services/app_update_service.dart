@@ -19,6 +19,13 @@ class AppReleaseInfo {
   final String notes;
   final String apkUrl;
   final String windowsUrl;
+  final String linuxUrl;
+  final String apkSize;
+  final String windowsSize;
+  final String linuxSize;
+  final String apkSha256;
+  final String windowsSha256;
+  final String linuxSha256;
   final bool forceUpdate;
   final DateTime? publishedAt;
   final List<Map<String, String>> features;
@@ -31,6 +38,13 @@ class AppReleaseInfo {
     required this.notes,
     this.apkUrl = '',
     this.windowsUrl = '',
+    this.linuxUrl = '',
+    this.apkSize = '',
+    this.windowsSize = '',
+    this.linuxSize = '',
+    this.apkSha256 = '',
+    this.windowsSha256 = '',
+    this.linuxSha256 = '',
     this.forceUpdate = false,
     this.publishedAt,
     this.features = const [],
@@ -69,6 +83,13 @@ class AppReleaseInfo {
       notes: (row['notes'] as String?)?.trim() ?? '',
       apkUrl: (row['apk_url'] as String?)?.trim() ?? '',
       windowsUrl: (row['windows_url'] as String?)?.trim() ?? '',
+      linuxUrl: (row['linux_url'] as String?)?.trim() ?? '',
+      apkSize: (row['apk_size'] as String?)?.trim() ?? '',
+      windowsSize: (row['windows_size'] as String?)?.trim() ?? '',
+      linuxSize: (row['linux_size'] as String?)?.trim() ?? '',
+      apkSha256: (row['apk_sha256'] as String?)?.trim() ?? '',
+      windowsSha256: (row['windows_sha256'] as String?)?.trim() ?? '',
+      linuxSha256: (row['linux_sha256'] as String?)?.trim() ?? '',
       forceUpdate: (row['force_update'] as bool?) ?? false,
       publishedAt: row['published_at'] != null
           ? DateTime.tryParse(row['published_at'].toString())
@@ -85,6 +106,13 @@ class AppReleaseInfo {
     'notes': notes,
     'apk_url': apkUrl,
     'windows_url': windowsUrl,
+    'linux_url': linuxUrl,
+    'apk_size': apkSize,
+    'windows_size': windowsSize,
+    'linux_size': linuxSize,
+    'apk_sha256': apkSha256,
+    'windows_sha256': windowsSha256,
+    'linux_sha256': linuxSha256,
     'force_update': forceUpdate,
     'published_at': publishedAt?.toIso8601String(),
     'release_features': features
@@ -115,8 +143,8 @@ class AppUpdateService {
   static const String nouveautesUrl = 'https://www.ngenou.top/nouveautes';
 
   /// Version actuelle de l'application (synchronisée avec `pubspec.yaml`).
-  static const String currentVersionName = '2.2.0';
-  static const int currentVersionCode = 5003;
+  static const String currentVersionName = '2.3.0';
+  static const int currentVersionCode = 5004;
 
   /// Compare deux chaînes sémantiques `major.minor.patch` (en ignorant `v` et `+build`).
   /// Retourne > 0 si [a] > [b], < 0 si [a] < [b], 0 si égales, null si non-semver.
@@ -313,6 +341,13 @@ class AppUpdateService {
         notes: release.notes,
         apkUrl: release.apkUrl,
         windowsUrl: release.windowsUrl,
+        linuxUrl: release.linuxUrl,
+        apkSize: release.apkSize,
+        windowsSize: release.windowsSize,
+        linuxSize: release.linuxSize,
+        apkSha256: release.apkSha256,
+        windowsSha256: release.windowsSha256,
+        linuxSha256: release.linuxSha256,
         forceUpdate: release.forceUpdate,
         features: release.features,
       ),

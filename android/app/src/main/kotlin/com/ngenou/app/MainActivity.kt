@@ -21,6 +21,7 @@ import android.view.WindowManager
 
 class MainActivity : FlutterActivity() {
     private val FILE_CHANNEL = "com.ngenou.app/file_provider"
+    private val UPDATER_CHANNEL = "com.ngenou.app/in_app_updater"
     private val SDK_CHANNEL = "com.ngenou.app/sdk_version"
     private val WIDGET_CHANNEL = "com.ngenou.app/widget"
     private val WIDGET_EVENTS_CHANNEL = "com.ngenou.app/widget_events"
@@ -72,6 +73,67 @@ class MainActivity : FlutterActivity() {
                     "getInitialAction" -> {
                         result.success(pendingWidgetAction)
                         pendingWidgetAction = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATER_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canInstallPackages" -> {
+                        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            packageManager.canRequestPackageInstalls()
+                        } else {
+                            true
+                        }
+                        result.success(allowed)
+                    }
+                    "openInstallPermissionSettings" -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                ).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(intent)
+                            }
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SETTINGS_ERROR", e.message, null)
+                        }
+                    }
+                    "installApk" -> {
+                        val filePath = call.arguments as? String
+                        if (filePath.isNullOrBlank()) {
+                            result.error("INVALID_ARGS", "APK path is empty", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val file = File(filePath)
+                            if (!file.exists()) {
+                                result.error("NOT_FOUND", "APK file not found", null)
+                                return@setMethodCallHandler
+                            }
+                            val uri = FileProvider.getUriForFile(
+                                this,
+                                "${packageName}.fileprovider",
+                                file
+                            )
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_ACTIVITY_NEW_TASK
+                                )
+                            }
+                            startActivity(installIntent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("INSTALL_ERROR", e.message, null)
+                        }
                     }
                     else -> result.notImplemented()
                 }

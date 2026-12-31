@@ -138,8 +138,10 @@ jobs:
           $fileName = "Ngenou-$ver-setup.exe"
           $localPath = "installer/output/$fileName"
           $sizeMb = "—"
+          $sha256 = "—"
           if (Test-Path $localPath) {
             $sizeMb = "{0:N2}" -f ((Get-Item $localPath).Length / 1MB)
+            $sha256 = (Get-FileHash -Algorithm SHA256 -Path $localPath).Hash.ToLower()
           }
           $r2Status = if ("${{ steps.r2_upload.outcome }}" -eq "success") { "✅ En ligne" } else { "⚠️ Échec — secours GitHub actif" }
           @"
@@ -149,6 +151,7 @@ jobs:
           |---|---|
           | **Fichier** | ``$fileName`` |
           | **Taille (Mo)** | **$sizeMb** |
+          | **SHA-256** | ``$sha256`` |
           | **Statut R2** | $r2Status |
           | **Lien principal (R2)** | https://dl.ngenou.top/windows/$fileName |
           | **Miroir / historique (GitHub)** | https://github.com/Francko0237/Ngenou_Web/releases/download/windows/$fileName |
@@ -348,6 +351,7 @@ jobs:
           if [ -f "$LOCAL_PATH" ]; then
             BYTES=$(stat -c%s "$LOCAL_PATH")
             SIZE_MB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f", b / 1000000 }')
+            SHA256=$(sha256sum "$LOCAL_PATH" | awk '{print $1}')
           fi
           if [ "${{ steps.r2_upload.outcome }}" = "success" ]; then
             R2_STATUS="✅ En ligne"
@@ -361,6 +365,7 @@ jobs:
             echo "|---|---|"
             echo "| **Fichier** | \`${FILE_NAME}\` |"
             echo "| **Taille (Mo)** | **${SIZE_MB}** |"
+            echo "| **SHA-256** | \`${SHA256:-—}\` |"
             echo "| **Statut R2** | ${R2_STATUS} |"
             echo "| **Lien principal (R2)** | https://dl.ngenou.top/android/${FILE_NAME} |"
             echo "| **Miroir / historique (GitHub)** | https://github.com/Francko0237/Ngenou_Web/releases/download/android/${FILE_NAME} |"
@@ -490,6 +495,7 @@ jobs:
           if [ -f "$LOCAL_PATH" ]; then
             BYTES=$(stat -c%s "$LOCAL_PATH")
             SIZE_MB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f", b / 1000000 }')
+            SHA256=$(sha256sum "$LOCAL_PATH" | awk '{print $1}')
           fi
           if [ "${{ steps.r2_upload.outcome }}" = "success" ]; then
             R2_STATUS="✅ En ligne"
@@ -503,6 +509,7 @@ jobs:
             echo "|---|---|"
             echo "| **Fichier** | \`${FILE_NAME}\` |"
             echo "| **Taille (Mo)** | **${SIZE_MB}** |"
+            echo "| **SHA-256** | \`${SHA256:-—}\` |"
             echo "| **Statut R2** | ${R2_STATUS} |"
             echo "| **Lien principal (R2)** | https://dl.ngenou.top/linux/${FILE_NAME} |"
             echo "| **Miroir / historique (GitHub)** | https://github.com/Francko0237/Ngenou_Web/releases/download/linux/${FILE_NAME} |"

@@ -1178,7 +1178,21 @@
     "notif_body_default": "Ein neues Ngenou-Update ist auf der Neuigkeiten-Seite verfügbar.",
     "channel_name": "Ngenou-Updates",
     "channel_desc": "Hinweise, sobald eine neue Ngenou-Version verfügbar ist",
-    "mandatory": "Dieses Update ist erforderlich, um fortzufahren."
+    "mandatory": "Dieses Update ist erforderlich, um fortzufahren.",
+    "downloading_title": "Update wird heruntergeladen…",
+    "verifying_title": "Integrität wird geprüft…",
+    "installing_title": "Update wird installiert…",
+    "restarting_hint": "Die App startet automatisch neu.",
+    "size_badge": "~{size}",
+    "progress_bytes": "{received} / {total}",
+    "cancel_download": "Abbrechen",
+    "permission_needed": "Erlaube Ngenou in den Android-Einstellungen das Installieren von Apps und tippe dann auf „Installieren“.",
+    "permission_open_settings": "Erlauben",
+    "permission_install_now": "Installieren",
+    "retry_download": "Erneut versuchen",
+    "open_website_fallback": "Website öffnen",
+    "corrupted_file": "Die heruntergeladene Datei ist ungültig oder unvollständig. Bitte erneut versuchen oder von der Website laden.",
+    "install_error": "Update konnte nicht gestartet werden. Bitte erneut versuchen oder von der Website laden."
   },
   "feedback": {
     "conn_impossible": "Verbindung nicht möglich",

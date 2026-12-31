@@ -6,7 +6,7 @@
 
 #define AppName "Ngenou"
 #ifndef AppVersion
-  #define AppVersion "2.2.0"
+  #define AppVersion "2.3.0"
 #endif
 #define AppPublisher "YAMGA MOKUBE FRANCK DANIEL"
 #define AppURL "https://www.ngenou.top"
@@ -26,6 +26,8 @@ AppUpdatesURL={#AppURL}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 AllowNoIcons=yes
+CloseApplications=force
+RestartApplications=yes
 ; Contrat de licence à afficher lors de l'installation
 LicenseFile=..\LICENSE.txt
 ; Icône de l'installateur et des raccourcis (logo officiel Ngenou)
@@ -77,6 +79,7 @@ Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\{#AppName}"; Filen
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExeName}"; Flags: nowait postinstall skipifnotsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\{#AppName}"

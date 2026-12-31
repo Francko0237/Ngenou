@@ -1178,7 +1178,21 @@
     "notif_body_default": "官网更新日志页面已发布新的 Ngenou 版本。",
     "channel_name": "Ngenou 更新",
     "channel_desc": "当 Ngenou 有新版本可用时通知您",
-    "mandatory": "必须完成此更新才能继续使用。"
+    "mandatory": "必须完成此更新才能继续使用。",
+    "downloading_title": "正在下载更新…",
+    "verifying_title": "正在校验文件完整性…",
+    "installing_title": "正在安装更新…",
+    "restarting_hint": "应用将自动重启。",
+    "size_badge": "~{size}",
+    "progress_bytes": "{received} / {total}",
+    "cancel_download": "取消",
+    "permission_needed": "请在 Android 设置中允许 Ngenou 安装应用，然后点击“安装”。",
+    "permission_open_settings": "去授权",
+    "permission_install_now": "安装",
+    "retry_download": "重试",
+    "open_website_fallback": "访问官网",
+    "corrupted_file": "下载的文件无效或不完整，请重试或前往官网下载。",
+    "install_error": "无法启动更新，请重试或前往官网下载。"
   },
   "feedback": {
     "conn_impossible": "无法连接",
