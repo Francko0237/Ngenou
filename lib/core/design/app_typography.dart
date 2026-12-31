@@ -4,6 +4,13 @@ import 'app_colors_ext.dart';
 
 /// Typographie complète basée sur Poppins, accessible via `context.text`.
 abstract final class AppTypography {
+  /// Polices de secours emoji couleur pour éviter le rendu monochrome (ex. DejaVu Sans sur Linux).
+  static const List<String> emojiFontFallback = [
+    'Noto Color Emoji',
+    'Apple Color Emoji',
+    'Segoe UI Emoji',
+  ];
+
   static TextTheme buildTextTheme(TextTheme base, AppColorTokens tokens) {
     return GoogleFonts.poppinsTextTheme(base)
         .copyWith(
@@ -74,6 +81,7 @@ abstract final class AppTypography {
         .apply(
           bodyColor: tokens.textPrimary,
           displayColor: tokens.textPrimary,
+          fontFamilyFallback: emojiFontFallback,
         );
   }
 }

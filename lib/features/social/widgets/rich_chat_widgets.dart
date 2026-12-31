@@ -372,7 +372,11 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                     ),
                     child: Text(
                       emoji,
-                      style: const TextStyle(fontSize: 24, height: 1.05),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        height: 1.05,
+                        fontFamilyFallback: AppTypography.emojiFontFallback,
+                      ),
                     ),
                   ),
                 );
@@ -1038,6 +1042,8 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                                       height: 1.1,
                                       color: mine ? c.primary : c.textPrimary,
                                       fontWeight: FontWeight.w600,
+                                      fontFamilyFallback:
+                                          AppTypography.emojiFontFallback,
                                     ),
                                   ),
                                 ),
@@ -3195,7 +3201,13 @@ class _EmojiReactionPickerSheetState extends State<_EmojiReactionPickerSheet> {
                       borderRadius: BorderRadius.circular(14),
                       border: already ? Border.all(color: c.primary) : null,
                     ),
-                    child: Text(emoji, style: const TextStyle(fontSize: 28)),
+                    child: Text(
+                      emoji,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontFamilyFallback: AppTypography.emojiFontFallback,
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
@@ -3242,7 +3254,13 @@ class _EmojiReactionPickerSheetState extends State<_EmojiReactionPickerSheet> {
                       borderRadius: BorderRadius.circular(10),
                       border: already ? Border.all(color: c.primary) : null,
                     ),
-                    child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                    child: Text(
+                      emoji,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontFamilyFallback: AppTypography.emojiFontFallback,
+                      ),
+                    ),
                   ),
                 );
               },
