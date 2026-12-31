@@ -8,7 +8,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.10+-0175C2?logo=dart)](https://dart.dev)
-[![Version](https://img.shields.io/badge/Version-2.3.0-brightgreen)](https://www.ngenou.top/nouveautes)
+[![Version](https://img.shields.io/badge/Version-2.3.1-brightgreen)](https://www.ngenou.top/nouveautes)
 [![Plateformes](https://img.shields.io/badge/Android%20%7C%20Windows%20%7C%20Linux-multiplateforme-3CC8E8)](https://www.ngenou.top)
 [![Langues](https://img.shields.io/badge/Langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20AR%20%7C%20HI%20%7C%20PT%20%7C%20ZH-F0B93A)](https://www.ngenou.top)
 [![Backend](https://img.shields.io/badge/Supabase%20%2B%20Cloudflare%20R2-hybride-3ECF8E)](https://supabase.com)
@@ -32,7 +32,7 @@
 
 ---
 
-## Fonctionnalités principales (v2.3.0)
+## Fonctionnalités principales (v2.3.1)
 
 ### 🌐 Réseau social d'entraide & Groupes d'étude
 - Fil **Découvrir** pour publier des questions, astuces et ressources pédagogiques
@@ -66,7 +66,8 @@
 - Défis quotidiens, séries de jours (*streak*), XP et badges
 - Projets et tâches de révision (avec widget d'accueil Android)
 - Application **multilingue (8 langues : FR, EN, ES, DE, AR avec support RTL, HI, PT, ZH)** avec **détection automatique de la langue système** et préférence synchronisée au compte
-- **Mises à jour intégrées dans l'app (v2.3.0)** : barre de progression et taille de téléchargement en direct, vérification SHA-256, bascule R2 → GitHub, installation native et redémarrage automatique (PC/Linux) + notifications persistantes
+- **Mises à jour intégrées dans l'app (v2.3.0+)** : barre de progression et taille de téléchargement en direct, contrôle de version installée (avec option de rétrogradation), vérification de taille exacte et signature binaire, bascule R2 → GitHub, installation native et redémarrage automatique (PC/Linux) + notifications persistantes
+- **Signature sonore profonde & moderne (v2.3.1)** : pack complet de 24 sons WAV 44,1 kHz (graves, feutrés et immersifs), canaux de notifications Android dédiés par type, interrupteur **« Sons de l'application »** dans les paramètres, lecture audio fiable sur desktop et rendu **emojis couleur** partout dans l'application
 
 ---
 
@@ -132,7 +133,7 @@ Les builds officiels sont générés automatiquement via **GitHub Actions → `B
 | 🆕 **Historique des versions & nouveautés** | [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes) |
 | 📦 **Miroir GitHub Releases** | [github.com/Francko0237/Ngenou_Web/releases](https://github.com/Francko0237/Ngenou_Web/releases) |
 
-> **Version actuelle** : `2.3.0` — Android 5.0+ (API 21+, APK universel 32/64 bits ~43,7 Mo), Windows & Linux.
+> **Version actuelle** : `2.3.1` — Android 5.0+ (API 21+, APK universel 32/64 bits ~44,7 Mo), Windows & Linux.
 
 ---
 
