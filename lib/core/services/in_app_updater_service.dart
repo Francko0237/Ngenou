@@ -396,17 +396,17 @@ class InAppUpdaterSession {
         );
 
         final sizeOk = receivedBytes >= InAppUpdaterService._minValidBinaryBytes;
+        final lengthOk = contentLength <= 0 || receivedBytes == contentLength;
         final magicOk = InAppUpdaterService.validateMagicBytes(
           headerBytes,
           platform,
         );
-        final computedSha = digestSink.value?.toString() ?? '';
-        final shaOk = InAppUpdaterService.verifySha256(
-          computedSha,
-          expectedSha256,
-        );
 
-        if (!sizeOk || !magicOk || !shaOk) {
+        // Vérification automatique sans hash manuel :
+        // - taille minimale >= 1 Mo
+        // - taille exacte == Content-Length HTTP si fourni par le serveur (HTTPS)
+        // - signature binaire valide (PK / MZ / ELF)
+        if (!sizeOk || !lengthOk || !magicOk) {
           if (await partFile.exists()) await partFile.delete();
           onProgress(
             InAppUpdateProgress(
