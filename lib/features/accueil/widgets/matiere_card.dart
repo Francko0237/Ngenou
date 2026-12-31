@@ -1,13 +1,10 @@
-import 'dart:convert';
-import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
-import '../../../core/utils/course_context_mapper.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/app_popup_menu.dart';
+import '../../../core/widgets/course_cover_art.dart';
 import '../../course_builder/manage_custom_course_page.dart';
 
 class MatiereCard extends StatelessWidget {
@@ -60,9 +57,12 @@ class MatiereCard extends StatelessWidget {
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardCouleur = couleur ?? c.primary;
+    final hasCover = CourseCoverArt.hasValidCoverUrl(coverImageUrl);
+    final clampedProgress = progression.clamp(0.0, 100.0);
+    final isCompleted = clampedProgress >= 100;
 
     return Opacity(
-      opacity: isAvailable ? 1.0 : 0.6,
+      opacity: isAvailable ? 1.0 : 0.62,
       child: GestureDetector(
         onLongPress: !disableLongPress && isCustom && matiereId != null
             ? () => Navigator.push(
@@ -81,101 +81,107 @@ class MatiereCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ─── Visuel haut : Image de couverture ou SVG de fallback ───
+                  // ─── Visuel haut : photo ou couverture auto élégante ───
                   Expanded(
-                    flex: 62,
+                    flex: 56,
                     child: ClipRRect(
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(AppRadius.card - 1),
                       ),
-                      child: _buildCourseCoverWidget(
-                        context: context,
-                        coverImageUrl: coverImageUrl,
+                      child: CourseCoverArt(
                         titre: titre,
+                        coverImageUrl: coverImageUrl,
+                        accentColor: cardCouleur,
                         icon: icon,
-                        couleur: cardCouleur,
-                        isDark: isDark,
+                        iconMedallionSize: 50,
+                        showTopScrim: hasCover,
                       ),
                     ),
                   ),
-                  // ─── Contenu bas : Titre et Progression ───
+
+                  // ─── Contenu bas : titre + progression alignée ───
                   Expanded(
-                    flex: 38,
+                    flex: 44,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.start,
                         children: [
                           Text(
                             titre,
                             style: context.text.titleSmall?.copyWith(
-                              fontSize: 13,
-                              height: 1.2,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.22,
+                              letterSpacing: -0.15,
                               color: c.textPrimary,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 6),
-                          if (isAvailable && progression > 0) ...[
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          const Spacer(),
+                          if (isAvailable && clampedProgress > 0) ...[
+                            Row(
                               children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      context.t('social_posts.matiere_progress'),
-                                      style: context.text.bodySmall?.copyWith(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                Expanded(
+                                  child: Text(
+                                    context.t('social_posts.matiere_progress'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.bodySmall?.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: c.textSecondary,
                                     ),
-                                    Text(
-                                      '${progression.toStringAsFixed(0)}%',
-                                      style: context.text.labelSmall?.copyWith(
-                                        fontSize: 10.5,
-                                        color: progression == 100
-                                            ? c.success
-                                            : cardCouleur,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                                const SizedBox(height: 3),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: progression / 100,
-                                    backgroundColor: c.subtleSurface,
-                                    valueColor: AlwaysStoppedAnimation(
-                                      progression == 100
-                                          ? c.success
-                                          : cardCouleur,
-                                    ),
-                                    minHeight: 4,
+                                const SizedBox(width: 6),
+                                if (isCompleted) ...[
+                                  Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 12.5,
+                                    color: c.success,
+                                  ),
+                                  const SizedBox(width: 3),
+                                ],
+                                Text(
+                                  '${clampedProgress.toStringAsFixed(0)}%',
+                                  style: context.text.labelSmall?.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: isCompleted ? c.success : cardCouleur,
                                   ),
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: LinearProgressIndicator(
+                                value: clampedProgress / 100,
+                                backgroundColor: c.subtleSurface,
+                                valueColor: AlwaysStoppedAnimation(
+                                  isCompleted ? c.success : cardCouleur,
+                                ),
+                                minHeight: 5,
+                              ),
+                            ),
                           ] else if (isAvailable) ...[
                             Row(
                               children: [
-                                Icon(
-                                  Icons.play_circle_outline_rounded,
-                                  size: 13,
-                                  color: cardCouleur,
-                                ),
-                                const SizedBox(width: 4),
                                 Text(
                                   context.t('social_posts.matiere_start'),
                                   style: context.text.labelSmall?.copyWith(
-                                    fontSize: 10.5,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                     color: cardCouleur,
                                   ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 13,
+                                  color: cardCouleur,
                                 ),
                               ],
                             ),
@@ -183,7 +189,7 @@ class MatiereCard extends StatelessWidget {
                             Text(
                               context.t('social_posts.matiere_coming_soon'),
                               style: context.text.bodySmall?.copyWith(
-                                fontSize: 10,
+                                fontSize: 11,
                                 color: c.textDisabled,
                               ),
                             ),
@@ -194,7 +200,8 @@ class MatiereCard extends StatelessWidget {
                   ),
                 ],
               ),
-              // Badge pour les cours personnalisés ou publics
+
+              // Badge discret pour cours personnalisé / public
               if (isCustom)
                 Positioned(
                   top: 8,
@@ -202,37 +209,49 @@ class MatiereCard extends StatelessWidget {
                   right: _hasMenu ? null : 8,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
+                      horizontal: 8,
+                      vertical: 3.5,
                     ),
                     decoration: BoxDecoration(
-                      color: isPublic
-                          ? c.info.withValues(alpha: 0.9)
-                          : Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: isPublic
+                      color: hasCover
+                          ? Colors.black.withValues(alpha: 0.56)
+                          : (isPublic
+                              ? c.info.withValues(alpha: isDark ? 0.28 : 0.14)
+                              : c.elevatedSurface.withValues(alpha: 0.90)),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: hasCover
                           ? Border.all(
-                              color: c.onPrimary.withValues(alpha: 0.45),
+                              color: Colors.white.withValues(alpha: 0.22),
                               width: 0.8,
                             )
-                          : null,
+                          : Border.all(
+                              color: isPublic
+                                  ? c.info.withValues(alpha: 0.35)
+                                  : c.border,
+                              width: 0.8,
+                            ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           isPublic ? Icons.public_rounded : Icons.person_rounded,
-                          size: 10,
-                          color: Colors.white,
+                          size: 11,
+                          color: hasCover
+                              ? Colors.white
+                              : (isPublic ? c.info : c.textPrimary),
                         ),
-                        const SizedBox(width: 3),
+                        const SizedBox(width: 3.5),
                         Text(
                           isPublic
                               ? context.t('social_posts.matiere_badge_public')
                               : context.t('social_posts.matiere_badge_custom'),
                           style: context.text.labelSmall?.copyWith(
-                            fontSize: 9,
-                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: hasCover
+                                ? Colors.white
+                                : (isPublic ? c.info : c.textPrimary),
                           ),
                         ),
                       ],
@@ -240,11 +259,11 @@ class MatiereCard extends StatelessWidget {
                   ),
                 ),
 
-              // Menu contextuel discret (ranger, gérer, supprimer)
+              // Menu contextuel discret (ranger, gérer, partager, supprimer)
               if (_hasMenu)
                 Positioned(
-                  top: 6,
-                  right: 6,
+                  top: 7,
+                  right: 7,
                   child: PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
                     splashRadius: 16,
@@ -317,136 +336,27 @@ class MatiereCard extends StatelessWidget {
                       width: 28,
                       height: 28,
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.42),
-                        shape: BoxShape.circle,
+                        color: hasCover
+                            ? Colors.black.withValues(alpha: 0.44)
+                            : c.elevatedSurface.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(9),
+                        border: hasCover
+                            ? Border.all(
+                                color: Colors.white.withValues(alpha: 0.20),
+                                width: 0.8,
+                              )
+                            : Border.all(color: c.border, width: 0.9),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.more_vert_rounded,
                         size: 16,
-                        color: Colors.white,
+                        color: hasCover ? Colors.white : c.textSecondary,
                       ),
                     ),
                   ),
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCourseCoverWidget({
-    required BuildContext context,
-    required String? coverImageUrl,
-    required String titre,
-    required IconData icon,
-    required Color couleur,
-    required bool isDark,
-  }) {
-    if (coverImageUrl != null && coverImageUrl.trim().isNotEmpty) {
-      final cover = coverImageUrl.trim();
-      if (cover.startsWith('data:image')) {
-        try {
-          final commaIdx = cover.indexOf(',');
-          final base64Str =
-              commaIdx != -1 ? cover.substring(commaIdx + 1) : cover;
-          final bytes = base64Decode(base64Str);
-          return Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
-              context,
-              titre,
-              icon,
-              couleur,
-              isDark,
-            ),
-          );
-        } catch (_) {}
-      } else if (cover.startsWith('http')) {
-        return AppNetworkImage(
-          url: cover,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          showErrorLabel: false,
-          errorWidget: _buildCourseSvgFallback(
-            context,
-            titre,
-            icon,
-            couleur,
-            isDark,
-          ),
-        );
-      } else if (cover.startsWith('assets/')) {
-        return Image.asset(
-          cover,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
-            context,
-            titre,
-            icon,
-            couleur,
-            isDark,
-          ),
-        );
-      } else {
-        return Image.file(
-          File(cover),
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          errorBuilder: (_, __, ___) => _buildCourseSvgFallback(
-            context,
-            titre,
-            icon,
-            couleur,
-            isDark,
-          ),
-        );
-      }
-    }
-
-    return _buildCourseSvgFallback(context, titre, icon, couleur, isDark);
-  }
-
-  Widget _buildCourseSvgFallback(
-    BuildContext context,
-    String titre,
-    IconData icon,
-    Color couleur,
-    bool isDark,
-  ) {
-    final svgAsset = CourseContextMapper.getSvgForCourse(titre, icon);
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            couleur.withValues(alpha: isDark ? 0.35 : 0.22),
-            couleur.withValues(alpha: isDark ? 0.15 : 0.08),
-          ],
-        ),
-      ),
-      alignment: Alignment.center,
-      child: SvgPicture.asset(
-        svgAsset,
-        width: 38,
-        height: 38,
-        colorFilter: ColorFilter.mode(
-          isDark
-              ? couleur
-              : (couleur.computeLuminance() > 0.6
-                  ? context.colors.textPrimary
-                  : couleur),
-          BlendMode.srcIn,
         ),
       ),
     );

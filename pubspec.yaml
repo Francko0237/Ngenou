@@ -127,21 +127,7 @@ flutter:
     - assets/images/
     - assets/audio/
     - assets/l10n/
-    - assets/icons/outline/bulb.svg
-    - assets/icons/outline/flask.svg
-    - assets/icons/outline/alert-triangle.svg
-    - assets/icons/outline/brain.svg
-    - assets/icons/outline/checklist.svg
-    - assets/icons/outline/code.svg
-    - assets/icons/outline/puzzle.svg
-    - assets/icons/outline/info-circle.svg
-    - assets/icons/outline/book.svg
-    - assets/icons/outline/bookmark.svg
-    - assets/icons/outline/notes.svg
-    - assets/icons/outline/school.svg
-    - assets/icons/outline/target.svg
-    - assets/icons/outline/rocket.svg
-    - assets/icons/outline/star.svg
+    - assets/icons/outline/
   # assets:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg

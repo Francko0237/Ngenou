@@ -1,5 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -12,11 +11,13 @@ import '../../core/providers/locale_provider.dart';
 import '../../core/providers/progression_provider.dart';
 import '../../core/services/catalog_subjects_service.dart';
 import '../../core/services/teacher_courses_service.dart';
+import '../../core/utils/course_context_mapper.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/course_cover_art.dart';
 import '../social/public_profile_page.dart';
 
 class CatalogueCoursesPage extends StatefulWidget {
@@ -498,11 +499,11 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final w = constraints.maxWidth;
-                          final cols = w > 1400
+                          final cols = w > 1360
                               ? 4
-                              : w > 1050
+                              : w > 980
                               ? 3
-                              : w > 650
+                              : w > 620
                               ? 2
                               : 1;
                           final hPad = w > AppBreakpoints.largeDesktop
@@ -595,6 +596,15 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                                           CustomCoursePackage.iconFromKey(
                                             subj.iconKey,
                                           );
+                                      final visual =
+                                          CourseContextMapper.resolveVisual(
+                                            subj.name,
+                                            icon: icon,
+                                            couleur: accent,
+                                          );
+                                      final useSvg = CourseContextMapper
+                                          .bundledOutlineSvgs
+                                          .contains(visual.svgAsset);
                                       return AppCard(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12,
@@ -616,11 +626,29 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                                                 borderRadius:
                                                     BorderRadius.circular(11),
                                               ),
-                                              child: Icon(
-                                                icon,
-                                                color: accent,
-                                                size: 20,
-                                              ),
+                                              alignment: Alignment.center,
+                                              child: useSvg
+                                                  ? SvgPicture.asset(
+                                                      visual.svgAsset,
+                                                      width: 20,
+                                                      height: 20,
+                                                      colorFilter:
+                                                          ColorFilter.mode(
+                                                            accent,
+                                                            BlendMode.srcIn,
+                                                          ),
+                                                      placeholderBuilder: (_) =>
+                                                          Icon(
+                                                            visual.fallbackIcon,
+                                                            color: accent,
+                                                            size: 20,
+                                                          ),
+                                                    )
+                                                  : Icon(
+                                                      visual.fallbackIcon,
+                                                      color: accent,
+                                                      size: 20,
+                                                    ),
                                             ),
                                             const SizedBox(width: 10),
                                             Expanded(
@@ -794,14 +822,7 @@ class _CatalogueCoursesPageState extends State<CatalogueCoursesPage> {
                                           crossAxisCount: cols,
                                           mainAxisSpacing: 14,
                                           crossAxisSpacing: 14,
-                                          childAspectRatio:
-                                              (((w -
-                                                              2 * hPad -
-                                                              (cols - 1) *
-                                                                  14.0) /
-                                                          cols) /
-                                                      365.0)
-                                                  .clamp(0.60, 2.0),
+                                          mainAxisExtent: 348,
                                         ),
                                     delegate: SliverChildBuilderDelegate((
                                       context,
@@ -861,24 +882,74 @@ class _CourseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final couleur = CustomCoursePackage.colorFromHex(course.couleur);
     final icone = CustomCoursePackage.iconFromKey(course.icone);
+    final hasCover = CourseCoverArt.hasValidCoverUrl(course.coverImageUrl);
+
+    final classeLabel = (course.classe != null && course.classe!.trim().isNotEmpty)
+        ? CatalogTaxonomy.displayLabel(course.classe!.trim())
+        : _localizedLevel(context, course.schoolLevel);
+    final badgeText = '$classeLabel · ${course.language.toUpperCase()}';
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (course.matiereNom.isNotEmpty) ...[
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: couleur,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  course.matiereNom,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.labelSmall?.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _readableAccent(couleur, isDark),
+                    letterSpacing: 0.1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+        ],
         Text(
           course.titre,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: context.text.titleMedium?.copyWith(
-            fontSize: 14,
+            fontSize: 14.5,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.1,
+            height: 1.25,
+            letterSpacing: -0.2,
             color: c.textPrimary,
           ),
         ),
-        const SizedBox(height: 4),
+        if (course.description.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          Text(
+            course.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.bodySmall?.copyWith(
+              fontSize: 12,
+              height: 1.38,
+              color: c.textSecondary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 7),
         InkWell(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: () {
@@ -896,13 +967,21 @@ class _CourseCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 8,
-                  backgroundColor: c.primary.withValues(alpha: 0.2),
-                  child: Icon(Icons.person, size: 10, color: c.primary),
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: c.primary.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.person_rounded,
+                    size: 11,
+                    color: c.primary,
+                  ),
                 ),
-                const SizedBox(width: 5),
-                Expanded(
+                const SizedBox(width: 6),
+                Flexible(
                   child: Text(
                     context.t('catalog_ui.by_teacher', {
                       'name': course.teacherName,
@@ -911,41 +990,52 @@ class _CourseCard extends StatelessWidget {
                     style: context.text.bodySmall?.copyWith(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: c.primary,
-                      decoration: TextDecoration.underline,
+                      color: c.textSecondary,
                     ),
                   ),
                 ),
-                Icon(Icons.verified_rounded, size: 12, color: c.info),
+                const SizedBox(width: 4),
+                Icon(Icons.verified_rounded, size: 13, color: c.info),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 5),
-        if (course.description.isNotEmpty) ...[
-          Text(
-            course.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.bodySmall?.copyWith(
-              fontSize: 12,
-              height: 1.35,
-              color: c.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 5),
-        ],
-        if (isGrid) const Spacer() else const SizedBox(height: 8),
+        if (isGrid) const Spacer() else const SizedBox(height: 10),
         Row(
           children: [
-            _Pill(
-              icon: Icons.schedule_rounded,
-              label: '${course.durationMinutes} min',
+            Icon(Icons.schedule_rounded, size: 13, color: c.textSecondary),
+            const SizedBox(width: 4),
+            Text(
+              '${course.durationMinutes} min',
+              style: context.text.bodySmall?.copyWith(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: c.textSecondary,
+              ),
             ),
-            const SizedBox(width: 7),
-            _Pill(
-              icon: Icons.download_done_rounded,
-              label: '${course.downloadsCount}',
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              child: Text(
+                '·',
+                style: TextStyle(
+                  color: c.textDisabled,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.download_done_rounded,
+              size: 13,
+              color: c.textSecondary,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '${course.downloadsCount}',
+              style: context.text.bodySmall?.copyWith(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: c.textSecondary,
+              ),
             ),
           ],
         ),
@@ -983,148 +1073,96 @@ class _CourseCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                height: 120,
+                height: isGrid ? 128 : 144,
                 width: double.infinity,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _Cover(course: course, couleur: couleur, icone: icone),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              AppBrandPalette.shadow.withValues(alpha: 0.25),
-                              AppBrandPalette.shadow.withValues(alpha: 0),
-                              AppBrandPalette.shadow.withValues(alpha: 0.6),
-                            ],
-                          ),
-                        ),
-                      ),
+                    CourseCoverArt(
+                      titre: course.titre,
+                      matiereNom: course.matiereNom,
+                      coverImageUrl: course.coverImageUrl,
+                      accentColor: couleur,
+                      icon: icone,
+                      iconMedallionSize: 52,
+                      showTopScrim: hasCover,
                     ),
+                    // Badge compact unique : classe/niveau · LANG
                     Positioned(
                       top: 10,
                       left: 10,
-                      child: Row(
-                        children: [
-                          _Tag(
-                            label: course.language.toUpperCase(),
-                            color: c.primary,
-                          ),
-                          const SizedBox(width: 5),
-                          _Tag(
-                            label: _localizedLevel(
-                              context,
-                              course.schoolLevel,
-                            ).toUpperCase(),
-                            color: c.warning,
-                          ),
-                          if (course.classe != null &&
-                              course.classe!.trim().isNotEmpty) ...[
-                            const SizedBox(width: 5),
-                            _Tag(
-                              label: CatalogTaxonomy.displayLabel(
-                                course.classe!.trim(),
-                              ),
-                              color: c.info,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      top: 10,
-                      right: 10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
+                          horizontal: 9,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: c.success,
-                          borderRadius: BorderRadius.circular(10),
+                          color: hasCover
+                              ? Colors.black.withValues(alpha: 0.56)
+                              : c.elevatedSurface.withValues(alpha: 0.90),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(
+                            color: hasCover
+                                ? Colors.white.withValues(alpha: 0.20)
+                                : c.border,
+                            width: 0.8,
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.public,
-                              size: 10,
-                              color: AppBrandPalette.onGradient,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              context.t('catalog_ui.public_badge'),
-                              style: context.text.labelSmall?.copyWith(
-                                fontSize: 9.5,
-                                color: AppBrandPalette.onGradient,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          badgeText,
+                          style: context.text.labelSmall?.copyWith(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                            color: hasCover ? Colors.white : c.textPrimary,
+                          ),
                         ),
                       ),
                     ),
-                    Positioned(
-                      bottom: 8,
-                      left: 10,
-                      right: 10,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: AppBrandPalette.onGradient.withValues(
-                                alpha: 0.2,
-                              ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              icone,
-                              size: 13,
-                              color: AppBrandPalette.onGradient,
-                            ),
+                    // Badge vert uniquement si déjà installé
+                    if (isInstalled)
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 4,
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              course.matiereNom.isNotEmpty
-                                  ? course.matiereNom
-                                  : course.titre,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.text.bodySmall?.copyWith(
-                                color: AppBrandPalette.onGradient,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                shadows: [
-                                  Shadow(
-                                    color: AppBrandPalette.shadow.withValues(
-                                      alpha: 0.54,
-                                    ),
-                                    blurRadius: 3,
+                          decoration: BoxDecoration(
+                            color: hasCover
+                                ? c.success.withValues(alpha: 0.90)
+                                : c.success.withValues(
+                                    alpha: isDark ? 0.24 : 0.14,
                                   ),
-                                ],
-                              ),
-                            ),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: hasCover
+                                ? null
+                                : Border.all(
+                                    color: c.success.withValues(alpha: 0.40),
+                                    width: 0.8,
+                                  ),
                           ),
-                        ],
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: 13,
+                            color: hasCover ? Colors.white : c.success,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
               if (isGrid)
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                     child: body,
                   ),
                 )
               else
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                   child: body,
                 ),
             ],
@@ -1135,68 +1173,12 @@ class _CourseCard extends StatelessWidget {
   }
 }
 
-class _Cover extends StatelessWidget {
-  final TeacherCourseItem course;
-  final Color couleur;
-  final IconData icone;
-
-  const _Cover({
-    required this.course,
-    required this.couleur,
-    required this.icone,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final url = course.coverImageUrl;
-    if (url != null && url.isNotEmpty) {
-      if (url.startsWith('data:image')) {
-        try {
-          final ci = url.indexOf(',');
-          return Image.memory(
-            base64Decode(ci != -1 ? url.substring(ci + 1) : url),
-            fit: BoxFit.cover,
-          );
-        } catch (_) {}
-      } else if (url.startsWith('http')) {
-        return Image.network(
-          url,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _fallback(),
-        );
-      } else if (url.startsWith('assets/')) {
-        return Image.asset(url, fit: BoxFit.cover);
-      } else {
-        return Image.file(
-          File(url),
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _fallback(),
-        );
-      }
-    }
-    return _fallback();
+Color _readableAccent(Color color, bool isDark) {
+  final hsl = HSLColor.fromColor(color);
+  if (isDark) {
+    return hsl.lightness < 0.56 ? hsl.withLightness(0.66).toColor() : color;
   }
-
-  Widget _fallback() => Container(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          couleur,
-          couleur.withValues(alpha: 0.6),
-          AppBrandPalette.onLightSurface,
-        ],
-      ),
-    ),
-    child: Center(
-      child: Icon(
-        icone,
-        size: 52,
-        color: AppBrandPalette.onGradient.withValues(alpha: 0.22),
-      ),
-    ),
-  );
+  return hsl.lightness > 0.45 ? hsl.withLightness(0.38).toColor() : color;
 }
 
 String _localizedLevel(BuildContext context, String level) {
@@ -1215,66 +1197,4 @@ String _localizedLevel(BuildContext context, String level) {
 class _LevelFilter {
   final String key, label;
   const _LevelFilter(this.key, this.label);
-}
-
-class _Tag extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _Tag({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.88),
-      borderRadius: BorderRadius.circular(7),
-      boxShadow: [
-        BoxShadow(
-          color: AppBrandPalette.shadow.withValues(alpha: 0.18),
-          blurRadius: 3,
-        ),
-      ],
-    ),
-    child: Text(
-      label,
-      style: context.text.labelSmall?.copyWith(
-        color: AppBrandPalette.onGradient,
-        fontSize: 9.5,
-        letterSpacing: 0.2,
-      ),
-    ),
-  );
-}
-
-class _Pill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  const _Pill({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: c.subtleSurface,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: c.textSecondary),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: context.text.bodySmall?.copyWith(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: c.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

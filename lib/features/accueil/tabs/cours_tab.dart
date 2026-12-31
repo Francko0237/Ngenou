@@ -1232,15 +1232,27 @@ class _CoursTabState extends State<CoursTab> {
                     ],
                     const SizedBox(height: AppSpacing.md),
                     Expanded(
-                      child: _buildCoursGridPage(
-                        matieres: matieres,
-                        folders: folders,
-                        activeFolder: activeFolder,
-                        progProvider: progProvider,
-                        hPad: 0,
-                        cols: 3,
-                        ratio: 1.02,
-                        isDesktop: true,
+                      child: LayoutBuilder(
+                        builder: (context, gridConstraints) {
+                          final gw = gridConstraints.maxWidth;
+                          final desktopCols = gw >= 960
+                              ? 4
+                              : gw >= 640
+                              ? 3
+                              : gw >= 400
+                              ? 2
+                              : 1;
+                          return _buildCoursGridPage(
+                            matieres: matieres,
+                            folders: folders,
+                            activeFolder: activeFolder,
+                            progProvider: progProvider,
+                            hPad: 0,
+                            cols: desktopCols,
+                            ratio: 1.0,
+                            isDesktop: true,
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -1578,7 +1590,7 @@ class _CoursTabState extends State<CoursTab> {
                 crossAxisCount: cols,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 14,
-                childAspectRatio: ratio,
+                mainAxisExtent: isDesktop ? 226 : 212,
               ),
               delegate: SliverChildListDelegate(gridChildren),
             ),
