@@ -1138,6 +1138,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
     );
 
     final appBar = AppBar(
+      toolbarHeight: 64,
       backgroundColor: c.cardSurface,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -1181,6 +1182,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
               const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(

@@ -645,13 +645,152 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                   : Border.all(color: c.border),
               boxShadow: (_isMine || isDark) ? null : AppShadows.cardLight(),
             ),
-            child: IntrinsicWidth(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: isImageMessage
-                    ? CrossAxisAlignment.stretch
-                    : CrossAxisAlignment.start,
-                children: [
+            child: isImageMessage
+                ? IntrinsicWidth(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.showSenderName && !_isMine) ...[
+                          GestureDetector(
+                            onTap: widget.onTapSender,
+                            behavior: HitTestBehavior.opaque,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    message.senderName,
+                                    style: context.text.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: c.primary,
+                                      decoration: widget.onTapSender != null
+                                          ? TextDecoration.underline
+                                          : null,
+                                      decorationColor: c.primary.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                    ),
+                                  ),
+                                  if (widget.onTapSender != null) ...[
+                                    const SizedBox(width: 2),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 13,
+                                      color: c.primary.withValues(alpha: 0.8),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (message.replyToId != null &&
+                            message.replyToPreview != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: _isMine
+                                      ? Colors.black.withValues(
+                                          alpha: isDark ? 0.24 : 0.14,
+                                        )
+                                      : c.subtleSurface,
+                                ),
+                                child: IntrinsicHeight(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Container(
+                                        width: 3.5,
+                                        color: _isMine
+                                            ? (isDark
+                                                  ? c.primary
+                                                  : c.onPrimary.withValues(
+                                                      alpha: 0.85,
+                                                    ))
+                                            : c.primary,
+                                      ),
+                                      Flexible(
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            9,
+                                            6,
+                                            11,
+                                            6,
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                message.replyToSenderName ??
+                                                    context.t(
+                                                      'social_chat.notif_type_message',
+                                                    ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: context.text.labelSmall
+                                                    ?.copyWith(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: _isMine
+                                                          ? c.onPrimary
+                                                          : c.primary,
+                                                    ),
+                                              ),
+                                              const SizedBox(height: 1),
+                                              Text(
+                                                message.replyToPreview!,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: context.text.bodySmall
+                                                    ?.copyWith(
+                                                      color: _isMine
+                                                          ? c.onPrimary
+                                                                .withValues(
+                                                                  alpha: 0.82,
+                                                                )
+                                                          : c.textSecondary,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        _buildContent(
+                          context,
+                          timeStr: timeStr,
+                          maxImageWidth: maxBubbleWidth - 6,
+                        ),
+                        if (hasImageCaption)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(7, 2, 7, 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: _buildMetaRow(context, timeStr),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 if (widget.showSenderName && !_isMine) ...[
                   GestureDetector(
                     onTap: widget.onTapSender,
@@ -819,7 +958,6 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                   ),
                 ],
               ],
-            ),
             ),
           ),
         );
@@ -1354,8 +1492,12 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb) {
-      unawaited(_player.setAudioContext(_voiceAudioContext));
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS)) {
+      unawaited(
+        _player.setAudioContext(_voiceAudioContext).catchError((_) {}),
+      );
     }
     if (widget.durationMs != null && widget.durationMs! > 0) {
       _duration = Duration(milliseconds: widget.durationMs!);
@@ -1554,9 +1696,9 @@ class _ChatAudioPlayerTileState extends State<_ChatAudioPlayerTile> {
                   ),
                   const SizedBox(height: 3),
                 ],
-                LayoutBuilder(
-                  builder: (ctx, constraints) {
-                    final w = constraints.maxWidth.clamp(1.0, 400.0);
+                Builder(
+                  builder: (ctx) {
+                    const double w = 208.0;
                     return Listener(
                       onPointerDown: (_) =>
                           widget.onWaveformInteractChanged?.call(true),
@@ -1953,10 +2095,14 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     if (_playingPreview) {
       await _previewPlayer.pause();
     } else {
-      if (!kIsWeb) {
-        await _previewPlayer.setAudioContext(
-          _ChatAudioPlayerTileState._voiceAudioContext,
-        );
+      if (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        try {
+          await _previewPlayer.setAudioContext(
+            _ChatAudioPlayerTileState._voiceAudioContext,
+          );
+        } catch (_) {}
       }
       await _previewPlayer.play(BytesSource(_pendingVoiceBytes!));
     }
