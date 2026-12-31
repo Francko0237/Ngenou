@@ -98,7 +98,7 @@
     "teacher": "Enseignant"
   },
   "auth": {
-    "tagline": "Apprends. Comprends. Maîtrise.",
+    "tagline": "Apprends. Progresse. Maîtrise.",
     "welcome_back": "Bon retour !",
     "create_account_title": "Créer un compte",
     "login_subtitle": "Connectez-vous pour retrouver vos cours.",
@@ -1247,7 +1247,7 @@
     "mission_1": "1. Ouvrir un 1er cours",
     "mission_2": "2. Poser une question à l'IA",
     "mission_3": "3. Consulter mon bilan",
-    "app_badge": "Ngenou • Apprendre • Comprendre • Maîtriser",
+    "app_badge": "Ngenou • Apprendre • Progresser • Maîtriser",
     "mock_course_folder": "Dossier : Sciences & Code",
     "mock_course_title": "Notion : Les Variables",
     "mock_course_meta": "Dossiers glisser-déposer • Hors-ligne 85%",
@@ -1259,7 +1259,7 @@
     "mock_ai_q": "Un conseil pour réviser ce chapitre ?",
     "mock_ai_a": "Fais 2 notions par jour et garde ta série active ! ✨",
     "pillar_learn": "Apprendre",
-    "pillar_understand": "Comprendre",
+    "pillar_understand": "Progresser",
     "pillar_master": "Maîtriser",
     "mock_course_offline": "100% Hors-ligne",
     "mock_comm_reply": "Swipe pour répondre",

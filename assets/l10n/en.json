@@ -98,7 +98,7 @@
     "teacher": "Teacher"
   },
   "auth": {
-    "tagline": "Learn. Understand. Master.",
+    "tagline": "Learn. Progress. Master.",
     "welcome_back": "Welcome back!",
     "create_account_title": "Create an account",
     "login_subtitle": "Sign in to access your courses.",
@@ -1247,7 +1247,7 @@
     "mission_1": "1. Open your 1st course",
     "mission_2": "2. Ask the AI a question",
     "mission_3": "3. View your report",
-    "app_badge": "Ngenou • Learn • Understand • Master",
+    "app_badge": "Ngenou • Learn • Progress • Master",
     "mock_course_folder": "Folder: Science & Code",
     "mock_course_title": "Chapter: Variables",
     "mock_course_meta": "Drag & drop folders • Offline 85%",
@@ -1259,7 +1259,7 @@
     "mock_ai_q": "Any tips to review this chapter?",
     "mock_ai_a": "Do 2 concepts a day and keep your streak alive! ✨",
     "pillar_learn": "Learn",
-    "pillar_understand": "Understand",
+    "pillar_understand": "Progress",
     "pillar_master": "Master",
     "mock_course_offline": "100% Offline",
     "mock_comm_reply": "Swipe to reply",

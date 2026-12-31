@@ -417,7 +417,7 @@ jobs:
           [Desktop Entry]
           Type=Application
           Name=Ngenou
-          Comment=Apprends, comprends et maitrise
+          Comment=Apprends, progresse et maitrise
           Exec=ngenou
           Icon=ngenou
           Categories=Education;
