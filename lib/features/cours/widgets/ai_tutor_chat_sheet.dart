@@ -6,7 +6,13 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
+import '../../../core/providers/custom_courses_provider.dart';
+import '../../../core/providers/defis_provider.dart';
 import '../../../core/providers/locale_provider.dart';
+import '../../../core/providers/progression_provider.dart';
+import '../../../core/providers/projets_provider.dart';
+import '../../../core/providers/schedule_provider.dart';
+import '../../../core/services/ai_app_tools_registry.dart';
 import '../../../core/services/ai_tutor_history_service.dart';
 import '../../../core/services/connectivity_service.dart';
 import '../../../core/services/offline_message_queue_service.dart';
@@ -39,6 +45,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   bool _isLoading = false;
+  String? _toolStatusLabel;
   bool _isInitLoading = true;
   DeepSeekModel _selectedModel = DeepSeekModel.flash;
 
@@ -49,6 +56,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
   // Variables pour stocker la réponse complète afin d'éviter les coupures à la fermeture
   String _currentFullReply = '';
   DateTime? _currentReplyTimestamp;
+  List<AiScheduleProposal> _currentProposals = const [];
   Timer? _typewriterTimer;
 
   /// True si le dernier message envoyé vient de la saisie vocale
@@ -133,6 +141,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
           role: 'assistant',
           content: _currentFullReply,
           timestamp: _currentReplyTimestamp ?? DateTime.now(),
+          scheduleProposals: _currentProposals,
         );
         AiTutorHistoryService.saveHistory(widget.historyKey, _messages);
       }
@@ -142,6 +151,24 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  AiToolContext _buildToolContext() {
+    T? tryRead<T>() {
+      try {
+        return Provider.of<T>(context, listen: false);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return AiToolContext(
+      customCourses: tryRead<CustomCoursesProvider>(),
+      progression: tryRead<ProgressionProvider>(),
+      projets: tryRead<ProjetsProvider>(),
+      schedule: tryRead<ScheduleProvider>(),
+      defis: tryRead<DefisProvider>(),
+    );
   }
 
   Future<void> _send(String text) async {
@@ -196,6 +223,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     setState(() {
       _messages.add(userMsg);
       _isLoading = true;
+      _toolStatusLabel = null;
     });
     _scrollToBottom(force: true);
 
@@ -204,9 +232,18 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
         context: effectiveContext,
         history: _messages,
         model: _selectedModel,
+        toolContext: _buildToolContext(),
+        onToolStatus: (label) {
+          if (mounted) {
+            setState(() => _toolStatusLabel = label);
+          }
+        },
       );
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          _toolStatusLabel = null;
+        });
         // Fallback Pro → Flash : snackbar + l'appel a quand même eu lieu
         if (tutorResponse.fallbackMessage != null) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -217,7 +254,10 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             ),
           );
         }
-        await _animateResponse(tutorResponse.content);
+        await _animateResponse(
+          tutorResponse.content,
+          proposals: tutorResponse.scheduleProposals,
+        );
         // Lecture auto si la saisie était vocale
         if (_lastInputWasVoice && mounted) {
           _lastInputWasVoice = false;
@@ -252,6 +292,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             ),
           );
           _isLoading = false;
+          _toolStatusLabel = null;
         });
         _scrollToBottom(force: true);
         // NE PAS appeler saveHistory → éphémère
@@ -296,17 +337,26 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
     }
   }
 
-  Future<void> _animateResponse(String reply) async {
+  Future<void> _animateResponse(
+    String reply, {
+    List<AiScheduleProposal> proposals = const [],
+  }) async {
     final timestamp = DateTime.now();
     _currentFullReply = reply;
     _currentReplyTimestamp = timestamp;
+    _currentProposals = proposals;
     int charIndex = 0;
     const charsPerTick = 4;
     final messages = _messages; // référence locale pour accès post-dispose
 
     setState(() {
       messages.add(
-        TutorMessage(role: 'assistant', content: '', timestamp: timestamp),
+        TutorMessage(
+          role: 'assistant',
+          content: '',
+          timestamp: timestamp,
+          scheduleProposals: proposals,
+        ),
       );
     });
 
@@ -322,6 +372,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             role: 'assistant',
             content: reply,
             timestamp: timestamp,
+            scheduleProposals: proposals,
           );
           AiTutorHistoryService.saveHistory(widget.historyKey, messages);
         }
@@ -335,6 +386,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
             role: 'assistant',
             content: reply,
             timestamp: timestamp,
+            scheduleProposals: proposals,
           );
         });
         AiTutorHistoryService.saveHistory(widget.historyKey, messages);
@@ -347,6 +399,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
           role: 'assistant',
           content: reply.substring(0, charIndex),
           timestamp: timestamp,
+          scheduleProposals: proposals,
         );
       });
       _scrollToBottomFast();
@@ -741,7 +794,10 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
       }
     }
     if (mounted) {
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+        _toolStatusLabel = null;
+      });
     }
   }
 
@@ -1226,6 +1282,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
       content: msg.content,
       badgeLabel: context.t('lesson_ui.tutor_badge'),
       timeLabel: _formatTime(msg.timestamp),
+      scheduleProposals: msg.scheduleProposals,
       onRegenerate: canRegenerate
           ? () {
               final prevText = _messages[msgIndex - 1].content.trim();
@@ -1338,7 +1395,7 @@ class _AiTutorChatSheetState extends State<AiTutorChatSheet> {
   /// Ligne d'attente d'écriture du tuteur assortie à [AiResponseView]
   Widget _buildTypingIndicator(bool isDark, Color primary) {
     return AiThinkingView(
-      label: context.t('lesson_ui.tutor_thinking'),
+      label: _toolStatusLabel ?? context.t('lesson_ui.tutor_thinking'),
       trailing: const SinusoidalDotIndicator(),
     );
   }

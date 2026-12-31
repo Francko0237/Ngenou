@@ -1371,7 +1371,20 @@
     "page_of": "صفحة {current} / {total}",
     "model_picker_title": "نموذج الذكاء الاصطناعي",
     "model_picker_sub": "اختر النموذج لهذه المحادثة",
-    "brand_pill": "Ngenou · ذكاء اصطناعي"
+    "brand_pill": "Ngenou · ذكاء اصطناعي",
+    "tool_checking_schedule": "جارٍ التحقق من جدولك الدراسي…",
+    "tool_checking_free_slots": "جارٍ البحث عن أوقاتك المتاحة…",
+    "tool_checking_progression": "جارٍ تحليل تقدمك…",
+    "tool_checking_course": "جارٍ مراجعة مقررك…",
+    "tool_checking_projects": "جارٍ قراءة مشاريعك…",
+    "tool_checking_challenges": "جارٍ التحقق من تحدياتك اليومية…",
+    "tool_preparing_plan": "جارٍ إعداد مقترح جدول المراجعة…",
+    "proposal_add_one": "إضافة إلى الجدول",
+    "proposal_add_many": "إضافة الكل ({count})",
+    "proposal_added": "تمت الإضافة إلى الجدول",
+    "proposal_added_snack": "تمت إضافة {count} جلسة إلى جدولك!",
+    "proposal_session_count": "{count} جلسة",
+    "proposal_priority_urgent": "عاجل"
   },
   "schedule_wizard": {
     "step_title": "العنوان",

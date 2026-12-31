@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../design/design_system.dart';
 import '../localization/app_l10n.dart';
+import '../services/ai_app_tools_registry.dart';
 import 'ai_markdown_text.dart';
+import 'ai_schedule_proposal_card.dart';
 import 'tts_button.dart';
 
 /// Présentation éditoriale moderne et aérée des réponses de Ngenou IA.
@@ -15,6 +17,7 @@ class AiResponseView extends StatelessWidget {
   final String badgeLabel;
   final String timeLabel;
   final VoidCallback? onRegenerate;
+  final List<AiScheduleProposal> scheduleProposals;
   final EdgeInsetsGeometry padding;
 
   const AiResponseView({
@@ -24,6 +27,7 @@ class AiResponseView extends StatelessWidget {
     required this.badgeLabel,
     required this.timeLabel,
     this.onRegenerate,
+    this.scheduleProposals = const [],
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 8),
   });
 
@@ -113,6 +117,11 @@ class AiResponseView extends StatelessWidget {
                           height: 1.60,
                         ),
                       ),
+                      if (scheduleProposals.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        for (final proposal in scheduleProposals)
+                          AiScheduleProposalCard(proposal: proposal),
+                      ],
                       const SizedBox(height: 12),
                       Wrap(
                         spacing: 6,

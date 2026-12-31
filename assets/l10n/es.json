@@ -1371,7 +1371,20 @@
     "page_of": "Página {current} / {total}",
     "model_picker_title": "Modelo de IA",
     "model_picker_sub": "Elige el modelo para esta conversación",
-    "brand_pill": "Ngenou · IA"
+    "brand_pill": "Ngenou · IA",
+    "tool_checking_schedule": "Revisando tu horario…",
+    "tool_checking_free_slots": "Buscando tus huecos libres…",
+    "tool_checking_progression": "Analizando tu progreso…",
+    "tool_checking_course": "Consultando tu curso…",
+    "tool_checking_projects": "Revisando tus proyectos…",
+    "tool_checking_challenges": "Revisando tus desafíos diarios…",
+    "tool_preparing_plan": "Preparando tu propuesta de horario…",
+    "proposal_add_one": "Añadir al horario",
+    "proposal_add_many": "Añadir todo ({count})",
+    "proposal_added": "Añadido al horario",
+    "proposal_added_snack": "¡{count} sesión(es) añadida(s) a tu horario!",
+    "proposal_session_count": "{count} sesión(es)",
+    "proposal_priority_urgent": "Urgente"
   },
   "schedule_wizard": {
     "step_title": "Título",

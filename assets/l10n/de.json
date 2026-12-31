@@ -1371,7 +1371,20 @@
     "page_of": "Seite {current} / {total}",
     "model_picker_title": "KI-Modell",
     "model_picker_sub": "Wähle das Modell für diese Unterhaltung",
-    "brand_pill": "Ngenou · KI"
+    "brand_pill": "Ngenou · KI",
+    "tool_checking_schedule": "Prüfe deinen Zeitplan…",
+    "tool_checking_free_slots": "Suche freie Zeitfenster…",
+    "tool_checking_progression": "Prüfe deinen Fortschritt…",
+    "tool_checking_course": "Lese deinen Kurs…",
+    "tool_checking_projects": "Prüfe deine Projekte…",
+    "tool_checking_challenges": "Prüfe deine Tages-Challenges…",
+    "tool_preparing_plan": "Erstelle deinen Lernplan-Vorschlag…",
+    "proposal_add_one": "Zum Plan hinzufügen",
+    "proposal_add_many": "Alle hinzufügen ({count})",
+    "proposal_added": "Zum Plan hinzugefügt",
+    "proposal_added_snack": "{count} Einheit(en) zu deinem Zeitplan hinzugefügt!",
+    "proposal_session_count": "{count} Einheit(en)",
+    "proposal_priority_urgent": "Dringend"
   },
   "schedule_wizard": {
     "step_title": "Titel",

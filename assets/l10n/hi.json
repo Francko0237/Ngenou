@@ -1371,7 +1371,20 @@
     "page_of": "पृष्ठ {current} / {total}",
     "model_picker_title": "AI मॉडल",
     "model_picker_sub": "इस बातचीत के लिए मॉडल चुनें",
-    "brand_pill": "Ngenou · AI"
+    "brand_pill": "Ngenou · AI",
+    "tool_checking_schedule": "आपका शेड्यूल जांचा जा रहा है…",
+    "tool_checking_free_slots": "आपके खाली समय स्लॉट खोजे जा रहे हैं…",
+    "tool_checking_progression": "आपकी प्रगति का विश्लेषण हो रहा है…",
+    "tool_checking_course": "आपका कोर्स देखा जा रहा है…",
+    "tool_checking_projects": "आपके प्रोजेक्ट पढ़े जा रहे हैं…",
+    "tool_checking_challenges": "आपकी दैनिक चुनौतियाँ जांची जा रही हैं…",
+    "tool_preparing_plan": "आपके अध्ययन प्लान का प्रस्ताव तैयार हो रहा है…",
+    "proposal_add_one": "शेड्यूल में जोड़ें",
+    "proposal_add_many": "सभी जोड़ें ({count})",
+    "proposal_added": "शेड्यूल में जोड़ा गया",
+    "proposal_added_snack": "{count} सत्र आपके शेड्यूल में जोड़े गए!",
+    "proposal_session_count": "{count} सत्र",
+    "proposal_priority_urgent": "तत्काल"
   },
   "schedule_wizard": {
     "step_title": "शीर्षक",

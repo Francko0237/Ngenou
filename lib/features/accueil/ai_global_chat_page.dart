@@ -16,6 +16,7 @@ import '../../core/config/ai_config.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/providers/locale_provider.dart';
+import '../../core/services/ai_app_tools_registry.dart';
 import '../../core/services/ai_tutor_history_service.dart';
 import '../../core/services/ai_tutor_service.dart';
 import '../../core/services/connectivity_service.dart';
@@ -28,6 +29,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/providers/projets_provider.dart';
 import '../../core/providers/defis_provider.dart';
 import '../../core/providers/custom_courses_provider.dart';
+import '../../core/providers/progression_provider.dart';
+import '../../core/providers/schedule_provider.dart';
 import '../../core/utils/course_context_mapper.dart';
 import '../../modules/modules_registry.dart';
 import 'package:go_router/go_router.dart';
@@ -65,6 +68,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   bool _isLoading = false;
+  String? _toolStatusLabel;
   bool _isInitLoadingGlobal = true;
   DeepSeekModel _selectedModel = DeepSeekModel.flash;
 
@@ -181,6 +185,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
   // Variables pour stocker la réponse complète afin d'éviter les coupures à la fermeture
   String _currentFullReply = '';
   DateTime? _currentReplyTimestamp;
+  List<AiScheduleProposal> _currentProposals = const [];
   Timer? _typewriterTimer;
 
   @override
@@ -199,6 +204,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           role: 'assistant',
           content: _currentFullReply,
           timestamp: _currentReplyTimestamp ?? DateTime.now(),
+          scheduleProposals: _currentProposals,
         );
         AiTutorHistoryService.saveHistory('global_chat', _globalMessages);
       }
@@ -209,9 +215,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     super.dispose();
   }
 
-  /// Prépare le contexte complet : projets, cours custom et notions de l'utilisateur.
+  /// Construit le Bloc 1 100 % STATIQUE (préserve le cache de préfixe DeepSeek ~90 %).
+  /// Les données dynamiques (cours, progression, planning, projets, défis) sont
+  /// fournies via un mini-snapshot (~70 tokens) et des outils locaux à la demande.
   Future<LessonContext> _buildGlobalContext() async {
-    // S'assurer que les cours custom sont bien chargés dans le registry
     final customProvider = Provider.of<CustomCoursesProvider>(
       context,
       listen: false,
@@ -219,111 +226,6 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     if (!customProvider.isLoaded) {
       await customProvider.loadCustomCourses();
     }
-
-    final matieres = ModulesRegistry.matieres;
-    final projetsProvider = Provider.of<ProjetsProvider>(
-      context,
-      listen: false,
-    );
-    final projets = projetsProvider.projets.where((p) => !p.isSystem).toList();
-    final allProjectMatiereIds = projets.expand((p) => p.matiereIds).toSet();
-
-    final buf = StringBuffer();
-
-    // ── 1. Projets de l'utilisateur ──────────────────────────────────────────
-    if (projets.isNotEmpty) {
-      buf.writeln('=== PROJETS DE L\'UTILISATEUR ===');
-      for (final projet in projets) {
-        buf.writeln('\nProjet : ${projet.nom}');
-        if (projet.description != null && projet.description!.isNotEmpty) {
-          buf.writeln('  Description : ${projet.description}');
-        }
-        if (projet.objectif != null && projet.objectif!.isNotEmpty) {
-          buf.writeln('  Objectif : ${projet.objectif}');
-        }
-        if (projet.matiereIds.isEmpty) {
-          buf.writeln('  (Aucun cours rattaché)');
-        } else {
-          buf.writeln('  Cours du projet :');
-          for (final mId in projet.matiereIds) {
-            final matiere = matieres.where((m) => m.id == mId).firstOrNull;
-            if (matiere == null) continue;
-            buf.writeln('  • ${matiere.nom}');
-            final module = customProvider.modules
-                .where((mod) => mod.matiere.id == mId)
-                .firstOrNull;
-            for (final n in ModulesRegistry.getNotions(mId)) {
-              buf.writeln('      Notion : ${n.titre}');
-              if (module != null) {
-                final lecons = module.getLeconsByNotion(n.id);
-                for (final l in lecons) {
-                  buf.writeln('        Leçon : ${l.titre}');
-                  final resume = l.contenu.length > 400
-                      ? '${l.contenu.substring(0, 400)}…'
-                      : l.contenu;
-                  buf.writeln('        Contenu : $resume');
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    // ── 2. Cours hors projet (bibliothèque libre) ────────────────────────────
-    final horsProjet = matieres
-        .where(
-          (m) =>
-              ModulesRegistry.isCustomMatiere(m.id) &&
-              !allProjectMatiereIds.contains(m.id),
-        )
-        .toList();
-    if (horsProjet.isNotEmpty) {
-      buf.writeln(
-        '\n=== COURS CRÉÉS PAR L\'UTILISATEUR (BIBLIOTHÈQUE LIBRE) ===',
-      );
-      for (final m in horsProjet) {
-        buf.writeln('\nCours : ${m.nom}');
-        final module = customProvider.modules
-            .where((mod) => mod.matiere.id == m.id)
-            .firstOrNull;
-        for (final n in ModulesRegistry.getNotions(m.id)) {
-          buf.writeln('  Notion : ${n.titre}');
-          // Inclure le contenu des leçons pour que l'IA puisse en parler
-          if (module != null) {
-            final lecons = module.getLeconsByNotion(n.id);
-            for (final l in lecons) {
-              buf.writeln('    Leçon : ${l.titre}');
-              // Tronquer à 400 chars pour éviter de surcharger le contexte
-              final resume = l.contenu.length > 400
-                  ? '${l.contenu.substring(0, 400)}…'
-                  : l.contenu;
-              buf.writeln('    Contenu : $resume');
-            }
-          }
-        }
-      }
-    }
-
-    // ── 3. Cours intégrés à l'application ───────────────────────────────────
-    final integres = matieres
-        .where((m) => !ModulesRegistry.isCustomMatiere(m.id))
-        .toList();
-    if (integres.isNotEmpty) {
-      buf.writeln('\n=== COURS INTÉGRÉS À L\'APPLICATION ===');
-      for (final m in integres) {
-        buf.writeln('\nMatière : ${m.nom}');
-        for (final n in ModulesRegistry.getNotions(m.id)) {
-          buf.writeln('  - ${n.titre}');
-        }
-      }
-    }
-
-    // ── 4. Défis quotidiens : stats pour le LLM ─────────────────────────────
-    final defisProvider = Provider.of<DefisProvider>(context, listen: false);
-    final defisSummary = defisProvider.statsSummary;
-    buf.writeln('\n=== DÉFIS QUOTIDIENS (PERFORMANCE) ===');
-    buf.writeln(defisSummary);
 
     final isEn = LocaleProvider.isEnglishGlobal;
     return LessonContext(
@@ -333,32 +235,38 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       sectionContenu: isEn
           ? 'You are Ngenou, a friendly educational assistant built into the Ngenou learning app.\n'
               'You are speaking to a learner from the home screen.\n\n'
-              'LEARNER CONTEXT:\n'
-              '---\n'
-              '${buf.toString().trim()}\n'
-              '---\n\n'
               'YOUR ROLE:\n'
-              '- You are primarily a learning companion. You can chat freely with the learner.\n'
-              '- You can discuss any educational topic: science, math, history, languages, programming, general knowledge, etc.\n'
-              '- You can also provide moral support, motivation, and encouragement when needed.\n'
-              '- If the learner mentions school or study difficulties, listen empathetically and help them.\n'
-              '- Use the courses and projects above as reference context, without limiting yourself to them.\n'
-              '- Stay within an educational and supportive scope.\n'
-              '- ALWAYS respond in English unless the learner writes to you in another language. Be warm, encouraging, and pedagogical.'
+              '- Be a warm, encouraging learning companion across any educational topic.\n'
+              '- Use the local app tools to check the learner\'s real timetable, free slots, course progress, outlines, specific lesson content, projects, or daily challenges whenever relevant.\n'
+              '- Never invent personal schedule or progress data: verify it with tools first.\n'
+              '- When suggesting to add study sessions to the timetable, call `propose_schedule_tasks` so the learner gets an interactive confirmation card.\n'
+              '- Stay within an educational and supportive scope.'
           : 'Tu es Ngenou, un assistant pédagogique bienveillant intégré dans l\'application d\'apprentissage Ngenou.\n'
               'Tu parles à un apprenant depuis l\'écran d\'accueil.\n\n'
-              'CONTEXTE DE L\'APPRENANT :\n'
-              '---\n'
-              '${buf.toString().trim()}\n'
-              '---\n\n'
               'TON RÔLE :\n'
-              '- Tu es avant tout un compagnon d\'apprentissage. Tu peux discuter librement avec l\'utilisateur.\n'
-              '- Tu peux parler de n\'importe quel sujet éducatif : sciences, maths, histoire, langues, programmation, culture générale, etc.\n'
-              '- Tu peux aussi apporter du soutien moral, de la motivation et de l\'encouragement quand l\'utilisateur en a besoin.\n'
-              '- Si l\'utilisateur parle de ses difficultés scolaires ou personnelles liées à l\'apprentissage, écoute-le et aide-le.\n'
-              '- Tu utilises les cours et projets ci-dessus comme contexte de référence, mais tu n\'es pas limité à ces seuls sujets.\n'
-              '- Reste toujours dans le cadre éducatif et bienveillant — n\'aborde pas les sujets sans lien avec l\'apprentissage, le développement personnel ou les études.\n'
-              '- Réponds dans la langue de l\'utilisateur. Sois chaleureux, encourageant et pédagogique.',
+              '- Sois un compagnon d\'apprentissage chaleureux, encourageant et pédagogique sur tout sujet éducatif.\n'
+              '- Utilise les outils locaux pour vérifier le vrai emploi du temps, les créneaux libres, la progression, les plans ou contenus de leçons, les projets et les défis quotidiens dès que la question l\'exige.\n'
+              '- N\'invente jamais des données personnelles de planning ou de progression : vérifie-les d\'abord avec les outils.\n'
+              '- Quand tu proposes d\'ajouter des séances de révision au planning, appelle `propose_schedule_tasks` pour afficher une carte de confirmation interactive.\n'
+              '- Reste dans le cadre éducatif, bienveillant et lié à l\'apprentissage.',
+    );
+  }
+
+  AiToolContext _buildToolContext() {
+    T? tryRead<T>() {
+      try {
+        return Provider.of<T>(context, listen: false);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return AiToolContext(
+      customCourses: tryRead<CustomCoursesProvider>(),
+      progression: tryRead<ProgressionProvider>(),
+      projets: tryRead<ProjetsProvider>(),
+      schedule: tryRead<ScheduleProvider>(),
+      defis: tryRead<DefisProvider>(),
     );
   }
 
@@ -377,7 +285,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       }
     }
     if (mounted) {
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+        _toolStatusLabel = null;
+      });
     }
   }
 
@@ -551,6 +462,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       _quotedBody = null;
       _globalMessages.add(userMsg);
       _isLoading = true;
+      _toolStatusLabel = null;
     });
     _scrollToBottom(force: true);
 
@@ -559,9 +471,18 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
         context: lessonContext,
         history: _globalMessages,
         model: _selectedModel,
+        toolContext: _buildToolContext(),
+        onToolStatus: (label) {
+          if (mounted) {
+            setState(() => _toolStatusLabel = label);
+          }
+        },
       );
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          _toolStatusLabel = null;
+        });
         // Fallback Pro → Flash : snackbar informatif + l'appel a quand même eu lieu
         if (tutorResponse.fallbackMessage != null) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -572,7 +493,10 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             ),
           );
         }
-        await _animateResponse(tutorResponse.content);
+        await _animateResponse(
+          tutorResponse.content,
+          proposals: tutorResponse.scheduleProposals,
+        );
         // Lecture auto si la saisie était vocale
         if (_lastInputWasVoice && mounted) {
           _lastInputWasVoice = false;
@@ -610,6 +534,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             ),
           );
           _isLoading = false;
+          _toolStatusLabel = null;
         });
         _scrollToBottom(force: true);
         // NE PAS appeler saveHistory → message éphémère
@@ -656,10 +581,14 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
     }
   }
 
-  Future<void> _animateResponse(String reply) async {
+  Future<void> _animateResponse(
+    String reply, {
+    List<AiScheduleProposal> proposals = const [],
+  }) async {
     final timestamp = DateTime.now();
     _currentFullReply = reply;
     _currentReplyTimestamp = timestamp;
+    _currentProposals = proposals;
     int charIndex = 0;
     const charsPerTick = 4;
     // Capture une référence locale à la liste pour accès après dispose()
@@ -667,7 +596,12 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
     setState(() {
       messages.add(
-        TutorMessage(role: 'assistant', content: '', timestamp: timestamp),
+        TutorMessage(
+          role: 'assistant',
+          content: '',
+          timestamp: timestamp,
+          scheduleProposals: proposals,
+        ),
       );
     });
 
@@ -683,6 +617,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             role: 'assistant',
             content: reply,
             timestamp: timestamp,
+            scheduleProposals: proposals,
           );
           AiTutorHistoryService.saveHistory('global_chat', messages);
         }
@@ -696,6 +631,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
             role: 'assistant',
             content: reply,
             timestamp: timestamp,
+            scheduleProposals: proposals,
           );
         });
         AiTutorHistoryService.saveHistory('global_chat', messages);
@@ -708,6 +644,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
           role: 'assistant',
           content: reply.substring(0, charIndex),
           timestamp: timestamp,
+          scheduleProposals: proposals,
         );
       });
       _scrollToBottomFast();
@@ -2292,6 +2229,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
       content: msg.content,
       badgeLabel: context.t('ai_chat.ai_tutor_badge'),
       timeLabel: _formatTime(msg.timestamp),
+      scheduleProposals: msg.scheduleProposals,
       onRegenerate: canRegenerate
           ? () {
               final prevText = _globalMessages[msgIndex - 1].content.trim();
@@ -3123,7 +3061,7 @@ class _AiGlobalChatPageState extends State<AiGlobalChatPage>
 
   Widget _buildTypingIndicator(bool isDark, Color primary) {
     return AiThinkingView(
-      label: context.t('ai_chat.typing'),
+      label: _toolStatusLabel ?? context.t('ai_chat.typing'),
       trailing: const SinusoidalDotIndicator(),
     );
   }

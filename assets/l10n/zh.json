@@ -1371,7 +1371,20 @@
     "page_of": "第 {current} / {total} 页",
     "model_picker_title": "AI 模型",
     "model_picker_sub": "选择此对话使用的模型",
-    "brand_pill": "Ngenou · AI"
+    "brand_pill": "Ngenou · AI",
+    "tool_checking_schedule": "正在查看你的日程表…",
+    "tool_checking_free_slots": "正在查找你的空闲时段…",
+    "tool_checking_progression": "正在分析你的学习进度…",
+    "tool_checking_course": "正在查阅你的课程…",
+    "tool_checking_projects": "正在读取你的项目…",
+    "tool_checking_challenges": "正在查看你的每日挑战…",
+    "tool_preparing_plan": "正在生成学习计划建议…",
+    "proposal_add_one": "添加到日程",
+    "proposal_add_many": "全部添加 ({count})",
+    "proposal_added": "已添加到日程",
+    "proposal_added_snack": "已将 {count} 节课添加到你的日程表！",
+    "proposal_session_count": "{count} 节",
+    "proposal_priority_urgent": "紧急"
   },
   "schedule_wizard": {
     "step_title": "标题",

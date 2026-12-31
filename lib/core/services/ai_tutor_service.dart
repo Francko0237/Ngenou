@@ -1,12 +1,17 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../config/ai_config.dart';
+import '../localization/app_l10n.dart';
 import '../models/deep_seek_model.dart';
 import '../providers/locale_provider.dart';
 import '../services/quota_guard.dart';
+import 'ai_app_tools_registry.dart';
 import 'auth_service.dart';
 
 // ── Note : api_config.dart et http ne sont plus importés ────────────────────
-// L'appel réseau passe désormais par la Edge Function Supabase (ai-proxy).
+// L'appel réseau passe désormais par la Edge Function Supabase (ia-proxy).
 // La clé API DeepSeek est dans les secrets Deno, pas dans le binaire Flutter.
 
 /// Aperçu visuel d'une pièce jointe envoyée avec un message utilisateur.
@@ -42,15 +47,20 @@ class TutorMessage {
   /// Aperçu cliquable affiché sur la bulle utilisateur (style LLM).
   final TutorAttachmentPreview? attachmentPreview;
 
+  /// Cartes interactives de planning proposées par l'IA pour ce message.
+  /// Non envoyées dans l'historique API des tours suivants.
+  final List<AiScheduleProposal> scheduleProposals;
+
   const TutorMessage({
     required this.role,
     required this.content,
     required this.timestamp,
     this.attachmentPayload,
     this.attachmentPreview,
+    this.scheduleProposals = const [],
   });
 
-  /// Représentation compacte pour l'historique (sans le texte brut de la pièce jointe).
+  /// Représentation compacte pour l'historique (sans pièce jointe ni outils).
   Map<String, String> toApiMap() => {'role': role, 'content': content};
 
   /// Représentation complète utilisée uniquement pour le message du tour courant.
@@ -73,10 +83,14 @@ class TutorResponse {
   /// Message informatif à afficher si fallback activé. null = pas de fallback.
   final String? fallbackMessage;
 
+  /// Propositions de planning retournées par le tool `propose_schedule_tasks`.
+  final List<AiScheduleProposal> scheduleProposals;
+
   const TutorResponse({
     required this.content,
     required this.modelUsed,
     this.fallbackMessage,
+    this.scheduleProposals = const [],
   });
 }
 
@@ -98,8 +112,8 @@ class LessonContext {
   /// BLOC 1 : System Prompt STATIQUE
   ///
   /// Ce bloc ne doit JAMAIS contenir de données dynamiques (username, date,
-  /// stats). Il est identique d'un message à l'autre ce qui permet à DeepSeek
-  /// de le servir depuis son cache de préfixe (~10 % du coût normal).
+  /// stats, contenus changeants). Il est identique d'un message à l'autre ce
+  /// qui permet à DeepSeek de le servir depuis son cache de préfixe (~10 %).
   /// ──────────────────────────────────────────────────────────────────────────
   String toStaticSystemPrompt() {
     const languageRule =
@@ -111,7 +125,10 @@ class LessonContext {
         '• User switches language mid-conversation → you switch immediately.\n'
         'Do NOT reply in any language other than the one the user just used.\n\n';
 
-    if (sectionTitre == 'Assistant Global Ngenou') {
+    final isGlobal = sectionTitre == 'Assistant Global Ngenou' ||
+        sectionTitre == 'Ngenou Global Assistant';
+
+    if (isGlobal) {
       return '$languageRule'
           'Tu es Ngenou, un assistant pédagogique bienveillant.\n\n'
           '=== IDENTITÉ DE NGENOU ===\n'
@@ -134,6 +151,14 @@ class LessonContext {
           'son apprentissage, et non pour décrire la vie personnelle du créateur. '
           'Exemple de réponse : "Je suis là pour t\'accompagner dans ton apprentissage '
           '😊 Pour en savoir plus sur Yamga, tu peux le contacter à support@ngenou.top !"\n\n'
+          '=== OUTILS LOCAUX PERSONNALISÉS ===\n'
+          'Tu disposes d\'outils locaux en lecture seule pour consulter l\'emploi du temps, '
+          'les créneaux libres, la progression, le plan ou le contenu d\'une leçon, les projets '
+          'et les défis quotidiens de l\'apprenant. Appelle-les UNIQUEMENT lorsque la question '
+          'nécessite ces données.\n'
+          'Pour proposer d\'ajouter 1 à 5 séances de révision dans l\'emploi du temps, appelle '
+          '`propose_schedule_tasks` : une carte interactive apparaîtra sous ta réponse pour '
+          'que l\'apprenant confirme en un clic. Ne prétends jamais que les tâches sont déjà ajoutées.\n\n'
           'CONTENU DE RÉFÉRENCE (figé) :\n'
           '$sectionContenu';
     }
@@ -160,7 +185,10 @@ class LessonContext {
         '2. Sois pédagogique, clair et encourageant.\n'
         "3. Si l'apprenant est bloqué, reformule avec un exemple différent.\n"
         '4. Utilise des analogies simples pour les concepts difficiles.\n'
-        '5. Sois concis sauf si une explication longue est nécessaire.';
+        '5. Sois concis sauf si une explication longue est nécessaire.\n'
+        '6. Si l\'apprenant demande de vérifier son emploi du temps, ses créneaux libres, '
+        'sa progression ou de planifier une révision, utilise les outils locaux disponibles '
+        '(dont `propose_schedule_tasks` pour proposer une carte d\'ajout en un clic).';
   }
 
   String toStaticSystemPromptWithPro() {
@@ -174,18 +202,21 @@ class LessonContext {
 /// ============================================================
 /// AiTutorService — Chat tuteur sécurisé via Edge Function
 ///
-/// ARCHITECTURE DES 4 BLOCS (ordre strict pour le Prompt Cache) :
-///  Bloc 1 — System prompt STATIQUE  → hash stable → cache DeepSeek
-///  Bloc 2 — Historique (sliding window) → coût contrôlé
-///  Bloc 3 — Contexte dynamique (username) → injecté sans casser le cache
-///  Bloc 4 — Message utilisateur
+/// ARCHITECTURE HYBRIDE EN 3 COUCHES (Cache + Snapshot + Tool Calling) :
+///  Bloc 1 — System prompt STATIQUE  → hash stable → cache DeepSeek (~90%)
+///  Bloc 2 — Historique (sliding window, SANS résultats d'outils)
+///  Bloc 3 — Contexte dynamique ultra-compact (~70 tokens)
+///  Bloc 4 — Message utilisateur (+ boucle d'outils max 2 tours)
 /// ============================================================
 class AiTutorService {
-  /// Envoie une question à l'IA via la Edge Function Supabase `ai-proxy`.
+  /// Envoie une question à l'IA via la Edge Function Supabase `ia-proxy`.
   static Future<TutorResponse> ask({
     required LessonContext context,
     required List<TutorMessage> history,
     DeepSeekModel model = DeepSeekModel.flash,
+    bool enableAppTools = true,
+    void Function(String toolStatusLabel)? onToolStatus,
+    AiToolContext? toolContext,
   }) async {
     // ── Vérification du quota Pro ─────────────────────────────────────────
     final quota = await QuotaGuard.check(
@@ -208,8 +239,12 @@ class AiTutorService {
         ? AiConfig.maxOutputTokensChatPro
         : AiConfig.maxOutputTokensChatFlash;
 
-    // ── Username frais pour le Bloc 3 ─────────────────────────────────────
+    // ── Username + snapshot dynamique ultra-compact (Bloc 3) ─────────────
     final username = await AuthService.getUsername();
+    final dynamicSnapshot = await AiAppToolsRegistry.buildCompactDynamicContext(
+      username: username,
+      toolContext: toolContext,
+    );
 
     // ── BLOC 1 : System prompt statique ──────────────────────────────────
     final baseStaticPrompt = effectiveModel == DeepSeekModel.pro
@@ -231,58 +266,173 @@ class AiTutorService {
         ? historyWithoutLast.sublist(historyWithoutLast.length - windowSize)
         : historyWithoutLast;
 
-    // ── Construction du tableau messages ─────────────────────────────────
-    final messages = <Map<String, String>>[
+    // ── Construction initiale des messages ───────────────────────────────
+    final loopMessages = <Map<String, dynamic>>[
       // Bloc 1 — Statique
       {'role': 'system', 'content': staticPrompt},
-      // Bloc 2 — Historique filtré
-      ...windowedHistory.map((m) => m.toApiMap()),
-      // Bloc 3 — Contexte dynamique (après le cache, avant la question)
+      // Bloc 2 — Historique filtré (sans outputs d'outils passés)
+      ...windowedHistory.map((m) => Map<String, dynamic>.from(m.toApiMap())),
+      // Bloc 3 — Snapshot dynamique compact (après le cache, avant la question)
       if (lastUserMessage != null)
         {
           'role': 'system',
-          'content':
-              'CONTEXT FRAIS — Apprenant : "$username". '
-              'RAPPEL LANGUE : réponds dans la même langue que le prochain message.',
+          'content': dynamicSnapshot,
         },
       // Bloc 4 — Question utilisateur (+ pièce jointe sur le tour courant uniquement)
-      if (lastUserMessage != null) lastUserMessage.toCurrentTurnApiMap(),
+      if (lastUserMessage != null)
+        Map<String, dynamic>.from(lastUserMessage.toCurrentTurnApiMap()),
     ];
 
-    // ── Appel via la Edge Function (plus de clé API dans Flutter) ────────
-    final payload = <String, dynamic>{
-      'messages': messages,
-      'model': effectiveModel.apiId,
-      'max_tokens': maxTokens,
-      'temperature': effectiveModel == DeepSeekModel.pro ? 0.7 : 0.6,
-    };
+    int totalTokensSum = 0;
+    final collectedProposals = <AiScheduleProposal>[];
+    String replyContent = '';
+    bool toolsDisabledForFallback = false;
 
-    final response = await Supabase.instance.client.functions.invoke(
-      'ia-proxy',
-      body: payload,
-    );
+    // ── Boucle transparente Tool Calling (max 2 tours d'outils + 1 synthèse) ─
+    for (int round = 0; round < 3; round++) {
+      final sendTools =
+          enableAppTools && !toolsDisabledForFallback && round < 2;
 
-    final data = response.data as Map<String, dynamic>?;
-    if (data == null) throw Exception("Réponse vide de la Edge Function.");
+      final payload = <String, dynamic>{
+        'messages': loopMessages,
+        'model': effectiveModel.apiId,
+        'max_tokens': maxTokens,
+        'temperature': effectiveModel == DeepSeekModel.pro ? 0.7 : 0.6,
+        if (sendTools) 'tools': AiAppToolsRegistry.toolDeclarations,
+        if (sendTools) 'tool_choice': 'auto',
+      };
 
-    final error = data['error'] as String?;
-    if (error != null) throw Exception('Erreur IA : $error');
+      FunctionResponse response;
+      try {
+        response = await Supabase.instance.client.functions.invoke(
+          'ia-proxy',
+          body: payload,
+        );
+      } catch (e) {
+        // Filet de sécurité : si le modèle Pro refuse `tools` au tour 0,
+        // on réessaie immédiatement une fois sans outils.
+        if (effectiveModel == DeepSeekModel.pro &&
+            sendTools &&
+            round == 0 &&
+            !toolsDisabledForFallback) {
+          toolsDisabledForFallback = true;
+          continue;
+        }
+        rethrow;
+      }
 
-    final replyContent = (data['content'] as String? ?? '').trim();
-    final totalTokens =
-        (data['total_tokens'] as num?)?.toInt() ?? (replyContent.length ~/ 4);
+      final data = response.data as Map<String, dynamic>?;
+      if (data == null) throw Exception("Réponse vide de la Edge Function.");
 
-    // ── Enregistrement quota ──────────────────────────────────────────────
+      final error = data['error'] as String?;
+      if (error != null) {
+        if (effectiveModel == DeepSeekModel.pro &&
+            sendTools &&
+            round == 0 &&
+            !toolsDisabledForFallback) {
+          toolsDisabledForFallback = true;
+          continue;
+        }
+        throw Exception('Erreur IA : $error');
+      }
+
+      final roundTokens = (data['total_tokens'] as num?)?.toInt() ?? 0;
+      totalTokensSum += roundTokens;
+
+      final rawContent = (data['content'] as String? ?? '').trim();
+      final rawReasoning = data['reasoning_content'] as String?;
+      final rawToolCalls = data['tool_calls'];
+      final toolCalls = rawToolCalls is List
+          ? rawToolCalls
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList()
+          : const <Map<String, dynamic>>[];
+
+      if (toolCalls.isEmpty || !sendTools || round == 2) {
+        replyContent = rawContent;
+        break;
+      }
+
+      // 1. Conserver le message assistant portant les tool_calls (+ reasoning_content pour DeepSeek)
+      final assistantToolMsg = <String, dynamic>{
+        'role': 'assistant',
+        'content': rawContent.isEmpty ? null : rawContent,
+        'tool_calls': toolCalls,
+      };
+      if (rawReasoning != null) {
+        assistantToolMsg['reasoning_content'] = rawReasoning;
+      }
+      loopMessages.add(assistantToolMsg);
+
+      // 2. Afficher un statut discret dans l'UI pendant l'exécution locale
+      final firstFn = toolCalls.first['function'];
+      final firstToolName =
+          firstFn is Map ? (firstFn['name']?.toString() ?? '') : '';
+      onToolStatus?.call(
+        AppL10n.tr(
+          AiAppToolsRegistry.statusLocalizationKeyForTool(firstToolName),
+        ),
+      );
+
+      // 3. Exécuter tous les outils demandés en parallèle sur les données locales
+      final results = await Future.wait(
+        toolCalls.map((call) async {
+          final callId = call['id']?.toString() ?? '';
+          final fn = call['function'];
+          final fnName = fn is Map ? (fn['name']?.toString() ?? '') : '';
+          final rawArgs = fn is Map ? fn['arguments'] : null;
+
+          Map<String, dynamic> parsedArgs = {};
+          if (rawArgs is String && rawArgs.trim().isNotEmpty) {
+            try {
+              final decoded = jsonDecode(rawArgs);
+              if (decoded is Map) {
+                parsedArgs = Map<String, dynamic>.from(decoded);
+              }
+            } catch (_) {}
+          } else if (rawArgs is Map) {
+            parsedArgs = Map<String, dynamic>.from(rawArgs);
+          }
+
+          final result = await AiAppToolsRegistry.executeTool(
+            fnName,
+            parsedArgs,
+            toolContext: toolContext,
+          );
+          return (callId: callId, result: result);
+        }),
+      );
+
+      // 4. Ajouter les réponses d'outils (uniquement pour ce tour courant)
+      for (final entry in results) {
+        if (entry.result.proposal != null) {
+          collectedProposals.add(entry.result.proposal!);
+        }
+        loopMessages.add({
+          'role': 'tool',
+          'tool_call_id': entry.callId,
+          'content': entry.result.toolOutputJson,
+        });
+      }
+    }
+
+    if (totalTokensSum <= 0) {
+      totalTokensSum = replyContent.length ~/ 4;
+    }
+
+    // ── Enregistrement quota (cumul réel des tours) ──────────────────────
     await QuotaGuard.record(
       type: AiOperationType.chat,
       model: effectiveModel,
-      tokensUsed: totalTokens,
+      tokensUsed: totalTokensSum,
     );
 
     return TutorResponse(
       content: replyContent,
       modelUsed: effectiveModel,
       fallbackMessage: quota.userMessage,
+      scheduleProposals: collectedProposals,
     );
   }
 }

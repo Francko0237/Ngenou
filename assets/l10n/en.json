@@ -1371,7 +1371,20 @@
     "page_of": "Page {current} / {total}",
     "model_picker_title": "AI Model",
     "model_picker_sub": "Choose the model for this conversation",
-    "brand_pill": "Ngenou · AI"
+    "brand_pill": "Ngenou · AI",
+    "tool_checking_schedule": "Checking your schedule…",
+    "tool_checking_free_slots": "Finding your free time slots…",
+    "tool_checking_progression": "Checking your progress…",
+    "tool_checking_course": "Reading your course…",
+    "tool_checking_projects": "Checking your projects…",
+    "tool_checking_challenges": "Checking your daily challenges…",
+    "tool_preparing_plan": "Preparing your study plan proposal…",
+    "proposal_add_one": "Add to schedule",
+    "proposal_add_many": "Add all ({count})",
+    "proposal_added": "Added to schedule",
+    "proposal_added_snack": "{count} session(s) added to your schedule!",
+    "proposal_session_count": "{count} session(s)",
+    "proposal_priority_urgent": "Urgent"
   },
   "schedule_wizard": {
     "step_title": "Title",

@@ -1,25 +1,30 @@
 /**
- * Edge Function Supabase : ai-proxy
+ * Edge Function Supabase : ia-proxy
  *
  * Rôle : Proxy sécurisé entre Flutter et l'API DeepSeek.
  *        La clé API DeepSeek est stockée dans les secrets Deno,
  *        jamais exposée côté client.
  *
- * Endpoint : POST /functions/v1/ai-proxy
+ * Endpoint : POST /functions/v1/ia-proxy
  *
  * Payload attendu (JSON) :
  * {
- *   "messages":       Array<{role: string, content: string}>,
- *   "model":          string,   // ex: "deepseek-chat" ou "deepseek-reasoner"
- *   "max_tokens":     number,
- *   "temperature":    number,
- *   "response_format"?: { "type": "json_object" }  // optionnel
+ *   "messages":        Array<Record<string, unknown>>, // supporte system/user/assistant/tool + tool_calls
+ *   "model":           string,   // ex: "deepseek-chat" ou "deepseek-reasoner"
+ *   "max_tokens":      number,
+ *   "temperature":     number,
+ *   "response_format"?: { "type": "json_object" }, // optionnel
+ *   "tools"?:          Array<Record<string, unknown>>, // optionnel (function calling)
+ *   "tool_choice"?:    string | Record<string, unknown> // optionnel
  * }
  *
- * Réponse (JSON) :
+ * Réponse (JSON) — rétrocompatible :
  * {
- *   "content":     string,   // texte de la réponse IA
- *   "total_tokens": number   // tokens consommés (pour le QuotaGuard Dart)
+ *   "content":           string,
+ *   "tool_calls":        Array<Record<string, unknown>>,
+ *   "reasoning_content": string | null,
+ *   "finish_reason":     string,
+ *   "total_tokens":      number
  * }
  *
  * En cas d'erreur :
@@ -57,8 +62,6 @@ serve(async (req: Request) => {
   }
 
   // ── Authentification Supabase ─────────────────────────────────────────────
-  // On vérifie que la requête vient d'un utilisateur authentifié via le JWT
-  // Supabase transmis dans le header Authorization.
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
     return errorResponse("Missing or invalid Authorization header", 401);
@@ -66,11 +69,13 @@ serve(async (req: Request) => {
 
   // ── Lecture et validation du payload ─────────────────────────────────────
   let payload: {
-    messages: Array<{ role: string; content: string }>;
+    messages: Array<Record<string, unknown>>;
     model: string;
     max_tokens: number;
     temperature: number;
     response_format?: { type: string };
+    tools?: Array<Record<string, unknown>>;
+    tool_choice?: string | Record<string, unknown>;
   };
 
   try {
@@ -79,7 +84,15 @@ serve(async (req: Request) => {
     return errorResponse("Invalid JSON body", 400);
   }
 
-  const { messages, model, max_tokens, temperature, response_format } = payload;
+  const {
+    messages,
+    model,
+    max_tokens,
+    temperature,
+    response_format,
+    tools,
+    tool_choice,
+  } = payload;
 
   // Validations de base
   if (!Array.isArray(messages) || messages.length === 0) {
@@ -97,9 +110,11 @@ serve(async (req: Request) => {
   if (typeof temperature !== "number" || temperature < 0 || temperature > 2) {
     return errorResponse("'temperature' must be between 0 and 2", 400);
   }
+  if (tools !== undefined && (!Array.isArray(tools) || tools.length > 20)) {
+    return errorResponse("'tools' must be an array with at most 20 items", 400);
+  }
 
   // ── Récupération de la clé API depuis les secrets Deno ───────────────────
-  // La clé est injectée via : supabase secrets set DEEPSEEK_API_KEY=sk-xxxxx
   const apiKey = Deno.env.get("DEEPSEEK_API_KEY");
   if (!apiKey) {
     console.error("DEEPSEEK_API_KEY secret is not set");
@@ -117,6 +132,13 @@ serve(async (req: Request) => {
 
   if (response_format) {
     deepseekBody["response_format"] = response_format;
+  }
+
+  if (Array.isArray(tools) && tools.length > 0) {
+    deepseekBody["tools"] = tools;
+    if (tool_choice !== undefined) {
+      deepseekBody["tool_choice"] = tool_choice;
+    }
   }
 
   // ── Appel à l'API DeepSeek ────────────────────────────────────────────────
@@ -147,19 +169,39 @@ serve(async (req: Request) => {
 
   const data = await deepseekResponse.json();
   const choices = data.choices as Array<{
-    message: { content: string };
+    finish_reason?: string;
+    message?: {
+      content?: string | null;
+      tool_calls?: Array<Record<string, unknown>>;
+      reasoning_content?: string | null;
+    };
   }> | undefined;
 
   if (!choices || choices.length === 0) {
     return errorResponse("Empty response from DeepSeek", 502);
   }
 
-  const content = choices[0].message.content?.trim() ?? "";
+  const choice = choices[0];
+  const msg = choice.message ?? {};
+  const content = typeof msg.content === "string" ? msg.content.trim() : "";
+  const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+  const reasoningContent = typeof msg.reasoning_content === "string"
+    ? msg.reasoning_content
+    : null;
+  const finishReason = typeof choice.finish_reason === "string"
+    ? choice.finish_reason
+    : "stop";
   const totalTokens = (data.usage?.total_tokens as number) ?? 0;
 
   // ── Réponse vers Flutter ──────────────────────────────────────────────────
   return new Response(
-    JSON.stringify({ content, total_tokens: totalTokens }),
+    JSON.stringify({
+      content,
+      tool_calls: toolCalls,
+      reasoning_content: reasoningContent,
+      finish_reason: finishReason,
+      total_tokens: totalTokens,
+    }),
     {
       status: 200,
       headers: {
