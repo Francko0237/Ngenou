@@ -8,7 +8,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.10+-0175C2?logo=dart)](https://dart.dev)
-[![Version](https://img.shields.io/badge/Version-2.0.0-brightgreen)](https://www.ngenou.top/nouveautes)
+[![Version](https://img.shields.io/badge/Version-2.1.0-brightgreen)](https://www.ngenou.top/nouveautes)
 [![Plateformes](https://img.shields.io/badge/Android%20%7C%20Windows%20%7C%20Linux-multiplateforme-3CC8E8)](https://www.ngenou.top)
 [![Langues](https://img.shields.io/badge/Langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20AR%20%7C%20HI%20%7C%20PT%20%7C%20ZH-F0B93A)](https://www.ngenou.top)
 [![Backend](https://img.shields.io/badge/Supabase%20%2B%20Cloudflare%20R2-hybride-3ECF8E)](https://supabase.com)
@@ -28,11 +28,11 @@
 
 ### Modèle économique & Feuille de route
 - **Gratuit aujourd'hui** : accès complet aux fonctionnalités d'étude, à **Ngenou IA Flash illimité** et à un quota quotidien **Pro**. Des formules ou options **premium optionnelles** pourront être proposées ultérieurement en toute transparence, sans frais cachés.
-- **Mineurs & Espace Parents** : utilisation autonome dès **13 ans** ; les élèves du primaire utilisent l'application sous la supervision d'un parent ou d'un enseignant. Les comptes **Parents** dédiés ne sont pas encore inclus dans la **v2.0.0** — un espace Parent est prévu dans une prochaine version.
+- **Mineurs & Espace Parents** : utilisation autonome dès **13 ans** ; les élèves du primaire utilisent l'application sous la supervision d'un parent ou d'un enseignant. La **v2.1.0** intègre un **Espace Parent** dédié (liaison sécurisée par code élève unique à 10 chiffres et suivi multi-enfants).
 
 ---
 
-## Fonctionnalités principales (v2.0.0)
+## Fonctionnalités principales (v2.1.0)
 
 ### 🌐 Réseau social d'entraide & Groupes d'étude
 - Fil **Découvrir** pour publier des questions, astuces et ressources pédagogiques
@@ -49,11 +49,14 @@
 - Passerelle sécurisée via Edge Function Supabase (`ia-proxy` / DeepSeek) — aucune clé exposée côté client
 - **Mode Flash illimité** + **Mode Pro** avec quota journalier serveur
 - Dictée vocale (*Speech-to-Text*), synthèse audio (*Text-to-Speech*) et lecture OCR de documents
-- Génération de cours, projets de révision et défis adaptés au niveau scolaire et à la langue (FR/EN)
+- Génération de cours, projets de révision et défis adaptés au niveau scolaire, à la langue (8 langues) et à **3 styles pédagogiques** (Révision flash avec flashcards, Compréhension approfondie, Culture & curiosité) avec QCM interactifs en flashcards
 
 ### 📚 Cours hors-ligne, Dossiers & Interpréteur algorithmique
-- Catalogue intégré, cours personnalisés et **dossiers de cours** synchronisés
-- **Espace Enseignant** (demande et vérification de profil enseignant, publication de cours)
+- Catalogue intégré, cours personnalisés, **partage interne de cours** (téléchargement avant lecture) et **dossiers de cours** synchronisés
+- **Catalogue public enrichi par matière** avec validation administrateur des nouvelles matières proposées
+- **Espace Enseignant** en onglet dédié (demande et vérification de profil enseignant, publication et édition de cours)
+- **Espace Parent** (code élève unique à 10 chiffres, suivi multi-enfants de la progression)
+- Cartes de cours modernisées (PC & mobile) avec détection automatique multilingue des icônes SVG et affichage soigné des couvertures
 - Interpréteur complet de pseudo-code (lexer, parser, AST, exécution, débogueur pas-à-pas)
 - Extensions légères **Ngenou Assets** installables à la demande
 
@@ -61,7 +64,7 @@
 - Emploi du temps hebdomadaire avec rappels/alarmes locaux et export PDF
 - Défis quotidiens, séries de jours (*streak*), XP et badges
 - Projets et tâches de révision (avec widget d'accueil Android)
-- Application **multilingue (8 langues : FR, EN, ES, DE, AR avec support RTL, HI, PT, ZH)** avec préférence synchronisée au compte
+- Application **multilingue (8 langues : FR, EN, ES, DE, AR avec support RTL, HI, PT, ZH)** avec **détection automatique de la langue système** et préférence synchronisée au compte
 - **Mises à jour intégrées** (vérification automatique et redirection vers [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes))
 
 ---
@@ -128,7 +131,7 @@ Les builds officiels sont générés automatiquement via **GitHub Actions → `B
 | 🆕 **Historique des versions & nouveautés** | [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes) |
 | 📦 **Miroir GitHub Releases** | [github.com/Francko0237/Ngenou_Web/releases](https://github.com/Francko0237/Ngenou_Web/releases) |
 
-> **Version actuelle** : `2.0.0` — Android 5.0+ (API 21+, APK universel 32/64 bits ~43,7 Mo), Windows & Linux.
+> **Version actuelle** : `2.1.0` — Android 5.0+ (API 21+, APK universel 32/64 bits ~43,7 Mo), Windows & Linux.
 
 ---
 

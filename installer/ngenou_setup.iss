@@ -6,7 +6,7 @@
 
 #define AppName "Ngenou"
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.1.0"
 #endif
 #define AppPublisher "YAMGA MOKUBE FRANCK DANIEL"
 #define AppURL "https://www.ngenou.top"

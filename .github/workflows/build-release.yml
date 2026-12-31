@@ -24,7 +24,7 @@ on:
         type: boolean
         default: false
       sync_existing_to_r2:
-        description: "Migrer les 3 binaires 2.0.0 actuels de GitHub vers Cloudflare R2 (dl.ngenou.top)"
+        description: "Migrer les 3 binaires actuels (version de pubspec.yaml) de GitHub vers Cloudflare R2 (dl.ngenou.top)"
         required: false
         type: boolean
         default: false
