@@ -1192,7 +1192,16 @@
     "retry_download": "Retry",
     "open_website_fallback": "Open website",
     "corrupted_file": "The downloaded file is invalid or incomplete. Please retry or download from the website.",
-    "install_error": "Unable to start the update. Please retry or download from the website."
+    "install_error": "Unable to start the update. Please retry or download from the website.",
+    "already_up_to_date_title": "App is up to date",
+    "already_up_to_date_banner": "You are already running version {current}. No update is needed.",
+    "installed_newer_title": "Newer version installed",
+    "installed_newer_banner": "Your installed version ({current}) is newer than version {target}.",
+    "see_more_options": "See more",
+    "see_less_options": "Hide",
+    "downgrade_warning": "Downgrading to an older version may remove recent features.",
+    "downgrade_anyway": "Downgrade to {version}",
+    "close_dialog": "Close"
   },
   "feedback": {
     "conn_impossible": "Unable to connect",

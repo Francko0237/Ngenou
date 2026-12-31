@@ -130,6 +130,9 @@ class AppReleaseInfo {
   };
 }
 
+/// Relation entre une release distante et la version installée localement.
+enum ReleaseRelation { newer, current, older }
+
 /// Service centralisé de vérification et de gestion des mises à jour dynamiques.
 class AppUpdateService {
   static const String _kLastCheckKey = 'ngenou_last_update_check_timestamp';
@@ -179,20 +182,39 @@ class AppUpdateService {
     return 0;
   }
 
+  /// Compare une release distante avec la version installée (ou celle passée en paramètre).
+  static ReleaseRelation compareWithInstalled({
+    required int remoteCode,
+    required String remoteVersionName,
+    String? installedVersionName,
+    int? installedVersionCode,
+  }) {
+    final localName = installedVersionName ?? currentVersionName;
+    final localCode = installedVersionCode ?? currentVersionCode;
+    final cmp = _compareSemver(remoteVersionName, localName);
+    if (cmp != null) {
+      if (cmp > 0) return ReleaseRelation.newer;
+      if (cmp < 0) return ReleaseRelation.older;
+      if (remoteCode > localCode) return ReleaseRelation.newer;
+      if (remoteCode < localCode) return ReleaseRelation.older;
+      return ReleaseRelation.current;
+    }
+    if (remoteCode > localCode) return ReleaseRelation.newer;
+    if (remoteCode < localCode) return ReleaseRelation.older;
+    return ReleaseRelation.current;
+  }
+
   /// Indique si une release distante est réellement plus récente que la version locale.
   /// Évite les faux positifs d'anciennes versions démo (ex: `1.1.0` / code `11` vs `1.1.2` / code `1`).
   static bool isReleaseNewer({
     required int remoteCode,
     required String remoteVersionName,
-  }) {
-    final cmp = _compareSemver(remoteVersionName, currentVersionName);
-    if (cmp != null) {
-      if (cmp > 0) return true;
-      if (cmp < 0) return false;
-      return remoteCode > currentVersionCode;
-    }
-    return remoteCode > currentVersionCode;
-  }
+  }) =>
+      compareWithInstalled(
+        remoteCode: remoteCode,
+        remoteVersionName: remoteVersionName,
+      ) ==
+      ReleaseRelation.newer;
 
   static int _compareReleasesDesc(AppReleaseInfo a, AppReleaseInfo b) {
     final cmp = _compareSemver(b.versionName, a.versionName);

@@ -54,6 +54,15 @@ class _UpdateDialogState extends State<UpdateDialog> {
   InAppUpdateProgress _progress = const InAppUpdateProgress(
     phase: InAppUpdatePhase.idle,
   );
+  bool _showDowngradeOptions = false;
+
+  ReleaseRelation get _relation => AppUpdateService.compareWithInstalled(
+    remoteCode: widget.versionCode,
+    remoteVersionName: widget.versionName,
+  );
+
+  bool get _effectiveForceUpdate =>
+      widget.forceUpdate && _relation == ReleaseRelation.newer;
 
   String get _platformKey => InAppUpdaterService.currentPlatformKey();
 
@@ -137,7 +146,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
       await _startInAppUpdate();
       return;
     }
-    if (!widget.forceUpdate && Navigator.of(context).canPop()) {
+    if (!_effectiveForceUpdate && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
     await AppUpdateService.openNouveautesPage();
@@ -146,9 +155,29 @@ class _UpdateDialogState extends State<UpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final relation = _relation;
     final canDismiss =
-        !widget.forceUpdate && _progress.phase != InAppUpdatePhase.installing;
+        !_effectiveForceUpdate && _progress.phase != InAppUpdatePhase.installing;
     final sizeBadge = _formattedSizeBadge;
+
+    final badgeColor = switch (relation) {
+      ReleaseRelation.newer => _effectiveForceUpdate ? c.error : c.primary,
+      ReleaseRelation.current => c.success,
+      ReleaseRelation.older => c.info,
+    };
+    final badgeIcon = switch (relation) {
+      ReleaseRelation.newer => Icons.system_update_rounded,
+      ReleaseRelation.current => Icons.check_circle_rounded,
+      ReleaseRelation.older => Icons.history_rounded,
+    };
+    final headerTitle = switch (relation) {
+      ReleaseRelation.newer =>
+        _effectiveForceUpdate
+            ? context.t('update.required_title')
+            : context.t('update.title'),
+      ReleaseRelation.current => context.t('update.already_up_to_date_title'),
+      ReleaseRelation.older => context.t('update.installed_newer_title'),
+    };
 
     return PopScope(
       canPop: canDismiss,
@@ -190,12 +219,12 @@ class _UpdateDialogState extends State<UpdateDialog> {
                     width: 21,
                     height: 21,
                     decoration: BoxDecoration(
-                      color: widget.forceUpdate ? c.error : c.primary,
+                      color: badgeColor,
                       shape: BoxShape.circle,
                       border: Border.all(color: c.cardSurface, width: 2),
                     ),
-                    child: const Icon(
-                      Icons.system_update_rounded,
+                    child: Icon(
+                      badgeIcon,
                       color: Colors.white,
                       size: 11.5,
                     ),
@@ -209,9 +238,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.forceUpdate
-                        ? context.t('update.required_title')
-                        : context.t('update.title'),
+                    headerTitle,
                     style: context.text.titleLarge?.copyWith(fontSize: 18),
                   ),
                   const SizedBox(height: 3),
@@ -225,7 +252,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                           'version': widget.versionName,
                         }),
                         style: context.text.labelMedium?.copyWith(
-                          color: widget.forceUpdate ? c.error : c.primary,
+                          color: badgeColor,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -333,7 +360,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                     ),
                   ),
                 ],
-                if (widget.forceUpdate && !_isBusy) ...[
+                if (_effectiveForceUpdate && !_isBusy) ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -363,7 +390,177 @@ class _UpdateDialogState extends State<UpdateDialog> {
                     ),
                   ),
                 ],
-                if (_progress.phase == InAppUpdatePhase.idle && !_canSelfUpdate) ...[
+                if (_progress.phase == InAppUpdatePhase.idle &&
+                    relation == ReleaseRelation.current) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.success.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(
+                        color: c.success.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: c.success,
+                          size: 19,
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            context.t('update.already_up_to_date_banner', {
+                              'current': AppUpdateService.currentVersionName,
+                            }),
+                            style: context.text.bodySmall?.copyWith(
+                              color: c.success,
+                              fontWeight: FontWeight.w600,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (_progress.phase == InAppUpdatePhase.idle &&
+                    relation == ReleaseRelation.older) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.info.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(
+                        color: c.info.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              color: c.info,
+                              size: 19,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                context.t('update.installed_newer_banner', {
+                                  'current': AppUpdateService.currentVersionName,
+                                  'target': widget.versionName,
+                                }),
+                                style: context.text.bodySmall?.copyWith(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () => setState(
+                              () => _showDowngradeOptions =
+                                  !_showDowngradeOptions,
+                            ),
+                            icon: Icon(
+                              _showDowngradeOptions
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: c.info,
+                            ),
+                            label: Text(
+                              _showDowngradeOptions
+                                  ? context.t('update.see_less_options')
+                                  : context.t('update.see_more_options'),
+                              style: context.text.labelSmall?.copyWith(
+                                color: c.info,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_showDowngradeOptions) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: c.warning.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: c.warning.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.t('update.downgrade_warning'),
+                                  style: context.text.bodySmall?.copyWith(
+                                    color: c.textSecondary,
+                                    height: 1.35,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: c.warning,
+                                      side: BorderSide(
+                                        color: c.warning.withValues(alpha: 0.55),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.button,
+                                        ),
+                                      ),
+                                    ),
+                                    onPressed: _handlePrimaryAction,
+                                    icon: const Icon(
+                                      Icons.download_rounded,
+                                      size: 17,
+                                    ),
+                                    label: Text(
+                                      context.t('update.downgrade_anyway', {
+                                        'version': widget.versionName,
+                                      }),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                if (_progress.phase == InAppUpdatePhase.idle &&
+                    relation == ReleaseRelation.newer &&
+                    !_canSelfUpdate) ...[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -672,8 +869,40 @@ class _UpdateDialogState extends State<UpdateDialog> {
       ];
     }
 
+    final relation = _relation;
+    if (relation == ReleaseRelation.current ||
+        relation == ReleaseRelation.older) {
+      return [
+        TextButton(
+          onPressed: () => AppUpdateService.openNouveautesPage(),
+          child: Text(
+            context.t('update.open_website_fallback'),
+            style: TextStyle(
+              color: c.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: FilledButton.styleFrom(
+            backgroundColor: c.primary,
+            foregroundColor: c.onPrimary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.button),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+          child: Text(
+            context.t('update.close_dialog'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ];
+    }
+
     return [
-      if (!widget.forceUpdate)
+      if (!_effectiveForceUpdate)
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(

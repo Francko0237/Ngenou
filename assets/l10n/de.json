@@ -1192,7 +1192,16 @@
     "retry_download": "Erneut versuchen",
     "open_website_fallback": "Website öffnen",
     "corrupted_file": "Die heruntergeladene Datei ist ungültig oder unvollständig. Bitte erneut versuchen oder von der Website laden.",
-    "install_error": "Update konnte nicht gestartet werden. Bitte erneut versuchen oder von der Website laden."
+    "install_error": "Update konnte nicht gestartet werden. Bitte erneut versuchen oder von der Website laden.",
+    "already_up_to_date_title": "App ist aktuell",
+    "already_up_to_date_banner": "Du nutzt bereits Version {current}. Kein Update erforderlich.",
+    "installed_newer_title": "Neuere Version installiert",
+    "installed_newer_banner": "Deine installierte Version ({current}) ist neuer als Version {target}.",
+    "see_more_options": "Mehr anzeigen",
+    "see_less_options": "Ausblenden",
+    "downgrade_warning": "Ein Downgrade auf eine ältere Version kann neue Funktionen entfernen.",
+    "downgrade_anyway": "Auf {version} zurückstufen",
+    "close_dialog": "Schließen"
   },
   "feedback": {
     "conn_impossible": "Verbindung nicht möglich",

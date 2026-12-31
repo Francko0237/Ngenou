@@ -1192,7 +1192,16 @@
     "retry_download": "Tentar novamente",
     "open_website_fallback": "Abrir site",
     "corrupted_file": "O arquivo baixado é inválido ou incompleto. Tente novamente ou baixe pelo site.",
-    "install_error": "Não foi possível iniciar a atualização. Tente novamente ou baixe pelo site."
+    "install_error": "Não foi possível iniciar a atualização. Tente novamente ou baixe pelo site.",
+    "already_up_to_date_title": "Aplicativo atualizado",
+    "already_up_to_date_banner": "Você já está usando a versão {current}. Nenhuma atualização é necessária.",
+    "installed_newer_title": "Versão mais recente instalada",
+    "installed_newer_banner": "Sua versão instalada ({current}) é superior à versão {target}.",
+    "see_more_options": "Ver mais",
+    "see_less_options": "Ocultar",
+    "downgrade_warning": "Voltar para uma versão anterior pode remover recursos recentes.",
+    "downgrade_anyway": "Rebaixar para {version}",
+    "close_dialog": "Fechar"
   },
   "feedback": {
     "conn_impossible": "Não foi possível conectar",

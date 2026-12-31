@@ -1192,7 +1192,16 @@
     "retry_download": "Réessayer",
     "open_website_fallback": "Voir sur le site",
     "corrupted_file": "Le fichier téléchargé est invalide ou incomplet. Réessaie ou télécharge depuis le site.",
-    "install_error": "Impossible de lancer la mise à jour. Réessaie ou télécharge depuis le site."
+    "install_error": "Impossible de lancer la mise à jour. Réessaie ou télécharge depuis le site.",
+    "already_up_to_date_title": "Application à jour",
+    "already_up_to_date_banner": "Tu utilises déjà la version {current}. Aucune mise à jour n'est nécessaire.",
+    "installed_newer_title": "Version plus récente installée",
+    "installed_newer_banner": "Ta version installée ({current}) est supérieure à la version {target}.",
+    "see_more_options": "Voir plus",
+    "see_less_options": "Masquer",
+    "downgrade_warning": "Revenir à une version antérieure peut retirer certaines nouveautés récentes.",
+    "downgrade_anyway": "Rétrograder vers {version}",
+    "close_dialog": "Fermer"
   },
   "feedback": {
     "conn_impossible": "Connexion impossible",

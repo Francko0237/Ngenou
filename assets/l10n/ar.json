@@ -1192,7 +1192,16 @@
     "retry_download": "إعادة المحاولة",
     "open_website_fallback": "فتح الموقع",
     "corrupted_file": "الملف الذي تم تنزيله غير صالح أو غير مكتمل. أعد المحاولة أو نزّله من الموقع.",
-    "install_error": "تعذّر بدء التحديث. أعد المحاولة أو نزّله من الموقع."
+    "install_error": "تعذّر بدء التحديث. أعد المحاولة أو نزّله من الموقع.",
+    "already_up_to_date_title": "التطبيق محدّث",
+    "already_up_to_date_banner": "أنت تستخدم بالفعل الإصدار {current}. لا يلزم التحديث.",
+    "installed_newer_title": "إصدار أحدث مثبّت",
+    "installed_newer_banner": "الإصدار المثبّت لديك ({current}) أحدث من الإصدار {target}.",
+    "see_more_options": "عرض المزيد",
+    "see_less_options": "إخفاء",
+    "downgrade_warning": "الرجوع إلى إصدار أقدم قد يزيل بعض الميزات الحديثة.",
+    "downgrade_anyway": "الرجوع إلى {version}",
+    "close_dialog": "إغلاق"
   },
   "feedback": {
     "conn_impossible": "تعذّر الاتصال",

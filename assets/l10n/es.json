@@ -1192,7 +1192,16 @@
     "retry_download": "Reintentar",
     "open_website_fallback": "Ver en la web",
     "corrupted_file": "El archivo descargado es inválido o está incompleto. Reintenta o descárgalo desde la web.",
-    "install_error": "No se pudo iniciar la actualización. Reintenta o descárgala desde la web."
+    "install_error": "No se pudo iniciar la actualización. Reintenta o descárgala desde la web.",
+    "already_up_to_date_title": "Aplicación actualizada",
+    "already_up_to_date_banner": "Ya estás usando la versión {current}. No es necesario actualizar.",
+    "installed_newer_title": "Versión más reciente instalada",
+    "installed_newer_banner": "Tu versión instalada ({current}) es superior a la versión {target}.",
+    "see_more_options": "Ver más",
+    "see_less_options": "Ocultar",
+    "downgrade_warning": "Volver a una versión anterior puede eliminar funciones recientes.",
+    "downgrade_anyway": "Bajar a {version}",
+    "close_dialog": "Cerrar"
   },
   "feedback": {
     "conn_impossible": "No se puede conectar",

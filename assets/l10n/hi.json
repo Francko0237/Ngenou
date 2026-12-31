@@ -1192,7 +1192,16 @@
     "retry_download": "फिर से प्रयास करें",
     "open_website_fallback": "वेबसाइट खोलें",
     "corrupted_file": "डाउनलोड की गई फ़ाइल अमान्य या अधूरी है। फिर से प्रयास करें या वेबसाइट से डाउनलोड करें।",
-    "install_error": "अपडेट शुरू नहीं हो सका। फिर से प्रयास करें या वेबसाइट से डाउनलोड करें।"
+    "install_error": "अपडेट शुरू नहीं हो सका। फिर से प्रयास करें या वेबसाइट से डाउनलोड करें।",
+    "already_up_to_date_title": "ऐप अप टू डेट है",
+    "already_up_to_date_banner": "आप पहले से ही संस्करण {current} का उपयोग कर रहे हैं। किसी अपडेट की आवश्यकता नहीं है।",
+    "installed_newer_title": "नया संस्करण इंस्टॉल है",
+    "installed_newer_banner": "आपका इंस्टॉल किया गया संस्करण ({current}) संस्करण {target} से नया है।",
+    "see_more_options": "और देखें",
+    "see_less_options": "छिपाएँ",
+    "downgrade_warning": "पुराने संस्करण पर लौटने से हालिया सुविधाएँ हट सकती हैं।",
+    "downgrade_anyway": "{version} पर डाउनग्रेड करें",
+    "close_dialog": "बंद करें"
   },
   "feedback": {
     "conn_impossible": "कनेक्ट करने में असमर्थ",

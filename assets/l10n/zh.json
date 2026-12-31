@@ -1192,7 +1192,16 @@
     "retry_download": "重试",
     "open_website_fallback": "访问官网",
     "corrupted_file": "下载的文件无效或不完整，请重试或前往官网下载。",
-    "install_error": "无法启动更新，请重试或前往官网下载。"
+    "install_error": "无法启动更新，请重试或前往官网下载。",
+    "already_up_to_date_title": "应用已是最新版本",
+    "already_up_to_date_banner": "你当前已是 {current} 版本，无需更新。",
+    "installed_newer_title": "已安装更高版本",
+    "installed_newer_banner": "你当前安装的版本（{current}）高于 {target} 版本。",
+    "see_more_options": "查看更多",
+    "see_less_options": "收起",
+    "downgrade_warning": "降级到旧版本可能会移除近期新增功能。",
+    "downgrade_anyway": "降级到 {version}",
+    "close_dialog": "关闭"
   },
   "feedback": {
     "conn_impossible": "无法连接",

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ngenou/core/services/app_update_service.dart';
 import 'package:ngenou/core/services/in_app_updater_service.dart';
 
 void main() {
@@ -53,6 +54,65 @@ void main() {
       expect(InAppUpdaterService.verifySha256('abc123', ''), isTrue);
       expect(InAppUpdaterService.verifySha256('ABCDEF', 'abcdef'), isTrue);
       expect(InAppUpdaterService.verifySha256('abcdef', '123456'), isFalse);
+    });
+  });
+
+  group('AppUpdateService.compareWithInstalled', () {
+    test('detects newer, current, and older releases accurately', () {
+      expect(
+        AppUpdateService.compareWithInstalled(
+          remoteVersionName: '2.4.0',
+          remoteCode: 5005,
+          installedVersionName: '2.3.0',
+          installedVersionCode: 5004,
+        ),
+        ReleaseRelation.newer,
+      );
+      expect(
+        AppUpdateService.compareWithInstalled(
+          remoteVersionName: '2.3.0',
+          remoteCode: 5004,
+          installedVersionName: '2.3.0',
+          installedVersionCode: 5004,
+        ),
+        ReleaseRelation.current,
+      );
+      expect(
+        AppUpdateService.compareWithInstalled(
+          remoteVersionName: '2.3.0',
+          remoteCode: 5005,
+          installedVersionName: '2.3.0',
+          installedVersionCode: 5004,
+        ),
+        ReleaseRelation.newer,
+      );
+      expect(
+        AppUpdateService.compareWithInstalled(
+          remoteVersionName: '2.2.0',
+          remoteCode: 5003,
+          installedVersionName: '2.3.0',
+          installedVersionCode: 5004,
+        ),
+        ReleaseRelation.older,
+      );
+      expect(
+        AppUpdateService.compareWithInstalled(
+          remoteVersionName: '2.1.0',
+          remoteCode: 5002,
+          installedVersionName: '2.3.0',
+          installedVersionCode: 5004,
+        ),
+        ReleaseRelation.older,
+      );
+      expect(
+        AppUpdateService.compareWithInstalled(
+          remoteVersionName: '2.3.0',
+          remoteCode: 5003,
+          installedVersionName: '2.3.0',
+          installedVersionCode: 5004,
+        ),
+        ReleaseRelation.older,
+      );
     });
   });
 }
