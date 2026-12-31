@@ -115,8 +115,8 @@ class AppUpdateService {
   static const String nouveautesUrl = 'https://www.ngenou.top/nouveautes';
 
   /// Version actuelle de l'application (synchronisée avec `pubspec.yaml`).
-  static const String currentVersionName = '2.1.0';
-  static const int currentVersionCode = 5002;
+  static const String currentVersionName = '2.2.0';
+  static const int currentVersionCode = 5003;
 
   /// Compare deux chaînes sémantiques `major.minor.patch` (en ignorant `v` et `+build`).
   /// Retourne > 0 si [a] > [b], < 0 si [a] < [b], 0 si égales, null si non-semver.
@@ -256,6 +256,34 @@ class AppUpdateService {
         return latest;
       },
     );
+  }
+
+  /// Récupère une release spécifique par son UUID Supabase (y compris si déjà installée),
+  /// afin que les notifications persistantes `app_update` ouvrent toujours leur fiche complète.
+  static Future<AppReleaseInfo?> fetchReleaseById(String releaseId) async {
+    final cleanId = releaseId.trim();
+    if (cleanId.isEmpty) return null;
+    try {
+      return await SmartCache.instance.getOrFetch<AppReleaseInfo?>(
+        key: 'app_update:by_id:$cleanId',
+        freshTtl: const Duration(minutes: 5),
+        staleTtl: const Duration(minutes: 30),
+        fetcher: () async {
+          final response = await Supabase.instance.client
+              .from('app_releases')
+              .select('*, release_features(*)')
+              .eq('id', cleanId)
+              .maybeSingle()
+              .timeout(const Duration(seconds: 6));
+          if (response == null) return null;
+          return AppReleaseInfo.fromSupabase(
+            Map<String, dynamic>.from(response),
+          );
+        },
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Ouvre la page officielle des Nouveautés (`https://www.ngenou.top/nouveautes`).

@@ -8,7 +8,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.10+-0175C2?logo=dart)](https://dart.dev)
-[![Version](https://img.shields.io/badge/Version-2.1.0-brightgreen)](https://www.ngenou.top/nouveautes)
+[![Version](https://img.shields.io/badge/Version-2.2.0-brightgreen)](https://www.ngenou.top/nouveautes)
 [![Plateformes](https://img.shields.io/badge/Android%20%7C%20Windows%20%7C%20Linux-multiplateforme-3CC8E8)](https://www.ngenou.top)
 [![Langues](https://img.shields.io/badge/Langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20AR%20%7C%20HI%20%7C%20PT%20%7C%20ZH-F0B93A)](https://www.ngenou.top)
 [![Backend](https://img.shields.io/badge/Supabase%20%2B%20Cloudflare%20R2-hybride-3ECF8E)](https://supabase.com)
@@ -32,7 +32,7 @@
 
 ---
 
-## Fonctionnalités principales (v2.1.0)
+## Fonctionnalités principales (v2.2.0)
 
 ### 🌐 Réseau social d'entraide & Groupes d'étude
 - Fil **Découvrir** pour publier des questions, astuces et ressources pédagogiques
@@ -47,6 +47,7 @@
 
 ### 🤖 Ngenou IA (tuteur pédagogique socratique)
 - Passerelle sécurisée via Edge Function Supabase (`ia-proxy` / DeepSeek) — aucune clé exposée côté client
+- **Assistant personnel avec outils locaux** (v2.2.0) : vérification à la demande du planning, des créneaux libres, de la progression, des plans/contenus de leçons, des projets et des défis (dans le Chat Global et le tuteur de leçon) avec **cartes interactives d'ajout au planning en 1 clic** et verrouillage de langue sur les **8 langues**
 - **Mode Flash illimité** + **Mode Pro** avec quota journalier serveur
 - Dictée vocale (*Speech-to-Text*), synthèse audio (*Text-to-Speech*) et lecture OCR de documents
 - Génération de cours, projets de révision et défis adaptés au niveau scolaire, à la langue (8 langues) et à **3 styles pédagogiques** (Révision flash avec flashcards, Compréhension approfondie, Culture & curiosité) avec QCM interactifs en flashcards
@@ -65,7 +66,7 @@
 - Défis quotidiens, séries de jours (*streak*), XP et badges
 - Projets et tâches de révision (avec widget d'accueil Android)
 - Application **multilingue (8 langues : FR, EN, ES, DE, AR avec support RTL, HI, PT, ZH)** avec **détection automatique de la langue système** et préférence synchronisée au compte
-- **Mises à jour intégrées** (vérification automatique et redirection vers [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes))
+- **Mises à jour intégrées** (notifications persistantes pour tous les utilisateurs, vérification automatique et redirection vers [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes))
 
 ---
 
@@ -131,7 +132,7 @@ Les builds officiels sont générés automatiquement via **GitHub Actions → `B
 | 🆕 **Historique des versions & nouveautés** | [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes) |
 | 📦 **Miroir GitHub Releases** | [github.com/Francko0237/Ngenou_Web/releases](https://github.com/Francko0237/Ngenou_Web/releases) |
 
-> **Version actuelle** : `2.1.0` — Android 5.0+ (API 21+, APK universel 32/64 bits ~43,7 Mo), Windows & Linux.
+> **Version actuelle** : `2.2.0` — Android 5.0+ (API 21+, APK universel 32/64 bits ~43,7 Mo), Windows & Linux.
 
 ---
 

@@ -106,10 +106,12 @@ class SocialNotificationsService {
     required SharedPreferences prefs,
   }) {
     if (release == null) return items;
-    final hasDbUpdate = items.any(
-      (n) => n.type == 'app_update' || n.type == 'new_release',
+    final hasMatchingDbUpdate = items.any(
+      (n) =>
+          (n.type == 'app_update' || n.type == 'new_release') &&
+          (n.targetId == release.id || n.targetId == release.releaseKey),
     );
-    if (hasDbUpdate) return items;
+    if (hasMatchingDbUpdate) return items;
     final virtual = _buildVirtualUpdateItem(
       uid: uid,
       release: release,
@@ -349,11 +351,28 @@ class SocialNotificationsService {
           latestUpdate = await AppUpdateService.getCachedLatestUpdate();
         }
         if (latestUpdate != null) {
-          final prefs = await SharedPreferences.getInstance();
-          final isRead =
-              prefs.getBool(_readUpdateKey(uid, latestUpdate.releaseKey)) ??
-              false;
-          if (!isRead) count++;
+          // Si une notification persistante existe déjà en base (lue ou non),
+          // l'état `is_read` de la base fait foi — ne pas compter de doublon virtuel.
+          bool existsInDb = false;
+          try {
+            final existing = await _client
+                .from('notifications')
+                .select('id')
+                .eq('user_id', uid)
+                .eq('type', 'app_update')
+                .eq('target_id', latestUpdate.id)
+                .maybeSingle()
+                .timeout(const Duration(seconds: 4));
+            existsInDb = existing != null;
+          } catch (_) {}
+
+          if (!existsInDb) {
+            final prefs = await SharedPreferences.getInstance();
+            final isRead =
+                prefs.getBool(_readUpdateKey(uid, latestUpdate.releaseKey)) ??
+                false;
+            if (!isRead) count++;
+          }
         }
       } catch (_) {}
     }

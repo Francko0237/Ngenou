@@ -334,10 +334,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
     if (n.type == 'app_update' || n.type == 'new_release') {
       AppFlowService.notifySocialDataChanged();
       AppReleaseInfo? rel;
-      try {
-        rel = await AppUpdateService.fetchLatestUpdate();
-      } catch (_) {
-        rel = await AppUpdateService.getCachedLatestUpdate();
+      if (n.targetId != null && n.targetId!.trim().isNotEmpty) {
+        rel = await AppUpdateService.fetchReleaseById(n.targetId!);
+      }
+      if (rel == null) {
+        try {
+          rel = await AppUpdateService.fetchLatestUpdate();
+        } catch (_) {
+          rel = await AppUpdateService.getCachedLatestUpdate();
+        }
       }
       if (!mounted) return;
       if (rel != null) {
