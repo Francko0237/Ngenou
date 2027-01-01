@@ -9,7 +9,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   flutter_timezone
   flutter_tts
-  flutter_webrtc
   printing
   record_windows
   screen_retriever

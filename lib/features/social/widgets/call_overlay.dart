@@ -245,13 +245,13 @@ class _GlobalCallOverlayState extends State<GlobalCallOverlay> {
                         ),
                         const SizedBox(width: 8),
                         InkWell(
-                          onTap: _calls.toggleMute,
-                          child: Icon(
-                            _calls.isMuted
-                                ? Icons.mic_off_rounded
-                                : Icons.mic_rounded,
+                          onTap: () => _calls.openActiveWebCall(
+                            lang: Localizations.localeOf(context).languageCode,
+                          ),
+                          child: const Icon(
+                            Icons.open_in_new_rounded,
                             color: Colors.white,
-                            size: 18,
+                            size: 17,
                           ),
                         ),
                         const SizedBox(width: 8),

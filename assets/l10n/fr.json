@@ -3361,6 +3361,9 @@
     "no_camera_hint": "Caméra indisponible — mode audio activé.",
     "no_media_hint": "Micro et caméra indisponibles — mode écoute seule.",
     "no_answer": "Aucune réponse · Appel manqué",
-    "call_failed": "Impossible de lancer l'appel."
+    "call_failed": "Impossible de lancer l'appel.",
+    "connected": "Connecté",
+    "web_room_hint": "Pour garder Ngenou ultra-léger, l'audio/vidéo en temps réel s'ouvre dans la salle sécurisée www.ngenou.top/call.",
+    "open_web_call": "Ouvrir la salle audio/vidéo"
   }
 }

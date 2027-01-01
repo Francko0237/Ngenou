@@ -3361,6 +3361,9 @@
     "no_camera_hint": "摄像头不可用 — 已切换为仅语音模式。",
     "no_media_hint": "麦克风和摄像头不可用 — 已切换为仅收听模式。",
     "no_answer": "无人接听 · 未接来电",
-    "call_failed": "无法发起通话。"
+    "call_failed": "无法发起通话。",
+    "connected": "已连接",
+    "web_room_hint": "为了保持 Ngenou 超轻量，实时音视频会在安全的 www.ngenou.top/call 房间中打开。",
+    "open_web_call": "打开音视频房间"
   }
 }

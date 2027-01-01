@@ -3361,6 +3361,9 @@
     "no_camera_hint": "Camera unavailable — audio-only mode active.",
     "no_media_hint": "Mic and camera unavailable — listen-only mode.",
     "no_answer": "No answer · Missed call",
-    "call_failed": "Unable to start the call."
+    "call_failed": "Unable to start the call.",
+    "connected": "Connected",
+    "web_room_hint": "To keep Ngenou ultra-lightweight, real-time audio/video opens in the secure www.ngenou.top/call room.",
+    "open_web_call": "Open audio/video room"
   }
 }

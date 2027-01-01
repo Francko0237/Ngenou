@@ -3361,6 +3361,9 @@
     "no_camera_hint": "Kamera nicht verfügbar — Nur-Audio-Modus aktiv.",
     "no_media_hint": "Mikrofon und Kamera nicht verfügbar — Nur-Hören-Modus.",
     "no_answer": "Keine Antwort · Verpasster Anruf",
-    "call_failed": "Anruf konnte nicht gestartet werden."
+    "call_failed": "Anruf konnte nicht gestartet werden.",
+    "connected": "Verbunden",
+    "web_room_hint": "Damit Ngenou ultraleicht bleibt, öffnet sich Audio/Video in Echtzeit im Raum www.ngenou.top/call.",
+    "open_web_call": "Audio-/Videoraum öffnen"
   }
 }

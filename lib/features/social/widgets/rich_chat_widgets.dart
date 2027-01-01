@@ -580,6 +580,63 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
     final timeStr =
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 
+    if (message.messageType == 'call_log') {
+      final isVideo = message.body.toLowerCase().contains('vid');
+      final isMissed = message.body.toLowerCase().contains('manq') ||
+          message.body.toLowerCase().contains('miss') ||
+          message.body.toLowerCase().contains('refus');
+      final iconColor = isMissed ? c.error : c.success;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: isMissed
+                  ? c.error.withValues(alpha: isDark ? 0.16 : 0.09)
+                  : c.subtleSurface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(
+                color: isMissed ? c.error.withValues(alpha: 0.35) : c.border,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isMissed
+                      ? (isVideo
+                            ? Icons.missed_video_call_rounded
+                            : Icons.phone_missed_rounded)
+                      : (isVideo
+                            ? Icons.videocam_rounded
+                            : Icons.call_rounded),
+                  size: 16,
+                  color: iconColor,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  message.body,
+                  style: context.text.labelMedium?.copyWith(
+                    color: isMissed ? iconColor : c.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  timeStr,
+                  style: context.text.labelSmall?.copyWith(
+                    color: c.textMuted,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final hasReactions = message.reactions.values.any((l) => l.isNotEmpty);
 
     return LayoutBuilder(

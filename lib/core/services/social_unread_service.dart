@@ -130,6 +130,7 @@ class SocialUnreadService extends ChangeNotifier {
       'voice' => '🎤 Message vocal',
       'audio' => '🎵 ${row['media_name'] ?? 'Audio'}',
       'document' => '📄 ${row['media_name'] ?? 'Document'}',
+      'call_log' => body.isNotEmpty ? '📞 $body' : '📞 Appel manqué',
       _ => body.isNotEmpty ? body : 'Nouveau message',
     };
   }
