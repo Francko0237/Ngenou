@@ -3317,6 +3317,14 @@
     "wordle_tries": "{len} Buchstaben · Versuch {cur}/{max}",
     "wordle_legend_correct": "Richtige Position",
     "wordle_legend_present": "Falscher Platz",
-    "wordle_legend_absent": "Nicht enthalten"
+    "wordle_legend_absent": "Nicht enthalten",
+    "solved": "Gelöst",
+    "scramble_prompt": "BUCHSTABEN ORDNEN",
+    "shuffle": "Mischen",
+    "hint_short": "Tipp",
+    "skip": "Weiter",
+    "pairs_found": "Paare",
+    "moves": "Züge",
+    "time": "Zeit"
   }
 }

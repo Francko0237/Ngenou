@@ -74,6 +74,22 @@ class GameCoverArt extends StatelessWidget {
         return const [Color(0xFFBE185D), Color(0xFFEC4899), Color(0xFFF472B6)];
       case 'wordle_sciences':
         return const [Color(0xFFC2410C), Color(0xFFF97316), Color(0xFFFB923C)];
+      case 'memory_tables':
+        return const [Color(0xFF0F766E), Color(0xFF0D9488), Color(0xFF2DD4BF)];
+      case 'memory_fractions':
+        return const [Color(0xFF1D4ED8), Color(0xFF3B82F6), Color(0xFF93C5FD)];
+      case 'memory_elements':
+        return const [Color(0xFF6D28D9), Color(0xFF8B5CF6), Color(0xFFC4B5FD)];
+      case 'memory_algo':
+        return const [Color(0xFF0F172A), Color(0xFF334155), Color(0xFF64748B)];
+      case 'blitz_calcul_primaire':
+        return const [Color(0xFF15803D), Color(0xFF22C55E), Color(0xFF86EFAC)];
+      case 'blitz_college':
+        return const [Color(0xFF0369A1), Color(0xFF0EA5E9), Color(0xFF7DD3FC)];
+      case 'blitz_derivees_lycee':
+        return const [Color(0xFF9333EA), Color(0xFFC026D3), Color(0xFFE879F9)];
+      case 'blitz_logique_sup':
+        return const [Color(0xFFB45309), Color(0xFFF59E0B), Color(0xFFFDE68A)];
       default:
         return [
           fallback.withValues(alpha: 0.95),
@@ -123,6 +139,10 @@ class _GameArtPainter extends CustomPainter {
         _paint2048(canvas, size);
       case EduGameEngine.wordle:
         _paintWordle(canvas, size);
+      case EduGameEngine.memoryMatch:
+        _paintMemory(canvas, size);
+      case EduGameEngine.quickMath:
+        _paintBlitz(canvas, size);
       case EduGameEngine.unknown:
         _paintFallback(canvas, size);
     }
@@ -357,6 +377,101 @@ class _GameArtPainter extends CustomPainter {
         color: Colors.white,
       );
     }
+  }
+
+  void _paintMemory(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cw = math.min(w * 0.28, h * 0.56);
+    final ch = cw * 1.18;
+    final (leftTxt, rightTxt) = switch (gameId) {
+      'memory_fractions' => ('½', '50%'),
+      'memory_elements' => ('H', 'Fe'),
+      'memory_algo' => ('O(1)', 'LIFO'),
+      _ => ('6×7', '42'),
+    };
+
+    void drawCard(Offset center, double angle, String label, Color bg, Color fg) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(angle);
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: cw, height: ch),
+        Radius.circular(cw * 0.22),
+      );
+      canvas.drawRRect(
+        rect.shift(const Offset(0, 3)),
+        Paint()..color = Colors.black.withValues(alpha: 0.25),
+      );
+      canvas.drawRRect(rect, Paint()..color = bg);
+      canvas.drawRRect(
+        rect,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.65)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+      _drawCenteredText(
+        canvas,
+        label,
+        Offset.zero,
+        fontSize: cw * (label.length >= 4 ? 0.28 : 0.36),
+        color: fg,
+      );
+      canvas.restore();
+    }
+
+    drawCard(
+      Offset(w * 0.39, h * 0.53),
+      -0.16,
+      leftTxt,
+      Colors.white.withValues(alpha: 0.94),
+      const Color(0xFF0F172A),
+    );
+    drawCard(
+      Offset(w * 0.61, h * 0.49),
+      0.14,
+      rightTxt,
+      const Color(0xFFFDE047),
+      const Color(0xFF0F172A),
+    );
+  }
+
+  void _paintBlitz(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final s = math.min(w, h);
+
+    // Éclair central vif
+    final bolt = Path()
+      ..moveTo(w * 0.34, h * 0.14)
+      ..lineTo(w * 0.20, h * 0.54)
+      ..lineTo(w * 0.32, h * 0.54)
+      ..lineTo(w * 0.26, h * 0.88)
+      ..lineTo(w * 0.47, h * 0.44)
+      ..lineTo(w * 0.34, h * 0.44)
+      ..close();
+    canvas.drawPath(
+      bolt.shift(const Offset(0, 2.5)),
+      Paint()..color = Colors.black.withValues(alpha: 0.22),
+    );
+    canvas.drawPath(bolt, Paint()..color = const Color(0xFFFDE047));
+
+    // Badge formule / vitesse unique
+    final tag = switch (gameId) {
+      'blitz_college' => '−12%',
+      'blitz_derivees_lycee' => "f'(x)",
+      'blitz_logique_sup' => '1010',
+      _ => '8×9',
+    };
+    _drawBadge(
+      canvas,
+      Offset(w * 0.66, h * 0.52),
+      s * 0.27,
+      tag,
+      Colors.white.withValues(alpha: 0.95),
+      const Color(0xFF0F172A),
+    );
   }
 
   void _paintFallback(Canvas canvas, Size size) {

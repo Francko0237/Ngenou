@@ -493,7 +493,6 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
           onOpenQuotidien: widget.onOpenQuotidien,
         ),
         const SizedBox(height: 12),
-        const DiscoverGamesStrip(),
         if (!isDesktop) ...[
           AppTabBar(
             labels: _FeedFilter.values
@@ -503,8 +502,9 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
             scrollable: true,
             onChanged: (idx) => setState(() => _filter = _FeedFilter.values[idx]),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
         ],
+        const DiscoverGamesStrip(),
         if (_loading)
           const PostFeedSkeleton(count: 3)
         else if (_filter == _FeedFilter.forYou &&

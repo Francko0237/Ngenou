@@ -3317,6 +3317,14 @@
     "wordle_tries": "{len} अक्षर · प्रयास {cur}/{max}",
     "wordle_legend_correct": "सही स्थान",
     "wordle_legend_present": "गलत स्थान",
-    "wordle_legend_absent": "शब्द में नहीं"
+    "wordle_legend_absent": "शब्द में नहीं",
+    "solved": "हल किए",
+    "scramble_prompt": "अक्षरों को सही क्रम में लगाएं",
+    "shuffle": "मिलाएं",
+    "hint_short": "संकेत",
+    "skip": "छोड़ें",
+    "pairs_found": "जोड़े",
+    "moves": "चालें",
+    "time": "समय"
   }
 }

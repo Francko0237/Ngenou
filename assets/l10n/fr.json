@@ -3317,6 +3317,14 @@
     "wordle_tries": "{len} lettres · Essai {cur}/{max}",
     "wordle_legend_correct": "Bien placée",
     "wordle_legend_present": "Mauvaise place",
-    "wordle_legend_absent": "Absente"
+    "wordle_legend_absent": "Absente",
+    "solved": "Trouvés",
+    "scramble_prompt": "REMETS LES LETTRES EN ORDRE",
+    "shuffle": "Mélanger",
+    "hint_short": "Indice",
+    "skip": "Passer",
+    "pairs_found": "Paires",
+    "moves": "Coups",
+    "time": "Temps"
   }
 }

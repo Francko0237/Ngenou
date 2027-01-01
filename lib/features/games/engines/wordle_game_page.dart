@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/design_system.dart';
@@ -9,12 +9,21 @@ import '../../../core/models/edu_game.dart';
 import '../../../core/services/chat_sound_service.dart';
 import '../../../core/services/edu_games_service.dart';
 
-enum _LetterState { empty, absent, present, correct }
+class _ScrambleWord {
+  final String word;
+  final String hint;
+  const _ScrambleWord(this.word, this.hint);
+}
 
-/// Jeu Mot du jour (Wordle éducatif clair et intuitif) :
-/// - Légende couleur immédiate (Vert / Orange / Gris)
-/// - Indice texte + bouton « Révéler 1 lettre » (1 fois par mot)
-/// - Clavier automatique AZERTY (FR) / QWERTY (autres langues)
+class _TilePick {
+  final int poolIdx;
+  final String letter;
+  const _TilePick(this.poolIdx, this.letter);
+}
+
+/// Jeu **Mot Express** (Lettres mêlées arcade) : remplace l'ancien Wordle jugé
+/// peu ludique. L'élève lit l'indice, touche les lettres mélangées pour reformer
+/// le mot avant la fin du chrono, enchaîne les combos et gagne des points sans plafond.
 class WordleGamePage extends StatefulWidget {
   final EduGameDefinition game;
   final Map<String, dynamic> bundle;
@@ -30,47 +39,63 @@ class WordleGamePage extends StatefulWidget {
 }
 
 class _WordleGamePageState extends State<WordleGamePage> {
-  static const int _maxAttempts = 6;
+  static const int _roundSeconds = 60;
   final Random _rng = Random();
-  final FocusNode _focusNode = FocusNode();
 
   bool _initialized = false;
-  String _target = 'COURS';
+  List<_ScrambleWord> _pool = [];
+  int _cursor = 0;
+
+  String _target = 'LIVRE';
   String _hint = '';
-  final List<String> _guesses = [];
-  String _current = '';
-  bool _finished = false;
-  bool _won = false;
+  List<String> _shuffled = [];
+  List<bool> _used = [];
+  List<_TilePick?> _slots = [];
+  bool _hintRevealed = false;
+  bool _wrongShake = false;
+  bool _correctFlash = false;
+
+  Timer? _timer;
+  int _secondsLeft = _roundSeconds;
+  int _score = 0;
+  int _solved = 0;
+  int _combo = 0;
+  int _lives = 3;
+  bool _gameOver = false;
   int _pointsEarned = 0;
-  int? _revealedIndex;
   DateTime _startedAt = DateTime.now();
 
-  List<Map<String, String>> _wordBank(String lang) {
+  List<_ScrambleWord> _loadWords(String lang) {
     final wordsByLang = widget.bundle['words_by_lang'];
     dynamic rawList;
     if (wordsByLang is Map) {
       rawList = wordsByLang[lang] ?? wordsByLang['fr'] ?? wordsByLang['en'];
     }
     rawList ??= widget.bundle['words'];
-    final out = <Map<String, String>>[];
+    final out = <_ScrambleWord>[];
     if (rawList is List) {
       for (final item in rawList) {
         if (item is Map && item['word'] != null) {
           final w = _normalize(item['word'].toString());
-          if (w.length >= 4 && w.length <= 7) {
-            out.add({
-              'word': w,
-              'hint': (item['hint'] ?? '').toString(),
-            });
+          if (w.length >= 3 && w.length <= 9) {
+            out.add(_ScrambleWord(w, (item['hint'] ?? '').toString()));
           }
         } else if (item is String) {
           final w = _normalize(item);
-          if (w.length >= 4 && w.length <= 7) {
-            out.add({'word': w, 'hint': ''});
+          if (w.length >= 3 && w.length <= 9) {
+            out.add(_ScrambleWord(w, ''));
           }
         }
       }
     }
+    if (out.isEmpty) {
+      out.addAll(const [
+        _ScrambleWord('LIVRE', 'Objet plein de pages pour lire et apprendre.'),
+        _ScrambleWord('SAVOIR', 'Ce que l’on acquiert en étudiant.'),
+        _ScrambleWord('ECOLE', 'Lieu où l’on apprend chaque jour.'),
+      ]);
+    }
+    out.shuffle(_rng);
     return out;
   }
 
@@ -93,167 +118,197 @@ class _WordleGamePageState extends State<WordleGamePage> {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
-      _pickNewWord();
+      _startNewGame();
     }
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
-  void _pickNewWord() {
+  void _startNewGame() {
+    _timer?.cancel();
     final lang = Localizations.localeOf(context).languageCode;
-    final bank = _wordBank(lang);
-    if (bank.isEmpty) {
-      _target = 'LIVRE';
-      _hint = '';
-    } else {
-      final chosen = bank[_rng.nextInt(bank.length)];
-      _target = chosen['word']!;
-      _hint = chosen['hint'] ?? '';
-    }
-    _guesses.clear();
-    _current = '';
-    _finished = false;
-    _won = false;
+    _pool = _loadWords(lang);
+    _cursor = 0;
+    _secondsLeft = _roundSeconds;
+    _score = 0;
+    _solved = 0;
+    _combo = 0;
+    _lives = 3;
+    _gameOver = false;
     _pointsEarned = 0;
-    _revealedIndex = null;
     _startedAt = DateTime.now();
-    setState(() {});
-  }
-
-  void _revealOneLetter() {
-    if (_finished || _revealedIndex != null) return;
-    final idx = _rng.nextInt(_target.length);
-    ChatSoundService.instance.playFlip();
-    setState(() => _revealedIndex = idx);
-  }
-
-  List<_LetterState> _evaluate(String guess) {
-    final len = _target.length;
-    final states = List<_LetterState>.filled(len, _LetterState.absent);
-    final counts = <String, int>{};
-    for (int i = 0; i < len; i++) {
-      if (guess[i] == _target[i]) {
-        states[i] = _LetterState.correct;
-      } else {
-        counts[_target[i]] = (counts[_target[i]] ?? 0) + 1;
-      }
-    }
-    for (int i = 0; i < len; i++) {
-      if (states[i] == _LetterState.correct) continue;
-      final ch = guess[i];
-      if ((counts[ch] ?? 0) > 0) {
-        states[i] = _LetterState.present;
-        counts[ch] = counts[ch]! - 1;
-      }
-    }
-    return states;
-  }
-
-  Map<String, _LetterState> _keyboardStates() {
-    final map = <String, _LetterState>{};
-    for (final g in _guesses) {
-      final eval = _evaluate(g);
-      for (int i = 0; i < g.length; i++) {
-        final ch = g[i];
-        final prev = map[ch] ?? _LetterState.empty;
-        final next = eval[i];
-        if (next == _LetterState.correct ||
-            (next == _LetterState.present && prev != _LetterState.correct) ||
-            (next == _LetterState.absent && prev == _LetterState.empty)) {
-          map[ch] = next;
+    _loadCurrentWord();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _gameOver) return;
+      setState(() {
+        _secondsLeft--;
+        if (_secondsLeft <= 0) {
+          _endGame();
         }
-      }
-    }
-    return map;
-  }
-
-  void _onLetter(String ch) {
-    if (_finished || _current.length >= _target.length) return;
-    ChatSoundService.instance.playTap();
-    setState(() => _current += ch);
-  }
-
-  void _onBackspace() {
-    if (_finished || _current.isEmpty) return;
-    setState(() => _current = _current.substring(0, _current.length - 1));
-  }
-
-  void _onSubmit() {
-    if (_finished || _current.length != _target.length) return;
-    final guess = _current;
-    _guesses.add(guess);
-    _current = '';
-
-    if (guess == _target) {
-      _finished = true;
-      _won = true;
-      final attemptsLeft = _maxAttempts - _guesses.length;
-      final score = 100 + attemptsLeft * 35;
-      _pointsEarned = max(5, widget.game.basePoints + attemptsLeft * 12 - (_revealedIndex != null ? 5 : 0));
-      ChatSoundService.instance.playSuccess();
-      _record(score: score, won: true);
-    } else if (_guesses.length >= _maxAttempts) {
-      _finished = true;
-      _won = false;
-      _pointsEarned = 5;
-      ChatSoundService.instance.playWrong();
-      _record(score: 10, won: false);
-    } else {
-      ChatSoundService.instance.playFlip();
-    }
+      });
+    });
     setState(() {});
   }
 
-  void _record({required int score, required bool won}) {
+  void _loadCurrentWord() {
+    final item = _pool[_cursor % _pool.length];
+    _target = item.word;
+    _hint = item.hint;
+    _shuffled = _scrambleLetters(_target);
+    _used = List.filled(_shuffled.length, false);
+    _slots = List<_TilePick?>.filled(_target.length, null);
+    _hintRevealed = false;
+    _wrongShake = false;
+    _correctFlash = false;
+  }
+
+  List<String> _scrambleLetters(String word) {
+    final letters = word.split('');
+    if (letters.length <= 1) return letters;
+    for (int tries = 0; tries < 10; tries++) {
+      letters.shuffle(_rng);
+      if (letters.join() != word) return letters;
+    }
+    return letters.reversed.toList();
+  }
+
+  void _shuffleRemaining() {
+    if (_gameOver) return;
+    setState(() {
+      _shuffled = _scrambleLetters(_target);
+      _used = List.filled(_shuffled.length, false);
+      _slots = List<_TilePick?>.filled(_target.length, null);
+    });
+    ChatSoundService.instance.playFlip();
+  }
+
+  void _useHintLetter() {
+    if (_gameOver || _hintRevealed) return;
+    final emptyIdx = _slots.indexWhere((s) => s == null);
+    if (emptyIdx < 0) return;
+    final needed = _target[emptyIdx];
+    final pickIdx = [
+      for (int i = 0; i < _shuffled.length; i++)
+        if (!_used[i] && _shuffled[i] == needed) i,
+    ].firstOrNull;
+    if (pickIdx == null) return;
+    ChatSoundService.instance.playFlip();
+    setState(() {
+      _hintRevealed = true;
+      _used[pickIdx] = true;
+      _slots[emptyIdx] = _TilePick(pickIdx, needed);
+    });
+    _checkIfComplete();
+  }
+
+  void _skipWord() {
+    if (_gameOver) return;
+    ChatSoundService.instance.playFlip();
+    setState(() {
+      _combo = 0;
+      _cursor++;
+      _loadCurrentWord();
+    });
+  }
+
+  void _tapPoolTile(int poolIdx) {
+    if (_gameOver || _used[poolIdx] || _correctFlash) return;
+    final emptyIdx = _slots.indexWhere((s) => s == null);
+    if (emptyIdx < 0) return;
+    ChatSoundService.instance.playTap();
+    setState(() {
+      _used[poolIdx] = true;
+      _slots[emptyIdx] = _TilePick(poolIdx, _shuffled[poolIdx]);
+      _wrongShake = false;
+    });
+    _checkIfComplete();
+  }
+
+  void _tapSlot(int slotIdx) {
+    if (_gameOver || _correctFlash) return;
+    final pick = _slots[slotIdx];
+    if (pick == null) return;
+    setState(() {
+      _used[pick.poolIdx] = false;
+      _slots[slotIdx] = null;
+      _wrongShake = false;
+    });
+  }
+
+  void _checkIfComplete() {
+    if (_slots.any((s) => s == null)) return;
+    final guess = _slots.map((s) => s!.letter).join();
+    if (guess == _target) {
+      _combo++;
+      _solved++;
+      final gained = (20 + _target.length * 4 + min(30, (_combo - 1) * 6) - (_hintRevealed ? 6 : 0))
+          .clamp(10, 200)
+          .toInt();
+      _score += gained;
+      _secondsLeft = min(_roundSeconds, _secondsLeft + 4); // bonus temps !
+      _correctFlash = true;
+      ChatSoundService.instance.playCorrect();
+      setState(() {});
+      Future.delayed(const Duration(milliseconds: 520), () {
+        if (!mounted || _gameOver) return;
+        setState(() {
+          _cursor++;
+          _loadCurrentWord();
+        });
+      });
+    } else {
+      _combo = 0;
+      _lives--;
+      _wrongShake = true;
+      ChatSoundService.instance.playWrong();
+      setState(() {});
+      if (_lives <= 0) {
+        Future.delayed(const Duration(milliseconds: 420), () {
+          if (mounted && !_gameOver) _endGame();
+        });
+      } else {
+        Future.delayed(const Duration(milliseconds: 420), () {
+          if (!mounted || _gameOver) return;
+          setState(() {
+            _used = List.filled(_shuffled.length, false);
+            _slots = List<_TilePick?>.filled(_target.length, null);
+            _wrongShake = false;
+          });
+        });
+      }
+    }
+  }
+
+  void _endGame() {
+    _timer?.cancel();
+    _gameOver = true;
     final duration = DateTime.now().difference(_startedAt).inSeconds.clamp(1, 7200);
+    _pointsEarned = max(
+      _solved > 0 ? widget.game.basePoints : 0,
+      (_score ~/ 10) + (_solved * 5),
+    );
+    if (_solved > 0) {
+      ChatSoundService.instance.playSuccess();
+    } else {
+      ChatSoundService.instance.playWrong();
+    }
     EduGamesService.instance.recordSession(
       EduGameSessionResult(
         gameId: widget.game.id,
         engine: widget.game.engine,
         levelRank: widget.game.minLevelRank,
-        score: score,
+        score: _score,
         pointsEarned: _pointsEarned,
         durationSeconds: duration,
-        won: won,
+        won: _solved >= 3,
         playedAt: DateTime.now().toUtc(),
       ),
     );
-  }
-
-  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.enter) {
-      _onSubmit();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.backspace) {
-      _onBackspace();
-      return KeyEventResult.handled;
-    }
-    final ch = event.character;
-    if (ch != null && RegExp(r'^[a-zA-Z]$').hasMatch(ch)) {
-      _onLetter(ch.toUpperCase());
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  Color _bgFor(_LetterState s, AppColorTokens c, bool isDark) {
-    switch (s) {
-      case _LetterState.correct:
-        return const Color(0xFF10B981);
-      case _LetterState.present:
-        return const Color(0xFFF59E0B);
-      case _LetterState.absent:
-        return isDark ? const Color(0xFF334155) : const Color(0xFF64748B);
-      case _LetterState.empty:
-        return c.cardSurface;
-    }
+    setState(() {});
   }
 
   @override
@@ -261,297 +316,292 @@ class _WordleGamePageState extends State<WordleGamePage> {
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final lang = Localizations.localeOf(context).languageCode;
-    final keyStates = _keyboardStates();
-    final isFr = lang == 'fr';
-    final rows = isFr
-        ? const ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN']
-        : const ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-    final attemptDisplay = min(_guesses.length + (_finished ? 0 : 1), _maxAttempts);
+    final accent = widget.game.color;
+    final timerRatio = (_secondsLeft / _roundSeconds).clamp(0.0, 1.0);
+    final timerColor = _secondsLeft <= 10 ? c.error : accent;
 
-    return Focus(
-      focusNode: _focusNode,
-      autofocus: true,
-      onKeyEvent: _handleKey,
-      child: Scaffold(
-        backgroundColor: c.background,
-        appBar: AppBar(
-          backgroundColor: c.cardSurface,
-          elevation: 0,
-          title: Text(widget.game.titleFor(lang)),
-          actions: [
-            IconButton(
-              tooltip: context.t('games.wordle_hint_letter'),
-              onPressed: _finished || _revealedIndex != null ? null : _revealOneLetter,
-              icon: const Icon(Icons.auto_awesome_rounded),
-            ),
-            IconButton(
-              tooltip: context.t('games.restart'),
-              onPressed: _pickNewWord,
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-          ],
-        ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
-              children: [
-                // Légende couleur claire + compteur d'essais
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppBar(
+        backgroundColor: c.cardSurface,
+        elevation: 0,
+        title: Text(widget.game.titleFor(lang)),
+        actions: [
+          IconButton(
+            tooltip: context.t('games.restart'),
+            onPressed: _startNewGame,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // HUD Arcade : chrono, score, combo, vies
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: c.cardSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: c.border),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _MiniStat(label: context.t('games.score'), value: '$_score', color: accent),
+                        _MiniStat(label: context.t('games.solved'), value: '$_solved', color: c.success),
+                        _MiniStat(label: 'Combo', value: '×${max(1, _combo)}', color: c.warning),
+                        Row(
+                          children: List.generate(
+                            3,
+                            (i) => Icon(
+                              Icons.favorite_rounded,
+                              size: 20,
+                              color: i < _lives ? c.error : c.divider,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Icon(Icons.timer_rounded, size: 16, color: timerColor),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: LinearProgressIndicator(
+                              value: timerRatio,
+                              minHeight: 7,
+                              color: timerColor,
+                              backgroundColor: c.subtleSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${_secondsLeft}s',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: timerColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (_gameOver)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: c.cardSurface,
                     borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: c.border),
+                    border: Border.all(color: accent.withValues(alpha: 0.4)),
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            context.t('games.wordle_tries', {
-                              'len': '${_target.length}',
-                              'cur': '$attemptDisplay',
-                              'max': '$_maxAttempts',
-                            }),
-                            style: context.text.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: widget.game.color,
-                            ),
-                          ),
-                          if (_revealedIndex != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(AppRadius.pill),
-                              ),
-                              child: Text(
-                                '#${_revealedIndex! + 1} = ${_target[_revealedIndex!]}',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF10B981),
-                                ),
-                              ),
-                            ),
-                        ],
+                      Icon(Icons.emoji_events_rounded, size: 48, color: accent),
+                      const SizedBox(height: 10),
+                      Text(
+                        context.t('games.game_over'),
+                        style: context.text.headlineMedium?.copyWith(fontSize: 22),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 6,
-                        children: [
-                          _LegendDot(
-                            color: const Color(0xFF10B981),
-                            label: context.t('games.wordle_legend_correct'),
-                          ),
-                          _LegendDot(
-                            color: const Color(0xFFF59E0B),
-                            label: context.t('games.wordle_legend_present'),
-                          ),
-                          _LegendDot(
-                            color: isDark ? const Color(0xFF475569) : const Color(0xFF64748B),
-                            label: context.t('games.wordle_legend_absent'),
-                          ),
-                        ],
+                      const SizedBox(height: 6),
+                      Text(
+                        context.t('games.points_earned', {
+                          'score': '$_score',
+                          'points': '$_pointsEarned',
+                        }),
+                        style: context.text.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        ),
+                        onPressed: _startNewGame,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(context.t('games.play_again')),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                // Carte indice
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        accent.withValues(alpha: isDark ? 0.22 : 0.14),
+                        accent.withValues(alpha: isDark ? 0.08 : 0.05),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: accent.withValues(alpha: 0.35)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        context.t('games.scramble_prompt'),
+                        style: context.text.labelSmall?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _hint.isNotEmpty ? _hint : '${_target.length} lettres',
+                        textAlign: TextAlign.center,
+                        style: context.text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 22),
 
-                // Indice / définition du mot à deviner
-                if (_hint.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: widget.game.color.withValues(alpha: isDark ? 0.18 : 0.10),
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      border: Border.all(
-                        color: widget.game.color.withValues(alpha: 0.4),
+                // Cases de réponse à remplir
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(_slots.length, (i) {
+                    final pick = _slots[i];
+                    final bg = _correctFlash
+                        ? c.success
+                        : (_wrongShake
+                            ? c.error
+                            : (pick != null ? accent : c.cardSurface));
+                    final filled = pick != null || _correctFlash || _wrongShake;
+                    return GestureDetector(
+                      onTap: () => _tapSlot(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        width: _target.length >= 7 ? 42 : 48,
+                        height: 52,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: bg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: filled ? Colors.transparent : accent.withValues(alpha: 0.45),
+                            width: 1.8,
+                          ),
+                          boxShadow: filled
+                              ? [
+                                  BoxShadow(
+                                    color: bg.withValues(alpha: 0.35),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Text(
+                          pick?.letter ?? '',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.lightbulb_rounded, size: 20, color: widget.game.color),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _hint,
-                            style: context.text.bodyMedium?.copyWith(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 14),
-
-                // Grille des tentatives
-                ...List.generate(_maxAttempts, (rowIdx) {
-                  final hasGuess = rowIdx < _guesses.length;
-                  final isCurrent = rowIdx == _guesses.length && !_finished;
-                  final word = hasGuess
-                      ? _guesses[rowIdx]
-                      : (isCurrent ? _current : '');
-                  final eval = hasGuess ? _evaluate(word) : null;
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(_target.length, (colIdx) {
-                        final hasChar = colIdx < word.length;
-                        final ch = hasChar ? word[colIdx] : '';
-                        final isGhostHint = !hasGuess &&
-                            !hasChar &&
-                            isCurrent &&
-                            _revealedIndex == colIdx;
-                        final state =
-                            eval != null ? eval[colIdx] : _LetterState.empty;
-                        final colored = state != _LetterState.empty;
-                        final size = _target.length >= 7 ? 42.0 : 48.0;
-
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          width: size,
-                          height: size + 2,
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: _bgFor(state, c, isDark),
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: colored
-                                  ? Colors.transparent
-                                  : (hasChar
-                                      ? widget.game.color
-                                      : (isGhostHint
-                                          ? const Color(0xFF10B981)
-                                          : c.border)),
-                              width: hasChar || isGhostHint ? 2.0 : 1.2,
-                            ),
-                          ),
-                          child: Text(
-                            isGhostHint ? _target[colIdx] : ch,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              color: colored
-                                  ? Colors.white
-                                  : (isGhostHint
-                                      ? const Color(0xFF10B981).withValues(alpha: 0.55)
-                                      : c.textPrimary),
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                  );
-                }),
-
-                if (_finished) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: (_won ? c.success : c.error).withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      border: Border.all(
-                        color: (_won ? c.success : c.error).withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          _won
-                              ? context.t('games.wordle_won', {'word': _target})
-                              : context.t('games.wordle_lost', {'word': _target}),
-                          textAlign: TextAlign.center,
-                          style: context.text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: _won ? c.success : c.error,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '+$_pointsEarned pts',
-                          style: context.text.labelLarge?.copyWith(color: c.textPrimary),
-                        ),
-                        const SizedBox(height: 10),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: widget.game.color,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: _pickNewWord,
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: Text(context.t('games.play_again')),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 14),
-
-                // Clavier visuel responsive (AZERTY en FR, QWERTY sinon)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxKeyW = (constraints.maxWidth - 40) / 10;
-                    final keyW = maxKeyW.clamp(28.0, 44.0);
-                    return Column(
-                      children: rows.asMap().entries.map((entry) {
-                        final rowIdx = entry.key;
-                        final letters = entry.value.split('');
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (rowIdx == 2)
-                                _KeyBtn(
-                                  icon: Icons.check_rounded,
-                                  width: keyW * 1.55,
-                                  bg: _current.length == _target.length
-                                      ? const Color(0xFF10B981)
-                                      : widget.game.color.withValues(alpha: 0.45),
-                                  fg: Colors.white,
-                                  onTap: _onSubmit,
-                                ),
-                              ...letters.map((ch) {
-                                final st = keyStates[ch] ?? _LetterState.empty;
-                                final colored = st != _LetterState.empty;
-                                return _KeyBtn(
-                                  label: ch,
-                                  width: keyW,
-                                  bg: colored ? _bgFor(st, c, isDark) : c.cardSurface,
-                                  fg: colored ? Colors.white : c.textPrimary,
-                                  onTap: () => _onLetter(ch),
-                                );
-                              }),
-                              if (rowIdx == 2)
-                                _KeyBtn(
-                                  icon: Icons.backspace_outlined,
-                                  width: keyW * 1.55,
-                                  bg: c.subtleSurface,
-                                  fg: c.textPrimary,
-                                  onTap: _onBackspace,
-                                ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
                     );
-                  },
+                  }),
+                ),
+                const SizedBox(height: 26),
+
+                // Lettres mélangées cliquables
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(_shuffled.length, (i) {
+                    final used = _used[i];
+                    return AnimatedOpacity(
+                      duration: const Duration(milliseconds: 120),
+                      opacity: used ? 0.22 : 1.0,
+                      child: Material(
+                        color: c.cardSurface,
+                        elevation: used ? 0 : 2,
+                        borderRadius: BorderRadius.circular(13),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(13),
+                          onTap: used ? null : () => _tapPoolTile(i),
+                          child: Container(
+                            width: _shuffled.length >= 7 ? 44 : 50,
+                            height: 52,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: used ? c.border : accent,
+                                width: 1.8,
+                              ),
+                            ),
+                            child: Text(
+                              _shuffled[i],
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 24),
+
+                // Boutons d'aide fun (Mélanger, Indice, Passer)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _shuffleRemaining,
+                        icon: const Icon(Icons.shuffle_rounded, size: 18),
+                        label: Text(context.t('games.shuffle')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _hintRevealed ? null : _useHintLetter,
+                        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                        label: Text(context.t('games.hint_short')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _skipWord,
+                        icon: const Icon(Icons.skip_next_rounded, size: 18),
+                        label: Text(context.t('games.skip')),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -559,87 +609,24 @@ class _WordleGamePageState extends State<WordleGamePage> {
   }
 }
 
-class _LegendDot extends StatelessWidget {
-  final Color color;
+class _MiniStat extends StatelessWidget {
   final String label;
-  const _LegendDot({required this.color, required this.label});
+  final String value;
+  final Color color;
+  const _MiniStat({required this.label, required this.value, required this.color});
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3.5),
-          ),
-        ),
-        const SizedBox(width: 5),
+        Text(label, style: context.text.labelSmall?.copyWith(color: c.textSecondary, fontSize: 10.5)),
         Text(
-          label,
-          style: context.text.labelSmall?.copyWith(
-            color: c.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
+          value,
+          style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: color, height: 1.1),
         ),
       ],
-    );
-  }
-}
-
-class _KeyBtn extends StatelessWidget {
-  final String? label;
-  final IconData? icon;
-  final double width;
-  final Color bg;
-  final Color fg;
-  final VoidCallback onTap;
-
-  const _KeyBtn({
-    this.label,
-    this.icon,
-    required this.width,
-    required this.bg,
-    required this.fg,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(9),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(9),
-          onTap: onTap,
-          child: Container(
-            width: width,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: c.border.withValues(alpha: 0.45)),
-            ),
-            child: icon != null
-                ? Icon(icon, size: 19, color: fg)
-                : Text(
-                    label ?? '',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: fg,
-                    ),
-                  ),
-          ),
-        ),
-      ),
     );
   }
 }

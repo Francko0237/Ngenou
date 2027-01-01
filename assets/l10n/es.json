@@ -3317,6 +3317,14 @@
     "wordle_tries": "{len} letras · Intento {cur}/{max}",
     "wordle_legend_correct": "Correcta",
     "wordle_legend_present": "Otro lugar",
-    "wordle_legend_absent": "Ausente"
+    "wordle_legend_absent": "Ausente",
+    "solved": "Resueltos",
+    "scramble_prompt": "ORDENA LAS LETRAS",
+    "shuffle": "Mezclar",
+    "hint_short": "Pista",
+    "skip": "Saltar",
+    "pairs_found": "Pares",
+    "moves": "Jugadas",
+    "time": "Tiempo"
   }
 }

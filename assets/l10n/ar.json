@@ -3317,6 +3317,14 @@
     "wordle_tries": "{len} أحرف · المحاولة {cur}/{max}",
     "wordle_legend_correct": "في مكانها",
     "wordle_legend_present": "مكان خاطئ",
-    "wordle_legend_absent": "غير موجود"
+    "wordle_legend_absent": "غير موجود",
+    "solved": "محلولة",
+    "scramble_prompt": "رتّب الحروف بالترتيب الصحيح",
+    "shuffle": "خلط",
+    "hint_short": "تلميح",
+    "skip": "تخطي",
+    "pairs_found": "أزواج",
+    "moves": "حركات",
+    "time": "الوقت"
   }
 }

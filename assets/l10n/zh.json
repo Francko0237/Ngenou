@@ -3317,6 +3317,14 @@
     "wordle_tries": "{len} 个字母 · 第 {cur}/{max} 次",
     "wordle_legend_correct": "位置正确",
     "wordle_legend_present": "位置不对",
-    "wordle_legend_absent": "不包含"
+    "wordle_legend_absent": "不包含",
+    "solved": "已完成",
+    "scramble_prompt": "按顺序拼出单词",
+    "shuffle": "打乱",
+    "hint_short": "提示",
+    "skip": "跳过",
+    "pairs_found": "配对",
+    "moves": "步数",
+    "time": "用时"
   }
 }

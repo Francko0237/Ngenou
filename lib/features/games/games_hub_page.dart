@@ -7,6 +7,8 @@ import '../../../core/models/edu_game.dart';
 import '../../../core/services/edu_games_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import 'engines/game_2048_page.dart';
+import 'engines/memory_match_page.dart';
+import 'engines/quick_math_blitz_page.dart';
 import 'engines/snake_math_game_page.dart';
 import 'engines/wordle_game_page.dart';
 import 'widgets/game_cover_art.dart';
@@ -103,6 +105,10 @@ class _GamesHubPageState extends State<GamesHubPage> {
         page = Edu2048GamePage(game: game, bundle: bundle);
       case EduGameEngine.wordle:
         page = WordleGamePage(game: game, bundle: bundle);
+      case EduGameEngine.memoryMatch:
+        page = MemoryMatchGamePage(game: game, bundle: bundle);
+      case EduGameEngine.quickMath:
+        page = QuickMathBlitzPage(game: game, bundle: bundle);
       case EduGameEngine.unknown:
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.tRead('games.engine_unsupported'))),

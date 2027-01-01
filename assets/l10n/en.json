@@ -3317,6 +3317,14 @@
     "wordle_tries": "{len} letters · Try {cur}/{max}",
     "wordle_legend_correct": "Right spot",
     "wordle_legend_present": "Wrong spot",
-    "wordle_legend_absent": "Not in word"
+    "wordle_legend_absent": "Not in word",
+    "solved": "Solved",
+    "scramble_prompt": "UNSCRAMBLE THE LETTERS",
+    "shuffle": "Shuffle",
+    "hint_short": "Hint",
+    "skip": "Skip",
+    "pairs_found": "Pairs",
+    "moves": "Moves",
+    "time": "Time"
   }
 }

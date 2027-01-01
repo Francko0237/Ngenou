@@ -6,6 +6,8 @@ enum EduGameEngine {
   snakeMath('snake_math'),
   game2048('game_2048'),
   wordle('wordle'),
+  memoryMatch('memory_match'),
+  quickMath('quick_math'),
   unknown('unknown');
 
   final String wireKey;
@@ -195,6 +197,13 @@ class EduGameDefinition {
       case 'code':
       case 'binary':
         return Icons.terminal_rounded;
+      case 'memory':
+      case 'pairs':
+        return Icons.style_rounded;
+      case 'blitz':
+      case 'flash':
+      case 'bolt':
+        return Icons.bolt_rounded;
       default:
         return Icons.sports_esports_rounded;
     }
