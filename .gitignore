@@ -49,6 +49,7 @@ android/key.properties
 assets/ngenou-release.jks
 *.jks
 *.keystore
+*firebase-adminsdk*.json
 
 # Extensions / Micro-logiciels — Dépôts GitHub séparés, NE PAS inclure dans ce dépôt
 /extensions/

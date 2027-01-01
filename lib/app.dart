@@ -51,6 +51,7 @@ import 'features/social/friends_page.dart';
 import 'features/social/groups_page.dart';
 import 'features/social/widgets/call_overlay.dart';
 import 'core/services/call_service.dart';
+import 'core/services/push_notification_service.dart';
 import 'features/social/notifications_page.dart';
 import 'features/games/games_hub_page.dart';
 import 'core/services/app_flow_service.dart';
@@ -558,6 +559,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
       PresenceService.instance.start();
       SocialUnreadService.instance.start();
       CallService.instance.start();
+      unawaited(PushNotificationService.instance.syncTokenForCurrentUser());
     }
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedIn ||
@@ -566,6 +568,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
         PresenceService.instance.start();
         SocialUnreadService.instance.start();
         CallService.instance.start();
+        unawaited(PushNotificationService.instance.syncTokenForCurrentUser());
         if (state.event == AuthChangeEvent.signedIn) {
           // Masquer immédiatement l'accueil avant tout appel réseau pour éviter
           // que l'utilisateur navigue dans l'app avant l'écran de synchronisation.
@@ -584,6 +587,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
         PresenceService.instance.stop();
         SocialUnreadService.instance.stop();
         CallService.instance.stop();
+        unawaited(PushNotificationService.instance.removeCurrentTokenOnSignOut());
         if (mounted) {
           setState(() {
             _showInitialSync = false;
