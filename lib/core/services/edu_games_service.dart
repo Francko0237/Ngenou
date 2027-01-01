@@ -86,6 +86,9 @@ class EduGamesService extends ChangeNotifier {
   Future<void> init({bool forceRefresh = false}) async {
     if (_isInitialized && !forceRefresh) {
       await refreshUserRank();
+      if (_catalog.isEmpty && !_isLoading) {
+        await refreshCatalog(silent: false);
+      }
       return;
     }
     await _loadLocalState();
