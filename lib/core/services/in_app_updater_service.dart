@@ -98,29 +98,62 @@ class InAppUpdaterService {
     return true;
   }
 
-  /// Nom de fichier standard attendu pour une version et une plateforme.
+  /// Détecte l'ABI Android préférée (`arm64`, `armv7` ou `null` pour universel).
+  static Future<String?> detectPreferredAndroidAbi() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      final raw = await _androidUpdaterChannel.invokeMethod<List<dynamic>>(
+        'getSupportedAbis',
+      );
+      final abis = (raw ?? const []).map((e) => e.toString()).toList();
+      if (abis.contains('arm64-v8a')) return 'arm64';
+      if (abis.contains('armeabi-v7a')) return 'armv7';
+    } catch (_) {}
+    return null;
+  }
+
+  /// Nom de fichier standard attendu pour une version, une plateforme et une ABI optionnelle.
   static String expectedFileName({
     required String platform,
     required String versionName,
+    String? androidAbi,
   }) {
     final ver = versionName.trim();
     return switch (platform) {
-      'android' => 'Ngenou-$ver.apk',
+      'android' => switch (androidAbi) {
+        'arm64' => 'Ngenou-$ver-arm64.apk',
+        'armv7' => 'Ngenou-$ver-armv7.apk',
+        _ => 'Ngenou-$ver.apk',
+      },
       'windows' => 'Ngenou-$ver-setup.exe',
       'linux' => 'Ngenou-$ver-x86_64.AppImage',
       _ => 'Ngenou-$ver.bin',
     };
   }
 
-  /// Liste ordonnée des URLs à essayer (R2 principal + miroir GitHub Releases en secours).
+  /// Liste ordonnée des URLs à essayer (R2 ABI légère → R2 universel → GitHub ABI → GitHub universel).
   static List<String> buildCandidateDownloadUrls({
     required String primaryUrl,
     required String platform,
     required String versionName,
+    String? androidAbi,
   }) {
     final urls = <String>[];
     final cleanPrimary = primaryUrl.trim();
-    if (cleanPrimary.isNotEmpty) {
+
+    if (platform == 'android' &&
+        androidAbi != null &&
+        cleanPrimary.contains('dl.ngenou.top/android/')) {
+      final abiFile = expectedFileName(
+        platform: platform,
+        versionName: versionName,
+        androidAbi: androidAbi,
+      );
+      final r2Abi = 'https://dl.ngenou.top/android/$abiFile';
+      if (!urls.contains(r2Abi)) urls.add(r2Abi);
+    }
+
+    if (cleanPrimary.isNotEmpty && !urls.contains(cleanPrimary)) {
       urls.add(cleanPrimary);
     }
 
@@ -128,6 +161,16 @@ class InAppUpdaterService {
         (platform == 'android' ||
             platform == 'windows' ||
             platform == 'linux')) {
+      if (platform == 'android' && androidAbi != null) {
+        final abiFile = expectedFileName(
+          platform: platform,
+          versionName: versionName,
+          androidAbi: androidAbi,
+        );
+        final ghAbi =
+            'https://github.com/Francko0237/Ngenou_Web/releases/download/android/$abiFile';
+        if (!urls.contains(ghAbi)) urls.add(ghAbi);
+      }
       final fileName = expectedFileName(
         platform: platform,
         versionName: versionName,
@@ -265,10 +308,14 @@ class InAppUpdaterSession {
   }) async {
     _cancelled = false;
     final platform = InAppUpdaterService.currentPlatformKey();
+    final androidAbi = platform == 'android'
+        ? await InAppUpdaterService.detectPreferredAndroidAbi()
+        : null;
     final urls = InAppUpdaterService.buildCandidateDownloadUrls(
       primaryUrl: primaryUrl,
       platform: platform,
       versionName: versionName,
+      androidAbi: androidAbi,
     );
 
     if (urls.isEmpty) {

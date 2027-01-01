@@ -8,13 +8,8 @@ on:
         required: false
         type: boolean
         default: true
-      build_msix:
-        description: "Compiler Microsoft Store (Ngenou-X.X.X.msix -> Artifact Partner Center)"
-        required: false
-        type: boolean
-        default: false
       build_android:
-        description: "Compiler Android (Ngenou-X.X.X.apk -> Release 'Ngenou android')"
+        description: "Compiler Android (arm64 + armv7 + universel -> Release 'Ngenou android')"
         required: false
         type: boolean
         default: false
@@ -158,81 +153,7 @@ jobs:
           "@ >> $env:GITHUB_STEP_SUMMARY
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # MICROSOFT STORE (.msix non signé -> Microsoft le signe gratuitement)
-  # ═══════════════════════════════════════════════════════════════════════════
-  build-windows-msix:
-    name: Windows Store (.msix)
-    if: inputs.build_msix == true
-    runs-on: windows-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Récupérer le code source
-        uses: actions/checkout@v4
-
-      - name: Vérifier les secrets Microsoft Partner Center
-        shell: pwsh
-        env:
-          MS_STORE_IDENTITY_NAME: ${{ secrets.MS_STORE_IDENTITY_NAME }}
-          MS_STORE_PUBLISHER: ${{ secrets.MS_STORE_PUBLISHER }}
-          MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.MS_STORE_PUBLISHER_DISPLAY_NAME }}
-        run: |
-          $missing = @()
-          if ([string]::IsNullOrWhiteSpace($env:MS_STORE_IDENTITY_NAME)) { $missing += "MS_STORE_IDENTITY_NAME" }
-          if ([string]::IsNullOrWhiteSpace($env:MS_STORE_PUBLISHER)) { $missing += "MS_STORE_PUBLISHER" }
-          if ([string]::IsNullOrWhiteSpace($env:MS_STORE_PUBLISHER_DISPLAY_NAME)) { $missing += "MS_STORE_PUBLISHER_DISPLAY_NAME" }
-          if ($missing.Count -gt 0) {
-            Write-Host "::error::Secrets GitHub manquants : $($missing -join ', '). Voir installer/MICROSOFT_STORE.md."
-            exit 1
-          }
-
-      - name: Installer Flutter (stable)
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Installer les dépendances & compiler Windows (Release)
-        shell: pwsh
-        run: |
-          flutter --version
-          flutter config --enable-windows-desktop
-          flutter pub get
-          flutter build windows --release
-
-      - name: Générer le package Microsoft Store (.msix)
-        id: build_msix
-        shell: pwsh
-        env:
-          MS_STORE_IDENTITY_NAME: ${{ secrets.MS_STORE_IDENTITY_NAME }}
-          MS_STORE_PUBLISHER: ${{ secrets.MS_STORE_PUBLISHER }}
-          MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.MS_STORE_PUBLISHER_DISPLAY_NAME }}
-        run: |
-          $match = Select-String -Path "pubspec.yaml" -Pattern "^version:\s*([^+\s]+)"
-          $ver = $match.Matches[0].Groups[1].Value.Trim()
-          $msixVer = "$ver.0"
-          Write-Host "Version MSIX (Store) : $msixVer"
-          "version=$ver" >> $env:GITHUB_OUTPUT
-          dart run msix:create `
-            --build-windows false `
-            --version "$msixVer" `
-            --identity-name "$env:MS_STORE_IDENTITY_NAME" `
-            --publisher "$env:MS_STORE_PUBLISHER" `
-            --publisher-display-name "$env:MS_STORE_PUBLISHER_DISPLAY_NAME" `
-            --output-path "installer/msix" `
-            --output-name "Ngenou-$ver"
-          Get-ChildItem "installer\msix" | Format-Table Name, Length
-
-      - name: Archiver le .msix pour Microsoft Partner Center
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ngenou-Microsoft-Store-MSIX
-          path: installer/msix/*.msix
-          if-no-files-found: error
-          retention-days: 30
-
-  # ═══════════════════════════════════════════════════════════════════════════
-  # ANDROID (APK signé 32+64 bits -> dans la release existante tag "android")
+  # ANDROID (arm64 + armv7 + universel -> dans la release existante tag "android")
   # ═══════════════════════════════════════════════════════════════════════════
   build-android:
     name: Android (.apk)
@@ -266,7 +187,7 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > android/app/ngenou-release.jks
 
-      - name: Compiler l'APK universel signé
+      - name: Compiler les APK Android (arm64, armv7 et universel)
         id: build_apk
         env:
           storeFile: ngenou-release.jks
@@ -278,28 +199,32 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           flutter --version
           flutter pub get
-          flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/app/outputs/symbols
           mkdir -p out_android
-          APK_PATH="out_android/Ngenou-${VER}.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "$APK_PATH"
-          APK_BYTES=$(stat -c%s "$APK_PATH")
-          APK_MB=$(awk -v b="$APK_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')
-          echo "APK généré : $APK_PATH (${APK_MB} Mo / ${APK_BYTES} octets)"
-          ls -lh "$APK_PATH"
+
+          # 1. APK légers séparés par architecture (arm64-v8a & armeabi-v7a)
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --split-debug-info=build/app/outputs/symbols-split
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "out_android/Ngenou-${VER}-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "out_android/Ngenou-${VER}-armv7.apk"
+
+          # 2. APK universel (secours 32 + 64 bits pour navigateurs non détectés)
+          flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/app/outputs/symbols
+          cp build/app/outputs/flutter-apk/app-release.apk "out_android/Ngenou-${VER}.apk"
+
+          ls -lh out_android/
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/apksigner" ]; then
-            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_PATH"
-          fi
-          if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/aapt2" ]; then
-            "$BUILD_TOOLS/aapt2" dump badging "$APK_PATH" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+            for apk in out_android/*.apk; do
+              echo "=== Vérification signature : $apk ==="
+              "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | head -n 5
+            done
           fi
 
       - name: Supprimer la keystore temporaire
         if: always()
         run: rm -f android/app/ngenou-release.jks
 
-      - name: Publier l'APK sur Cloudflare R2 (dl.ngenou.top)
+      - name: Publier les 3 APK sur Cloudflare R2 (dl.ngenou.top)
         id: r2_upload
         continue-on-error: true
         env:
@@ -315,15 +240,16 @@ jobs:
             exit 1
           fi
           VER="${{ steps.build_apk.outputs.version }}"
-          FILE_NAME="Ngenou-${VER}.apk"
-          aws s3 cp "out_android/${FILE_NAME}" "s3://ngenou-releases/android/${FILE_NAME}" \
-            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
-            --content-type "application/vnd.android.package-archive" \
-            --content-disposition "attachment; filename=${FILE_NAME}" \
-            --cache-control "public, max-age=3600"
-          echo "Publié sur https://dl.ngenou.top/android/${FILE_NAME}"
+          for FILE_NAME in "Ngenou-${VER}-arm64.apk" "Ngenou-${VER}-armv7.apk" "Ngenou-${VER}.apk"; do
+            aws s3 cp "out_android/${FILE_NAME}" "s3://ngenou-releases/android/${FILE_NAME}" \
+              --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
+              --content-type "application/vnd.android.package-archive" \
+              --content-disposition "attachment; filename=${FILE_NAME}" \
+              --cache-control "public, max-age=3600"
+            echo "Publié sur https://dl.ngenou.top/android/${FILE_NAME}"
+          done
 
-      - name: Ajouter l'APK dans la release existante "Ngenou android" (tag android)
+      - name: Ajouter les 3 APK dans la release existante "Ngenou android" (tag android)
         uses: softprops/action-gh-release@v2
         with:
           repository: Francko0237/Ngenou_Web
@@ -331,12 +257,15 @@ jobs:
           tag_name: "android"
           name: "Ngenou android"
           make_latest: "false"
-          files: out_android/Ngenou-${{ steps.build_apk.outputs.version }}.apk
+          files: |
+            out_android/Ngenou-${{ steps.build_apk.outputs.version }}-arm64.apk
+            out_android/Ngenou-${{ steps.build_apk.outputs.version }}-armv7.apk
+            out_android/Ngenou-${{ steps.build_apk.outputs.version }}.apk
 
       - name: Archiver en Artifact (secours)
         uses: actions/upload-artifact@v4
         with:
-          name: Ngenou-Android-APK
+          name: Ngenou-Android-APKs
           path: out_android/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -345,30 +274,33 @@ jobs:
         if: always()
         run: |
           VER="${{ steps.build_apk.outputs.version }}"
-          FILE_NAME="Ngenou-${VER}.apk"
-          LOCAL_PATH="out_android/${FILE_NAME}"
-          SIZE_MB="—"
-          if [ -f "$LOCAL_PATH" ]; then
-            BYTES=$(stat -c%s "$LOCAL_PATH")
-            SIZE_MB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f", b / 1000000 }')
-            SHA256=$(sha256sum "$LOCAL_PATH" | awk '{print $1}')
-          fi
           if [ "${{ steps.r2_upload.outcome }}" = "success" ]; then
             R2_STATUS="✅ En ligne"
           else
             R2_STATUS="⚠️ Échec — secours GitHub actif"
           fi
           {
-            echo "### 📱 Android — Ngenou ${VER}"
+            echo "### 📱 Android — Ngenou ${VER} (${R2_STATUS})"
             echo ""
-            echo "| Champ | Valeur |"
-            echo "|---|---|"
-            echo "| **Fichier** | \`${FILE_NAME}\` |"
-            echo "| **Taille (Mo)** | **${SIZE_MB}** |"
-            echo "| **SHA-256** | \`${SHA256:-—}\` |"
-            echo "| **Statut R2** | ${R2_STATUS} |"
-            echo "| **Lien principal (R2)** | https://dl.ngenou.top/android/${FILE_NAME} |"
-            echo "| **Miroir / historique (GitHub)** | https://github.com/Francko0237/Ngenou_Web/releases/download/android/${FILE_NAME} |"
+            echo "| Variante | Fichier | Taille (Mo) | SHA-256 | Lien principal (R2) |"
+            echo "|---|---|---|---|---|"
+            for entry in \
+              "64 bits (recommandé):Ngenou-${VER}-arm64.apk" \
+              "32 bits (anciens):Ngenou-${VER}-armv7.apk" \
+              "Universel (32+64 bits):Ngenou-${VER}.apk"; do
+              LABEL="${entry%%:*}"
+              FILE_NAME="${entry##*:}"
+              LOCAL_PATH="out_android/${FILE_NAME}"
+              if [ -f "$LOCAL_PATH" ]; then
+                BYTES=$(stat -c%s "$LOCAL_PATH")
+                SIZE_MB=$(awk -v b="$BYTES" 'BEGIN { printf "%.2f", b / 1000000 }')
+                SHA256=$(sha256sum "$LOCAL_PATH" | awk '{print $1}')
+              else
+                SIZE_MB="—"
+                SHA256="—"
+              fi
+              echo "| **${LABEL}** | \`${FILE_NAME}\` | **${SIZE_MB}** | \`${SHA256}\` | https://dl.ngenou.top/android/${FILE_NAME} |"
+            done
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -391,6 +323,8 @@ jobs:
             clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libsecret-1-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libasound2-dev libpulse-dev libx11-dev libxext-dev libxi-dev \
+            libxrandr-dev libxtst-dev libxdamage-dev libgl1-mesa-dev libegl1-mesa-dev \
             libsqlite3-dev libcurl4-openssl-dev file
 
       - name: Installer Flutter (stable)

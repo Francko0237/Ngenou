@@ -1,3 +1,4 @@
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../services/social_profile_service.dart';
 
 enum CallRoomKind { direct, group }
@@ -94,6 +95,8 @@ class CallParticipant {
   final String userId;
   final String? invitedBy;
   final CallParticipantStatus status;
+  final bool isMuted;
+  final bool isVideoOff;
   final PublicProfile? profile;
 
   const CallParticipant({
@@ -101,6 +104,8 @@ class CallParticipant {
     required this.userId,
     this.invitedBy,
     required this.status,
+    this.isMuted = false,
+    this.isVideoOff = false,
     this.profile,
   });
 
@@ -112,17 +117,23 @@ class CallParticipant {
     userId: json['user_id'].toString(),
     invitedBy: json['invited_by']?.toString(),
     status: _parseParticipantStatus(json['status']?.toString()),
+    isMuted: json['is_muted'] as bool? ?? false,
+    isVideoOff: json['is_video_off'] as bool? ?? false,
     profile: profile,
   );
 
   CallParticipant copyWith({
     CallParticipantStatus? status,
+    bool? isMuted,
+    bool? isVideoOff,
     PublicProfile? profile,
   }) => CallParticipant(
     roomId: roomId,
     userId: userId,
     invitedBy: invitedBy,
     status: status ?? this.status,
+    isMuted: isMuted ?? this.isMuted,
+    isVideoOff: isVideoOff ?? this.isVideoOff,
     profile: profile ?? this.profile,
   );
 }
@@ -137,4 +148,35 @@ class IncomingCallInvite {
     required this.caller,
     this.isEscalatedGroupInvite = false,
   });
+}
+
+class RemotePeerSession {
+  final String userId;
+  RTCPeerConnection? peerConnection;
+  RTCVideoRenderer? renderer;
+  MediaStream? remoteStream;
+  bool rendererReady = false;
+  bool remoteDescriptionSet = false;
+  final List<RTCIceCandidate> pendingCandidates = [];
+  bool hasVideoTrack = false;
+  String connectionState = 'connecting';
+
+  RemotePeerSession({required this.userId});
+
+  Future<void> dispose() async {
+    try {
+      await peerConnection?.close();
+    } catch (_) {}
+    peerConnection = null;
+    try {
+      if (rendererReady && renderer != null) {
+        renderer!.srcObject = null;
+        await renderer!.dispose();
+      }
+    } catch (_) {}
+    renderer = null;
+    rendererReady = false;
+    remoteStream = null;
+    pendingCandidates.clear();
+  }
 }

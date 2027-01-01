@@ -58,7 +58,7 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
-            isShrinkResources = false
+            isShrinkResources = true
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
