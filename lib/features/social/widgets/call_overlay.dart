@@ -144,50 +144,59 @@ class _GlobalCallOverlayState extends State<GlobalCallOverlay> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          IconButton(
-                            tooltip: context.t('calls.decline'),
-                            style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFFEF4444),
-                              foregroundColor: Colors.white,
+                          Semantics(
+                            label: context.t('calls.decline'),
+                            button: true,
+                            child: IconButton(
+                              style: IconButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () => _calls.declineIncomingCall(),
+                              icon: const Icon(Icons.call_end_rounded, size: 20),
                             ),
-                            onPressed: () => _calls.declineIncomingCall(),
-                            icon: const Icon(Icons.call_end_rounded, size: 20),
                           ),
                           const SizedBox(width: 6),
                           if (incoming.room.isVideo) ...[
-                            IconButton(
-                              tooltip: context.t('calls.accept_audio'),
+                            Semantics(
+                              label: context.t('calls.accept_audio'),
+                              button: true,
+                              child: IconButton(
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () async {
+                                  final ok = await _calls.acceptIncomingCall(
+                                    withVideo: false,
+                                  );
+                                  if (ok && mounted) _openCallScreen();
+                                },
+                                icon: const Icon(Icons.call_rounded, size: 19),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Semantics(
+                            label: context.t('calls.accept'),
+                            button: true,
+                            child: IconButton(
                               style: IconButton.styleFrom(
-                                backgroundColor: Colors.white.withValues(alpha: 0.14),
+                                backgroundColor: const Color(0xFF10B981),
                                 foregroundColor: Colors.white,
                               ),
                               onPressed: () async {
                                 final ok = await _calls.acceptIncomingCall(
-                                  withVideo: false,
+                                  withVideo: incoming.room.isVideo,
                                 );
                                 if (ok && mounted) _openCallScreen();
                               },
-                              icon: const Icon(Icons.call_rounded, size: 19),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          IconButton(
-                            tooltip: context.t('calls.accept'),
-                            style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFF10B981),
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () async {
-                              final ok = await _calls.acceptIncomingCall(
-                                withVideo: incoming.room.isVideo,
-                              );
-                              if (ok && mounted) _openCallScreen();
-                            },
-                            icon: Icon(
-                              incoming.room.isVideo
-                                  ? Icons.videocam_rounded
-                                  : Icons.call_rounded,
-                              size: 20,
+                              icon: Icon(
+                                incoming.room.isVideo
+                                    ? Icons.videocam_rounded
+                                    : Icons.call_rounded,
+                                size: 20,
+                              ),
                             ),
                           ),
                         ],
