@@ -8,7 +8,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.10+-0175C2?logo=dart)](https://dart.dev)
-[![Version](https://img.shields.io/badge/Version-2.5.0-brightgreen)](https://www.ngenou.top/nouveautes)
+[![Version](https://img.shields.io/badge/Version-2.5.1-brightgreen)](https://www.ngenou.top/nouveautes)
 [![Plateformes](https://img.shields.io/badge/Android%20%7C%20Windows%20%7C%20Linux-multiplateforme-3CC8E8)](https://www.ngenou.top)
 [![Langues](https://img.shields.io/badge/Langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20AR%20%7C%20HI%20%7C%20PT%20%7C%20ZH-F0B93A)](https://www.ngenou.top)
 [![Backend](https://img.shields.io/badge/Supabase%20%2B%20Cloudflare%20R2-hybride-3ECF8E)](https://supabase.com)
@@ -32,7 +32,7 @@
 
 ---
 
-## Fonctionnalités principales (v2.5.0)
+## Fonctionnalités principales (v2.5.1)
 
 ### 🌐 Réseau social d'entraide & Groupes d'étude
 - Fil **Découvrir** pour publier des questions, astuces et ressources pédagogiques
@@ -72,6 +72,7 @@
 - **Notifications temps réel & design épuré (v2.4.1)** : activation Supabase Realtime sur `notifications`, `friendships` et `group_invitations`, bannières système propres avec aperçu média et routage au clic, et cartes de notifications redesignées (barre d'accent latérale, hiérarchie claire, mise en page centrée PC)
 - **Jeux éducatifs optimisés pour PC (v2.4.2)** : disposition 2 colonnes fluide et sans défilement sur les 5 moteurs (*Snake Math*, *2048*, *Mot Express*, *Duo Mémoire*, *Reflex Calcul Blitz*), raccourcis clavier complets (`↑↓←→ / WASD`, `Space`, `Z`, `A–Z / Backspace`, `1–4`), D-pad mobile masqué sur desktop et catalogue élargi (`4 colonnes`)
 - **Appels audio & vidéo (v2.5.0)** : appels temps réel (WebRTC mesh + signalisation Supabase Realtime + STUN Cloudflare) dans les **tchats privés** et les **groupes**, invitation en direct pendant un appel simple pour passer en multi-participants sans raccrocher, bannière d'appel entrant globale, pilule flottante minimisée et support complet des 8 langues
+- **Fiabilité des appels façon WhatsApp (v2.5.1)** : correctif RLS critique sur le lancement d'appel, sonnerie d'attente **20 s** avec coupure automatique et notification **appel manqué** côté serveur, bannière/notification système à la réception et affichage clair des erreurs
 
 ---
 
@@ -137,7 +138,7 @@ Les builds officiels sont générés automatiquement via **GitHub Actions → `B
 | 🆕 **Historique des versions & nouveautés** | [www.ngenou.top/nouveautes](https://www.ngenou.top/nouveautes) |
 | 📦 **Miroir GitHub Releases** | [github.com/Francko0237/Ngenou_Web/releases](https://github.com/Francko0237/Ngenou_Web/releases) |
 
-> **Version actuelle** : `2.5.0` — Android 5.0+ (API 21+, APK universel 32/64 bits ~44,7 Mo), Windows & Linux.
+> **Version actuelle** : `2.5.1` — Android 5.0+ (API 21+, APK universel 32/64 bits ~44,7 Mo), Windows & Linux.
 
 ---
 
