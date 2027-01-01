@@ -918,31 +918,41 @@ class CallService extends ChangeNotifier {
     final ch = _signalChannel;
     if (ch == null || _myUid.isEmpty) return;
     try {
+      // IMPORTANT: Never use reserved keys 'type' or 'event' in Supabase Broadcast payload!
+      // realtime_client overwrites payload['type'] = 'broadcast' before sending.
       await ch.sendBroadcastMessage(
         event: 'signal',
         payload: {
-          'type': type,
+          'sig': type,
           'from': _myUid,
           if (to != null) 'to': to,
           if (data != null) 'data': data,
         },
       );
-    } catch (_) {}
+      debugPrint('📞 [CALL TX] sig=$type to=${to ?? "all"}');
+    } catch (e) {
+      debugPrint('📞 [CALL TX ERR] sig=$type err=$e');
+    }
   }
 
-  Future<void> _handleSignal(Map<String, dynamic> payload) async {
+  Future<void> _handleSignal(Map<String, dynamic> rawPayload) async {
     if (_activeRoom == null) return;
-    final type = payload['type']?.toString() ?? '';
+    final payload = (rawPayload['sig'] == null && rawPayload['payload'] is Map)
+        ? Map<String, dynamic>.from(rawPayload['payload'] as Map)
+        : rawPayload;
+    final sig = (payload['sig'] ?? payload['signal_type'])?.toString() ?? '';
     final from = payload['from']?.toString() ?? '';
     final to = payload['to']?.toString();
-    if (from.isEmpty || from == _myUid) return;
+    if (sig.isEmpty || from.isEmpty || from == _myUid) return;
     if (to != null && to != _myUid) return;
+
+    debugPrint('📞 [CALL RX] sig=$sig from=$from');
 
     final data = payload['data'] is Map
         ? Map<String, dynamic>.from(payload['data'] as Map)
         : <String, dynamic>{};
 
-    switch (type) {
+    switch (sig) {
       case 'peer_ready':
         final existing = _participants[from];
         if (existing == null) {
@@ -962,18 +972,29 @@ class CallService extends ChangeNotifier {
             data: {'muted': _isMuted, 'video_off': _isVideoOff},
           ),
         );
-        // Glare-free deterministic offer rule
+        // Glare-free deterministic offer rule (don't spam offers if already negotiating/connected)
         if (_myUid.compareTo(from) < 0) {
-          await _createAndSendOffer(from);
+          final existingPeer = _peers[from];
+          final alreadyConnected =
+              existingPeer?.connectionState == 'connected' ||
+              existingPeer?.remoteDescriptionSet == true;
+          if (!alreadyConnected) {
+            await _createAndSendOffer(from);
+          }
         } else {
-          // Respond with peer_ready once so smaller UID sends offer if it missed ours
+          // Respond with peer_ready_ack so smaller UID sends offer if it missed ours
           await _sendSignal(type: 'peer_ready_ack', to: from);
         }
         notifyListeners();
         break;
       case 'peer_ready_ack':
-        if (_myUid.compareTo(from) < 0 && _peers[from] == null) {
-          await _createAndSendOffer(from);
+        if (_myUid.compareTo(from) < 0) {
+          final existingPeer = _peers[from];
+          if (existingPeer == null ||
+              (existingPeer.connectionState != 'connected' &&
+                  !existingPeer.remoteDescriptionSet)) {
+            await _createAndSendOffer(from);
+          }
         }
         break;
       case 'sdp_offer':
@@ -1044,6 +1065,7 @@ class CallService extends ChangeNotifier {
     };
 
     pc.onTrack = (RTCTrackEvent event) async {
+      debugPrint('📞 [CALL TRACK] from=$remoteUid kind=${event.track.kind} streams=${event.streams.length}');
       if (event.streams.isNotEmpty) {
         session.remoteStream = event.streams.first;
       } else {
@@ -1072,6 +1094,7 @@ class CallService extends ChangeNotifier {
     };
 
     pc.onConnectionState = (RTCPeerConnectionState state) {
+      debugPrint('📞 [CALL STATE] peer=$remoteUid state=${state.name}');
       session.connectionState = state.name;
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
         try {
