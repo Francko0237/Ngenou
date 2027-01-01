@@ -146,8 +146,8 @@ class AppUpdateService {
   static const String nouveautesUrl = 'https://www.ngenou.top/nouveautes';
 
   /// Version actuelle de l'application (synchronisée avec `pubspec.yaml`).
-  static const String currentVersionName = '2.3.1';
-  static const int currentVersionCode = 5005;
+  static const String currentVersionName = '2.4.0';
+  static const int currentVersionCode = 5006;
 
   /// Compare deux chaînes sémantiques `major.minor.patch` (en ignorant `v` et `+build`).
   /// Retourne > 0 si [a] > [b], < 0 si [a] < [b], 0 si égales, null si non-semver.
