@@ -26,6 +26,7 @@ import '../../social/widgets/post_feed_skeleton.dart';
 import '../../social/widgets/social_post_card.dart';
 import '../widgets/decouvrir_right_panel.dart';
 import '../widgets/first_steps_checklist_card.dart';
+import '../../games/widgets/discover_games_strip.dart';
 
 enum _FeedFilter {
   forYou('discover.filter_for_you'),
@@ -492,6 +493,7 @@ class _DecouvrirTabState extends State<DecouvrirTab> {
           onOpenQuotidien: widget.onOpenQuotidien,
         ),
         const SizedBox(height: 12),
+        const DiscoverGamesStrip(),
         if (!isDesktop) ...[
           AppTabBar(
             labels: _FeedFilter.values

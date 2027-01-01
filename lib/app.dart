@@ -46,6 +46,7 @@ import 'features/admin/admin_command_center_page.dart';
 import 'features/enseignant/enseignant_dashboard_page.dart';
 import 'features/extensions/extensions_manager_page.dart';
 import 'features/extensions/extension_host_page.dart';
+import 'features/games/games_hub_page.dart';
 import 'core/services/app_flow_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/presence_service.dart';
@@ -243,6 +244,11 @@ final GoRouter _router = GoRouter(
       path: '/extensions/host/:id',
       builder: (context, state) =>
           ExtensionHostPage(extensionId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/games',
+      builder: (context, state) =>
+          GamesHubPage(initialGameId: state.uri.queryParameters['open']),
     ),
   ],
 );
