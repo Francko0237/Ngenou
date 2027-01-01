@@ -1247,9 +1247,16 @@ class _DirectChatPageState extends State<DirectChatPage> {
               otherUser: u,
               video: false,
             );
-            if (ok && context.mounted) {
+            if (!context.mounted) return;
+            if (ok) {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const CallScreenPage()),
+              );
+            } else {
+              showUserErrorSnackBar(
+                context,
+                CallService.instance.lastError ??
+                    context.tRead('calls.call_failed'),
               );
             }
           },
@@ -1263,9 +1270,16 @@ class _DirectChatPageState extends State<DirectChatPage> {
               otherUser: u,
               video: true,
             );
-            if (ok && context.mounted) {
+            if (!context.mounted) return;
+            if (ok) {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const CallScreenPage()),
+              );
+            } else {
+              showUserErrorSnackBar(
+                context,
+                CallService.instance.lastError ??
+                    context.tRead('calls.call_failed'),
               );
             }
           },

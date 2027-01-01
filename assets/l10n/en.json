@@ -3359,6 +3359,8 @@
     "group_video_active": "Video call in progress in this group",
     "join": "Join",
     "no_camera_hint": "Camera unavailable — audio-only mode active.",
-    "no_media_hint": "Mic and camera unavailable — listen-only mode."
+    "no_media_hint": "Mic and camera unavailable — listen-only mode.",
+    "no_answer": "No answer · Missed call",
+    "call_failed": "Unable to start the call."
   }
 }

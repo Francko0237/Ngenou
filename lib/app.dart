@@ -46,6 +46,7 @@ import 'features/admin/admin_command_center_page.dart';
 import 'features/enseignant/enseignant_dashboard_page.dart';
 import 'features/extensions/extensions_manager_page.dart';
 import 'features/extensions/extension_host_page.dart';
+import 'features/social/call_screen_page.dart';
 import 'features/social/friends_page.dart';
 import 'features/social/groups_page.dart';
 import 'features/social/widgets/call_overlay.dart';
@@ -393,6 +394,15 @@ void setupScheduleAlarms() {
     }
     if (navContext == null || !navContext.mounted) return;
     final kind = payload['__kind']?.toString() ?? 'social';
+    if (kind == 'call') {
+      if (CallService.instance.hasActiveCall) {
+        CallService.instance.setMinimized(false);
+        Navigator.of(navContext).push(
+          MaterialPageRoute(builder: (_) => const CallScreenPage()),
+        );
+      }
+      return;
+    }
     final page = switch (kind) {
       'dm' => const FriendsPage(),
       'group' => const GroupsPage(),

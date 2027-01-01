@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -8,6 +9,7 @@ import '../models/call_models.dart';
 import '../models/social_group.dart';
 import 'auth_service.dart';
 import 'chat_sound_service.dart';
+import 'schedule_notification_service.dart';
 import 'social_profile_service.dart';
 
 /// Service centralisé des appels audio et vidéo (1-à-1, groupe et escalade).
@@ -50,6 +52,10 @@ class CallService extends ChangeNotifier {
   IncomingCallInvite? _incomingCall;
   Timer? _ringTimer;
   Timer? _incomingTimeout;
+  Timer? _outgoingRingTimer;
+  Timer? _outgoingTimeout;
+  static const Duration outgoingRingDuration = Duration(seconds: 20);
+  static const Duration incomingRingDuration = Duration(seconds: 22);
 
   // ── Active call state ──────────────────────────────────────────────────────
   CallRoom? _activeRoom;
@@ -71,6 +77,7 @@ class CallService extends ChangeNotifier {
   bool _joining = false;
   bool _hasLocalVideo = false;
   String? _statusMessage;
+  String? _lastError;
   int _elapsedSeconds = 0;
   Timer? _durationTimer;
   bool _cleaningUp = false;
@@ -86,6 +93,7 @@ class CallService extends ChangeNotifier {
   bool get joining => _joining;
   bool get hasLocalVideo => _hasLocalVideo;
   String? get statusMessage => _statusMessage;
+  String? get lastError => _lastError;
   int get elapsedSeconds => _elapsedSeconds;
   RTCVideoRenderer? get localRenderer =>
       _localRendererReady ? _localRenderer : null;
@@ -251,8 +259,24 @@ class CallService extends ChangeNotifier {
         isEscalatedGroupInvite: room.isGroup && room.groupId == null,
       );
       _startRingtone();
+      unawaited(
+        ScheduleNotificationService.showTypedNotification(
+          type: 'call_invite',
+          title: room.isGroup && (room.title?.isNotEmpty ?? false)
+              ? room.title!
+              : caller.username,
+          body: room.isVideo
+              ? '${caller.username} vous appelle en vidéo…'
+              : '${caller.username} vous appelle en audio…',
+          dedupeKey: 'call_${room.id}',
+          payload: jsonEncode({
+            '__kind': 'call',
+            'room_id': room.id,
+          }),
+        ),
+      );
       _incomingTimeout?.cancel();
-      _incomingTimeout = Timer(const Duration(seconds: 45), () {
+      _incomingTimeout = Timer(incomingRingDuration, () {
         if (_incomingCall?.room.id == roomId) {
           unawaited(declineIncomingCall(missed: true));
         }
@@ -264,7 +288,7 @@ class CallService extends ChangeNotifier {
   void _startRingtone() {
     _stopRingtone();
     ChatSoundService.instance.playReceivedOutside();
-    _ringTimer = Timer.periodic(const Duration(milliseconds: 2800), (_) {
+    _ringTimer = Timer.periodic(const Duration(milliseconds: 2200), (_) {
       if (_incomingCall != null) {
         ChatSoundService.instance.playReceivedOutside();
       } else {
@@ -278,6 +302,69 @@ class CallService extends ChangeNotifier {
     _ringTimer = null;
     _incomingTimeout?.cancel();
     _incomingTimeout = null;
+  }
+
+  void _startOutgoingRingback(String roomId) {
+    _stopOutgoingRingback();
+    ChatSoundService.instance.playSent();
+    _outgoingRingTimer = Timer.periodic(const Duration(milliseconds: 2800), (_) {
+      if (_activeRoom?.id == roomId && !_anyRemoteJoined) {
+        ChatSoundService.instance.playSent();
+      } else {
+        _outgoingRingTimer?.cancel();
+        _outgoingRingTimer = null;
+      }
+    });
+    _outgoingTimeout = Timer(outgoingRingDuration, () {
+      if (_activeRoom?.id == roomId && !_anyRemoteJoined) {
+        unawaited(_handleOutgoingNoAnswer(roomId));
+      }
+    });
+  }
+
+  void _stopOutgoingRingback() {
+    _outgoingRingTimer?.cancel();
+    _outgoingRingTimer = null;
+    _outgoingTimeout?.cancel();
+    _outgoingTimeout = null;
+  }
+
+  bool get _anyRemoteJoined {
+    final myUid = _myUid;
+    return _participants.values.any(
+      (p) => p.userId != myUid && p.status == CallParticipantStatus.joined,
+    );
+  }
+
+  Future<void> _handleOutgoingNoAnswer(String roomId) async {
+    _stopOutgoingRingback();
+    if (_activeRoom?.id != roomId) return;
+    _statusMessage = 'no_answer';
+    ChatSoundService.instance.playWrong();
+    notifyListeners();
+
+    try {
+      await _client
+          .from('call_participants')
+          .update({
+            'status': 'missed',
+            'left_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('room_id', roomId)
+          .eq('status', 'ringing');
+      await _client
+          .from('call_rooms')
+          .update({
+            'status': 'ended',
+            'ended_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', roomId);
+    } catch (_) {}
+
+    await Future.delayed(const Duration(milliseconds: 1600));
+    if (_activeRoom?.id == roomId) {
+      await _teardownActiveRoom(markLeft: false);
+    }
   }
 
   void _clearIncoming() {
@@ -343,6 +430,7 @@ class CallService extends ChangeNotifier {
     _profileCache[otherUser.id] = otherUser;
     _joining = true;
     _statusMessage = null;
+    _lastError = null;
     notifyListeners();
 
     try {
@@ -378,17 +466,13 @@ class CallService extends ChangeNotifier {
         },
       ]);
 
-      await _bestEffortNotifyCall(
-        targetUserId: otherUser.id,
-        room: room,
-        isGroup: false,
-      );
-
-      await _enterRoom(room, video: video);
+      await _enterRoom(room, video: video, startRingback: true);
       return true;
     } catch (e) {
       _joining = false;
+      _lastError = e.toString();
       _statusMessage = e.toString();
+      debugPrint('CallService.startDirectCall error: $e');
       notifyListeners();
       return false;
     }
@@ -473,21 +557,13 @@ class CallService extends ChangeNotifier {
           },
       ]);
 
-      for (final targetId in uniqueTargets.take(12)) {
-        unawaited(
-          _bestEffortNotifyCall(
-            targetUserId: targetId,
-            room: room,
-            isGroup: true,
-          ),
-        );
-      }
-
-      await _enterRoom(room, video: video);
+      await _enterRoom(room, video: video, startRingback: uniqueTargets.isNotEmpty);
       return true;
     } catch (e) {
       _joining = false;
+      _lastError = e.toString();
       _statusMessage = e.toString();
+      debugPrint('CallService.startOrJoinGroupCall error: $e');
       notifyListeners();
       return false;
     }
@@ -537,16 +613,10 @@ class CallService extends ChangeNotifier {
         profile: user,
       );
 
-      unawaited(
-        _bestEffortNotifyCall(
-          targetUserId: user.id,
-          room: _activeRoom!,
-          isGroup: true,
-        ),
-      );
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('CallService.inviteUserToCurrentCall error: $e');
       return false;
     }
   }
@@ -619,36 +689,12 @@ class CallService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> _bestEffortNotifyCall({
-    required String targetUserId,
-    required CallRoom room,
-    required bool isGroup,
-  }) async {
-    final uid = _myUid;
-    if (uid.isEmpty || targetUserId == uid) return;
-    final callerName =
-        (AuthService.currentUser?.userMetadata?['username'] as String?)?.trim();
-    final displayCaller = (callerName != null && callerName.isNotEmpty)
-        ? callerName
-        : 'Ngenou';
-    try {
-      await _client.from('notifications').insert({
-        'user_id': targetUserId,
-        'actor_id': uid,
-        'type': 'call_invite',
-        'title': isGroup && (room.title?.isNotEmpty ?? false)
-            ? room.title!
-            : displayCaller,
-        'body': room.isVideo
-            ? '$displayCaller vous invite à un appel vidéo.'
-            : '$displayCaller vous invite à un appel audio.',
-        'target_id': room.id,
-      });
-    } catch (_) {}
-  }
-
   // ── Enter / setup room ─────────────────────────────────────────────────────
-  Future<void> _enterRoom(CallRoom room, {required bool video}) async {
+  Future<void> _enterRoom(
+    CallRoom room, {
+    required bool video,
+    bool startRingback = false,
+  }) async {
     _activeRoom = room;
     _minimized = false;
     _isMuted = false;
@@ -661,6 +707,10 @@ class CallService extends ChangeNotifier {
     await _loadParticipants(room.id);
     _subscribeRoomDb(room.id);
     _subscribeSignalChannel(room.id);
+
+    if (startRingback && !_anyRemoteJoined) {
+      _startOutgoingRingback(room.id);
+    }
 
     _durationTimer?.cancel();
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -675,7 +725,9 @@ class CallService extends ChangeNotifier {
     }
 
     _joining = false;
-    ChatSoundService.instance.playRecordStart();
+    if (!startRingback) {
+      ChatSoundService.instance.playRecordStart();
+    }
     notifyListeners();
   }
 
@@ -801,7 +853,9 @@ class CallService extends ChangeNotifier {
     _participants[userId] = updated;
 
     if (userId != _myUid) {
-      if (updated.status == CallParticipantStatus.left ||
+      if (updated.status == CallParticipantStatus.joined) {
+        _stopOutgoingRingback();
+      } else if (updated.status == CallParticipantStatus.left ||
           updated.status == CallParticipantStatus.declined ||
           updated.status == CallParticipantStatus.missed) {
         await _closePeer(userId);
@@ -1188,6 +1242,7 @@ class CallService extends ChangeNotifier {
 
     _durationTimer?.cancel();
     _durationTimer = null;
+    _stopOutgoingRingback();
 
     if (room != null && markLeft && _myUid.isNotEmpty) {
       unawaited(_sendSignal(type: 'peer_left'));

@@ -3359,6 +3359,8 @@
     "group_video_active": "Laufender Videoanruf in dieser Gruppe",
     "join": "Beitreten",
     "no_camera_hint": "Kamera nicht verfügbar — Nur-Audio-Modus aktiv.",
-    "no_media_hint": "Mikrofon und Kamera nicht verfügbar — Nur-Hören-Modus."
+    "no_media_hint": "Mikrofon und Kamera nicht verfügbar — Nur-Hören-Modus.",
+    "no_answer": "Keine Antwort · Verpasster Anruf",
+    "call_failed": "Anruf konnte nicht gestartet werden."
   }
 }

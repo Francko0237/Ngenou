@@ -111,11 +111,13 @@ class _CallScreenPageState extends State<CallScreenPage> {
               ? (peers.first.profile?.username ?? context.t('calls.title'))
               : context.t('calls.title'));
 
-    final statusText = _calls.joining
-        ? context.t('calls.connecting')
-        : (peers.any((p) => p.status == CallParticipantStatus.joined)
-              ? _calls.formattedDuration
-              : context.t('calls.ringing'));
+    final statusText = _calls.statusMessage == 'no_answer'
+        ? context.t('calls.no_answer')
+        : (_calls.joining
+              ? context.t('calls.connecting')
+              : (peers.any((p) => p.status == CallParticipantStatus.joined)
+                    ? _calls.formattedDuration
+                    : context.t('calls.ringing')));
 
     return PopScope(
       canPop: false,

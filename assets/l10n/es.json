@@ -3359,6 +3359,8 @@
     "group_video_active": "Videollamada en curso en este grupo",
     "join": "Unirse",
     "no_camera_hint": "Cámara no disponible — modo solo audio.",
-    "no_media_hint": "Micrófono y cámara no disponibles — solo escucha."
+    "no_media_hint": "Micrófono y cámara no disponibles — solo escucha.",
+    "no_answer": "Sin respuesta · Llamada perdida",
+    "call_failed": "No se pudo iniciar la llamada."
   }
 }

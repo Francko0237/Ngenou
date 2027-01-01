@@ -3359,6 +3359,8 @@
     "group_video_active": "Appel vidéo en cours dans ce groupe",
     "join": "Rejoindre",
     "no_camera_hint": "Caméra indisponible — mode audio activé.",
-    "no_media_hint": "Micro et caméra indisponibles — mode écoute seule."
+    "no_media_hint": "Micro et caméra indisponibles — mode écoute seule.",
+    "no_answer": "Aucune réponse · Appel manqué",
+    "call_failed": "Impossible de lancer l'appel."
   }
 }

@@ -108,9 +108,15 @@ class _GroupDetailPageState extends State<GroupDetailPage>
       video: video,
       memberIds: memberIds,
     );
-    if (ok && mounted) {
+    if (!mounted) return;
+    if (ok) {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const CallScreenPage()),
+      );
+    } else {
+      showUserErrorSnackBar(
+        context,
+        CallService.instance.lastError ?? context.tRead('calls.call_failed'),
       );
     }
   }
