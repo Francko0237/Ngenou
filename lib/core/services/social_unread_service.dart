@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'app_flow_service.dart';
 import 'auth_service.dart';
 import 'chat_sound_service.dart';
+import 'schedule_notification_service.dart';
+import 'smart_cache.dart';
+import 'social_notifications_service.dart';
 
 /// Service temps réel des compteurs de messages/demandes non lus
 /// (messages directs, demandes d'amitié, messages de groupe/projet, invitations).
@@ -20,6 +25,8 @@ class SocialUnreadService extends ChangeNotifier {
   final Map<String, int> groupUnreadByGroup = {};
   int pendingGroupInvitations = 0;
   final Set<String> _myGroupIds = {};
+  final Map<String, String> _senderNameCache = {};
+  final Map<String, String> _groupNameCache = {};
 
   RealtimeChannel? _channel;
   Timer? _refreshDebounce;
@@ -65,6 +72,8 @@ class SocialUnreadService extends ChangeNotifier {
     groupUnreadByGroup.clear();
     pendingGroupInvitations = 0;
     _myGroupIds.clear();
+    _senderNameCache.clear();
+    _groupNameCache.clear();
     notifyListeners();
   }
 
@@ -73,6 +82,134 @@ class SocialUnreadService extends ChangeNotifier {
     _refreshDebounce = Timer(const Duration(milliseconds: 500), () {
       refresh(force: true);
     });
+  }
+
+  Future<String> _resolveSenderName(String userId) async {
+    final cached = _senderNameCache[userId];
+    if (cached != null && cached.isNotEmpty) return cached;
+    try {
+      final row = await _client
+          .from('public_profiles')
+          .select('username')
+          .eq('id', userId)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 4));
+      final name = row?['username']?.toString().trim() ?? '';
+      if (name.isNotEmpty) {
+        _senderNameCache[userId] = name;
+        return name;
+      }
+    } catch (_) {}
+    return 'Ngenou';
+  }
+
+  Future<String> _resolveGroupName(String groupId) async {
+    final cached = _groupNameCache[groupId];
+    if (cached != null && cached.isNotEmpty) return cached;
+    try {
+      final row = await _client
+          .from('study_groups')
+          .select('name')
+          .eq('id', groupId)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 4));
+      final name = row?['name']?.toString().trim() ?? '';
+      if (name.isNotEmpty) {
+        _groupNameCache[groupId] = name;
+        return name;
+      }
+    } catch (_) {}
+    return 'Groupe';
+  }
+
+  String _previewMessageRow(Map<String, dynamic> row) {
+    final type = row['message_type']?.toString() ?? 'text';
+    final body = row['body']?.toString().trim() ?? '';
+    return switch (type) {
+      'image' => body.isNotEmpty && body != '📷 Image' ? '📷 $body' : '📷 Image',
+      'voice' => '🎤 Message vocal',
+      'audio' => '🎵 ${row['media_name'] ?? 'Audio'}',
+      'document' => '📄 ${row['media_name'] ?? 'Document'}',
+      _ => body.isNotEmpty ? body : 'Nouveau message',
+    };
+  }
+
+  Future<void> _showDmSystemNotif({
+    required String senderId,
+    required Map<String, dynamic> row,
+  }) async {
+    final sender = await _resolveSenderName(senderId);
+    final preview = _previewMessageRow(row);
+    await ScheduleNotificationService.showTypedNotification(
+      type: 'direct_message',
+      title: sender,
+      body: preview,
+      dedupeKey: 'dm_${row['id'] ?? senderId}_${DateTime.now().millisecondsSinceEpoch ~/ 2000}',
+      payload: jsonEncode({
+        '__kind': 'dm',
+        'sender_id': senderId,
+      }),
+    );
+  }
+
+  Future<void> _showGroupSystemNotif({
+    required String groupId,
+    required String senderId,
+    required Map<String, dynamic> row,
+  }) async {
+    final results = await Future.wait([
+      _resolveGroupName(groupId),
+      _resolveSenderName(senderId),
+    ]);
+    final preview = _previewMessageRow(row);
+    await ScheduleNotificationService.showTypedNotification(
+      type: 'direct_message',
+      title: results[0],
+      body: '${results[1]} : $preview',
+      dedupeKey: 'gm_${row['id'] ?? groupId}_${DateTime.now().millisecondsSinceEpoch ~/ 2000}',
+      payload: jsonEncode({
+        '__kind': 'group',
+        'group_id': groupId,
+      }),
+    );
+  }
+
+  Future<void> _handleRealtimeNotificationRow(Map<String, dynamic> row) async {
+    final type = row['type']?.toString() ?? '';
+    final title = row['title']?.toString().trim() ?? 'Ngenou';
+    final body = row['body']?.toString().trim() ?? '';
+    final targetId = row['target_id']?.toString();
+    final actorId = row['actor_id']?.toString();
+    final isRead = row['is_read'] as bool? ?? false;
+
+    SmartCache.instance.invalidatePrefix('notifs:');
+    AppFlowService.notifySocialDataChanged();
+    if (isRead) return;
+
+    if (type == 'friend_request' || type == 'friend_accepted') {
+      if (!await SocialNotificationsService.isFriendNotifEnabled()) return;
+    } else if (type == 'post_comment' || type == 'post_reaction') {
+      if (!await SocialNotificationsService.isInteractionNotifEnabled()) return;
+    } else if (type == 'direct_message') {
+      // Déjà géré directement par le listener direct_messages (évite le doublon)
+      return;
+    }
+
+    ChatSoundService.instance.playReceivedOutside();
+    await ScheduleNotificationService.showTypedNotification(
+      type: type,
+      title: title,
+      body: body,
+      dedupeKey: 'notif_${row['id'] ?? '${type}_$targetId'}',
+      payload: jsonEncode({
+        '__kind': type == 'app_update' || type == 'new_release'
+            ? 'app_update'
+            : 'social',
+        'type': type,
+        'target_id': targetId,
+        'actor_id': actorId,
+      }),
+    );
   }
 
   void _subscribeRealtime() {
@@ -104,6 +241,7 @@ class SocialUnreadService extends ChangeNotifier {
                 dmUnreadByUser[senderId] = (dmUnreadByUser[senderId] ?? 0) + 1;
                 notifyListeners();
                 ChatSoundService.instance.playReceivedOutside();
+                unawaited(_showDmSystemNotif(senderId: senderId, row: row));
               }
             },
           )
@@ -140,7 +278,27 @@ class SocialUnreadService extends ChangeNotifier {
                     (groupUnreadByGroup[groupId] ?? 0) + 1;
                 notifyListeners();
                 ChatSoundService.instance.playReceivedOutside();
+                unawaited(
+                  _showGroupSystemNotif(
+                    groupId: groupId,
+                    senderId: senderId,
+                    row: row,
+                  ),
+                );
               }
+            },
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'notifications',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'user_id',
+              value: uid,
+            ),
+            callback: (payload) {
+              unawaited(_handleRealtimeNotificationRow(payload.newRecord));
             },
           )
           .onPostgresChanges(

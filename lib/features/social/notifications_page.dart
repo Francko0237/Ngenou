@@ -48,7 +48,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
+    AppFlowService.socialDataVersionNotifier.addListener(_onSocialChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    AppFlowService.socialDataVersionNotifier.removeListener(_onSocialChanged);
+    super.dispose();
+  }
+
+  void _onSocialChanged() {
+    if (mounted) _load(forceRefresh: true);
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
@@ -499,30 +510,42 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     subtitle: context.t('social_chat.no_notifications_sub'),
                   )
                 : RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.xs + 2,
-                        AppSpacing.md,
-                        AppSpacing.xl,
-                      ),
-                      children: [
-                        if (today.isNotEmpty) ...[
-                          _sectionLabel(context.t('community.today')),
-                          ...today.map(_buildNotifCard),
-                        ],
-                        if (thisWeek.isNotEmpty) ...[
-                          _sectionLabel(
-                            context.t('social_chat.section_this_week'),
+                    onRefresh: () => _load(forceRefresh: true),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            AppSpacing.xs + 2,
+                            AppSpacing.md,
+                            AppSpacing.xl,
                           ),
-                          ...thisWeek.map(_buildNotifCard),
-                        ],
-                        if (older.isNotEmpty) ...[
-                          _sectionLabel(context.t('social_chat.section_older')),
-                          ...older.map(_buildNotifCard),
-                        ],
-                      ],
+                          children: [
+                            if (today.isNotEmpty) ...[
+                              _sectionLabel(
+                                context.t('community.today'),
+                                count: today.length,
+                              ),
+                              ...today.map(_buildNotifCard),
+                            ],
+                            if (thisWeek.isNotEmpty) ...[
+                              _sectionLabel(
+                                context.t('social_chat.section_this_week'),
+                                count: thisWeek.length,
+                              ),
+                              ...thisWeek.map(_buildNotifCard),
+                            ],
+                            if (older.isNotEmpty) ...[
+                              _sectionLabel(
+                                context.t('social_chat.section_older'),
+                                count: older.length,
+                              ),
+                              ...older.map(_buildNotifCard),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
           ),
@@ -571,23 +594,43 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
-  Widget _sectionLabel(String title) {
+  Widget _sectionLabel(String title, {int? count}) {
+    final c = context.colors;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         4,
-        AppSpacing.sm + 2,
+        AppSpacing.sm + 4,
         4,
         AppSpacing.sm,
       ),
-      child: Text(
-        title.toUpperCase(),
-        style: context.text.labelSmall?.copyWith(letterSpacing: 0.7),
+      child: Row(
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: context.text.labelSmall?.copyWith(
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w800,
+              color: c.textSecondary,
+            ),
+          ),
+          if (count != null) ...[
+            const SizedBox(width: 6),
+            Text(
+              '· $count',
+              style: context.text.labelSmall?.copyWith(
+                color: c.textDisabled,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
   Widget _buildNotifCard(SocialNotificationItem n) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final (icon, tone, tag) = _styleFor(context, n.type);
     final accent = _accentForTone(tone, c);
     final isUpdateNotif = n.type == 'app_update' || n.type == 'new_release';
@@ -602,130 +645,211 @@ class _NotificationsPageState extends State<NotificationsPage> {
         n.type == 'subject_request' ||
         n.type == 'content_report';
 
+    final cardBg = n.isRead
+        ? c.cardSurface
+        : Color.alphaBlend(
+            accent.withValues(alpha: isDark ? 0.12 : 0.045),
+            c.cardSurface,
+          );
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: () => _onNotificationTap(n),
-        child: AnimatedContainer(
-          duration: AppDurations.normal,
-          padding: const EdgeInsets.all(AppSpacing.cardPadding - 4),
-          decoration: BoxDecoration(
-            color: n.isRead
-                ? c.cardSurface
-                : accent.withValues(
-                    alpha: Theme.of(context).brightness == Brightness.dark
-                        ? 0.14
-                        : 0.06,
-                  ),
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(
-              color: n.isRead ? c.border : accent.withValues(alpha: 0.38),
-              width: n.isRead ? 1 : 1.3,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _onNotificationTap(n),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: n.isRead
+                    ? c.border.withValues(alpha: isDark ? 0.7 : 0.85)
+                    : accent.withValues(alpha: isDark ? 0.40 : 0.28),
+                width: 1,
+              ),
+              boxShadow: (!isDark && !n.isRead)
+                  ? AppShadows.cardLight()
+                  : null,
             ),
-            boxShadow: Theme.of(context).brightness == Brightness.light
-                ? AppShadows.cardLight()
-                : null,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isUpdateNotif)
-                _buildNgenouUpdateAvatar(c, accent, icon)
-              else if (n.actorId != null && n.actorId!.isNotEmpty)
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    UserAvatar(
-                      name: (n.actorName != null && n.actorName!.trim().isNotEmpty)
-                          ? n.actorName!
-                          : n.title,
-                      avatarUrl: n.actorAvatarUrl,
-                      radius: 23,
-                    ),
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: c.cardSurface,
-                            width: 2,
-                          ),
-                        ),
-                        child: Icon(icon, color: Colors.white, size: 11.5),
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.14),
-                    shape: BoxShape.circle,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Barre d'accent verticale subtile pour les non lues
+                  AnimatedContainer(
+                    duration: AppDurations.normal,
+                    width: n.isRead ? 0 : 4,
+                    color: accent,
                   ),
-                  child: Icon(icon, color: accent, size: 22),
-                ),
-              const SizedBox(width: AppSpacing.sm + 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        AppBadge(label: tag, tone: tone),
-                        const Spacer(),
-                        Text(
-                          _relativeTime(context, n.createdAt),
-                          style: context.text.bodySmall,
-                        ),
-                        if (!n.isRead) ...[
-                          const SizedBox(width: AppSpacing.xs + 2),
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              shape: BoxShape.circle,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (isUpdateNotif)
+                            _buildNgenouUpdateAvatar(c, accent, icon)
+                          else if (n.actorId != null && n.actorId!.isNotEmpty)
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                UserAvatar(
+                                  name: (n.actorName != null &&
+                                          n.actorName!.trim().isNotEmpty)
+                                      ? n.actorName!
+                                      : n.title,
+                                  avatarUrl: n.actorAvatarUrl,
+                                  radius: 22,
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 19,
+                                    height: 19,
+                                    decoration: BoxDecoration(
+                                      color: accent,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: cardBg,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      icon,
+                                      color: Colors.white,
+                                      size: 10.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(icon, color: accent, size: 21),
+                            ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Ligne titre + heure (jamais surchargée)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        n.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.text.titleSmall?.copyWith(
+                                          fontSize: 14.2,
+                                          height: 1.25,
+                                          fontWeight: n.isRead
+                                              ? FontWeight.w600
+                                              : FontWeight.w800,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 1),
+                                      child: Text(
+                                        _relativeTime(context, n.createdAt),
+                                        style: context.text.labelSmall?.copyWith(
+                                          fontSize: 11,
+                                          color: n.isRead
+                                              ? c.textDisabled
+                                              : accent,
+                                          fontWeight: n.isRead
+                                              ? FontWeight.w500
+                                              : FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (n.body.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    n.body,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.bodySmall?.copyWith(
+                                      fontSize: 13,
+                                      height: 1.4,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 9),
+                                // Pied de carte sobre : badge catégorie + état / action
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: accent.withValues(
+                                            alpha: isDark ? 0.16 : 0.10,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.pill,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          tag,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: accent,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    if (!n.isRead)
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        margin: const EdgeInsets.only(right: 6),
+                                        decoration: BoxDecoration(
+                                          color: accent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    if (isActionable)
+                                      Icon(
+                                        Icons.arrow_forward_ios_rounded,
+                                        size: 12.5,
+                                        color: c.textDisabled,
+                                      ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs + 2),
-                    Text(
-                      n.title,
-                      style: context.text.titleSmall?.copyWith(
-                        fontWeight: n.isRead
-                            ? FontWeight.w600
-                            : FontWeight.w800,
                       ),
                     ),
-                    if (n.body.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(n.body, style: context.text.bodyMedium),
-                    ],
-                  ],
-                ),
-              ),
-              if (isActionable) ...[
-                const SizedBox(width: AppSpacing.xs + 2),
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm + 4),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: c.textDisabled,
                   ),
-                ),
-              ],
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

@@ -46,6 +46,9 @@ import 'features/admin/admin_command_center_page.dart';
 import 'features/enseignant/enseignant_dashboard_page.dart';
 import 'features/extensions/extensions_manager_page.dart';
 import 'features/extensions/extension_host_page.dart';
+import 'features/social/friends_page.dart';
+import 'features/social/groups_page.dart';
+import 'features/social/notifications_page.dart';
 import 'features/games/games_hub_page.dart';
 import 'core/services/app_flow_service.dart';
 import 'core/services/auth_service.dart';
@@ -379,6 +382,23 @@ Future<void> _handleAlarmNotification(
 }
 
 void setupScheduleAlarms() {
+  ScheduleNotificationService.onSocialNotificationTap = (payload) async {
+    BuildContext? navContext;
+    for (int i = 0; i < 30; i++) {
+      navContext = rootNavigatorKey.currentContext;
+      if (navContext != null) break;
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    if (navContext == null || !navContext.mounted) return;
+    final kind = payload['__kind']?.toString() ?? 'social';
+    final page = switch (kind) {
+      'dm' => const FriendsPage(),
+      'group' => const GroupsPage(),
+      _ => const NotificationsPage(),
+    };
+    Navigator.of(navContext).push(MaterialPageRoute(builder: (_) => page));
+  };
+
   ScheduleNotificationService.onAlarmAction = (task, action) async {
     // Attendre que le Navigator soit disponible (max 3 secondes)
     BuildContext? navContext;

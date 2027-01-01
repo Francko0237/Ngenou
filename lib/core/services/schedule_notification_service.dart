@@ -16,11 +16,13 @@ import 'app_update_service.dart';
 import 'file_provider_helper.dart';
 
 typedef TaskAlarmCallback = void Function(StudyTask task, String action);
+typedef SocialNotificationTapCallback = void Function(Map<String, dynamic> payload);
 
 class ScheduleNotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static TaskAlarmCallback? onAlarmAction;
+  static SocialNotificationTapCallback? onSocialNotificationTap;
   static bool _initialized = false;
   static bool? _exactAlarmsGranted;
   static final Set<String> _acknowledgedTaskIds = {};
@@ -210,7 +212,7 @@ class ScheduleNotificationService {
     };
   }
 
-  /// Affiche une notification système utilisant le canal et le son propres au [type].
+  /// Affiche une notification système propre utilisant le canal et le son propres au [type].
   static Future<void> showTypedNotification({
     required String type,
     required String title,
@@ -224,19 +226,27 @@ class ScheduleNotificationService {
       final enabled = await areNotificationsEnabled();
       if (!enabled) return;
 
+      final key = dedupeKey ?? '${type}_${title.hashCode}_${body.hashCode}';
+      final now = DateTime.now();
+      final last = _lastImmediateShown[key];
+      if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+        return;
+      }
+      _lastImmediateShown[key] = now;
+
       final spec = notificationChannelForType(type);
-      final notifId = _notifIdForTask(
-        dedupeKey ?? '${type}_${DateTime.now().millisecondsSinceEpoch}',
-      );
+      final notifId = _notifIdForTask(key);
+      final cleanBody = body.trim();
 
       await _plugin.show(
         notifId,
-        title,
-        body,
+        title.trim().isNotEmpty ? title.trim() : 'Ngenou',
+        cleanBody,
         NotificationDetails(
           android: AndroidNotificationDetails(
             spec.channelId,
             spec.channelName,
+            channelDescription: spec.channelName,
             importance: Importance.high,
             priority: Priority.high,
             sound: RawResourceAndroidNotificationSound(spec.rawSound),
@@ -246,12 +256,18 @@ class ScheduleNotificationService {
             ),
             color: const Color(0xFF101B3A),
             autoCancel: true,
+            channelShowBadge: true,
+            groupKey: 'ngenou_${spec.channelId}',
+            subText: spec.channelName,
+            styleInformation: cleanBody.length > 48
+                ? BigTextStyleInformation(cleanBody, contentTitle: title.trim())
+                : null,
           ),
           linux: const LinuxNotificationDetails(
             urgency: LinuxNotificationUrgency.normal,
           ),
         ),
-        payload: payload,
+        payload: payload ?? jsonEncode({'__kind': 'social', 'type': type}),
       );
     } catch (e) {
       debugPrint('showTypedNotification error: $e');
@@ -567,6 +583,12 @@ class ScheduleNotificationService {
         }
         return;
       }
+      if (map['__kind'] == 'social' ||
+          map['__kind'] == 'dm' ||
+          map['__kind'] == 'group') {
+        onSocialNotificationTap?.call(map);
+        return;
+      }
       final task = StudyTask.fromMap(map);
       final action = response.actionId ?? 'open';
 
@@ -586,8 +608,7 @@ class ScheduleNotificationService {
     }
   }
 
-  static int _notifIdForTask(String taskId) =>
-      taskId.hashCode.abs() % 2147483647;
+  static int _notifIdForTask(String taskId) => taskId.hashCode & 0x7FFFFFFF;
 
   static Future<String> _getActiveSound() async {
     final prefs = await SharedPreferences.getInstance();
