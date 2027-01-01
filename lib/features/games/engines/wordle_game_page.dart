@@ -11,8 +11,10 @@ import '../../../core/services/edu_games_service.dart';
 
 enum _LetterState { empty, absent, present, correct }
 
-/// Jeu Mot du jour (Wordle éducatif multilingue) alimenté par le `bundle.json`
-/// téléchargé depuis le site / Assets-Ngenou.
+/// Jeu Mot du jour (Wordle éducatif clair et intuitif) :
+/// - Légende couleur immédiate (Vert / Orange / Gris)
+/// - Indice texte + bouton « Révéler 1 lettre » (1 fois par mot)
+/// - Clavier automatique AZERTY (FR) / QWERTY (autres langues)
 class WordleGamePage extends StatefulWidget {
   final EduGameDefinition game;
   final Map<String, dynamic> bundle;
@@ -32,6 +34,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
   final Random _rng = Random();
   final FocusNode _focusNode = FocusNode();
 
+  bool _initialized = false;
   String _target = 'COURS';
   String _hint = '';
   final List<String> _guesses = [];
@@ -39,6 +42,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
   bool _finished = false;
   bool _won = false;
   int _pointsEarned = 0;
+  int? _revealedIndex;
   DateTime _startedAt = DateTime.now();
 
   List<Map<String, String>> _wordBank(String lang) {
@@ -53,7 +57,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
       for (final item in rawList) {
         if (item is Map && item['word'] != null) {
           final w = _normalize(item['word'].toString());
-          if (w.length >= 3 && w.length <= 8) {
+          if (w.length >= 4 && w.length <= 7) {
             out.add({
               'word': w,
               'hint': (item['hint'] ?? '').toString(),
@@ -61,7 +65,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
           }
         } else if (item is String) {
           final w = _normalize(item);
-          if (w.length >= 3 && w.length <= 8) {
+          if (w.length >= 4 && w.length <= 7) {
             out.add({'word': w, 'hint': ''});
           }
         }
@@ -87,7 +91,8 @@ class _WordleGamePageState extends State<WordleGamePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_guesses.isEmpty && _current.isEmpty && !_finished && _hint.isEmpty) {
+    if (!_initialized) {
+      _initialized = true;
       _pickNewWord();
     }
   }
@@ -102,7 +107,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
     final lang = Localizations.localeOf(context).languageCode;
     final bank = _wordBank(lang);
     if (bank.isEmpty) {
-      _target = 'SAVOIR';
+      _target = 'LIVRE';
       _hint = '';
     } else {
       final chosen = bank[_rng.nextInt(bank.length)];
@@ -114,8 +119,16 @@ class _WordleGamePageState extends State<WordleGamePage> {
     _finished = false;
     _won = false;
     _pointsEarned = 0;
+    _revealedIndex = null;
     _startedAt = DateTime.now();
     setState(() {});
+  }
+
+  void _revealOneLetter() {
+    if (_finished || _revealedIndex != null) return;
+    final idx = _rng.nextInt(_target.length);
+    ChatSoundService.instance.playFlip();
+    setState(() => _revealedIndex = idx);
   }
 
   List<_LetterState> _evaluate(String guess) {
@@ -180,7 +193,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
       _won = true;
       final attemptsLeft = _maxAttempts - _guesses.length;
       final score = 100 + attemptsLeft * 35;
-      _pointsEarned = widget.game.basePoints + attemptsLeft * 12;
+      _pointsEarned = max(5, widget.game.basePoints + attemptsLeft * 12 - (_revealedIndex != null ? 5 : 0));
       ChatSoundService.instance.playSuccess();
       _record(score: score, won: true);
     } else if (_guesses.length >= _maxAttempts) {
@@ -249,7 +262,11 @@ class _WordleGamePageState extends State<WordleGamePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final lang = Localizations.localeOf(context).languageCode;
     final keyStates = _keyboardStates();
-    const rows = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
+    final isFr = lang == 'fr';
+    final rows = isFr
+        ? const ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN']
+        : const ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+    final attemptDisplay = min(_guesses.length + (_finished ? 0 : 1), _maxAttempts);
 
     return Focus(
       focusNode: _focusNode,
@@ -263,6 +280,11 @@ class _WordleGamePageState extends State<WordleGamePage> {
           title: Text(widget.game.titleFor(lang)),
           actions: [
             IconButton(
+              tooltip: context.t('games.wordle_hint_letter'),
+              onPressed: _finished || _revealedIndex != null ? null : _revealOneLetter,
+              icon: const Icon(Icons.auto_awesome_rounded),
+            ),
+            IconButton(
               tooltip: context.t('games.restart'),
               onPressed: _pickNewWord,
               icon: const Icon(Icons.refresh_rounded),
@@ -273,27 +295,93 @@ class _WordleGamePageState extends State<WordleGamePage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
               children: [
+                // Légende couleur claire + compteur d'essais
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: c.cardSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            context.t('games.wordle_tries', {
+                              'len': '${_target.length}',
+                              'cur': '$attemptDisplay',
+                              'max': '$_maxAttempts',
+                            }),
+                            style: context.text.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: widget.game.color,
+                            ),
+                          ),
+                          if (_revealedIndex != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: Text(
+                                '#${_revealedIndex! + 1} = ${_target[_revealedIndex!]}',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF10B981),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        children: [
+                          _LegendDot(
+                            color: const Color(0xFF10B981),
+                            label: context.t('games.wordle_legend_correct'),
+                          ),
+                          _LegendDot(
+                            color: const Color(0xFFF59E0B),
+                            label: context.t('games.wordle_legend_present'),
+                          ),
+                          _LegendDot(
+                            color: isDark ? const Color(0xFF475569) : const Color(0xFF64748B),
+                            label: context.t('games.wordle_legend_absent'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Indice / définition du mot à deviner
                 if (_hint.isNotEmpty)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                     decoration: BoxDecoration(
-                      color: widget.game.color.withValues(alpha: isDark ? 0.16 : 0.10),
+                      color: widget.game.color.withValues(alpha: isDark ? 0.18 : 0.10),
                       borderRadius: BorderRadius.circular(AppRadius.card),
                       border: Border.all(
-                        color: widget.game.color.withValues(alpha: 0.35),
+                        color: widget.game.color.withValues(alpha: 0.4),
                       ),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.lightbulb_outline_rounded,
-                            size: 18, color: widget.game.color),
-                        const SizedBox(width: 8),
+                        Icon(Icons.lightbulb_rounded, size: 20, color: widget.game.color),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             _hint,
-                            style: context.text.bodySmall?.copyWith(
+                            style: context.text.bodyMedium?.copyWith(
                               color: c.textPrimary,
                               fontWeight: FontWeight.w600,
                             ),
@@ -302,7 +390,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
                       ],
                     ),
                   ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // Grille des tentatives
                 ...List.generate(_maxAttempts, (rowIdx) {
@@ -314,35 +402,51 @@ class _WordleGamePageState extends State<WordleGamePage> {
                   final eval = hasGuess ? _evaluate(word) : null;
 
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: 7),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(_target.length, (colIdx) {
-                        final ch = colIdx < word.length ? word[colIdx] : '';
+                        final hasChar = colIdx < word.length;
+                        final ch = hasChar ? word[colIdx] : '';
+                        final isGhostHint = !hasGuess &&
+                            !hasChar &&
+                            isCurrent &&
+                            _revealedIndex == colIdx;
                         final state =
                             eval != null ? eval[colIdx] : _LetterState.empty;
                         final colored = state != _LetterState.empty;
-                        return Container(
-                          width: _target.length >= 7 ? 42 : 48,
-                          height: _target.length >= 7 ? 44 : 50,
+                        final size = _target.length >= 7 ? 42.0 : 48.0;
+
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: size,
+                          height: size + 2,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: _bgFor(state, c, isDark),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(11),
                             border: Border.all(
                               color: colored
                                   ? Colors.transparent
-                                  : (ch.isNotEmpty ? widget.game.color : c.border),
-                              width: ch.isNotEmpty ? 1.8 : 1.2,
+                                  : (hasChar
+                                      ? widget.game.color
+                                      : (isGhostHint
+                                          ? const Color(0xFF10B981)
+                                          : c.border)),
+                              width: hasChar || isGhostHint ? 2.0 : 1.2,
                             ),
                           ),
                           child: Text(
-                            ch,
+                            isGhostHint ? _target[colIdx] : ch,
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
-                              color: colored ? Colors.white : c.textPrimary,
+                              color: colored
+                                  ? Colors.white
+                                  : (isGhostHint
+                                      ? const Color(0xFF10B981).withValues(alpha: 0.55)
+                                      : c.textPrimary),
                             ),
                           ),
                         );
@@ -359,7 +463,7 @@ class _WordleGamePageState extends State<WordleGamePage> {
                       color: (_won ? c.success : c.error).withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(AppRadius.card),
                       border: Border.all(
-                        color: (_won ? c.success : c.error).withValues(alpha: 0.4),
+                        color: (_won ? c.success : c.error).withValues(alpha: 0.45),
                       ),
                     ),
                     child: Column(
@@ -381,6 +485,10 @@ class _WordleGamePageState extends State<WordleGamePage> {
                         ),
                         const SizedBox(height: 10),
                         FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: widget.game.color,
+                            foregroundColor: Colors.white,
+                          ),
                           onPressed: _pickNewWord,
                           icon: const Icon(Icons.play_arrow_rounded),
                           label: Text(context.t('games.play_again')),
@@ -390,47 +498,58 @@ class _WordleGamePageState extends State<WordleGamePage> {
                   ),
                 ],
 
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
 
-                // Clavier visuel
-                ...rows.asMap().entries.map((entry) {
-                  final rowIdx = entry.key;
-                  final letters = entry.value.split('');
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (rowIdx == 2)
-                          _KeyBtn(
-                            label: 'OK',
-                            wide: true,
-                            bg: widget.game.color,
-                            fg: Colors.white,
-                            onTap: _onSubmit,
+                // Clavier visuel responsive (AZERTY en FR, QWERTY sinon)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final maxKeyW = (constraints.maxWidth - 40) / 10;
+                    final keyW = maxKeyW.clamp(28.0, 44.0);
+                    return Column(
+                      children: rows.asMap().entries.map((entry) {
+                        final rowIdx = entry.key;
+                        final letters = entry.value.split('');
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (rowIdx == 2)
+                                _KeyBtn(
+                                  icon: Icons.check_rounded,
+                                  width: keyW * 1.55,
+                                  bg: _current.length == _target.length
+                                      ? const Color(0xFF10B981)
+                                      : widget.game.color.withValues(alpha: 0.45),
+                                  fg: Colors.white,
+                                  onTap: _onSubmit,
+                                ),
+                              ...letters.map((ch) {
+                                final st = keyStates[ch] ?? _LetterState.empty;
+                                final colored = st != _LetterState.empty;
+                                return _KeyBtn(
+                                  label: ch,
+                                  width: keyW,
+                                  bg: colored ? _bgFor(st, c, isDark) : c.cardSurface,
+                                  fg: colored ? Colors.white : c.textPrimary,
+                                  onTap: () => _onLetter(ch),
+                                );
+                              }),
+                              if (rowIdx == 2)
+                                _KeyBtn(
+                                  icon: Icons.backspace_outlined,
+                                  width: keyW * 1.55,
+                                  bg: c.subtleSurface,
+                                  fg: c.textPrimary,
+                                  onTap: _onBackspace,
+                                ),
+                            ],
                           ),
-                        ...letters.map((ch) {
-                          final st = keyStates[ch] ?? _LetterState.empty;
-                          final colored = st != _LetterState.empty;
-                          return _KeyBtn(
-                            label: ch,
-                            bg: colored ? _bgFor(st, c, isDark) : c.cardSurface,
-                            fg: colored ? Colors.white : c.textPrimary,
-                            onTap: () => _onLetter(ch),
-                          );
-                        }),
-                        if (rowIdx == 2)
-                          _KeyBtn(
-                            icon: Icons.backspace_outlined,
-                            wide: true,
-                            bg: c.subtleSurface,
-                            fg: c.textPrimary,
-                            onTap: _onBackspace,
-                          ),
-                      ],
-                    ),
-                  );
-                }),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -440,10 +559,42 @@ class _WordleGamePageState extends State<WordleGamePage> {
   }
 }
 
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3.5),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: context.text.labelSmall?.copyWith(
+            color: c.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _KeyBtn extends StatelessWidget {
   final String? label;
   final IconData? icon;
-  final bool wide;
+  final double width;
   final Color bg;
   final Color fg;
   final VoidCallback onTap;
@@ -451,7 +602,7 @@ class _KeyBtn extends StatelessWidget {
   const _KeyBtn({
     this.label,
     this.icon,
-    this.wide = false,
+    required this.width,
     required this.bg,
     required this.fg,
     required this.onTap,
@@ -464,24 +615,24 @@ class _KeyBtn extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(9),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(9),
           onTap: onTap,
           child: Container(
-            width: wide ? 48 : 31,
+            width: width,
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(9),
               border: Border.all(color: c.border.withValues(alpha: 0.45)),
             ),
             child: icon != null
-                ? Icon(icon, size: 18, color: fg)
+                ? Icon(icon, size: 19, color: fg)
                 : Text(
                     label ?? '',
                     style: TextStyle(
-                      fontSize: wide ? 11.5 : 13,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                       color: fg,
                     ),

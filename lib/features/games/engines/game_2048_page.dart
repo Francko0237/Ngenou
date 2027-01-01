@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -9,8 +10,37 @@ import '../../../core/models/edu_game.dart';
 import '../../../core/services/chat_sound_service.dart';
 import '../../../core/services/edu_games_service.dart';
 
-/// Jeu 2048 Éducatif : lit ses étiquettes de tuiles (`2, 4, 8...`, unités SI,
-/// puissances de 2, binaire/hexa, chimie...) depuis le `bundle.json` téléchargé.
+class _Tile {
+  final int id;
+  final int row;
+  final int col;
+  final int exp;
+  final bool isNew;
+  final bool isMerged;
+
+  const _Tile({
+    required this.id,
+    required this.row,
+    required this.col,
+    required this.exp,
+    this.isNew = false,
+    this.isMerged = false,
+  });
+
+  _Tile copyWith({int? row, int? col, int? exp, bool? isNew, bool? isMerged}) =>
+      _Tile(
+        id: id,
+        row: row ?? this.row,
+        col: col ?? this.col,
+        exp: exp ?? this.exp,
+        isNew: isNew ?? this.isNew,
+        isMerged: isMerged ?? this.isMerged,
+      );
+}
+
+/// Jeu 2048 Éducatif ultra-fluide : glissement animé (`AnimatedPositioned`),
+/// rebond de fusion, apparition douce, annulation du dernier coup (Undo) et
+/// étiquettes dynamiques lues depuis le `bundle.json` téléchargé.
 class Edu2048GamePage extends StatefulWidget {
   final EduGameDefinition game;
   final Map<String, dynamic> bundle;
@@ -30,16 +60,21 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
   final Random _rng = Random();
   final FocusNode _focusNode = FocusNode();
 
-  late List<List<int>> _grid;
+  int _nextId = 1;
+  List<_Tile> _tiles = [];
+  List<_Tile>? _undoTiles;
+  int _undoScore = 0;
   int _score = 0;
+  int _lastGain = 0;
+  int _gainKey = 0;
   int _maxExponent = 1;
   bool _gameOver = false;
   bool _sessionSaved = false;
   DateTime _startedAt = DateTime.now();
   Offset? _dragStart;
   bool _dragHandled = false;
+  Timer? _gainTimer;
 
-  /// Map exponent (1 -> 2, 2 -> 4, ..., 11 -> 2048) -> étiquette affichée.
   late final List<String> _tileLabels;
 
   @override
@@ -56,13 +91,16 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
 
   @override
   void dispose() {
+    _gainTimer?.cancel();
     _focusNode.dispose();
     super.dispose();
   }
 
   void _resetGame() {
-    _grid = List.generate(_n, (_) => List.filled(_n, 0));
+    _tiles = [];
+    _undoTiles = null;
     _score = 0;
+    _lastGain = 0;
     _maxExponent = 1;
     _gameOver = false;
     _sessionSaved = false;
@@ -70,6 +108,17 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
     _spawnTile();
     _spawnTile();
     setState(() {});
+  }
+
+  void _undo() {
+    if (_undoTiles == null || _gameOver) return;
+    setState(() {
+      _tiles = _undoTiles!.map((t) => t.copyWith(isNew: false, isMerged: false)).toList();
+      _score = _undoScore;
+      _undoTiles = null;
+      _maxExponent = _tiles.fold(1, (m, t) => max(m, t.exp));
+    });
+    ChatSoundService.instance.playTap();
   }
 
   String _labelFor(int exp) {
@@ -80,81 +129,111 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
   }
 
   void _spawnTile() {
+    final used = _tiles.map((t) => (t.row, t.col)).toSet();
     final empties = <(int, int)>[];
     for (int r = 0; r < _n; r++) {
       for (int c = 0; c < _n; c++) {
-        if (_grid[r][c] == 0) empties.add((r, c));
+        if (!used.contains((r, c))) empties.add((r, c));
       }
     }
     if (empties.isEmpty) return;
     final (r, c) = empties[_rng.nextInt(empties.length)];
-    _grid[r][c] = _rng.nextDouble() < 0.85 ? 1 : 2;
-  }
-
-  (List<int>, int, bool) _slideLine(List<int> line) {
-    final nonZero = line.where((v) => v != 0).toList();
-    final merged = <int>[];
-    int gained = 0;
-    int i = 0;
-    while (i < nonZero.length) {
-      if (i + 1 < nonZero.length && nonZero[i] == nonZero[i + 1]) {
-        final nextExp = nonZero[i] + 1;
-        merged.add(nextExp);
-        gained += 1 << nextExp;
-        if (nextExp > _maxExponent) _maxExponent = nextExp;
-        i += 2;
-      } else {
-        merged.add(nonZero[i]);
-        i += 1;
-      }
-    }
-    while (merged.length < _n) {
-      merged.add(0);
-    }
-    bool changed = false;
-    for (int k = 0; k < _n; k++) {
-      if (merged[k] != line[k]) {
-        changed = true;
-        break;
-      }
-    }
-    return (merged, gained, changed);
+    _tiles.add(
+      _Tile(
+        id: _nextId++,
+        row: r,
+        col: c,
+        exp: _rng.nextDouble() < 0.85 ? 1 : 2,
+        isNew: true,
+      ),
+    );
   }
 
   void _move(int dx, int dy) {
     if (_gameOver) return;
-    bool anyChanged = false;
-    int totalGained = 0;
+    final snapshot = _tiles.map((t) => t.copyWith(isNew: false, isMerged: false)).toList();
+    final snapshotScore = _score;
 
-    if (dx != 0) {
-      for (int r = 0; r < _n; r++) {
-        final row = dx > 0 ? _grid[r].reversed.toList() : List<int>.from(_grid[r]);
-        final (next, gained, changed) = _slideLine(row);
-        if (changed) anyChanged = true;
-        totalGained += gained;
-        _grid[r] = dx > 0 ? next.reversed.toList() : next;
+    // Construit une grille de références vers les tuiles existantes
+    final grid = List.generate(_n, (_) => List<_Tile?>.filled(_n, null));
+    for (final t in snapshot) {
+      grid[t.row][t.col] = t;
+    }
+
+    final nextTiles = <_Tile>[];
+    bool changed = false;
+    int gained = 0;
+
+    // Parcours ligne par ligne / colonne par colonne dans le sens du mouvement
+    for (int lineIdx = 0; lineIdx < _n; lineIdx++) {
+      final line = <_Tile>[];
+      for (int k = 0; k < _n; k++) {
+        final step = (dx > 0 || dy > 0) ? (_n - 1 - k) : k;
+        final r = dx != 0 ? lineIdx : step;
+        final c = dx != 0 ? step : lineIdx;
+        final tile = grid[r][c];
+        if (tile != null) line.add(tile);
       }
-    } else if (dy != 0) {
-      for (int c = 0; c < _n; c++) {
-        final col = [for (int r = 0; r < _n; r++) _grid[r][c]];
-        final oriented = dy > 0 ? col.reversed.toList() : col;
-        final (next, gained, changed) = _slideLine(oriented);
-        if (changed) anyChanged = true;
-        totalGained += gained;
-        final placed = dy > 0 ? next.reversed.toList() : next;
-        for (int r = 0; r < _n; r++) {
-          _grid[r][c] = placed[r];
+
+      int targetSlot = 0;
+      int i = 0;
+      while (i < line.length) {
+        final destStep = (dx > 0 || dy > 0) ? (_n - 1 - targetSlot) : targetSlot;
+        final destR = dx != 0 ? lineIdx : destStep;
+        final destC = dx != 0 ? destStep : lineIdx;
+
+        final a = line[i];
+        if (i + 1 < line.length && line[i + 1].exp == a.exp) {
+          final b = line[i + 1];
+          final nextExp = a.exp + 1;
+          // Garde l'id de `a` pour un glissement fluide vers la fusion
+          nextTiles.add(
+            a.copyWith(
+              row: destR,
+              col: destC,
+              exp: nextExp,
+              isNew: false,
+              isMerged: true,
+            ),
+          );
+          if (a.row != destR || a.col != destC || b.row != destR || b.col != destC) {
+            changed = true;
+          }
+          gained += 1 << nextExp;
+          if (nextExp > _maxExponent) _maxExponent = nextExp;
+          i += 2;
+        } else {
+          nextTiles.add(
+            a.copyWith(
+              row: destR,
+              col: destC,
+              isNew: false,
+              isMerged: false,
+            ),
+          );
+          if (a.row != destR || a.col != destC) changed = true;
+          i += 1;
         }
+        targetSlot++;
       }
     }
 
-    if (!anyChanged) return;
+    if (!changed) return;
 
-    _score += totalGained;
-    _spawnTile();
-    if (totalGained > 0) {
+    _undoTiles = snapshot;
+    _undoScore = snapshotScore;
+    _tiles = nextTiles;
+    _score += gained;
+    if (gained > 0) {
+      _lastGain = gained;
+      _gainKey++;
+      _gainTimer?.cancel();
+      _gainTimer = Timer(const Duration(milliseconds: 650), () {
+        if (mounted) setState(() => _lastGain = 0);
+      });
       ChatSoundService.instance.playTap();
     }
+    _spawnTile();
     if (!_hasMovesLeft()) {
       _gameOver = true;
       _saveSession();
@@ -163,11 +242,15 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
   }
 
   bool _hasMovesLeft() {
+    if (_tiles.length < _n * _n) return true;
+    final grid = List.generate(_n, (_) => List<int>.filled(_n, 0));
+    for (final t in _tiles) {
+      grid[t.row][t.col] = t.exp;
+    }
     for (int r = 0; r < _n; r++) {
       for (int c = 0; c < _n; c++) {
-        if (_grid[r][c] == 0) return true;
-        if (c + 1 < _n && _grid[r][c] == _grid[r][c + 1]) return true;
-        if (r + 1 < _n && _grid[r][c] == _grid[r + 1][c]) return true;
+        if (c + 1 < _n && grid[r][c] == grid[r][c + 1]) return true;
+        if (r + 1 < _n && grid[r][c] == grid[r + 1][c]) return true;
       }
     }
     return false;
@@ -177,7 +260,6 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
     if (_sessionSaved) return;
     _sessionSaved = true;
     final duration = DateTime.now().difference(_startedAt).inSeconds.clamp(1, 7200);
-    // Aucun plafond journalier : points réels proportionnels au score et à la tuile max.
     final points = max(
       widget.game.basePoints,
       (_score ~/ 35) + (_maxExponent * 4),
@@ -197,24 +279,21 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
     );
   }
 
-  Color _tileColor(int exp, bool isDark) {
-    if (exp == 0) {
-      return isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    }
+  Color _tileColor(int exp) {
     const palette = [
-      Color(0xFF60A5FA),
-      Color(0xFF3B82F6),
-      Color(0xFF6366F1),
-      Color(0xFF8B5CF6),
-      Color(0xFFA855F7),
-      Color(0xFFEC4899),
-      Color(0xFFF43F5E),
-      Color(0xFFF97316),
-      Color(0xFFF59E0B),
-      Color(0xFF10B981),
-      Color(0xFF14B8A6),
+      Color(0xFF38BDF8), // 2
+      Color(0xFF3B82F6), // 4
+      Color(0xFF6366F1), // 8
+      Color(0xFF8B5CF6), // 16
+      Color(0xFFA855F7), // 32
+      Color(0xFFEC4899), // 64
+      Color(0xFFF43F5E), // 128
+      Color(0xFFF97316), // 256
+      Color(0xFFF59E0B), // 512
+      Color(0xFF10B981), // 1024
+      Color(0xFF0F766E), // 2048
     ];
-    return palette[(exp - 1) % palette.length];
+    return palette[(exp - 1).clamp(0, palette.length - 1) % palette.length];
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
@@ -259,6 +338,11 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
           title: Text(widget.game.titleFor(lang)),
           actions: [
             IconButton(
+              tooltip: context.t('games.undo'),
+              onPressed: _undoTiles == null || _gameOver ? null : _undo,
+              icon: const Icon(Icons.undo_rounded),
+            ),
+            IconButton(
               tooltip: context.t('games.restart'),
               onPressed: _resetGame,
               icon: const Icon(Icons.refresh_rounded),
@@ -274,10 +358,40 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: _ScoreBox(
-                        label: context.t('games.score'),
-                        value: '$_score',
-                        accent: widget.game.color,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          _ScoreBox(
+                            label: context.t('games.score'),
+                            value: '$_score',
+                            accent: widget.game.color,
+                          ),
+                          if (_lastGain > 0)
+                            Positioned(
+                              right: 12,
+                              top: -8,
+                              child: TweenAnimationBuilder<double>(
+                                key: ValueKey(_gainKey),
+                                tween: Tween(begin: 0.0, end: 1.0),
+                                duration: const Duration(milliseconds: 520),
+                                builder: (_, v, child) => Opacity(
+                                  opacity: 1.0 - v,
+                                  child: Transform.translate(
+                                    offset: Offset(0, -18 * v),
+                                    child: child,
+                                  ),
+                                ),
+                                child: Text(
+                                  '+$_lastGain',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    color: c.success,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -296,8 +410,7 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
                   textAlign: TextAlign.center,
                   style: context.text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
-                const SizedBox(height: 12),
-                // Grille 4×4 interactive
+                const SizedBox(height: 14),
                 AspectRatio(
                   aspectRatio: 1,
                   child: GestureDetector(
@@ -308,7 +421,7 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
                     onPanUpdate: (d) {
                       if (_dragHandled || _dragStart == null) return;
                       final delta = d.localPosition - _dragStart!;
-                      if (delta.distance < 24) return;
+                      if (delta.distance < 18) return;
                       _dragHandled = true;
                       if (delta.dx.abs() > delta.dy.abs()) {
                         _move(delta.dx > 0 ? 1 : -1, 0);
@@ -320,109 +433,133 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
-                      child: Stack(
-                        children: [
-                          GridView.builder(
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: _n,
-                              crossAxisSpacing: 8,
-                              mainAxisSpacing: 8,
-                            ),
-                            itemCount: _n * _n,
-                            itemBuilder: (_, idx) {
-                              final r = idx ~/ _n;
-                              final col = idx % _n;
-                              final exp = _grid[r][col];
-                              return AnimatedContainer(
-                                duration: const Duration(milliseconds: 140),
-                                alignment: Alignment.center,
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: _tileColor(exp, isDark),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: exp == 0
-                                    ? null
-                                    : FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          _labelFor(exp),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w900,
-                                          ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const gap = 8.0;
+                          final tileW = (constraints.maxWidth - gap * (_n - 1)) / _n;
+                          final tileH = (constraints.maxHeight - gap * (_n - 1)) / _n;
+
+                          return Stack(
+                            children: [
+                              // Cases de fond statiques
+                              for (int r = 0; r < _n; r++)
+                                for (int col = 0; col < _n; col++)
+                                  Positioned(
+                                    left: col * (tileW + gap),
+                                    top: r * (tileH + gap),
+                                    width: tileW,
+                                    height: tileH,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFF1E293B)
+                                            : const Color(0xFFE2E8F0),
+                                        borderRadius: BorderRadius.circular(13),
+                                      ),
+                                    ),
+                                  ),
+                              // Tuiles animées fluides
+                              ..._tiles.map((tile) {
+                                final tileColor = _tileColor(tile.exp);
+                                return AnimatedPositioned(
+                                  key: ValueKey('tile_${tile.id}'),
+                                  duration: const Duration(milliseconds: 145),
+                                  curve: Curves.easeOutCubic,
+                                  left: tile.col * (tileW + gap),
+                                  top: tile.row * (tileH + gap),
+                                  width: tileW,
+                                  height: tileH,
+                                  child: _AnimatedTileFace(
+                                    key: ValueKey('face_${tile.id}_${tile.exp}'),
+                                    label: _labelFor(tile.exp),
+                                    color: tileColor,
+                                    isNew: tile.isNew,
+                                    isMerged: tile.isMerged,
+                                  ),
+                                );
+                              }),
+                              if (_gameOver)
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.65),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        context.t('games.game_over'),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
                                         ),
                                       ),
-                              );
-                            },
-                          ),
-                          if (_gameOver)
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              alignment: Alignment.center,
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    context.t('games.game_over'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        context.t('games.points_earned', {
+                                          'score': '$_score',
+                                          'points': '$earned',
+                                        }),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(alpha: 0.9),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      FilledButton.icon(
+                                        onPressed: _resetGame,
+                                        icon: const Icon(Icons.refresh_rounded),
+                                        label: Text(context.t('games.play_again')),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    context.t('games.points_earned', {
-                                      'score': '$_score',
-                                      'points': '$earned',
-                                    }),
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.9),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  FilledButton.icon(
-                                    onPressed: _resetGame,
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    label: Text(context.t('games.play_again')),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                                ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                // Légende de progression des tuiles
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   alignment: WrapAlignment.center,
                   children: List.generate(
-                    min(8, _tileLabels.length),
+                    min(10, _tileLabels.length),
                     (i) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
-                        color: c.cardSurface,
+                        color: i + 1 <= _maxExponent
+                            ? _tileColor(i + 1).withValues(alpha: 0.18)
+                            : c.cardSurface,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(color: c.border),
+                        border: Border.all(
+                          color: i + 1 <= _maxExponent
+                              ? _tileColor(i + 1)
+                              : c.border,
+                        ),
                       ),
                       child: Text(
                         _tileLabels[i],
                         style: context.text.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
+                          color: i + 1 <= _maxExponent
+                              ? _tileColor(i + 1)
+                              : c.textSecondary,
                         ),
                       ),
                     ),
@@ -437,6 +574,80 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
   }
 }
 
+class _AnimatedTileFace extends StatelessWidget {
+  final String label;
+  final Color color;
+  final bool isNew;
+  final bool isMerged;
+
+  const _AnimatedTileFace({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.isNew,
+    required this.isMerged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final child = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [color, Color.lerp(color, Colors.black, 0.12)!],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(13),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.35),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (isNew) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.25, end: 1.0),
+        duration: const Duration(milliseconds: 170),
+        curve: Curves.easeOutBack,
+        builder: (_, scale, c) => Transform.scale(scale: scale, child: c),
+        child: child,
+      );
+    }
+    if (isMerged) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 200),
+        builder: (_, t, c) {
+          final bump = 1.0 + 0.16 * sin(t * pi);
+          return Transform.scale(scale: bump, child: c);
+        },
+        child: child,
+      );
+    }
+    return child;
+  }
+}
+
 class _ScoreBox extends StatelessWidget {
   final String label;
   final String value;
@@ -447,6 +658,7 @@ class _ScoreBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: c.cardSurface,

@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "Multiple of {n}",
     "g2048_hint": "Swipe or use arrow keys to merge matching tiles.",
     "wordle_won": "Nice! The word was {word}.",
-    "wordle_lost": "Too bad! The word was {word}."
+    "wordle_lost": "Too bad! The word was {word}.",
+    "biome_meadow": "Meadow",
+    "biome_lagoon": "Lagoon",
+    "biome_desert": "Desert",
+    "biome_cosmos": "Cosmos",
+    "biome_aurora": "Aurora",
+    "level_short": "Lv. {level}",
+    "level_up_banner": "Level {level}! Theme: {biome}",
+    "undo": "Undo move",
+    "wordle_hint_letter": "Reveal 1 letter",
+    "wordle_tries": "{len} letters · Try {cur}/{max}",
+    "wordle_legend_correct": "Right spot",
+    "wordle_legend_present": "Wrong spot",
+    "wordle_legend_absent": "Not in word"
   }
 }

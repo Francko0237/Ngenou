@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "Vielfaches von {n}",
     "g2048_hint": "Wische oder nutze die Pfeiltasten, um gleiche Kacheln zu verbinden.",
     "wordle_won": "Stark! Das Wort war {word}.",
-    "wordle_lost": "Schade! Das Wort war {word}."
+    "wordle_lost": "Schade! Das Wort war {word}.",
+    "biome_meadow": "Wiese",
+    "biome_lagoon": "Lagune",
+    "biome_desert": "Wüste",
+    "biome_cosmos": "Kosmos",
+    "biome_aurora": "Polarlicht",
+    "level_short": "Stufe {level}",
+    "level_up_banner": "Stufe {level}! Welt: {biome}",
+    "undo": "Rückgängig",
+    "wordle_hint_letter": "1 Buchstabe zeigen",
+    "wordle_tries": "{len} Buchstaben · Versuch {cur}/{max}",
+    "wordle_legend_correct": "Richtige Position",
+    "wordle_legend_present": "Falscher Platz",
+    "wordle_legend_absent": "Nicht enthalten"
   }
 }

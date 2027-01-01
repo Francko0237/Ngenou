@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "Múltiplo de {n}",
     "g2048_hint": "Deslize ou use as setas para juntar blocos iguais.",
     "wordle_won": "Boa! A palavra era {word}.",
-    "wordle_lost": "Que pena! A palavra era {word}."
+    "wordle_lost": "Que pena! A palavra era {word}.",
+    "biome_meadow": "Pradaria",
+    "biome_lagoon": "Lagoa",
+    "biome_desert": "Deserto",
+    "biome_cosmos": "Cosmos",
+    "biome_aurora": "Aurora",
+    "level_short": "Nív. {level}",
+    "level_up_banner": "Nível {level}! Cenário: {biome}",
+    "undo": "Desfazer",
+    "wordle_hint_letter": "Revelar 1 letra",
+    "wordle_tries": "{len} letras · Tentativa {cur}/{max}",
+    "wordle_legend_correct": "Posição certa",
+    "wordle_legend_present": "Outro lugar",
+    "wordle_legend_absent": "Ausente"
   }
 }

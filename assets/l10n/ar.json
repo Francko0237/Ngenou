@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "مضاعف لـ {n}",
     "g2048_hint": "اسحب أو استخدم الأسهم لدمج المربعات المتشابهة.",
     "wordle_won": "رائع! الكلمة كانت {word}.",
-    "wordle_lost": "للأسف! الكلمة كانت {word}."
+    "wordle_lost": "للأسف! الكلمة كانت {word}.",
+    "biome_meadow": "مرج",
+    "biome_lagoon": "بحيرة",
+    "biome_desert": "صحراء",
+    "biome_cosmos": "الفضاء",
+    "biome_aurora": "الشفق",
+    "level_short": "المستوى {level}",
+    "level_up_banner": "المستوى {level}! المشهد: {biome}",
+    "undo": "تراجع",
+    "wordle_hint_letter": "إظهار حرف",
+    "wordle_tries": "{len} أحرف · المحاولة {cur}/{max}",
+    "wordle_legend_correct": "في مكانها",
+    "wordle_legend_present": "مكان خاطئ",
+    "wordle_legend_absent": "غير موجود"
   }
 }

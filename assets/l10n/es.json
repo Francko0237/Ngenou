@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "Múltiplo de {n}",
     "g2048_hint": "Desliza o usa las flechas para combinar fichas iguales.",
     "wordle_won": "¡Bien! La palabra era {word}.",
-    "wordle_lost": "Lástima, la palabra era {word}."
+    "wordle_lost": "Lástima, la palabra era {word}.",
+    "biome_meadow": "Pradera",
+    "biome_lagoon": "Laguna",
+    "biome_desert": "Desierto",
+    "biome_cosmos": "Cosmos",
+    "biome_aurora": "Aurora",
+    "level_short": "Niv. {level}",
+    "level_up_banner": "¡Nivel {level}! Escenario: {biome}",
+    "undo": "Deshacer",
+    "wordle_hint_letter": "Revelar 1 letra",
+    "wordle_tries": "{len} letras · Intento {cur}/{max}",
+    "wordle_legend_correct": "Correcta",
+    "wordle_legend_present": "Otro lugar",
+    "wordle_legend_absent": "Ausente"
   }
 }

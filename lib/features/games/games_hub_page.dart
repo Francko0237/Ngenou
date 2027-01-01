@@ -9,6 +9,7 @@ import '../../../core/widgets/app_empty_state.dart';
 import 'engines/game_2048_page.dart';
 import 'engines/snake_math_game_page.dart';
 import 'engines/wordle_game_page.dart';
+import 'widgets/game_cover_art.dart';
 
 /// Page principale des mini-jeux éducatifs téléchargeables (depuis www.ngenou.top
 /// avec repli automatique vers Assets-Ngenou).
@@ -406,7 +407,6 @@ class _GamePackCard extends StatelessWidget {
     final levelColor = GameLevelRank.accentColor(game.minLevelRank);
 
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: c.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -417,143 +417,157 @@ class _GamePackCard extends StatelessWidget {
         ),
         boxShadow: isDark ? null : AppShadows.cardLight(),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(game.icon, color: accent, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      game.titleFor(lang),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.titleSmall?.copyWith(
+          // Bannière illustrée unique par jeu
+          SizedBox(
+            height: 108,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GameCoverArt(game: game, borderRadius: 0),
+                Positioned(
+                  left: 10,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      context.t(GameLevelRank.l10nKey(game.minLevelRank)),
+                      style: const TextStyle(
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: levelColor.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            context.t(GameLevelRank.l10nKey(game.minLevelRank)),
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: levelColor,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          game.sizeLabel,
-                          style: context.text.labelSmall?.copyWith(
-                            color: c.textSecondary,
+                  ),
+                ),
+                if (game.isInstalled)
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.40),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onUninstall,
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 16,
+                            color: Colors.white,
                           ),
                         ),
-                      ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        game.titleFor(lang),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      game.sizeLabel,
+                      style: context.text.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              if (game.isInstalled)
-                IconButton(
-                  tooltip: context.t('games.uninstall_btn'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onUninstall,
-                  icon: Icon(
-                    Icons.delete_outline_rounded,
-                    size: 19,
+                const SizedBox(height: 5),
+                Text(
+                  game.descriptionFor(lang),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.bodySmall?.copyWith(
                     color: c.textSecondary,
+                    height: 1.38,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            game.descriptionFor(lang),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.bodySmall?.copyWith(
-              color: c.textSecondary,
-              height: 1.38,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (stats.playsCount > 0) ...[
-            Text(
-              context.t('games.card_stats', {
-                'best': '${stats.bestScore}',
-                'points': '${stats.totalPoints}',
-              }),
-              style: context.text.labelSmall?.copyWith(
-                color: c.success,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (downloading) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: progress > 0 ? progress : null,
-                minHeight: 7,
-                color: accent,
-                backgroundColor: c.subtleSurface,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${(progress * 100).round()}%',
-              style: context.text.labelSmall?.copyWith(color: accent),
-            ),
-          ] else
-            SizedBox(
-              width: double.infinity,
-              child: game.isInstalled
-                  ? FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: onPlay,
-                      icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                      label: Text(context.t('games.play')),
-                    )
-                  : OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: accent,
-                        side: BorderSide(color: accent.withValues(alpha: 0.6)),
-                      ),
-                      onPressed: onDownload,
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: Text(
-                        context.t('games.download_btn', {'size': game.sizeLabel}),
-                      ),
+                const SizedBox(height: 12),
+                if (stats.playsCount > 0) ...[
+                  Text(
+                    context.t('games.card_stats', {
+                      'best': '${stats.bestScore}',
+                      'points': '${stats.totalPoints}',
+                    }),
+                    style: context.text.labelSmall?.copyWith(
+                      color: levelColor,
+                      fontWeight: FontWeight.w700,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (downloading) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: progress > 0 ? progress : null,
+                      minHeight: 7,
+                      color: accent,
+                      backgroundColor: c.subtleSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${(progress * 100).round()}%',
+                    style: context.text.labelSmall?.copyWith(color: accent),
+                  ),
+                ] else
+                  SizedBox(
+                    width: double.infinity,
+                    child: game.isInstalled
+                        ? FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: onPlay,
+                            icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                            label: Text(context.t('games.play')),
+                          )
+                        : OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: accent,
+                              side: BorderSide(color: accent.withValues(alpha: 0.6)),
+                            ),
+                            onPressed: onDownload,
+                            icon: const Icon(Icons.download_rounded, size: 18),
+                            label: Text(
+                              context.t('games.download_btn', {'size': game.sizeLabel}),
+                            ),
+                          ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );

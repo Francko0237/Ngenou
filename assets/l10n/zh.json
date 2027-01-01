@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "{n} 的倍数",
     "g2048_hint": "滑动或使用方向键合并相同方块。",
     "wordle_won": "太棒了！答案是 {word}。",
-    "wordle_lost": "可惜！答案是 {word}。"
+    "wordle_lost": "可惜！答案是 {word}。",
+    "biome_meadow": "草原",
+    "biome_lagoon": "礁湖",
+    "biome_desert": "沙漠",
+    "biome_cosmos": "星空",
+    "biome_aurora": "极光",
+    "level_short": "第 {level} 关",
+    "level_up_banner": "第 {level} 关！场景：{biome}",
+    "undo": "撤销一步",
+    "wordle_hint_letter": "提示 1 个字母",
+    "wordle_tries": "{len} 个字母 · 第 {cur}/{max} 次",
+    "wordle_legend_correct": "位置正确",
+    "wordle_legend_present": "位置不对",
+    "wordle_legend_absent": "不包含"
   }
 }

@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "{n} का गुणज",
     "g2048_hint": "समान टाइलें जोड़ने के लिए स्वाइप या तीर कुंजियों का उपयोग करें।",
     "wordle_won": "शाबाश! शब्द {word} था।",
-    "wordle_lost": "अफ़सोस! शब्द {word} था।"
+    "wordle_lost": "अफ़सोस! शब्द {word} था।",
+    "biome_meadow": "घास का मैदान",
+    "biome_lagoon": "लैगून",
+    "biome_desert": "रेगिस्तान",
+    "biome_cosmos": "ब्रह्मांड",
+    "biome_aurora": "अरोरा",
+    "level_short": "स्तर {level}",
+    "level_up_banner": "स्तर {level}! दृश्य: {biome}",
+    "undo": "वापस लें",
+    "wordle_hint_letter": "1 अक्षर दिखाएं",
+    "wordle_tries": "{len} अक्षर · प्रयास {cur}/{max}",
+    "wordle_legend_correct": "सही स्थान",
+    "wordle_legend_present": "गलत स्थान",
+    "wordle_legend_absent": "शब्द में नहीं"
   }
 }

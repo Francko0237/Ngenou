@@ -3304,6 +3304,19 @@
     "snake_multiple_of": "Multiple de {n}",
     "g2048_hint": "Glisse ou utilise les flèches pour fusionner les tuiles identiques.",
     "wordle_won": "Bravo ! Le mot était {word}.",
-    "wordle_lost": "Dommage ! Le mot était {word}."
+    "wordle_lost": "Dommage ! Le mot était {word}.",
+    "biome_meadow": "Prairie",
+    "biome_lagoon": "Lagune",
+    "biome_desert": "Désert",
+    "biome_cosmos": "Cosmos",
+    "biome_aurora": "Aurore",
+    "level_short": "Niv. {level}",
+    "level_up_banner": "Niveau {level} ! Décor : {biome}",
+    "undo": "Annuler le coup",
+    "wordle_hint_letter": "Révéler 1 lettre",
+    "wordle_tries": "{len} lettres · Essai {cur}/{max}",
+    "wordle_legend_correct": "Bien placée",
+    "wordle_legend_present": "Mauvaise place",
+    "wordle_legend_absent": "Absente"
   }
 }

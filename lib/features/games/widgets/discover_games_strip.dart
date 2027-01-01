@@ -5,6 +5,7 @@ import '../../../core/design/design_system.dart';
 import '../../../core/localization/app_l10n.dart';
 import '../../../core/models/edu_game.dart';
 import '../../../core/services/edu_games_service.dart';
+import 'game_cover_art.dart';
 
 /// Bandeau horizontal compact de mini-jeux éducatifs affiché dans `Découvrir`.
 /// Cliquer sur une carte ou sur « Voir tout » ouvre la page dédiée `/games`.
@@ -135,7 +136,7 @@ class _DiscoverGamesStripState extends State<DiscoverGamesStrip> {
             )
           else
             SizedBox(
-              height: 112,
+              height: 150,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: games.length,
@@ -149,62 +150,96 @@ class _DiscoverGamesStripState extends State<DiscoverGamesStrip> {
                       '/games?open=${Uri.encodeComponent(game.id)}',
                     ),
                     child: Container(
-                      width: 186,
-                      padding: const EdgeInsets.all(12),
+                      width: 204,
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                        color: c.cardSurface,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: accent.withValues(alpha: 0.30),
+                          color: accent.withValues(alpha: 0.34),
                         ),
                       ),
+                      clipBehavior: Clip.antiAlias,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Icon(game.icon, size: 20, color: accent),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  context.t(
-                                    GameLevelRank.l10nKey(game.minLevelRank),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: accent,
+                          SizedBox(
+                            height: 76,
+                            width: double.infinity,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                GameCoverArt(
+                                  game: game,
+                                  borderRadius: 0,
+                                  compact: true,
+                                ),
+                                Positioned(
+                                  left: 8,
+                                  top: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.44),
+                                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                                    ),
+                                    child: Text(
+                                      context.t(
+                                        GameLevelRank.l10nKey(game.minLevelRank),
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Icon(
-                                game.isInstalled
-                                    ? Icons.play_circle_fill_rounded
-                                    : Icons.download_rounded,
-                                size: 17,
-                                color: accent,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            game.titleFor(lang),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
+                              ],
                             ),
                           ),
-                          const Spacer(),
-                          Text(
-                            game.isInstalled
-                                ? context.t('games.play')
-                                : game.sizeLabel,
-                            style: context.text.labelSmall?.copyWith(
-                              color: c.textSecondary,
-                              fontWeight: FontWeight.w700,
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    game.titleFor(lang),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12.5,
+                                      height: 1.18,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        game.isInstalled
+                                            ? Icons.play_circle_fill_rounded
+                                            : Icons.download_rounded,
+                                        size: 15,
+                                        color: accent,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        game.isInstalled
+                                            ? context.t('games.play')
+                                            : game.sizeLabel,
+                                        style: context.text.labelSmall?.copyWith(
+                                          color: accent,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
