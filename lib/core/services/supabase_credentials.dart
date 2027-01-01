@@ -23,8 +23,13 @@ class SupabaseCredentials {
         url: url,
         // ignore: deprecated_member_use
         anonKey: anonKey,
+        authOptions: const FlutterAuthClientOptions(
+          autoRefreshToken: true,
+        ),
       );
-      debugPrint('✅ Supabase initialisé avec succès.');
+      debugPrint(
+        '✅ Supabase initialisé (session=${Supabase.instance.client.auth.currentSession != null}).',
+      );
     } catch (e) {
       debugPrint('❌ Erreur lors de l\'initialisation de Supabase: $e');
     }

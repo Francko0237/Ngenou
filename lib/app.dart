@@ -58,9 +58,12 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 /// (connexion, déconnexion, callback OAuth…).
 class _SupabaseAuthNotifier extends ChangeNotifier {
   _SupabaseAuthNotifier() {
-    Supabase.instance.client.auth.onAuthStateChange.listen((_) {
-      notifyListeners();
-    });
+    Supabase.instance.client.auth.onAuthStateChange.listen(
+      (_) {
+        notifyListeners();
+      },
+      onError: (_) {},
+    );
   }
 }
 
@@ -556,7 +559,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
           _syncBlockingFlag();
         }
       }
-    });
+    }, onError: (_) {});
   }
 
   @override

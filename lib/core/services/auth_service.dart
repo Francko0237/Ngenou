@@ -87,42 +87,105 @@ class AuthService {
     return hasNotice;
   }
 
+  /// Retourne vrai uniquement si l'erreur Supabase indique explicitement que
+  /// le compte ou la session n'existe plus (jamais pour un simple JWT expiré,
+  /// une course de rafraîchissement ou une erreur réseau).
+  static bool _isExplicitlyDeletedOrInvalidSession(AuthException e) {
+    final msg = e.message.toLowerCase();
+    final code = (e.code ?? '').toLowerCase();
+    return code == 'user_not_found' ||
+        code == 'session_not_found' ||
+        code == 'user_banned' ||
+        msg.contains('user from sub claim') ||
+        msg.contains('user does not exist') ||
+        msg.contains('user_not_found') ||
+        msg.contains('session_not_found') ||
+        msg.contains('user is banned');
+  }
+
+  static Future<bool> _forceResetDeletedSession() async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    await prefs.setBool(_appResetNoticeKey, true);
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+    await signOut();
+    return false;
+  }
+
   /// Vérifie auprès du serveur que le compte de la session locale existe
-  /// toujours. Si le serveur indique explicitement que l'utilisateur ou la
-  /// session n'existe plus (ex: base réinitialisée), purge proprement la
-  /// session locale et programme un message explicatif sur la page de login.
-  /// Ne fait rien en cas d'absence de connexion Internet.
+  /// toujours. Rafraîchit d'abord le jeton si nécessaire afin d'éviter qu'un
+  /// JWT expiré au démarrage ne provoque une déconnexion abusive (401).
+  /// Ne fait rien en cas d'absence de connexion Internet ou d'erreur transitoire.
   static Future<bool> verifySessionOrReset() async {
-    if (!isAuthenticated) return false;
+    final session = _client.auth.currentSession;
+    if (session == null || currentUser == null) return false;
+
+    final expiresAt = session.expiresAt;
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final isExpiredOrSoon =
+        session.isExpired || (expiresAt != null && expiresAt - nowSec < 60);
+
+    // 1. Si le JWT local est expiré (ex. app rouverte après > 1 h), on rafraîchit
+    //    avant tout appel getUser() pour éviter un faux 401 suivi d'un signOut().
+    if (isExpiredOrSoon) {
+      try {
+        final refreshed = await _client.auth.refreshSession();
+        if (refreshed.session != null && refreshed.user != null) {
+          return true;
+        }
+      } on AuthException catch (e) {
+        if (_isExplicitlyDeletedOrInvalidSession(e)) {
+          return _forceResetDeletedSession();
+        }
+        // En cas de course avec recoverSession() en arrière-plan, la session
+        // courante peut déjà avoir été rafraîchie et rester parfaitement valide.
+        debugPrint(
+          '[AuthService] refreshSession transitoire (${e.code}): ${e.message}',
+        );
+        return true;
+      } catch (e) {
+        debugPrint('[AuthService] refreshSession hors-ligne/transitoire: $e');
+        return true;
+      }
+    }
+
+    // 2. Vérification serveur avec un jeton valide.
     try {
       await _client.auth.getUser();
       return true;
     } on AuthException catch (e) {
-      final msg = e.message.toLowerCase();
-      final code = (e.code ?? '').toLowerCase();
-      final status = e.statusCode ?? '';
-      final isDeletedOrReset =
-          code == 'user_not_found' ||
-          code == 'session_not_found' ||
-          code == 'refresh_token_not_found' ||
-          msg.contains('user from sub claim') ||
-          msg.contains('does not exist') ||
-          msg.contains('user_not_found') ||
-          msg.contains('session_not_found') ||
-          status == '403' ||
-          status == '401';
-      if (isDeletedOrReset) {
-        final prefs = _prefs ?? await SharedPreferences.getInstance();
-        await prefs.setBool(_appResetNoticeKey, true);
-        try {
-          await GoogleSignIn.instance.signOut();
-        } catch (_) {}
-        await signOut();
-        return false;
+      if (_isExplicitlyDeletedOrInvalidSession(e)) {
+        return _forceResetDeletedSession();
       }
+
+      // Un 401 / bad_jwt peut simplement refléter un jeton tout juste expiré
+      // ou en cours de rotation : tenter un rafraîchissement avant toute action.
+      final code = (e.code ?? '').toLowerCase();
+      final msg = e.message.toLowerCase();
+      final status = e.statusCode ?? '';
+      if (status == '401' ||
+          code == 'bad_jwt' ||
+          msg.contains('expired') ||
+          msg.contains('invalid jwt')) {
+        try {
+          final retried = await _client.auth.refreshSession();
+          if (retried.session != null && retried.user != null) {
+            return true;
+          }
+        } on AuthException catch (re) {
+          if (_isExplicitlyDeletedOrInvalidSession(re)) {
+            return _forceResetDeletedSession();
+          }
+          debugPrint(
+            '[AuthService] Retry refreshSession non bloquant (${re.code}): ${re.message}',
+          );
+        } catch (_) {}
+      }
+
       return true;
     } catch (_) {
-      // Hors ligne ou erreur réseau transitoire : on ne déconnecte pas.
+      // Hors ligne ou erreur réseau transitoire : on ne déconnecte jamais.
       return true;
     }
   }
