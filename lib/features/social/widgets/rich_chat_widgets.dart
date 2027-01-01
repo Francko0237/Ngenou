@@ -626,7 +626,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                 Text(
                   timeStr,
                   style: context.text.labelSmall?.copyWith(
-                    color: c.textMuted,
+                    color: c.textSecondary,
                     fontSize: 10.5,
                   ),
                 ),
