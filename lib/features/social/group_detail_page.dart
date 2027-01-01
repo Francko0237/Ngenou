@@ -11,6 +11,7 @@ import '../../core/models/social_group.dart';
 import '../../core/models/social_post.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/call_service.dart';
 import '../../core/services/chat_media_service.dart';
 import '../../core/services/chat_sound_service.dart';
 import '../../core/services/connectivity_service.dart';
@@ -30,6 +31,7 @@ import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/fullscreen_image_viewer.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
+import 'call_screen_page.dart';
 import 'post_composer_page.dart';
 import 'public_profile_page.dart';
 import 'widgets/group_form_dialog.dart';
@@ -87,6 +89,30 @@ class _GroupDetailPageState extends State<GroupDetailPage>
     OfflineMessageQueueService.instance.init();
     _initOfflineThenLoad();
     _subscribeChat();
+    CallService.instance.refreshActiveGroupCall(_group.id);
+    CallService.instance.addListener(_onCallStateChanged);
+  }
+
+  void _onCallStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _startGroupCall({required bool video}) async {
+    if (!requireOnline(context)) return;
+    final memberIds = _members
+        .where((m) => m.status != 'banned')
+        .map((m) => m.userId)
+        .toList();
+    final ok = await CallService.instance.startOrJoinGroupCall(
+      group: _group,
+      video: video,
+      memberIds: memberIds,
+    );
+    if (ok && mounted) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CallScreenPage()),
+      );
+    }
   }
 
   void _onOfflineQueueChanged() {
@@ -181,6 +207,7 @@ class _GroupDetailPageState extends State<GroupDetailPage>
 
   @override
   void dispose() {
+    CallService.instance.removeListener(_onCallStateChanged);
     OfflineMessageQueueService.instance.removeListener(_onOfflineQueueChanged);
     ChatSoundService.instance.leaveConversation('group_${_group.id}');
     _chatChannel?.unsubscribe();
@@ -1184,6 +1211,18 @@ class _GroupDetailPageState extends State<GroupDetailPage>
           ],
         ),
         actions: [
+          if (_group.isMember) ...[
+            IconButton(
+              tooltip: context.t('calls.audio_call'),
+              icon: Icon(Icons.call_rounded, color: c.primary),
+              onPressed: () => _startGroupCall(video: false),
+            ),
+            IconButton(
+              tooltip: context.t('calls.video_call'),
+              icon: Icon(Icons.videocam_rounded, color: c.primary),
+              onPressed: () => _startGroupCall(video: true),
+            ),
+          ],
           if (_group.canManageRoles)
             IconButton(
               tooltip: context.t('social_chat.group_settings_title'),
@@ -1454,8 +1493,57 @@ class _GroupDetailPageState extends State<GroupDetailPage>
         OfflineMessageQueueService.instance.pendingForGroup(_group.id);
     final totalCount = _messages.length + pendingQueue.length;
 
+    final activeCall = CallService.instance.activeCallForGroup(_group.id);
+
     return Column(
       children: [
+        if (activeCall != null)
+          Container(
+            margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(
+                color: const Color(0xFF10B981).withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  activeCall.isVideo
+                      ? Icons.videocam_rounded
+                      : Icons.call_rounded,
+                  color: const Color(0xFF10B981),
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    activeCall.isVideo
+                        ? context.t('calls.group_video_active')
+                        : context.t('calls.group_audio_active'),
+                    style: context.text.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: context.colors.textPrimary,
+                    ),
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                  ),
+                  onPressed: () => _startGroupCall(video: activeCall.isVideo),
+                  child: Text(context.t('calls.join')),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: (_messages.isEmpty && pendingQueue.isEmpty)
               ? AppEmptyState(

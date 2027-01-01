@@ -190,8 +190,8 @@ class SocialUnreadService extends ChangeNotifier {
       if (!await SocialNotificationsService.isFriendNotifEnabled()) return;
     } else if (type == 'post_comment' || type == 'post_reaction') {
       if (!await SocialNotificationsService.isInteractionNotifEnabled()) return;
-    } else if (type == 'direct_message') {
-      // Déjà géré directement par le listener direct_messages (évite le doublon)
+    } else if (type == 'direct_message' || type == 'call_invite') {
+      // Déjà géré par le listener direct_messages ou CallService (évite le doublon)
       return;
     }
 

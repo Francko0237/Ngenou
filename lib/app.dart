@@ -48,6 +48,8 @@ import 'features/extensions/extensions_manager_page.dart';
 import 'features/extensions/extension_host_page.dart';
 import 'features/social/friends_page.dart';
 import 'features/social/groups_page.dart';
+import 'features/social/widgets/call_overlay.dart';
+import 'core/services/call_service.dart';
 import 'features/social/notifications_page.dart';
 import 'features/games/games_hub_page.dart';
 import 'core/services/app_flow_service.dart';
@@ -545,6 +547,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
     if (AuthService.isAuthenticated) {
       PresenceService.instance.start();
       SocialUnreadService.instance.start();
+      CallService.instance.start();
     }
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedIn ||
@@ -552,6 +555,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
               AuthService.isAuthenticated)) {
         PresenceService.instance.start();
         SocialUnreadService.instance.start();
+        CallService.instance.start();
         if (state.event == AuthChangeEvent.signedIn) {
           // Masquer immédiatement l'accueil avant tout appel réseau pour éviter
           // que l'utilisateur navigue dans l'app avant l'écran de synchronisation.
@@ -569,6 +573,7 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
       } else if (state.event == AuthChangeEvent.signedOut) {
         PresenceService.instance.stop();
         SocialUnreadService.instance.stop();
+        CallService.instance.stop();
         if (mounted) {
           setState(() {
             _showInitialSync = false;
@@ -762,6 +767,12 @@ class _NgenouAppShellState extends State<_NgenouAppShell> {
                   },
                 ),
               ),
+
+            // 4. Overlay global d'appels entrants & pilule minimisée
+            Directionality(
+              textDirection: localeProvider.textDirection,
+              child: GlobalCallOverlay(navigatorKey: rootNavigatorKey),
+            ),
           ],
         );
       },

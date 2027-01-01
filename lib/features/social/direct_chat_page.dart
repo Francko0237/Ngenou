@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/design/design_system.dart';
 import '../../core/localization/app_l10n.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/call_service.dart';
 import '../../core/services/chat_media_service.dart';
 import '../../core/services/chat_sound_service.dart';
 import '../../core/services/connectivity_service.dart';
@@ -21,6 +22,7 @@ import '../../core/widgets/app_chip.dart';
 import '../../core/widgets/app_popup_menu.dart';
 import '../../core/widgets/ngenou_feedback.dart';
 import '../../core/widgets/user_avatar.dart';
+import 'call_screen_page.dart';
 import 'public_profile_page.dart';
 import 'widgets/rich_chat_widgets.dart';
 
@@ -1236,6 +1238,38 @@ class _DirectChatPageState extends State<DirectChatPage> {
         ),
       ),
       actions: [
+        IconButton(
+          tooltip: context.t('calls.audio_call'),
+          icon: Icon(Icons.call_rounded, color: c.primary),
+          onPressed: () async {
+            if (!requireOnline(context)) return;
+            final ok = await CallService.instance.startDirectCall(
+              otherUser: u,
+              video: false,
+            );
+            if (ok && context.mounted) {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CallScreenPage()),
+              );
+            }
+          },
+        ),
+        IconButton(
+          tooltip: context.t('calls.video_call'),
+          icon: Icon(Icons.videocam_rounded, color: c.primary),
+          onPressed: () async {
+            if (!requireOnline(context)) return;
+            final ok = await CallService.instance.startDirectCall(
+              otherUser: u,
+              video: true,
+            );
+            if (ok && context.mounted) {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CallScreenPage()),
+              );
+            }
+          },
+        ),
         PopupMenuButton<String>(
           icon: Icon(Icons.more_vert_rounded, color: c.textSecondary),
           onSelected: (value) {
