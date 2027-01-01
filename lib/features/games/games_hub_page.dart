@@ -184,7 +184,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
         onRefresh: () => _service.refreshCatalog(silent: false),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1080),
+            constraints: const BoxConstraints(maxWidth: 1200),
             child: ListView(
               padding: EdgeInsets.all(isDesktop ? 24 : 16),
               children: [
@@ -316,9 +316,11 @@ class _GamesHubPageState extends State<GamesHubPage> {
                 else
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final cols = constraints.maxWidth >= 900
-                          ? 3
-                          : (constraints.maxWidth >= 560 ? 2 : 1);
+                      final cols = constraints.maxWidth >= 1060
+                          ? 4
+                          : (constraints.maxWidth >= 780
+                              ? 3
+                              : (constraints.maxWidth >= 520 ? 2 : 1));
                       const spacing = 14.0;
                       final cardWidth =
                           (constraints.maxWidth - spacing * (cols - 1)) / cols;

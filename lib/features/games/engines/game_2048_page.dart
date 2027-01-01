@@ -315,6 +315,10 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
       _move(0, 1);
       return KeyEventResult.handled;
     }
+    if (k == LogicalKeyboardKey.keyZ) {
+      _undo();
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 
@@ -349,225 +353,324 @@ class _Edu2048GamePageState extends State<Edu2048GamePage> {
             ),
           ],
         ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+        body: LayoutBuilder(
+          builder: (context, viewport) {
+            final isWide = viewport.maxWidth >= 860;
+
+            final scoresRow = Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          _ScoreBox(
-                            label: context.t('games.score'),
-                            value: '$_score',
-                            accent: widget.game.color,
-                          ),
-                          if (_lastGain > 0)
-                            Positioned(
-                              right: 12,
-                              top: -8,
-                              child: TweenAnimationBuilder<double>(
-                                key: ValueKey(_gainKey),
-                                tween: Tween(begin: 0.0, end: 1.0),
-                                duration: const Duration(milliseconds: 520),
-                                builder: (_, v, child) => Opacity(
-                                  opacity: 1.0 - v,
-                                  child: Transform.translate(
-                                    offset: Offset(0, -18 * v),
-                                    child: child,
-                                  ),
-                                ),
-                                child: Text(
-                                  '+$_lastGain',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    color: c.success,
-                                    fontSize: 15,
-                                  ),
-                                ),
+                Expanded(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      _ScoreBox(
+                        label: context.t('games.score'),
+                        value: '$_score',
+                        accent: widget.game.color,
+                      ),
+                      if (_lastGain > 0)
+                        Positioned(
+                          right: 12,
+                          top: -8,
+                          child: TweenAnimationBuilder<double>(
+                            key: ValueKey(_gainKey),
+                            tween: Tween(begin: 0.0, end: 1.0),
+                            duration: const Duration(milliseconds: 520),
+                            builder: (_, v, child) => Opacity(
+                              opacity: 1.0 - v,
+                              child: Transform.translate(
+                                offset: Offset(0, -18 * v),
+                                child: child,
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _ScoreBox(
-                        label: context.t('games.best'),
-                        value: '$best',
-                        accent: c.success,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  context.t('games.g2048_hint'),
-                  textAlign: TextAlign.center,
-                  style: context.text.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(height: 14),
-                AspectRatio(
-                  aspectRatio: 1,
-                  child: GestureDetector(
-                    onPanStart: (d) {
-                      _dragStart = d.localPosition;
-                      _dragHandled = false;
-                    },
-                    onPanUpdate: (d) {
-                      if (_dragHandled || _dragStart == null) return;
-                      final delta = d.localPosition - _dragStart!;
-                      if (delta.distance < 18) return;
-                      _dragHandled = true;
-                      if (delta.dx.abs() > delta.dy.abs()) {
-                        _move(delta.dx > 0 ? 1 : -1, 0);
-                      } else {
-                        _move(0, delta.dy > 0 ? 1 : -1);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
+                            child: Text(
+                              '+$_lastGain',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                color: c.success,
+                                fontSize: 15,
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          const gap = 8.0;
-                          final tileW = (constraints.maxWidth - gap * (_n - 1)) / _n;
-                          final tileH = (constraints.maxHeight - gap * (_n - 1)) / _n;
-
-                          return Stack(
-                            children: [
-                              // Cases de fond statiques
-                              for (int r = 0; r < _n; r++)
-                                for (int col = 0; col < _n; col++)
-                                  Positioned(
-                                    left: col * (tileW + gap),
-                                    top: r * (tileH + gap),
-                                    width: tileW,
-                                    height: tileH,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: isDark
-                                            ? const Color(0xFF1E293B)
-                                            : const Color(0xFFE2E8F0),
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                    ),
-                                  ),
-                              // Tuiles animées fluides
-                              ..._tiles.map((tile) {
-                                final tileColor = _tileColor(tile.exp);
-                                return AnimatedPositioned(
-                                  key: ValueKey('tile_${tile.id}'),
-                                  duration: const Duration(milliseconds: 145),
-                                  curve: Curves.easeOutCubic,
-                                  left: tile.col * (tileW + gap),
-                                  top: tile.row * (tileH + gap),
-                                  width: tileW,
-                                  height: tileH,
-                                  child: _AnimatedTileFace(
-                                    key: ValueKey('face_${tile.id}_${tile.exp}'),
-                                    label: _labelFor(tile.exp),
-                                    color: tileColor,
-                                    isNew: tile.isNew,
-                                    isMerged: tile.isMerged,
-                                  ),
-                                );
-                              }),
-                              if (_gameOver)
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.65),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  alignment: Alignment.center,
-                                  padding: const EdgeInsets.all(20),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        context.t('games.game_over'),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        context.t('games.points_earned', {
-                                          'score': '$_score',
-                                          'points': '$earned',
-                                        }),
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.9),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      FilledButton.icon(
-                                        onPressed: _resetGame,
-                                        icon: const Icon(Icons.refresh_rounded),
-                                        label: Text(context.t('games.play_again')),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: List.generate(
-                    min(10, _tileLabels.length),
-                    (i) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: i + 1 <= _maxExponent
-                            ? _tileColor(i + 1).withValues(alpha: 0.18)
-                            : c.cardSurface,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(
-                          color: i + 1 <= _maxExponent
-                              ? _tileColor(i + 1)
-                              : c.border,
-                        ),
-                      ),
-                      child: Text(
-                        _tileLabels[i],
-                        style: context.text.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: i + 1 <= _maxExponent
-                              ? _tileColor(i + 1)
-                              : c.textSecondary,
-                        ),
-                      ),
-                    ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ScoreBox(
+                    label: context.t('games.best'),
+                    value: '$best',
+                    accent: c.success,
                   ),
                 ),
               ],
-            ),
-          ),
+            );
+
+            final legendWrap = Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: isWide ? WrapAlignment.start : WrapAlignment.center,
+              children: List.generate(
+                min(10, _tileLabels.length),
+                (i) => Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: i + 1 <= _maxExponent
+                        ? _tileColor(i + 1).withValues(alpha: 0.18)
+                        : c.cardSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(
+                      color: i + 1 <= _maxExponent
+                          ? _tileColor(i + 1)
+                          : c.border,
+                    ),
+                  ),
+                  child: Text(
+                    _tileLabels[i],
+                    style: context.text.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: i + 1 <= _maxExponent
+                          ? _tileColor(i + 1)
+                          : c.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            );
+
+            final board = AspectRatio(
+              aspectRatio: 1,
+              child: GestureDetector(
+                onPanStart: (d) {
+                  _dragStart = d.localPosition;
+                  _dragHandled = false;
+                },
+                onPanUpdate: (d) {
+                  if (_dragHandled || _dragStart == null) return;
+                  final delta = d.localPosition - _dragStart!;
+                  if (delta.distance < 18) return;
+                  _dragHandled = true;
+                  if (delta.dx.abs() > delta.dy.abs()) {
+                    _move(delta.dx > 0 ? 1 : -1, 0);
+                  } else {
+                    _move(0, delta.dy > 0 ? 1 : -1);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const gap = 8.0;
+                      final tileW = (constraints.maxWidth - gap * (_n - 1)) / _n;
+                      final tileH = (constraints.maxHeight - gap * (_n - 1)) / _n;
+
+                      return Stack(
+                        children: [
+                          for (int r = 0; r < _n; r++)
+                            for (int col = 0; col < _n; col++)
+                              Positioned(
+                                left: col * (tileW + gap),
+                                top: r * (tileH + gap),
+                                width: tileW,
+                                height: tileH,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF1E293B)
+                                        : const Color(0xFFE2E8F0),
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                ),
+                              ),
+                          ..._tiles.map((tile) {
+                            final tileColor = _tileColor(tile.exp);
+                            return AnimatedPositioned(
+                              key: ValueKey('tile_${tile.id}'),
+                              duration: const Duration(milliseconds: 145),
+                              curve: Curves.easeOutCubic,
+                              left: tile.col * (tileW + gap),
+                              top: tile.row * (tileH + gap),
+                              width: tileW,
+                              height: tileH,
+                              child: _AnimatedTileFace(
+                                key: ValueKey('face_${tile.id}_${tile.exp}'),
+                                label: _labelFor(tile.exp),
+                                color: tileColor,
+                                isNew: tile.isNew,
+                                isMerged: tile.isMerged,
+                              ),
+                            );
+                          }),
+                          if (_gameOver)
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.65),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    context.t('games.game_over'),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    context.t('games.points_earned', {
+                                      'score': '$_score',
+                                      'points': '$earned',
+                                    }),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.9),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  FilledButton.icon(
+                                    onPressed: _resetGame,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    label: Text(context.t('games.play_again')),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            );
+
+            if (isWide) {
+              final boardSize = min(
+                viewport.maxHeight - 48.0,
+                min(viewport.maxWidth - 360.0, 580.0),
+              ).clamp(360.0, 580.0);
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(width: boardSize, height: boardSize, child: board),
+                      const SizedBox(width: 24),
+                      SizedBox(
+                        width: 290,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            scoresRow,
+                            const SizedBox(height: 14),
+                            Text(
+                              context.t('games.g2048_hint'),
+                              style: context.text.bodySmall?.copyWith(color: c.textSecondary),
+                            ),
+                            const SizedBox(height: 14),
+                            legendWrap,
+                            const SizedBox(height: 18),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                    ),
+                                    onPressed: _undoTiles == null || _gameOver ? null : _undo,
+                                    icon: const Icon(Icons.undo_rounded, size: 18),
+                                    label: Text(context.t('games.undo')),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: widget.game.color,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                    ),
+                                    onPressed: _resetGame,
+                                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                                    label: Text(context.t('games.restart')),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: c.subtleSurface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: c.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.keyboard_rounded, size: 18, color: c.textSecondary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '↑ ↓ ← → / WASD · Z = Undo',
+                                      style: context.text.labelSmall?.copyWith(
+                                        color: c.textSecondary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    scoresRow,
+                    const SizedBox(height: 12),
+                    Text(
+                      context.t('games.g2048_hint'),
+                      textAlign: TextAlign.center,
+                      style: context.text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    const SizedBox(height: 14),
+                    board,
+                    const SizedBox(height: 14),
+                    legendWrap,
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

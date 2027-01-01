@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/design_system.dart';
@@ -40,6 +41,7 @@ class QuickMathBlitzPage extends StatefulWidget {
 class _QuickMathBlitzPageState extends State<QuickMathBlitzPage> {
   static const int _totalSec = 45;
   final Random _rng = Random();
+  final FocusNode _focusNode = FocusNode();
 
   Timer? _timer;
   int _secondsLeft = _totalSec;
@@ -64,7 +66,30 @@ class _QuickMathBlitzPageState extends State<QuickMathBlitzPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _focusNode.dispose();
     super.dispose();
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || _gameOver) return KeyEventResult.ignored;
+    final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.digit1 || k == LogicalKeyboardKey.numpad1) {
+      _pick(0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.digit2 || k == LogicalKeyboardKey.numpad2) {
+      _pick(1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.digit3 || k == LogicalKeyboardKey.numpad3) {
+      _pick(2);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.digit4 || k == LogicalKeyboardKey.numpad4) {
+      _pick(3);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _start() {
@@ -241,121 +266,127 @@ class _QuickMathBlitzPageState extends State<QuickMathBlitzPage> {
       Color(0xFFF59E0B),
     ];
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: c.cardSurface,
-        elevation: 0,
-        title: Text(widget.game.titleFor(lang)),
-        actions: [
-          IconButton(
-            tooltip: context.t('games.restart'),
-            onPressed: _start,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: c.cardSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  border: Border.all(color: c.border),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${context.t('games.score')}: $_score',
-                          style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: accent),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: c.warning.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            '×${max(1, _combo)}',
-                            style: TextStyle(fontWeight: FontWeight.w900, color: c.warning),
-                          ),
-                        ),
-                        Text(
-                          '${_secondsLeft}s',
-                          style: context.text.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                            color: _secondsLeft <= 10 ? c.error : c.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 8,
-                        color: _secondsLeft <= 10 ? c.error : accent,
-                        backgroundColor: c.subtleSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _handleKey,
+      child: Scaffold(
+        backgroundColor: c.background,
+        appBar: AppBar(
+          backgroundColor: c.cardSurface,
+          elevation: 0,
+          title: Text(widget.game.titleFor(lang)),
+          actions: [
+            IconButton(
+              tooltip: context.t('games.restart'),
+              onPressed: _start,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
+        body: LayoutBuilder(
+          builder: (context, viewport) {
+            final isWide = viewport.maxWidth >= 860;
 
-              if (_gameOver)
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: c.cardSurface,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: accent.withValues(alpha: 0.45)),
-                  ),
-                  child: Column(
+            final hudCard = Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: c.cardSurface,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: c.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Icon(Icons.bolt_rounded, size: 52, color: accent),
-                      const SizedBox(height: 8),
                       Text(
-                        context.t('games.game_over'),
-                        style: context.text.headlineMedium?.copyWith(fontSize: 22),
+                        '${context.t('games.score')}: $_score',
+                        style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: accent),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        context.t('games.points_earned', {
-                          'score': '$_score',
-                          'points': '$_pointsEarned',
-                        }),
-                        style: context.text.bodyMedium?.copyWith(
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w600,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: c.warning.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          '×${max(1, _combo)}',
+                          style: TextStyle(fontWeight: FontWeight.w900, color: c.warning),
                         ),
                       ),
-                      const SizedBox(height: 18),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: accent,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      Text(
+                        '${_secondsLeft}s',
+                        style: context.text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: _secondsLeft <= 10 ? c.error : c.textPrimary,
                         ),
-                        onPressed: _start,
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text(context.t('games.play_again')),
                       ),
                     ],
                   ),
-                )
-              else ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 8,
+                      color: _secondsLeft <= 10 ? c.error : accent,
+                      backgroundColor: c.subtleSurface,
+                    ),
+                  ),
+                ],
+              ),
+            );
+
+            final gameOverCard = Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: c.cardSurface,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: accent.withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.bolt_rounded, size: 52, color: accent),
+                  const SizedBox(height: 8),
+                  Text(
+                    context.t('games.game_over'),
+                    style: context.text.headlineMedium?.copyWith(fontSize: 22),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    context.t('games.points_earned', {
+                      'score': '$_score',
+                      'points': '$_pointsEarned',
+                    }),
+                    style: context.text.bodyMedium?.copyWith(
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    ),
+                    onPressed: _start,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(context.t('games.play_again')),
+                  ),
+                ],
+              ),
+            );
+
+            final playArea = Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: isWide ? 42 : 34),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -375,8 +406,8 @@ class _QuickMathBlitzPageState extends State<QuickMathBlitzPage> {
                   child: Text(
                     _current.prompt,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 30,
+                    style: TextStyle(
+                      fontSize: isWide ? 36 : 30,
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
                     ),
@@ -386,11 +417,11 @@ class _QuickMathBlitzPageState extends State<QuickMathBlitzPage> {
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 1.55,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: isWide ? 2.1 : 1.55,
                   ),
                   itemCount: 4,
                   itemBuilder: (_, idx) {
@@ -411,29 +442,132 @@ class _QuickMathBlitzPageState extends State<QuickMathBlitzPage> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
                         onTap: () => _pick(idx),
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _current.options[idx],
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
+                        child: Stack(
+                          children: [
+                            if (isWide)
+                              Positioned(
+                                left: 10,
+                                top: 8,
+                                child: Container(
+                                  width: 22,
+                                  height: 22,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.24),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${idx + 1}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _current.options[idx],
+                                    style: TextStyle(
+                                      fontSize: isWide ? 28 : 24,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     );
                   },
                 ),
               ],
-            ],
-          ),
+            );
+
+            if (isWide) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 980),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: _gameOver ? gameOverCard : playArea),
+                        const SizedBox(width: 28),
+                        SizedBox(
+                          width: 280,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              hudCard,
+                              const SizedBox(height: 14),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: accent,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
+                                ),
+                                onPressed: _start,
+                                icon: const Icon(Icons.refresh_rounded, size: 19),
+                                label: Text(context.t('games.restart')),
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: c.subtleSurface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.keyboard_rounded, size: 18, color: c.textSecondary),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '1 · 2 · 3 · 4',
+                                        style: context.text.labelSmall?.copyWith(
+                                          color: c.textSecondary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    hudCard,
+                    const SizedBox(height: 22),
+                    _gameOver ? gameOverCard : playArea,
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

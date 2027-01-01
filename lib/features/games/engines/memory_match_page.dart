@@ -200,142 +200,216 @@ class _MemoryMatchGamePageState extends State<MemoryMatchGamePage> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: c.cardSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  border: Border.all(color: c.border),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _MemStat(label: context.t('games.score'), value: '$_score', color: accent),
-                    _MemStat(label: context.t('games.pairs_found'), value: '$_matches/${_cards.length ~/ 2}', color: c.success),
-                    _MemStat(label: context.t('games.moves'), value: '$_moves', color: c.info),
-                    _MemStat(label: context.t('games.time'), value: '${_elapsedSec}s', color: c.textPrimary),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: 0.92,
-                ),
-                itemCount: _cards.length,
-                itemBuilder: (_, idx) {
-                  final card = _cards[idx];
-                  final faceUp = card.flipped || card.matched;
-                  return GestureDetector(
-                    onTap: () => _tapCard(idx),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutBack,
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        gradient: faceUp
-                            ? LinearGradient(
-                                colors: card.matched
-                                    ? [const Color(0xFF10B981), const Color(0xFF059669)]
-                                    : [accent, Color.lerp(accent, Colors.black, 0.14)!],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              )
-                            : LinearGradient(
-                                colors: isDark
-                                    ? [const Color(0xFF1E293B), const Color(0xFF334155)]
-                                    : [const Color(0xFFE2E8F0), const Color(0xFFCBD5E1)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: faceUp
-                              ? Colors.white.withValues(alpha: 0.45)
-                              : c.border,
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (faceUp ? accent : Colors.black)
-                                .withValues(alpha: faceUp ? 0.28 : 0.08),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
+      body: LayoutBuilder(
+        builder: (context, viewport) {
+          final isWide = viewport.maxWidth >= 860;
+
+          final statsCard = Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: c.cardSurface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: c.border),
+            ),
+            child: isWide
+                ? Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: _MemStat(label: context.t('games.score'), value: '$_score', color: accent)),
+                          Expanded(child: _MemStat(label: context.t('games.pairs_found'), value: '$_matches/${_cards.length ~/ 2}', color: c.success)),
                         ],
                       ),
-                      child: faceUp
-                          ? FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                card.label,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            )
-                          : Icon(
-                              Icons.help_outline_rounded,
-                              size: 32,
-                              color: isDark ? Colors.white54 : Colors.black38,
-                            ),
-                    ),
-                  );
-                },
-              ),
-              if (_completed) ...[
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: c.success.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: c.success.withValues(alpha: 0.45)),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        context.t('games.points_earned', {
-                          'score': '$_score',
-                          'points': '$_pointsEarned',
-                        }),
-                        style: context.text.titleSmall?.copyWith(
-                          color: c.success,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(child: _MemStat(label: context.t('games.moves'), value: '$_moves', color: c.info)),
+                          Expanded(child: _MemStat(label: context.t('games.time'), value: '${_elapsedSec}s', color: c.textPrimary)),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: accent,
-                          foregroundColor: Colors.white,
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _MemStat(label: context.t('games.score'), value: '$_score', color: accent),
+                      _MemStat(label: context.t('games.pairs_found'), value: '$_matches/${_cards.length ~/ 2}', color: c.success),
+                      _MemStat(label: context.t('games.moves'), value: '$_moves', color: c.info),
+                      _MemStat(label: context.t('games.time'), value: '${_elapsedSec}s', color: c.textPrimary),
+                    ],
+                  ),
+          );
+
+          final grid = GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: isWide ? 4 : 3,
+              crossAxisSpacing: isWide ? 14 : 10,
+              mainAxisSpacing: isWide ? 14 : 10,
+              childAspectRatio: isWide ? 1.05 : 0.92,
+            ),
+            itemCount: _cards.length,
+            itemBuilder: (_, idx) {
+              final card = _cards[idx];
+              final faceUp = card.flipped || card.matched;
+              return GestureDetector(
+                onTap: () => _tapCard(idx),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: faceUp
+                        ? LinearGradient(
+                            colors: card.matched
+                                ? [const Color(0xFF10B981), const Color(0xFF059669)]
+                                : [accent, Color.lerp(accent, Colors.black, 0.14)!],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : LinearGradient(
+                            colors: isDark
+                                ? [const Color(0xFF1E293B), const Color(0xFF334155)]
+                                : [const Color(0xFFE2E8F0), const Color(0xFFCBD5E1)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: faceUp
+                          ? Colors.white.withValues(alpha: 0.45)
+                          : c.border,
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (faceUp ? accent : Colors.black)
+                            .withValues(alpha: faceUp ? 0.28 : 0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: faceUp
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            card.label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: isWide ? 22 : 19,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          Icons.help_outline_rounded,
+                          size: isWide ? 38 : 32,
+                          color: isDark ? Colors.white54 : Colors.black38,
                         ),
-                        onPressed: _reset,
-                        icon: const Icon(Icons.replay_rounded),
-                        label: Text(context.t('games.play_again')),
+                ),
+              );
+            },
+          );
+
+          final completedCard = Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: c.success.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: c.success.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  context.t('games.points_earned', {
+                    'score': '$_score',
+                    'points': '$_pointsEarned',
+                  }),
+                  textAlign: TextAlign.center,
+                  style: context.text.titleSmall?.copyWith(
+                    color: c.success,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _reset,
+                  icon: const Icon(Icons.replay_rounded),
+                  label: Text(context.t('games.play_again')),
+                ),
+              ],
+            ),
+          );
+
+          if (isWide) {
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1020),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: grid),
+                      const SizedBox(width: 28),
+                      SizedBox(
+                        width: 280,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            statsCard,
+                            const SizedBox(height: 14),
+                            if (_completed)
+                              completedCard
+                            else
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: accent,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
+                                ),
+                                onPressed: _reset,
+                                icon: const Icon(Icons.refresh_rounded, size: 19),
+                                label: Text(context.t('games.restart')),
+                              ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ],
-          ),
-        ),
+              ),
+            );
+          }
+
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  statsCard,
+                  const SizedBox(height: 16),
+                  grid,
+                  if (_completed) ...[
+                    const SizedBox(height: 18),
+                    completedCard,
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

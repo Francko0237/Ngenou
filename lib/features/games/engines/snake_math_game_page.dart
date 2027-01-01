@@ -640,287 +640,391 @@ class _SnakeMathGamePageState extends State<SnakeMathGamePage>
             ),
           ],
         ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                // HUD moderne : score, record, progression vers prochain décor, vies
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                  decoration: BoxDecoration(
-                    color: c.cardSurface,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Column(
+        body: LayoutBuilder(
+          builder: (context, viewport) {
+            final isWide = viewport.maxWidth >= 860;
+
+            final hudCard = Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              decoration: BoxDecoration(
+                color: c.cardSurface,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: c.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      _HudStat(
+                        label: context.t('games.score'),
+                        value: '$_score',
+                        color: biome.border,
+                      ),
+                      _HudStat(
+                        label: context.t('games.best'),
+                        value: '$best',
+                        color: c.textPrimary,
+                      ),
+                      _HudStat(
+                        label: 'Combo',
+                        value: '×${max(1, _combo)}',
+                        color: c.warning,
+                      ),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _HudStat(
-                            label: context.t('games.score'),
-                            value: '$_score',
+                        children: List.generate(
+                          3,
+                          (i) => Padding(
+                            padding: const EdgeInsets.only(left: 2),
+                            child: Icon(
+                              Icons.favorite_rounded,
+                              size: 20,
+                              color: i < _lives ? c.error : c.divider,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value: levelProgress,
+                            minHeight: 6,
                             color: biome.border,
+                            backgroundColor: c.subtleSurface,
                           ),
-                          _HudStat(
-                            label: context.t('games.best'),
-                            value: '$best',
-                            color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${_score % _pointsPerLevel}/$_pointsPerLevel → ${context.t('games.level_short', {'level': '${_level + 1}'})}',
+                        style: context.text.labelSmall?.copyWith(
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+
+            final promptCard = AnimatedContainer(
+              duration: const Duration(milliseconds: 350),
+              padding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: isWide ? 18 : 12,
+              ),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    biome.border.withValues(alpha: 0.22),
+                    biome.border.withValues(alpha: 0.08),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: biome.border.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.psychology_rounded, color: biome.border, size: 24),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _challenge.prompt,
+                      style: context.text.headlineMedium?.copyWith(
+                        fontSize: isWide ? 26 : 22,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (_statusFlash != null)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: (_flashGood ? c.success : c.error)
+                            .withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        _statusFlash!,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: _flashGood ? c.success : c.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+
+            final arena = AspectRatio(
+              aspectRatio: 1,
+              child: GestureDetector(
+                onPanUpdate: (d) {
+                  if (d.delta.distance < 4) return;
+                  if (d.delta.dx.abs() > d.delta.dy.abs()) {
+                    _setDirection(d.delta.dx > 0 ? _Dir.right : _Dir.left);
+                  } else {
+                    _setDirection(d.delta.dy > 0 ? _Dir.down : _Dir.up);
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 550),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: biome.border, width: 2.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: biome.border.withValues(alpha: 0.22),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Stack(
+                      children: [
+                        AnimatedBuilder(
+                          animation: Listenable.merge([_stepAnim, _tongueAnim]),
+                          builder: (_, __) => CustomPaint(
+                            painter: _SnakeBoardPainter(
+                              gridSize: _gridSize,
+                              prevSnake: _prevSnake,
+                              snake: _snake,
+                              dir: _dir,
+                              foods: _foods,
+                              t: _stepAnim.value,
+                              tonguePhase: _tongueAnim.value,
+                              biome: biome,
+                              level: _level,
+                            ),
+                            size: Size.infinite,
                           ),
-                          _HudStat(
-                            label: 'Combo',
-                            value: '×${max(1, _combo)}',
-                            color: c.warning,
-                          ),
-                          Row(
-                            children: List.generate(
-                              3,
-                              (i) => Padding(
-                                padding: const EdgeInsets.only(left: 2),
-                                child: Icon(
-                                  Icons.favorite_rounded,
-                                  size: 20,
-                                  color: i < _lives ? c.error : c.divider,
+                        ),
+                        if (_levelUpBanner != null)
+                          Positioned(
+                            top: 14,
+                            left: 16,
+                            right: 16,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: biome.border.withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.26),
+                                    blurRadius: 10,
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                _levelUpBanner!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: LinearProgressIndicator(
-                                value: levelProgress,
-                                minHeight: 6,
-                                color: biome.border,
-                                backgroundColor: c.subtleSurface,
-                              ),
-                            ),
+                        if (!_running && !_gameOver)
+                          _GameOverlay(
+                            title: widget.game.titleFor(lang),
+                            subtitle: context.t('games.snake_hint'),
+                            buttonLabel: context.t('games.play'),
+                            color: biome.border,
+                            onPressed: () {
+                              setState(() {
+                                _running = true;
+                                _startedAt = DateTime.now();
+                              });
+                              _startLoop();
+                            },
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${_score % _pointsPerLevel}/$_pointsPerLevel → Niv. ${_level + 1}',
-                            style: context.text.labelSmall?.copyWith(
-                              color: c.textSecondary,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        if (_paused && _running && !_gameOver)
+                          _GameOverlay(
+                            title: context.t('games.pause'),
+                            subtitle: context.t('games.snake_hint'),
+                            buttonLabel: context.t('games.resume'),
+                            color: biome.border,
+                            onPressed: _togglePause,
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Consigne mathématique mise en valeur
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 350),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        biome.border.withValues(alpha: 0.22),
-                        biome.border.withValues(alpha: 0.08),
+                        if (_gameOver)
+                          _GameOverlay(
+                            title: context.t('games.game_over'),
+                            subtitle: context.t('games.points_earned', {
+                              'score': '$_score',
+                              'points': '$_pointsEarned',
+                            }),
+                            buttonLabel: context.t('games.play_again'),
+                            color: biome.border,
+                            onPressed: () => _resetGame(autoStart: true),
+                          ),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: biome.border.withValues(alpha: 0.45)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.psychology_rounded, color: biome.border, size: 24),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _challenge.prompt,
-                          style: context.text.headlineMedium?.copyWith(
-                            fontSize: 22,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (_statusFlash != null)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: (_flashGood ? c.success : c.error)
-                                .withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            _statusFlash!,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              color: _flashGood ? c.success : c.error,
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
+              ),
+            );
 
-                // Arène organique CustomPainter avec serpent détaillé & décors dynamiques
-                AspectRatio(
-                  aspectRatio: 1,
-                  child: GestureDetector(
-                    onPanUpdate: (d) {
-                      if (d.delta.distance < 4) return;
-                      if (d.delta.dx.abs() > d.delta.dy.abs()) {
-                        _setDirection(d.delta.dx > 0 ? _Dir.right : _Dir.left);
-                      } else {
-                        _setDirection(d.delta.dy > 0 ? _Dir.down : _Dir.up);
-                      }
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 550),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: biome.border, width: 2.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: biome.border.withValues(alpha: 0.22),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: Stack(
+            if (isWide) {
+              final boardSize = min(
+                viewport.maxHeight - 48.0,
+                min(viewport.maxWidth - 380.0, 620.0),
+              ).clamp(360.0, 620.0);
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(width: boardSize, height: boardSize, child: arena),
+                      const SizedBox(width: 24),
+                      SizedBox(
+                        width: 310,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            AnimatedBuilder(
-                              animation: Listenable.merge([_stepAnim, _tongueAnim]),
-                              builder: (_, __) => CustomPaint(
-                                painter: _SnakeBoardPainter(
-                                  gridSize: _gridSize,
-                                  prevSnake: _prevSnake,
-                                  snake: _snake,
-                                  dir: _dir,
-                                  foods: _foods,
-                                  t: _stepAnim.value,
-                                  tonguePhase: _tongueAnim.value,
-                                  biome: biome,
-                                  level: _level,
-                                ),
-                                size: Size.infinite,
-                              ),
-                            ),
-                            if (_levelUpBanner != null)
-                              Positioned(
-                                top: 14,
-                                left: 16,
-                                right: 16,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: biome.border.withValues(alpha: 0.94),
-                                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.26),
-                                        blurRadius: 10,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Text(
-                                    _levelUpBanner!,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 14,
+                            promptCard,
+                            const SizedBox(height: 14),
+                            hudCard,
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: biome.border,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                    ),
+                                    onPressed: _gameOver
+                                        ? () => _resetGame(autoStart: true)
+                                        : _togglePause,
+                                    icon: Icon(
+                                      _gameOver
+                                          ? Icons.replay_rounded
+                                          : ((!_running || _paused)
+                                              ? Icons.play_arrow_rounded
+                                              : Icons.pause_rounded),
+                                    ),
+                                    label: Text(
+                                      _gameOver
+                                          ? context.t('games.play_again')
+                                          : ((!_running || _paused)
+                                              ? context.t('games.play')
+                                              : context.t('games.pause')),
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 10),
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
+                                  ),
+                                  onPressed: () => _resetGame(autoStart: true),
+                                  child: const Icon(Icons.refresh_rounded, size: 20),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              decoration: BoxDecoration(
+                                color: c.subtleSurface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: c.border),
                               ),
-                            if (!_running && !_gameOver)
-                              _GameOverlay(
-                                title: widget.game.titleFor(lang),
-                                subtitle: context.t('games.snake_hint'),
-                                buttonLabel: context.t('games.play'),
-                                color: biome.border,
-                                onPressed: () {
-                                  setState(() {
-                                    _running = true;
-                                    _startedAt = DateTime.now();
-                                  });
-                                  _startLoop();
-                                },
+                              child: Row(
+                                children: [
+                                  Icon(Icons.keyboard_rounded, size: 18, color: c.textSecondary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '↑ ↓ ← → / WASD · Space',
+                                      style: context.text.labelSmall?.copyWith(
+                                        color: c.textSecondary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            if (_paused && _running && !_gameOver)
-                              _GameOverlay(
-                                title: context.t('games.pause'),
-                                subtitle: context.t('games.snake_hint'),
-                                buttonLabel: context.t('games.resume'),
-                                color: biome.border,
-                                onPressed: _togglePause,
-                              ),
-                            if (_gameOver)
-                              _GameOverlay(
-                                title: context.t('games.game_over'),
-                                subtitle: context.t('games.points_earned', {
-                                  'score': '$_score',
-                                  'points': '$_pointsEarned',
-                                }),
-                                buttonLabel: context.t('games.play_again'),
-                                color: biome.border,
-                                onPressed: () => _resetGame(autoStart: true),
-                              ),
+                            ),
                           ],
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Pad directionnel compact
-                Center(
-                  child: Column(
-                    children: [
-                      _DirBtn(
-                        icon: Icons.keyboard_arrow_up_rounded,
-                        color: biome.border,
-                        onTap: () => _setDirection(_Dir.up),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _DirBtn(
-                            icon: Icons.keyboard_arrow_left_rounded,
-                            color: biome.border,
-                            onTap: () => _setDirection(_Dir.left),
-                          ),
-                          const SizedBox(width: 58),
-                          _DirBtn(
-                            icon: Icons.keyboard_arrow_right_rounded,
-                            color: biome.border,
-                            onTap: () => _setDirection(_Dir.right),
-                          ),
-                        ],
-                      ),
-                      _DirBtn(
-                        icon: Icons.keyboard_arrow_down_rounded,
-                        color: biome.border,
-                        onTap: () => _setDirection(_Dir.down),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
+              );
+            }
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    hudCard,
+                    const SizedBox(height: 10),
+                    promptCard,
+                    const SizedBox(height: 12),
+                    arena,
+                    const SizedBox(height: 12),
+                    Center(
+                      child: Column(
+                        children: [
+                          _DirBtn(
+                            icon: Icons.keyboard_arrow_up_rounded,
+                            color: biome.border,
+                            onTap: () => _setDirection(_Dir.up),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _DirBtn(
+                                icon: Icons.keyboard_arrow_left_rounded,
+                                color: biome.border,
+                                onTap: () => _setDirection(_Dir.left),
+                              ),
+                              const SizedBox(width: 58),
+                              _DirBtn(
+                                icon: Icons.keyboard_arrow_right_rounded,
+                                color: biome.border,
+                                onTap: () => _setDirection(_Dir.right),
+                              ),
+                            ],
+                          ),
+                          _DirBtn(
+                            icon: Icons.keyboard_arrow_down_rounded,
+                            color: biome.border,
+                            onTap: () => _setDirection(_Dir.down),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
